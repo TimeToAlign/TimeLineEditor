@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * The band list of a selected timeline or bundle in the Properties tab
+ * The band list of a selected timeline, group or bundle in the Properties tab
  * (`display.ts` `bandList`), every timeline alike (a root's, a child's, a
  * virtual timeline's): a table "Bands", one row per band in the timeline's
  * band order, its word and its Visible control (`ReachToggle`): the band's
@@ -8,7 +8,8 @@
  * the same display `within` the timeline, mixed while its bands differ. A
  * bundle's rows are one per facet, each one box reaching every band of the
  * facet holding something whose bands its block lays out, mixed while they
- * differ.
+ * differ. A group's rows are the bundle's, each box reaching the bands of
+ * its facet that the group's frame holds.
  * A virtual timeline's list has the column "From the sources": per band
  * one box showing that band of every chunk's window (`BandRow.sources`),
  * a press sending its one `style` (`controlCommand`).
@@ -17,8 +18,8 @@
  * (`bandCommands`, read on the block drawn at the canvas's pane, or
  * `controlCommand`) the one way, as one step, atomic (`Store.edit`): in
  * the innermost open editor, else in the timeline's editor, a virtual
- * timeline's included, else, for a bundle's row, in the bundle's; a
- * refusal is posted as information.
+ * timeline's included, else, for a group's row, in the group's, else in
+ * the bundle's; a refusal is posted as information.
  */
 import type { Address, Block, Store, StyleCommand, View } from "@timetoalign/tilie-core";
 import { editorKindOf, isCommandError } from "@timetoalign/tilie-core";
@@ -48,20 +49,21 @@ const pane = paneOf();
 
 /**
  * Send `commands`, a press of a box of `row`, as one step: in the innermost
- * open editor, else in the timeline's editor, else in its block's.
+ * open editor, else in the timeline's or the group's editor, else in its
+ * block's.
  */
 function send(row: BandRow, commands: readonly StyleCommand[]): void {
   const open = store.editing.at(-1);
   const bundle: Address = { block: block.id };
-  const timeline: Address | null = row.timeline === null ? null : { ...bundle, id: row.timeline };
+  const id = row.timeline ?? row.group;
+  const owner: Address | null = id === null ? null : { ...bundle, id };
   const target =
-    open?.target ??
-    (timeline === null || isCommandError(editorKindOf(view, timeline)) ? bundle : timeline);
+    open?.target ?? (owner === null || isCommandError(editorKindOf(view, owner)) ? bundle : owner);
   const refusal = store.edit(target, commands, open?.kind);
   if (refusal !== null) post("info", refusal.message);
 }
 
-/** Send the press of `row`'s first box (its own or the bundle's), or of its tree's. */
+/** Send the press of `row`'s first box (its own, the group's or the bundle's), or of its tree's. */
 function press(row: BandRow, box: Reach): void {
   const control = box === "tree" ? row.tree : row.control;
   if (control !== null) send(row, bandCommands(view, block, control, pane));
@@ -94,6 +96,7 @@ function sourcesBox(row: BandRow, control: Control) {
 const LABELS: { readonly [reach in Reach]: (word: string) => string } = {
   own: (word) => `${word} visible`,
   tree: (word) => `${word} with its descendants visible`,
+  group: (word) => `${word} of every timeline in the group visible`,
   bundle: (word) => `${word} of every timeline visible`,
 };
 

@@ -17,7 +17,7 @@ import { bandCommands, bandList, controlCommand } from "../src/inspector/display
 import PropertiesPanel from "../src/inspector/PropertiesPanel.svelte";
 import { PropertyDrafts } from "../src/inspector/propertyDrafts.svelte.ts";
 import { selectedBlock } from "../src/inspector/selection.ts";
-import { blockId, posting, providing, storeOf } from "./support.ts";
+import { blockId, groupNamed, posting, providing, storeOf } from "./support.ts";
 
 const A = blockId(0);
 
@@ -749,6 +749,205 @@ describe("the bundle's reach", () => {
       style({ element: "region" }, null),
     ]);
     expect(rulesOf(store)).toEqual([{ select: bundleOf("regions"), set: { display: "none" } }]);
+  });
+});
+
+describe("the group's reach", () => {
+  const MIXED = "bundles/bundle_mixed";
+  const PERFORMANCE = groupNamed(MIXED, "Performance");
+  const FACSIMILE = groupNamed(MIXED, "Facsimile");
+
+  /** The rows of the selected frame of `group`. */
+  const groupRows = (store: Store, group: string): BandRow[] =>
+    bandList(store.view, subjectsOf(store, { id: group })) ?? [];
+
+  /** The row of `facet` of the selected frame of `group`, or of the selected bundle (`null`). */
+  function containerRow(store: Store, group: string | null, facet: string): BandRow {
+    const rows =
+      group === null
+        ? bandList(
+            store.view,
+            resolveSelection(store.view, selectionOf([{ block: A }]), null, fontMetrics),
+          )
+        : groupRows(store, group);
+    const row = rows?.find((item) => item.facet === facet);
+    if (row === undefined) throw new Error(`no row ${facet} of ${group ?? "the bundle"}`);
+    return row;
+  }
+
+  /** The box of `facet` of `group`'s frame (`null`: the bundle's) as `[pressed, mixed]`. */
+  function boxOf(store: Store, group: string | null, facet: string) {
+    const { control } = containerRow(store, group, facet);
+    return [control.pressed, control.mixed];
+  }
+
+  /** Press the box of `facet` of `group`'s frame (`null`: the bundle's): the commands it sends, each of which the store must accept. */
+  function pressBox(store: Store, group: string | null, facet: string) {
+    const { control } = containerRow(store, group, facet);
+    const block = store.view.blocks[A];
+    if (block === undefined) throw new Error("no block");
+    const commands = bandCommands(store.view, block, control);
+    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    return commands;
+  }
+
+  const rulesOf = (store: Store) => store.view.blocks[A]?.manifest.graphical?.rules ?? [];
+  const groupOf = (group: string, facet: string) => ({ element: "band", facet, within: group });
+  const ownOf = (id: string, facet: string) => ({ element: "band", addresses: [{ id, facet }] });
+
+  /** `bundle_mixed` with the region "Theme" of `score`, a member of the group "Performance". */
+  function withTheme() {
+    const store = storeOf(MIXED);
+    const theme = {
+      type: "add",
+      into: { block: A, id: "score" },
+      region: { id: "theme", name: "Theme", start: [0, 1], end: [4, 1] },
+    };
+    expect(store.dispatch(theme)).toBeNull();
+    return store;
+  }
+
+  it("lists every facet in the default band order, each box over the bands its frame holds", () => {
+    const store = storeOf(MIXED);
+    expect(
+      groupRows(store, PERFORMANCE).map((row) => [
+        row.control.label,
+        row.reach,
+        row.timeline,
+        row.group,
+        row.control.pressed,
+        row.control.mixed,
+        row.control.hint,
+        row.tree,
+        row.sources,
+      ]),
+    ).toEqual([
+      [
+        "Children",
+        "group",
+        null,
+        PERFORMANCE,
+        false,
+        false,
+        "Group 'Performance' holds no children.",
+        null,
+        null,
+      ],
+      ["Conversion maps", "group", null, PERFORMANCE, true, false, null, null, null],
+      ["Markers", "group", null, PERFORMANCE, true, false, null, null, null],
+      [
+        "Regions",
+        "group",
+        null,
+        PERFORMANCE,
+        false,
+        false,
+        "Group 'Performance' holds no regions.",
+        null,
+        null,
+      ],
+      ["Flow control", "group", null, PERFORMANCE, true, false, null, null, null],
+    ]);
+    expect(groupRows(store, PERFORMANCE).map((row) => row.control.select)).toEqual(
+      ["children", "conversion_maps", "markers", "regions", "flow_control"].map((facet) =>
+        groupOf(PERFORMANCE, facet),
+      ),
+    );
+  });
+
+  it("hides the regions its frame holds with one rule, and none drawn elsewhere", () => {
+    const store = withTheme();
+    const rules = rulesOf(store);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([true, false]);
+    expect(pressBox(store, PERFORMANCE, "regions")).toEqual([
+      style(groupOf(PERFORMANCE, "regions"), "none"),
+    ]);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([false, false]);
+    expect(boxesOf(store, "score", "regions").own).toEqual([false, false]);
+    expect(boxesOf(store, "annotations", "regions").own).toEqual([true, false]);
+    expect(boxOf(store, null, "regions")).toEqual([false, true]);
+    expect(pressBox(store, PERFORMANCE, "regions")).toEqual([
+      style(groupOf(PERFORMANCE, "regions"), null),
+    ]);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  it("is outranked by a timeline's own and tree rule, a press removing them", () => {
+    const store = storeOf(MIXED);
+    const rules = rulesOf(store);
+    const own = ownOf("score", "conversion_maps");
+    expect(store.dispatch(style(own, "none"))).toBeNull();
+    expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([false, true]);
+    expect(pressBox(store, PERFORMANCE, "conversion_maps")).toEqual([style(own, null)]);
+    expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([true, false]);
+    const tree = { element: "band", facet: "conversion_maps", within: "performance" };
+    expect(store.dispatch(style(tree, "none"))).toBeNull();
+    expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([false, true]);
+    expect(pressBox(store, PERFORMANCE, "conversion_maps")).toEqual([style(tree, null)]);
+    expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  it("outranks the bundle's rule", () => {
+    const store = withTheme();
+    const bundle = { element: "band", facet: "regions" };
+    expect(store.dispatch(style(bundle, "none"))).toBeNull();
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([false, false]);
+    expect(pressBox(store, PERFORMANCE, "regions")).toEqual([
+      style(groupOf(PERFORMANCE, "regions"), "inline"),
+    ]);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([true, false]);
+    expect(boxesOf(store, "annotations", "regions").own).toEqual([false, false]);
+    expect(boxOf(store, null, "regions")).toEqual([false, true]);
+  });
+
+  it("is removed by the bundle's press where it states otherwise", () => {
+    const store = withTheme();
+    const rules = rulesOf(store);
+    expect(store.dispatch(style(groupOf(PERFORMANCE, "regions"), "none"))).toBeNull();
+    expect(boxOf(store, null, "regions")).toEqual([false, true]);
+    expect(pressBox(store, null, "regions")).toEqual([
+      style(groupOf(PERFORMANCE, "regions"), null),
+    ]);
+    expect(boxOf(store, null, "regions")).toEqual([true, false]);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  it("shows the hidden regions its frame holds with the regions' rule within the group", () => {
+    const store = withTheme();
+    const hidden = { element: "region" };
+    expect(store.dispatch(style(hidden, "none"))).toBeNull();
+    const content = { element: "region", within: PERFORMANCE };
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([false, false]);
+    expect(pressBox(store, PERFORMANCE, "regions")).toEqual([style(content, "inline")]);
+    expect(boxOf(store, PERFORMANCE, "regions")).toEqual([true, false]);
+    expect(boxesOf(store, "annotations", "regions").own).toEqual([false, false]);
+    expect(pressBox(store, PERFORMANCE, "regions")).toEqual([
+      style(groupOf(PERFORMANCE, "regions"), "none"),
+      style(content, null),
+    ]);
+    expect(rulesOf(store)).toEqual([
+      { select: hidden, set: { display: "none" } },
+      { select: groupOf(PERFORMANCE, "regions"), set: { display: "none" } },
+    ]);
+  });
+
+  it("reads no empty band, a press over none writing its one rule alone", () => {
+    const store = storeOf(MIXED);
+    const rules = rulesOf(store);
+    const regions = () => containerRow(store, FACSIMILE, "regions").control;
+    const hint = "Group 'Facsimile' holds no regions.";
+    expect([regions().pressed, regions().mixed, regions().hint]).toEqual([false, false, hint]);
+    expect(pressBox(store, FACSIMILE, "regions")).toEqual([
+      style(groupOf(FACSIMILE, "regions"), "inline"),
+    ]);
+    expect([regions().pressed, regions().mixed, regions().hint]).toEqual([true, false, hint]);
+    expect(pressBox(store, FACSIMILE, "regions")).toEqual([
+      style(groupOf(FACSIMILE, "regions"), null),
+    ]);
+    expect(rulesOf(store)).toEqual(rules);
   });
 });
 

@@ -1537,9 +1537,10 @@ so no arc; `jump_2` a `repeat_end`) are held in block `0000000000`.
 
 A selected timeline lists its bands in the Properties tab, every timeline
 alike (uniform bands): a root's, a child's and a virtual timeline's; a
-selected bundle lists its facets (item 10). Each
+selected bundle lists its facets (item 10), and so does a selected group
+(item 11). Each
 row is a display control of item 6 above whose **reach** is one timeline,
-its tree or the bundle: the band's own box, the rule `{element: "band", addresses:
+its tree, a group or the bundle: the band's own box, the rule `{element: "band", addresses:
 [{id: T, facet}]}`, and, where `T` has descendants, the tree's box beside
 it, the same display `within` `T`, `{element: "band", facet, within: T}`,
 which TimeToShare's cascade gives the band of `T` and of every descendant
@@ -1960,6 +1961,73 @@ are the fixtures' own speaking ones.
    every timeline visible" … "Flow control of every timeline visible",
    none disabled, checked as above; a change of Regions journals the one
    command above as one entry and leaves it unchecked; nothing is posted.
+11. **The group's reach.** A selected group (its frame alone) lists the
+   bundle's rows over the bands its frame holds: one row per facet in the
+   default band order, each with one box, named "<band> of every timeline
+   in the group visible", whose rule is `{element: "band", facet: F,
+   within: G}` (drawing.md section 2.3: it matches what the frame of `G`
+   holds at any depth, never the same timeline drawn in an ancestor card
+   behind the frame or in another group's frame; section 2.5: every
+   timeline's own rule and every rule `within` a timeline outrank it, it
+   outranks the bundle's). It reads and writes by the bundle's two rules
+   (item 10), its bands those its frame holds, its content rule
+   `{element: type, within: G}`; the bundle's press in turn removes a
+   group's rule that outranks it at one of its bands and states another
+   value, as it removes a tree's. What proves the reach is the cascade
+   read back after each press and every command journaled exactly. On
+   `bundles/bundle_mixed` (item 10; the groups named through
+   `groupNamed`: `P` "Performance" of the roots `performance` (one map,
+   two named timestamps) and `score` (two maps, two named timestamps, one
+   flow-control element), `F` "Facsimile" of `excerpt` and `page`, no
+   region in either; the regions "Verse" and "Chorus" lie in
+   `annotations`, ungrouped):
+   - `P`'s rows Children, Conversion maps, Markers, Regions, Flow
+     control: reach `group`, timeline `null`, group `P`, checked false,
+     true, true, false, true, none mixed; hints "Group 'Performance' holds
+     no children.", none, none, "Group 'Performance' holds no regions.",
+     none; no tree's box, no "From the sources"; each rule `{element:
+     "band", facet, within: P}`;
+   - with the region "Theme" added to `score` (`theme`, 0 to 4): Regions
+     checked; pressed → the one command `{element: "band", facet:
+     "regions", within: P}` `{display: "none"}`; then unchecked, not
+     mixed, `score`'s own box unchecked, `annotations`' own box still
+     checked (its band lies in no frame), the bundle's Regions mixed;
+     pressed again → that selector `{display: null}`; checked, the rules
+     again as before;
+   - after `score`'s own rule `{element: "band", addresses: [{id: "score",
+     facet: "conversion_maps"}]}` `{display: "none"}`: Conversion maps
+     unchecked, mixed; pressed → that own rule `{display: null}` alone;
+     checked; after the tree rule `{element: "band", facet:
+     "conversion_maps", within: "performance"}` `{display: "none"}`:
+     mixed; pressed → that rule `{display: null}` alone (both outrank the
+     group's); checked, the rules again the fixture's;
+   - with "Theme", after the bundle's `{element: "band", facet:
+     "regions"}` `{display: "none"}`: `P`'s Regions unchecked, not mixed;
+     pressed → the one command `{element: "band", facet: "regions",
+     within: P}` `{display: "inline"}` (it outranks the bundle's); then
+     checked, `annotations`' own box unchecked, the bundle's Regions
+     mixed;
+   - with "Theme", after `P`'s `{element: "band", facet: "regions",
+     within: P}` `{display: "none"}`: the bundle's Regions unchecked,
+     mixed (`annotations`' band shows); the bundle's press (showing) → that
+     group rule `{display: null}` alone (it outranks the bundle's at
+     `score`'s band and states otherwise; the defaults then display every
+     band); then the bundle's and `P`'s Regions checked, not mixed, the
+     rules again as before;
+   - with "Theme", after `{element: "region"}` `{display: "none"}`: `P`'s
+     Regions unchecked, not mixed; pressed → the one command
+     `{select: {element: "region", within: P}, set: {display: "inline"}}`
+     (the band is displayed and holds a region that rule displays); then
+     checked, `annotations`' own box still unchecked (its regions stay
+     hidden); pressed again → `{element: "band", facet: "regions", within:
+     P}` `{display: "none"}`, then `{element: "region", within: P}`
+     `{display: null}`, the manifest's rules then `{element: "region"}`
+     `none` and that band rule;
+   - `F`'s Regions (no band of its frame holds a region): unchecked, not
+     mixed, hint "Group 'Facsimile' holds no regions."; pressed → the one
+     command `{element: "band", facet: "regions", within: F}` `{display:
+     "inline"}`; then checked, the hint unchanged; pressed again → that
+     selector `{display: null}`, the rules again the fixture's.
 
 ## The bundle's timeline list (`inspector-timeline-list.test.ts`)
 

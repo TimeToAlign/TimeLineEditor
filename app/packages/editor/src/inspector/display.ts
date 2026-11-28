@@ -17,20 +17,23 @@
  * never inert: showing a band, even an empty one, is how content is added to
  * it, so what it changes nothing of now is a hint beside it.
  *
- * A band's control **reaches** one timeline, its tree or the whole bundle
- * (`Reach`): its own rule `{element: "band", addresses: [{id: T, facet}]}`,
- * beside it the same display `within` `T`, `{element: "band", facet,
- * within: T}`, which the cascade gives the band of `T` and of every
+ * A band's control **reaches** one timeline, its tree, a group or the
+ * whole bundle (`Reach`): its own rule `{element: "band", addresses: [{id:
+ * T, facet}]}`, beside it the same display `within` `T`, `{element: "band",
+ * facet, within: T}`, which the cascade gives the band of `T` and of every
  * descendant unless a rule of higher rank (a band's own, a deeper `within`)
- * states otherwise, and a bundle's `{element: "band", facet}`, naming
- * neither, which every timeline's own or tree rule outranks (section 2.5).
- * A bundle's control reads only the bands of its facet that hold something,
- * of every timeline whose bands its block's drawing lays out (layout's
- * `presentBands`: every card and member drawing, children included; not a
- * timeline drawn only in ancestor cards, which lay out no band), never a
- * window's, which "From the sources" shows, nor a timeline's whose line is
- * not drawn (a hidden root, a virtual timeline not placed); an empty band is
- * shown through its own timeline's control. A band shows what it holds when it is there, displayed
+ * states otherwise, a group's `{element: "band", facet, within: G}`, which
+ * the cascade gives every band its frame holds and every timeline's own or
+ * tree rule outranks, and a bundle's `{element: "band", facet}`, naming
+ * neither, which every one of those outranks (section 2.5). A group's and a
+ * bundle's control switch one container's bands as a whole: each reads only
+ * the bands of its facet that hold something, of every timeline whose bands
+ * its block's drawing lays out (layout's `presentBands`: every card and
+ * member drawing, children included; not a timeline drawn only in ancestor
+ * cards, which lay out no band), a group's those its frame holds alone,
+ * never a window's, which "From the sources" shows, nor a timeline's whose
+ * line is not drawn (a hidden root, a virtual timeline not placed); an empty
+ * band is shown through its own timeline's control. A band shows what it holds when it is there, displayed
  * and present as layout lays it out in its block's drawing (`presentBands`:
  * drawing a displayed element, or shown explicitly, section 6.4, Empty
  * bands) or a child's flow control band displayed (`inRootsBand`), and,
@@ -114,15 +117,26 @@ type Scope = "band" | "element" | "rule";
 /**
  * How far a band's control reaches: the band of its own timeline (`own`),
  * that of the timeline and of every descendant (`tree`, the rule `within`
- * the timeline), or that of every timeline its block draws (`bundle`, the
- * rule naming neither `addresses` nor `within`).
+ * the timeline), every band a group's frame holds (`group`, the rule
+ * `within` the group), or that of every timeline its block draws
+ * (`bundle`, the rule naming neither `addresses` nor `within`).
  */
-export type Reach = "own" | "tree" | "bundle";
+export type Reach = "own" | "tree" | "group" | "bundle";
 
-/** What a band's control reaches, with the timeline it reaches from where it reaches one. */
+/** What a band's control reaches, with the timeline or the group it reaches from where it reaches one. */
 type Reaching =
   | { readonly reach: "own" | "tree"; readonly timeline: string }
+  | { readonly reach: "group"; readonly group: string }
   | { readonly reach: "bundle" };
+
+/** The reach of a group's or the bundle's control, which switches one container's bands. */
+type ContainerReaching = Extract<Reaching, { readonly reach: "group" | "bundle" }>;
+
+/** The bundle's reach. */
+const BUNDLE: ContainerReaching = { reach: "bundle" };
+
+/** Whether a control reaching as `reaching` switches one container's bands as a whole: a group's frame's or the bundle's. */
+const switchesContainer = ({ reach }: Reaching): boolean => reach === "group" || reach === "bundle";
 
 /** The property a control writes: whether elements are drawn, or which labels a flow-control element draws. */
 type Property = "display" | "label-display";
@@ -386,7 +400,8 @@ class Reading {
 
 /** The cascade a manifest is drawn with under the workspace's `graphical`. */
 function cascadeOf(graphical: View["graphical"], manifest: Manifest): Cascade {
-  return new Cascade(styleLayers(graphical, manifest), indexOf(manifest).ancestry);
+  const index = indexOf(manifest);
+  return new Cascade(styleLayers(graphical, manifest), index.ancestry, index.groups);
 }
 
 /** A holder of an element: the address whose display hides it, and the types drawn there. */
@@ -583,20 +598,22 @@ function treeHint(reading: Reading, band: ElementKey): string | null {
 }
 
 /**
- * What the bands of `facet` of a bundle, `bands` (`bandKeys`), show of
- * nothing now: that none of them holds an element of the facet that draws,
- * or, where no band counts though a timeline drawn only in ancestor cards
- * holds some (`Reading.laysOut`), that only such timelines hold them;
- * `null` otherwise.
+ * What the bands `bands` (`bandKeys`) a group's or the bundle's control
+ * `target` switches show of nothing now: that none of them holds an element
+ * of the facet that draws, or, where no band counts though a timeline drawn
+ * only in ancestor cards holds some (`Reading.laysOut`; of its rule's bands),
+ * that only such timelines hold them; `null` otherwise.
  */
-function bundleHint(reading: Reading, facet: Facet, bands: readonly ElementKey[]): string | null {
+function containerHint(
+  reading: Reading,
+  { facet, reaching }: BandTarget,
+  bands: readonly ElementKey[],
+): string | null {
   if (bands.some((band) => heldOf(reading, band).some((key) => draws(reading, key)))) return null;
   const things = HELD_WORDS[facet];
-  const ancestral = reading.elements.some((key) => {
+  const ancestral = keysOf(reading, BAND, bandSelect(facet, reaching)).some((key) => {
     const { id } = key.address;
     return (
-      key.type === "band" &&
-      key.facet === facet &&
       key.window === undefined &&
       id !== undefined &&
       reading.drawn(id) &&
@@ -607,7 +624,8 @@ function bundleHint(reading: Reading, facet: Facet, bands: readonly ElementKey[]
   if (bands.length === 0 && ancestral) {
     return `Only timelines drawn in ancestor cards hold ${things}.`;
   }
-  return `${reading.words({})} holds no ${things}.`;
+  const container = reaching.reach === "group" ? idAddress(reaching.group) : {};
+  return `${reading.words(container)} holds no ${things}.`;
 }
 
 /** What the bands `bands` of a band control reaching as `reaching` from `facet` show of nothing now. */
@@ -626,8 +644,9 @@ function reachHint(
       const band = bands.find((key) => key.address.id === reaching.timeline);
       return band === undefined ? null : treeHint(reading, band);
     }
+    case "group":
     case "bundle":
-      return bundleHint(reading, facet, bands);
+      return containerHint(reading, { facet, reaching }, bands);
     default:
       return assertNever(reaching);
   }
@@ -636,21 +655,23 @@ function reachHint(
 /**
  * The bands a band control's rule `select` names, one key per band: the
  * band of `T` for its own rule, those of `T` and of every descendant for its
- * rule `within` `T`; never an ancestor line's. For a bundle's, only the
- * bands it switches: those holding at least one element (`heldOf`,
+ * rule `within` `T`; never an ancestor line's. For a group's or the
+ * bundle's, only the bands it switches: those its rule names (for a group's,
+ * the drawings its frame holds) holding at least one element (`heldOf`,
  * displayed or not) of every timeline whose bands the block's drawing lays
  * out (`Reading.laysOut`), never a window's; an empty band is shown through
  * its own timeline's control.
  */
 function bandKeys(reading: Reading, select: Selector): ElementKey[] {
-  const bundle = bandTarget(select)?.reaching.reach === "bundle";
+  const target = bandTarget(reading, select);
+  const whole = target !== null && switchesContainer(target.reaching);
   const bands = new Map<string, ElementKey>();
   for (const key of keysOf(reading, BAND, select)) {
     const text = addressKey(key.address);
     if (key.inside.includes("ancestor") || bands.has(text)) continue;
     const { id } = key.address;
     if (
-      bundle &&
+      whole &&
       (key.window !== undefined ||
         id === undefined ||
         !reading.laysOut(id) ||
@@ -700,9 +721,9 @@ function shows(reading: Reading, band: ElementKey): boolean {
 
 /**
  * The control of a band `declaration` over the bands `keys`: pressed where
- * all show what they hold, mixed where some do; never inert. A bundle's
- * over no band (none of its facet holds anything, `bandKeys`) is pressed
- * while the manifest states its rule `display: inline`.
+ * all show what they hold, mixed where some do; never inert. A group's or
+ * the bundle's over no band (none of its facet holds anything, `bandKeys`)
+ * is pressed while the manifest states its rule `display: inline`.
  */
 function bandControl(
   reading: Reading,
@@ -714,7 +735,7 @@ function bandControl(
     keys.length === 0
       ? stated(reading.manifest, declaration.select, "display") === "inline"
       : shown.every(Boolean);
-  const target = bandTarget(declaration.select);
+  const target = bandTarget(reading, declaration.select);
   const hint = target === null ? null : reachHint(reading, target, keys);
   return { ...declaration, pressed, mixed: !pressed && shown.some(Boolean), inert: null, hint };
 }
@@ -828,8 +849,8 @@ function stated(manifest: Manifest, select: Selector, property: Property): strin
 
 /**
  * `declaration` as the case at hand shows it: none where its rule names no
- * element of the manifest (never relevant), a bundle's band control always
- * offered; a band's as `bandControl` gives it; else pressed as the cascade
+ * element of the manifest (never relevant), a group's and the bundle's
+ * band control always offered; a band's as `bandControl` gives it; else pressed as the cascade
  * gives its elements ("Atomic
  * sections" while the manifest's own layer states it), mixed where some of
  * them show its word, and inert with its reason where a press changes
@@ -838,8 +859,9 @@ function stated(manifest: Manifest, select: Selector, property: Property): strin
 function declared(reading: Reading, declaration: Declaration): Control[] {
   if (declaration.effect === "band") {
     const bands = bandKeys(reading, declaration.select);
-    const bundle = bandTarget(declaration.select)?.reaching.reach === "bundle";
-    return bands.length === 0 && !bundle ? [] : [bandControl(reading, declaration, bands)];
+    const target = bandTarget(reading, declaration.select);
+    const whole = target !== null && switchesContainer(target.reaching);
+    return bands.length === 0 && !whole ? [] : [bandControl(reading, declaration, bands)];
   }
   const keys = keysOf(reading, declaration.types, declaration.select);
   if (keys.length === 0) return [];
@@ -1024,22 +1046,26 @@ export function controlCommand(view: View, block: Block, control: Control): Styl
 }
 
 /**
- * One row of a band list, a timeline's or a bundle's: the band's facet and
- * its Visible control, reaching its timeline, its tree or the bundle.
+ * One row of a band list, a timeline's, a group's or a bundle's: the band's
+ * facet and its Visible control, reaching its timeline, its tree, the group
+ * or the bundle.
  */
 export interface BandRow {
   readonly facet: Facet;
-  /** The timeline whose band it is; `null` in a bundle's list. */
+  /** The timeline whose band it is; `null` in a group's and a bundle's list. */
   readonly timeline: string | null;
-  /** How far `control` reaches: `own` in a timeline's list, `bundle` in a bundle's. */
+  /** The group whose list it is; `null` in a timeline's and a bundle's list. */
+  readonly group: string | null;
+  /** How far `control` reaches: `own` in a timeline's list, `group` in a group's, `bundle` in a bundle's. */
   readonly reach: Reach;
   /**
    * The band's own `display` (`own`), or that of every band of the facet
-   * holding something whose bands the block lays out (`bundle`): its word the facet, its label the band's
+   * holding something whose bands the block lays out (`bundle`), of those
+   * the group's frame holds (`group`): its word the facet, its label the band's
    * word, pressed while its bands show what they hold, mixed while some do.
    */
   readonly control: Control;
-  /** The same `within` the timeline (`tree`), the bands of its tree: pressed while all show, mixed while some do; `null` for a timeline without descendants and in a bundle's list. */
+  /** The same `within` the timeline (`tree`), the bands of its tree: pressed while all show, mixed while some do; `null` for a timeline without descendants and in a group's and a bundle's list. */
   readonly tree: Control | null;
   /**
    * A virtual timeline's switch "From the sources" (`sourcesControl`): the
@@ -1149,6 +1175,8 @@ function bandSelect(facet: Facet, reaching: Reaching): Selector {
       return { element: "band", addresses: [{ id: reaching.timeline, facet }] };
     case "tree":
       return { element: "band", facet, within: reaching.timeline };
+    case "group":
+      return { element: "band", facet, within: reaching.group };
     case "bundle":
       return { element: "band", facet };
     default:
@@ -1157,19 +1185,23 @@ function bandSelect(facet: Facet, reaching: Reaching): Selector {
 }
 
 /**
- * The facet and the reach of a band control's rule (`bandSelect`): its
- * band's address, its `within` and `facet`, or its `facet` alone; `null`
- * for a rule naming no facet.
+ * The facet and the reach of a band control's rule (`bandSelect`) in the
+ * manifest `reading` reads: its band's address, its `within` and `facet` (a
+ * group's where the manifest's index knows the ID as a group's, else a
+ * tree's), or its `facet` alone; `null` for a rule naming no facet.
  */
-function bandTarget(select: Selector): BandTarget | null {
+function bandTarget(reading: Reading, select: Selector): BandTarget | null {
   const [address] = select.addresses ?? [];
   const facet = address?.facet ?? select.facet;
   if (!isFacet(facet)) return null;
   if (address?.id !== undefined) {
     return { facet, reaching: { reach: "own", timeline: address.id } };
   }
-  if (select.within !== undefined) {
-    return { facet, reaching: { reach: "tree", timeline: select.within } };
+  const { within } = select;
+  if (within !== undefined) {
+    return indexOf(reading.manifest).groups.has(within)
+      ? { facet, reaching: { reach: "group", group: within } }
+      : { facet, reaching: { reach: "tree", timeline: within } };
   }
   return { facet, reaching: { reach: "bundle" } };
 }
@@ -1187,20 +1219,21 @@ function heldBelowOf(reading: Reading, timeline: string, type: ElementType): boo
 
 /**
  * The rule displaying what the bands of a band `control` hold (`CONTENT`):
- * for a bundle's rule, `{element: type}`; for its rule `within` `T`,
- * `{element: type, within: T}`; for its own rule the same where `T` is a
+ * for a bundle's rule, `{element: type}`; for its rule `within` `T` or a
+ * group's `within` `G`, `{element: type, within: T}` (`G`); for its own rule the same where `T` is a
  * timeline of the manifest's tree whose descendants hold none of that type,
  * else `{element: type, addresses: [...]}` naming each element of that
  * type `T` holds. `null` for a band whose content has no rule here, or
  * holding none.
  */
 function contentSelect(reading: Reading, control: Control): Selector | null {
-  const target = bandTarget(control.select);
+  const target = bandTarget(reading, control.select);
   if (target === null) return null;
   const element = CONTENT[target.facet];
   if (element === undefined) return null;
   const { reaching } = target;
   if (reaching.reach === "bundle") return { element };
+  if (reaching.reach === "group") return { element, within: reaching.group };
   const { timeline } = reaching;
   if (reaching.reach === "tree") return { element, within: timeline };
   const inTree = indexOf(reading.manifest).ancestry.has(timeline);
@@ -1230,11 +1263,14 @@ function filled(reading: Reading, band: ElementKey): boolean {
  * while it is displayed. Each step is read on the view the previous ones
  * leave (`preview`), every reach alike:
  *
- * 1. for its rule `within` `T` or its bundle's, each of its bands lacking it: the
- *    band rules the manifest states that outrank it there (section 2.5) and
- *    state another value than the one asked, removed: the band's own rule,
- *    and the rules `within` a timeline of the band's ancestry deeper than
- *    `T` (for the bundle's, any), as a tree's control writes them; read
+ * 1. for its rule `within` `T`, its group's or its bundle's, each of its
+ *    bands lacking it: the band rules the manifest states that outrank it
+ *    there (section 2.5) and state another value than the one asked,
+ *    removed: the band's own rule, the rules `within` a timeline of the
+ *    band's ancestry deeper than `T` (for the group's and the bundle's,
+ *    any), as a tree's control writes them, and, for the bundle's, the rule
+ *    `within` the group whose frame holds the band, as a group's control
+ *    writes it; read
  *    again while a pass removes a rule, since a removal can bring forth a
  *    band (a descendant's line drawn again) that lacks in turn, so that one
  *    press settles its control (each pass removes a rule or ends it);
@@ -1253,11 +1289,11 @@ function filled(reading: Reading, band: ElementKey): boolean {
  *    that rule removed where the manifest states it (it then changes
  *    nothing drawn, its bands hidden).
  *
- * A bundle's control switches one container's bands, never through a list
- * of timelines' rules: its bands are those holding something that a card
- * lays out (`bandKeys`), it writes no own or tree rule (no step 3), and,
- * where no band of its facet holds anything, a press states its one rule
- * `inline` or removes it, alone.
+ * A group's and the bundle's control switch one container's bands, never
+ * through a list of timelines' rules: their bands are those holding
+ * something that a card lays out (`bandKeys`; a group's in its frame), they
+ * write no own or tree rule (no step 3), and, where no band of its facet
+ * holds anything, a press states its one rule `inline` or removes it, alone.
  */
 export function bandCommands(
   view: View,
@@ -1265,12 +1301,12 @@ export function bandCommands(
   control: Control,
   pane?: Pane,
 ): StyleCommand[] {
-  const target = bandTarget(control.select);
+  let reading = new Reading(view, block, pane);
+  const target = bandTarget(reading, control.select);
   if (target === null) return [];
   const { facet, reaching } = target;
   const show = !control.pressed;
   const commands: StyleCommand[] = [];
-  let reading = new Reading(view, block, pane);
   const read = (command: StyleCommand): Reading | null => {
     const viewed = preview(reading.view, command);
     if (isCommandError(viewed)) return null;
@@ -1295,11 +1331,12 @@ export function bandCommands(
   const count = (on: Reading | null): number =>
     on === null ? Number.POSITIVE_INFINITY : lacking(on).length;
   const { select } = control;
-  if (reaching.reach === "bundle" && bandKeys(reading, select).length === 0) {
+  if (switchesContainer(reaching) && bandKeys(reading, select).length === 0) {
     return [displayCommand(block, select, control.pressed ? null : "inline")];
   }
   const many = reaching.reach !== "own";
-  // The depth of the control's `within`: a rule `within` a deeper timeline outranks it.
+  // The depth of the control's `within` in its tree: a rule `within` a deeper timeline outranks
+  // it, and every timeline's a group's or the bundle's.
   const depth = reaching.reach === "tree" ? reading.ancestry(reaching.timeline).length : 0;
   const ownOf = (id: string): Selector => bandSelect(facet, { reach: "own", timeline: id });
   let removing = many;
@@ -1312,7 +1349,12 @@ export function bandCommands(
         .ancestry(id)
         .slice(depth)
         .map((timeline) => bandSelect(facet, { reach: "tree", timeline }));
-      for (const outranking of [...deeper, ownOf(id)]) {
+      // A rule `within` the group whose frame holds the band outranks the bundle's alone.
+      const framed =
+        reaching.reach === "bundle" && band.group !== undefined
+          ? [bandSelect(facet, { reach: "group", group: band.group })]
+          : [];
+      for (const outranking of [...framed, ...deeper, ownOf(id)]) {
         const value = stated(reading.manifest, outranking, "display");
         if (value !== undefined && value !== asked) {
           removing = send(displayCommand(block, outranking, null)) || removing;
@@ -1375,7 +1417,7 @@ function reachControl(reading: Reading, facet: Facet, reaching: Reaching): Contr
 }
 
 /**
- * The band list of the timeline or of the bundle the subjects name, in
+ * The band list of the timeline, the group or the bundle the subjects name, in
  * `view`, its block drawn at `pane` (the canvas's). When every subject is
  * the card of one timeline or virtual timeline `T`, its line, or one of its
  * bands, one row per band of `T` in its band order (`bandOrderOf`: its entry
@@ -1392,6 +1434,9 @@ function reachControl(reading: Reading, facet: Facet, reaching: Reaching): Contr
  * band order, each the bundle's control `{element: "band", facet}` over
  * every band of the facet holding something whose bands its block lays out
  * (`bandKeys`); a facet no such band holds is offered too, with its hint.
+ * When the one subject is a group's frame, the same rows, each the group's
+ * control `{element: "band", facet, within: G}` over those bands its frame
+ * holds.
  * Every control is pressed while its bands show what they hold, never
  * inert, a press sending `bandCommands`. `null` for any other selection.
  */
@@ -1400,7 +1445,14 @@ export function bandList(view: View, subjects: readonly Subject[], pane?: Pane):
   if (first === undefined) return null;
   if (first.resolved.kind === "block") {
     const block = rest.length === 0 ? view.blocks[first.resolved.block.id] : undefined;
-    return block === undefined ? null : bundleBands(new Reading(view, block, pane));
+    return block === undefined ? null : containerBands(new Reading(view, block, pane), BUNDLE);
+  }
+  if (first.resolved.kind === "frame") {
+    const block = rest.length === 0 ? view.blocks[first.block] : undefined;
+    const group = first.resolved.group.id;
+    return block === undefined
+      ? null
+      : containerBands(new Reading(view, block, pane), { reach: "group", group });
   }
   const ids = new Set<string>();
   for (const subject of subjects) {
@@ -1429,16 +1481,17 @@ function timelineBands(reading: Reading, id: string): BandRow[] {
         ? reachControl(reading, facet, { reach: "tree", timeline: id })
         : null;
       const sources = virtual ? sourcesControl(reading, id, facet) : null;
-      return [{ facet, timeline: id, reach: "own", control, tree, sources }];
+      return [{ facet, timeline: id, group: null, reach: "own", control, tree, sources }];
     });
 }
 
-/** The rows of the band list of the bundle `reading` reads (`bandList`). */
-function bundleBands(reading: Reading): BandRow[] {
+/** The rows of the band list of a group or of the bundle `reading` reads, reaching as `reaching` (`bandList`). */
+function containerBands(reading: Reading, reaching: ContainerReaching): BandRow[] {
+  const group = reaching.reach === "group" ? reaching.group : null;
   return DEFAULT_BAND_ORDER.filter(isFacet).flatMap((facet) => {
-    const control = reachControl(reading, facet, { reach: "bundle" });
-    return control === null
-      ? []
-      : [{ facet, timeline: null, reach: "bundle", control, tree: null, sources: null }];
+    const control = reachControl(reading, facet, reaching);
+    if (control === null) return [];
+    const { reach } = reaching;
+    return [{ facet, timeline: null, group, reach, control, tree: null, sources: null }];
   });
 }

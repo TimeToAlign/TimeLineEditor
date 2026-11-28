@@ -119,6 +119,12 @@ export function regionNamed(name: string, regionName: string): string {
   return theOne(regions, (region) => region.name === regionName, `regions ${regionName}`).id;
 }
 
+/** The ID of the one group named `groupName` in a manifest fixture: how a test names a group whose ID a loader mints. */
+export function groupNamed(name: string, groupName: string): string {
+  return theOne(fixture(name).groups, (group) => group.name === groupName, `groups ${groupName}`)
+    .id;
+}
+
 /**
  * The ID of the one conversion map of type `type` that a timeline of a
  * manifest fixture holds directly (not one inside another map): how a test

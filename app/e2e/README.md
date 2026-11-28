@@ -798,7 +798,7 @@ not displayed is absent); checking it again journals the same selector
 with `{display: null}` and the band is recorded again.
 
 **`controls.spec.ts`** (Chromium, Firefox, WebKit) proves the band list's
-Visible control reaching one timeline, its tree or the bundle (the
+Visible control reaching one timeline, its tree, a group or the bundle (the
 editor's README, "The band list"), every box enabled, on fixtures of Beethoven's Op. 106's
 shape: a root holding no regions and no conversion maps whose children
 hold them, the children's regions atomic sections, which the defaults
@@ -886,6 +886,17 @@ and the inspector opened on Properties.
   `{display: null}` (without it the defaults display both bands), the box
   checked again, both bands recorded and the manifest's rules again the
   fixture's.
+- On `bundles/bundle_free_ids`, its group "Piece" (named by its name
+  from the hook's view) selected through the hook: "Regions of every
+  timeline in the group visible" is enabled, checked and not
+  indeterminate, and the hook records the regions band of both roots,
+  both members of the group. One click journals one entry, `{type:
+  "style", select: {element: "band", facet: "regions", within: G}, set:
+  {display: "none"}, blocks: [block]}`, after which the box is unchecked,
+  not indeterminate, and neither root's regions band is recorded; a
+  second click journals one more, the same selector with `{display:
+  null}`, the box checked again, both bands recorded and the manifest's
+  rules again the fixture's.
 
 **`empty-band.spec.ts`** (Chromium) proves that a band shown explicitly
 that draws nothing, an empty band (TimeToShare's `docs/drawing.md`, section

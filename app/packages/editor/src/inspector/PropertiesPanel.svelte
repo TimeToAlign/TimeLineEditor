@@ -26,7 +26,8 @@
  * of its bands alone), lists its bands with a Visible checkbox each
  * (`BandList`). A selected bundle lists its bands, one row per facet, each
  * box showing or hiding the bands of that facet that hold something and
- * that a card lays out (`BandList`), and its cards (`TimelineList`), a virtual timeline's with a
+ * that a card lays out (`BandList`), a selected group the same rows over
+ * the bands its frame holds, and a bundle its cards (`TimelineList`), a virtual timeline's with a
  * Visible checkbox, so a hidden card can be shown again. One selected virtual timeline, or its card, offers "Delete
  * virtual timeline", which removes it (Delete on the canvas only hides its
  * card); where other virtual timelines are made from it, the editor's
@@ -148,7 +149,7 @@ const band = $derived(shown === null ? null : bandRows(inspected, shown));
 /** The display controls of the one band selected; else `null`. */
 const controls = $derived(band === null ? null : bandControls(view, inspected));
 
-/** The bands of the selected timeline or bundle, each with its Visible checkbox; else `null`. */
+/** The bands of the selected timeline, group or bundle, each with its Visible checkbox; else `null`. */
 const bands = $derived(block === null ? null : bandList(view, inspected, pane));
 
 /** The cards of the selected bundle, a virtual timeline's with its Visible checkbox; else `null`. */
