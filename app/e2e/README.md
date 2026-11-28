@@ -1219,7 +1219,13 @@ open (the elements of the manifest, "is derived from, is based on"), and
 with the "Your name" dialog open over it ("Change…"), in the "Type
 profiles" dialog (File, "Type profiles…") after "Add profile" and "Add
 service" (the profile's editor shown), with the File menu,
-the About dialog and the discard question open. Tab reaches the nodes in z-order, Enter selects the
+the About dialog and the discard question open, and on the selection tab
+with the block `styled0000` selected (the tab "Bundle" chosen), its Export
+section (`export`) showing each format in turn: SVG (the Embed fonts
+checkbox and its hint), PNG (the four size fields, the quick scales and
+the Background radios) and
+TikZ (Standalone LaTeX document chosen, Include the font files unticked,
+so the Font directory field is shown too). Tab reaches the nodes in z-order, Enter selects the
 focused one and Escape clears the selection.
 
 **`a11y-panels.spec.ts`** (Chromium, Firefox, WebKit) runs axe-core on
@@ -2336,6 +2342,23 @@ Vertical and Horizontal (no editor open); a click on the empty canvas at
 canvas (−20, 600) selects nothing, and the tab reads Arranger again,
 "Arranger untitled", the toolbar "Arrange the blocks" of Free, Vertical,
 Horizontal and Matrix.
+
+The selection tab's export (same file and size): on `bundles` with
+`bmixed0000` selected, the drawer open on the Bundle tab, its Export
+section (`export`) writes the selected block, whose file stem is its
+manifest's name, "Mixed". Each case chooses a format and presses Export;
+the browser reports the download on its own time, so the spec collects
+the page's `download` events and polls until exactly one has arrived. SVG
+(the default choices): the suggested file name is `Mixed.svg` and the
+downloaded text starts with `<svg xmlns=` (the writer's root element,
+drawing.md's SVG form). PNG (scale 2, transparent): the name is
+`Mixed.png` and the file's first eight bytes are the PNG signature `89 50
+4E 47 0D 0A 1A 0A` (PNG specification, section 5.2). TikZ, Standalone
+LaTeX document with Include the font files ticked (the defaults): the
+name is `Mixed.zip`, and its entries are `Mixed.tex`, then
+`DejaVuSans.ttf`, `NotoMusic-Regular.ttf`, `DejaVuSans-LICENSE` and
+`NotoMusic-LICENSE`, each font and licence byte for byte the schema
+package's file of that name (`fonts/`).
 
 **`tab-row.spec.ts`** (Chromium, Firefox, WebKit) proves that the
 inspector's tab row wraps instead of making the inspector scroll sideways,

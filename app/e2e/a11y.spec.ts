@@ -2,7 +2,8 @@
  * Accessibility of the canvas page with `small` open: axe-core reports no
  * violation, with the inspector on its Properties, Manifest and Metadata
  * tabs (the LayerIt recording imported, a composer listbox open) and the
- * "Your name" dialog open too, in the "Type profiles" dialog, and the
+ * "Your name" dialog open too, in the "Type profiles" dialog, on the
+ * selection tab's export in each format, and the
  * keyboard reaches, selects and releases the blocks.
  * Derivation in `README.md` ("a11y.spec.ts").
  */
@@ -173,6 +174,33 @@ test("axe-core reports no violation with the discard question open", async ({ pa
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
+
+/** The selection tab's Export section showing `format`, each with what that format shows. */
+const EXPORT_FORMATS = [
+  ["SVG", "Embed fonts"],
+  ["PNG", "Width (px)"],
+  ["TikZ", "Font directory"],
+] as const;
+
+for (const [format, shown] of EXPORT_FORMATS) {
+  test(`axe-core reports no violation on the selection tab's export as ${format}`, async ({
+    page,
+  }) => {
+    await select(page, [{ block: SMALL.styled }]);
+    await page.getByRole("button", { name: "Open inspector" }).click();
+    const first = page.getByRole("tab", { name: "Bundle", exact: true });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    const section = page.getByTestId("export");
+    await section.getByRole("radio", { name: format, exact: true }).check();
+    if (format === "TikZ") {
+      await section.getByRole("checkbox", { name: "Include the font files (ZIP)" }).uncheck();
+    }
+    await expect(section.getByLabel(shown)).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
 
 test("Tab focuses the nodes in z-order, Enter selects, Escape clears", async ({ page }) => {
   expect(await tabToNode(page)).toBe(SMALL.bare);

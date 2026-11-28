@@ -11,11 +11,14 @@
  * compared with nothing.
  */
 
-import type { Locator, Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import type { Download, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Address } from "../packages/core/src/index.ts";
 import { idAddress } from "../packages/core/src/index.ts";
-import { manifestFixture } from "./schema.ts";
+import { manifestFixture, packageDir } from "./schema.ts";
 import type { TabName } from "./support.ts";
 import {
   BUNDLES,
@@ -431,5 +434,64 @@ test.describe("the selection tab's settings", () => {
       "Horizontal",
       "Matrix",
     ]);
+  });
+});
+
+test.describe("the selection tab's export", () => {
+  /** fflate, the zip codec the editor writes zips with, from the editor's own dependencies. */
+  const { unzipSync } = createRequire(
+    path.join(import.meta.dirname, "../packages/editor/package.json"),
+  )("fflate") as { unzipSync(zip: Uint8Array): Record<string, Uint8Array> };
+  /** The files the ZIP carries beside the document, in its order, as the schema package ships them. */
+  const FONT_FILES = [
+    "DejaVuSans.ttf",
+    "NotoMusic-Regular.ttf",
+    "DejaVuSans-LICENSE",
+    "NotoMusic-LICENSE",
+  ];
+
+  test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+
+  /** Select `bmixed0000`, show the Bundle tab, choose `format`, press Export and return the one download. */
+  async function exportAs(page: Page, format: "SVG" | "PNG" | "TikZ"): Promise<Download> {
+    const downloads: Download[] = [];
+    page.on("download", (download) => downloads.push(download));
+    await select(page, [{ block: MIXED }]);
+    await page.getByRole("button", { name: "Open inspector" }).click();
+    await tab(page, "Bundle").click();
+    await expect(await titleLine(page, "Bundle")).toHaveText("Bundle Mixed");
+    const section = (await panel(page, "Bundle")).getByTestId("export");
+    await section.getByRole("radio", { name: format, exact: true }).check();
+    await section.getByRole("button", { name: "Export", exact: true }).click();
+    // The browser reports the download on its own time: poll for it.
+    await expect.poll(() => downloads.length).toBe(1);
+    return downloads[0] as Download;
+  }
+
+  test("a selected block exported as SVG downloads its SVG text", async ({ page }) => {
+    const download = await exportAs(page, "SVG");
+    expect(download.suggestedFilename()).toBe("Mixed.svg");
+    expect(readFileSync(await download.path(), "utf8").startsWith("<svg xmlns=")).toBe(true);
+  });
+
+  test("a selected block exported as PNG downloads a PNG image", async ({ page }) => {
+    const download = await exportAs(page, "PNG");
+    expect(download.suggestedFilename()).toBe("Mixed.png");
+    expect([...readFileSync(await download.path()).subarray(0, 8)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+  });
+
+  test("a selected block exported as standalone TikZ with its fonts downloads a ZIP", async ({
+    page,
+  }) => {
+    const download = await exportAs(page, "TikZ");
+    expect(download.suggestedFilename()).toBe("Mixed.zip");
+    const entries = unzipSync(new Uint8Array(readFileSync(await download.path())));
+    expect(Object.keys(entries)).toEqual(["Mixed.tex", ...FONT_FILES]);
+    for (const file of FONT_FILES) {
+      const shipped = readFileSync(path.join(packageDir, "fonts", file));
+      expect(Buffer.from(entries[file] as Uint8Array).equals(shipped), file).toBe(true);
+    }
   });
 });
