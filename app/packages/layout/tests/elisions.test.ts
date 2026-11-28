@@ -843,8 +843,8 @@ describe("ellipses", () => {
     expect(
       gaps.map((gap) => (gap.type === "elision" ? crossingYs(drawing, gap.x1, gap.x2) : [])),
     ).toEqual([
-      [130.734375 - 5.5, 130.734375],
-      [356.921875 - 5.5, 356.921875],
+      [139.234375 - 5.5, 139.234375],
+      [368.921875 - 5.5, 368.921875],
     ]);
     expect(
       gaps.map((gap) =>

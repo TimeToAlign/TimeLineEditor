@@ -111,20 +111,20 @@ describe("jumps of corpus_score_ms3", () => {
   const jumpAt = (quarter: number) => at(flowControlAt(MS3, "jump", quarter));
 
   it("places the arcs by span in six rows beyond the flow row, one break carrying its name", () => {
-    expect(drawing.height).toBe(216.3359375);
+    expect(drawing.height).toBe(225.3359375);
     expect(
       drawing.elements.find((item) => sameAddress(item.address, at(rootOf(MS3).id))),
     ).toMatchObject({
-      y: 59.5,
+      y: 68.5,
     });
     // The jumps by the quarter each stands at, in the order of their spans (README).
     expect(jumps.map((item) => item.address)).toEqual(
       [9, 24, 6, 20, 28, 30, 16, 34, 37].map(jumpAt),
     );
-    expect(jumps.map((item) => item.start[1])).toEqual(jumps.map(() => 75.4765625));
+    expect(jumps.map((item) => item.start[1])).toEqual(jumps.map(() => 84.4765625));
     const yc = [
-      86.14322916666667, 113.4453125, 140.74739583333331, 168.04947916666669, 195.3515625,
-      222.65364583333334,
+      95.14322916666667, 122.4453125, 149.74739583333331, 177.04947916666669, 204.3515625,
+      231.65364583333334,
     ];
     const rows = [1, 1, 1, 2, 3, 4, 2, 5, 6];
     expect(jumps.map((item) => item.c1[1])).toEqual(rows.map((row) => yc[row - 1]));
@@ -142,7 +142,7 @@ describe("jumps of corpus_score_ms3", () => {
         type: "label",
         address: at(flowControlAt(MS3, "break", 12), "name"),
         x: 200.83178051097974,
-        baseline: 73.35400390625,
+        baseline: 82.35400390625,
         anchor: "start",
         text: "fine",
       },
@@ -151,28 +151,28 @@ describe("jumps of corpus_score_ms3", () => {
 
   it("arrives steeply on a short jump", () => {
     expect(jump(jumpAt(9))).toMatchObject({
-      start: [165.3993480785473, 75.4765625],
-      c1: [157.2912399704392, 86.14322916666667],
-      c2: [141.07502375422297, 86.14322916666667],
-      tip: [132.96691564611487, 75.4765625],
-      base: [135.38752148242557, 78.66100395576875],
+      start: [165.3993480785473, 84.4765625],
+      c1: [157.2912399704392, 95.14322916666667],
+      c2: [141.07502375422297, 95.14322916666667],
+      tip: [132.96691564611487, 84.4765625],
+      base: [135.38752148242557, 87.66100395576875],
       corners: [
-        [133.7953007545412, 79.8713068739241],
-        [136.97974221030995, 77.4507010376134],
+        [133.7953007545412, 88.8713068739241],
+        [136.97974221030995, 86.4507010376134],
       ],
     });
   });
 
   it("arrives flatter on the longest jump", () => {
     expect(jump(jumpAt(37))).toMatchObject({
-      start: [468.10205078125, 75.4765625],
-      c1: [368.10205078125, 222.65364583333334],
-      c2: [168.10205078125, 222.65364583333334],
-      tip: [68.10205078125, 75.4765625],
-      base: [70.3500545434396, 78.78510887041426],
+      start: [468.10205078125, 84.4765625],
+      c1: [368.10205078125, 231.65364583333334],
+      c2: [168.10205078125, 231.65364583333334],
+      tip: [68.10205078125, 84.4765625],
+      base: [70.3500545434396, 87.78510887041426],
       corners: [
-        [68.69578135823247, 79.90911075150906],
-        [72.00432772864673, 77.66110698931946],
+        [68.69578135823247, 88.90911075150906],
+        [72.00432772864673, 86.66110698931946],
       ],
     });
   });

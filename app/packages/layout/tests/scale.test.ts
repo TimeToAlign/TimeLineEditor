@@ -252,12 +252,13 @@ describe("redraw operation counts", () => {
   // The tests each rule saw while drawing: its reads less a second ranking, draw's own cascade.
   const tests = all.map(({ reads: count }, index) => count() - 2 * (ranking[index] ?? 0));
 
-  it("styles 1,118 element keys: 1,114 and those of the root's secondary coordinates", () => {
+  it("styles 1,119 element keys: 1,115 and those of the root's secondary coordinates", () => {
     // `origin` at 0 crosses `child_0` (its reach 1) and `nested_unknown` (its reach 0), each a
     // secondary coordinate with a wedge and a coordinate label; `length` at 200 crosses no child,
     // each ending at its reach, 1 past its offset, nor the segment line, 120 to 160 (section 2).
     expect(keys.filter((key) => key.coordinates === "secondary")).toHaveLength(4);
-    expect(keys).toHaveLength(1118);
+    // `nested_unknown` inherits `map_0` from `child_0` (section 6.4): one key more on its line.
+    expect(keys).toHaveLength(1119);
   });
 
   it("tests the general rule once per element key and leader and twice per line, so resolves each once", () => {

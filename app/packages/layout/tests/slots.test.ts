@@ -10,21 +10,20 @@ import {
   draw,
   manifestLayer,
 } from "../src/index.ts";
-import { bandOrder, build, child, linearMap, metrics, quarters, set, target } from "./support.ts";
+import {
+  bandOrder,
+  build,
+  child,
+  linearMap,
+  metrics,
+  ordinatesOf,
+  quarters,
+  set,
+  target,
+} from "./support.ts";
 
 const drawn = (manifest: Manifest, ...extra: Graphical[]): Drawing =>
   draw(manifest, DEFAULT_PLACEMENT, [DEFAULT_LAYER, ...extra, manifestLayer(manifest)], metrics);
-
-/** The ordinate of every line and map of a drawing, by the ID its address `{id}` carries. */
-function ordinates(drawing: Drawing): Record<string, number> {
-  return Object.fromEntries(
-    drawing.elements.flatMap((item) => {
-      if (item.type === "timeline" || item.type === "child") return [[item.address.id, item.y]];
-      if (item.type === "map") return [[item.address.id, item.yc]];
-      return [];
-    }),
-  );
-}
 
 /** The IDs of the drawn maps, in the order they are drawn. */
 const mapOrder = (drawing: Drawing) =>
@@ -64,7 +63,7 @@ describe("the slots of one row", () => {
 
   it("put the maps of one key on sibling lines at one height", () => {
     const drawing = drawn(manifest);
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       r: 41.5,
       ante: 27.5,
       cons: 27.5,
@@ -84,7 +83,7 @@ describe("the slots of one row", () => {
     const drawing = drawn(manifest, {
       rules: [{ select: { addresses: [{ id: "ante" }] }, set: { "stroke-width": 5 } }],
     });
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       r: 42.5,
       ante: 28.5,
       cons: 28.5,
@@ -105,7 +104,7 @@ describe("a first fit that moves a line into another row", () => {
 
   it("shares the row's slots while the line lies in it", () => {
     const drawing = drawn(siblings(4, ...commands));
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       r: 41.5,
       ante: 27.5,
       cons: 27.5,
@@ -118,7 +117,7 @@ describe("a first fit that moves a line into another row", () => {
 
   it("takes the slots of its new row once it lies there", () => {
     const drawing = drawn(siblings(3, ...commands));
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       r: 55.5,
       ante: 41.5,
       cons: 23,
@@ -135,7 +134,7 @@ describe("sub-slots on a segment line", () => {
     const drawing = drawn(
       form(linearMap("form", "form_ticks", "Ticks"), linearMap("B", "b_ticks", "Ticks")),
     );
-    expect(ordinates(drawing)).toEqual({ form: 27.5, form_ticks: 22, b_ticks: 17 });
+    expect(ordinatesOf(drawing)).toEqual({ form: 27.5, form_ticks: 22, b_ticks: 17 });
     expect(mapOrder(drawing)).toEqual(["form_ticks", "b_ticks"]);
   });
 
@@ -149,7 +148,7 @@ describe("sub-slots on a segment line", () => {
         linearMap("B", "e_ticks", "Ticks"),
       ),
     );
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       form: 42.5,
       d_bars: 37,
       c_samples: 32,
@@ -173,7 +172,7 @@ describe("the key order", () => {
         linearMap("c", "a", "Alpha"),
       ),
     );
-    expect(ordinates(drawing)).toEqual({ r: 46.5, c: 32.5, a: 27, z: 22, m: 17 });
+    expect(ordinatesOf(drawing)).toEqual({ r: 46.5, c: 32.5, a: 27, z: 22, m: 17 });
   });
 });
 
@@ -193,7 +192,7 @@ describe("the common start", () => {
     const drawing = drawn(manifest, {
       rules: [{ select: { element: "band", facet: "regions" }, set: { display: "inline" } }],
     });
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       r: 86.953125,
       ante: 72.953125,
       cons: 72.953125,
@@ -230,7 +229,7 @@ describe("maps bands kept apart by their lines' children bands", () => {
       linearMap("A", "a_tempo", "Tempo"),
       linearMap("B", "b_tempo", "Tempo"),
     );
-    expect(ordinates(drawn(manifest, regions))).toEqual({
+    expect(ordinatesOf(drawn(manifest, regions))).toEqual({
       r: 92.9765625,
       A: 78.9765625,
       B: 78.9765625,
@@ -238,6 +237,8 @@ describe("maps bands kept apart by their lines' children bands", () => {
       B1: 33.5,
       a_tempo: 17,
       b_tempo: 45.5,
+      "a_tempo@A1": 28,
+      "b_tempo@B1": 28,
     });
   });
 
@@ -254,7 +255,7 @@ describe("maps bands kept apart by their lines' children bands", () => {
       linearMap("B", "b_tempo", "Tempo"),
       linearMap("B", "b_ticks", "Ticks"),
     );
-    expect(ordinates(drawn(manifest, regions))).toEqual({
+    expect(ordinatesOf(drawn(manifest, regions))).toEqual({
       r: 69.4765625,
       A: 55.4765625,
       B: 55.4765625,
@@ -262,6 +263,7 @@ describe("maps bands kept apart by their lines' children bands", () => {
       a_tempo: 24.9765625,
       b_tempo: 22,
       b_ticks: 17,
+      "a_tempo@A1": 35.9765625,
     });
   });
 });

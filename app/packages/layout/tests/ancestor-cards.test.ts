@@ -680,8 +680,8 @@ describe("the ancestor cards of bundle_shared_parent", () => {
   ];
 
   it("lie behind both frames, each at its own frame's proportions", () => {
-    expect(drawing.origin).toEqual({ x: 826.0802408854167, y: 7.171875 });
-    expect([drawing.width, drawing.height]).toEqual([2095.416097005208, 504.6796875]);
+    expect(drawing.origin).toEqual({ x: 826.0802408854167, y: 10.671875 });
+    expect([drawing.width, drawing.height]).toEqual([2095.416097005208, 516.6796875]);
     expect(
       ancestorsOf(drawing).map((box) => [
         box.key,
@@ -702,7 +702,7 @@ describe("the ancestor cards of bundle_shared_parent", () => {
         674.6666666666667,
         28.8046875,
         1410.7494303385415,
-        158.3828125,
+        166.8828125,
       ],
       [
         keys[1],
@@ -710,9 +710,9 @@ describe("the ancestor cards of bundle_shared_parent", () => {
         null,
         { group: "group_2", member: "recapitulation", groups: ["group_2"] },
         8,
-        254.9921875,
+        258.4921875,
         1370.7494303385417,
-        158.3828125,
+        166.8828125,
       ],
     ]);
   });
@@ -733,9 +733,9 @@ describe("the ancestor cards of bundle_shared_parent", () => {
     );
     const [, rootCard] = reference.boxes;
     if (rootCard === undefined) throw new Error("the reference draws no card");
-    expect(rootCard.height).toBe(158.3828125);
+    expect(rootCard.height).toBe(166.8828125);
     expect(span(lineOf(reference.elements, "timeline", at("score")))[0] - rootCard.y).toBe(
-      101.9296875,
+      110.4296875,
     );
     // Its line lies on score's ancestor row in its member's card, as drawn with the hiding layer.
     const without = drawFixture("bundles/bundle_shared_parent", [
@@ -747,9 +747,9 @@ describe("the ancestor cards of bundle_shared_parent", () => {
       without.elements
         .filter((item) => item.type === "ancestor" && sameAddress(item.address, at("score")))
         .map((item) => span(item)[0]),
-    ).toEqual([123.5625, 349.75]);
+    ).toEqual([128.5625, 358.25]);
     expect(boxesOf(without, "frame")[0]?.y).toBe(28.8046875);
-    expect(without.height).toBe(497.5078125);
+    expect(without.height).toBe(506.0078125);
   });
 
   it("draw score's line twice, keyed by each card", () => {
@@ -768,7 +768,7 @@ describe("the ancestor cards of bundle_shared_parent", () => {
     ).toEqual([
       [
         keys[0],
-        130.734375,
+        139.234375,
         961.4703776041667,
         1361.4703776041667,
         "12",
@@ -776,7 +776,7 @@ describe("the ancestor cards of bundle_shared_parent", () => {
       ],
       [
         keys[0],
-        130.734375,
+        139.234375,
         1401.4703776041667,
         2068.137044270833,
         "20",
@@ -784,7 +784,7 @@ describe("the ancestor cards of bundle_shared_parent", () => {
       ],
       [
         keys[1],
-        356.921875,
+        368.921875,
         167.41357421875,
         834.0802408854167,
         "20",
@@ -792,7 +792,7 @@ describe("the ancestor cards of bundle_shared_parent", () => {
       ],
       [
         keys[1],
-        356.921875,
+        368.921875,
         961.4703776041667,
         1361.4703776041667,
         "12",
@@ -894,21 +894,23 @@ describe("no card overlaps another item's", () => {
     const excerpt = drawing.boxes.find(
       (box) => box.key !== null && samePlaceKey(box.key, { item: "group_2", member: "excerpt" }),
     );
-    expect(card.y).toBe(111.0859375);
+    // `recording`'s line lies on its ancestor row in `excerpt`'s card, `excerpt`'s two maps
+    // raising it 5 there and 4.5 in the card behind: the card's top lies 0.5 below the member's.
+    expect(card.y).toBe(111.5859375);
     expect(excerpt?.y).toBe(111.0859375);
-    expect(card.height).toBe(67.4765625 + 19.9765625);
-    expect(card.height).toBe(87.453125);
-    expect(bottomOf(card)).toBe(198.5390625);
-    expect(bottomOf(itemOf(drawing, "group_2"))).toBe(186.5625);
-    expect(itemOf(drawing, "group_1").y).toBe(198.5390625 + 8);
-    expect(drawing.height).toBe(465.62890625);
+    expect(card.height).toBe(56.9765625 + 26.9765625 + 8);
+    expect(card.height).toBe(91.953125);
+    expect(bottomOf(card)).toBe(203.5390625);
+    expect(bottomOf(itemOf(drawing, "group_2"))).toBe(191.5625);
+    expect(itemOf(drawing, "group_1").y).toBe(203.5390625 + 8);
+    expect(drawing.height).toBe(470.62890625);
   });
 
   it("moves nothing but the items after the card, by exactly the reach", () => {
     const shownCard = drawFixture("bundles/bundle_mixed", [AUTO_ELISIONS, ARCS_ALONE]);
     const whole = drawFixture("bundles/bundle_mixed", [FULL_CARDS, ARCS_ALONE]);
     expect(bottomOf(behindOf(whole, "group_2")) <= bottomOf(itemOf(whole, "group_2"))).toBe(true);
-    expect(itemOf(whole, "group_1").y).toBe(194.5625);
+    expect(itemOf(whole, "group_1").y).toBe(199.5625);
     const lower = 11.9765625;
     const dx = shownCard.origin.x - whole.origin.x;
     for (const id of ["group_1", "annotations"]) {
@@ -923,7 +925,7 @@ describe("no card overlaps another item's", () => {
       });
       expect(moved.range.end - moved.range.start, id).toBe(before.range.end - before.range.start);
     }
-    expect(itemOf(shownCard, "annotations").item?.place.y).toBe(383.7734375);
+    expect(itemOf(shownCard, "annotations").item?.place.y).toBe(388.7734375);
     // Every record of the items after the card moves by the reach, every other one not at all.
     // Their ranges differ: the card's gaps draw elements of their own.
     const placeOf = ({ range: _, item: __, ...rest }: DrawnBox) => rest;

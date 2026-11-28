@@ -55,6 +55,7 @@ describe("styled__score", () => {
   const xe = 498.080078125;
   type Ordinates = Record<
     | "map"
+    | "inherited"
     | "arms"
     | "tip"
     | "flow"
@@ -73,6 +74,16 @@ describe("styled__score", () => {
   /** The member drawing at card spacing `S`, its ordinates given (README). */
   const expected = (y: Ordinates, jump: JumpPoints) => [
     { type: "map", address: at("ticks"), xs: x0, xe, yc: y.map, spacing: 2, cuts: [] },
+    // `ticks` inherited on `b`'s line, over `b`'s whole span, in slot 1 below it.
+    {
+      type: "map",
+      address: at("ticks"),
+      xs: 298.080078125,
+      xe,
+      yc: y.inherited,
+      spacing: 2,
+      cuts: [],
+    },
     {
       type: "region",
       address: at("intro"),
@@ -111,6 +122,7 @@ describe("styled__score", () => {
       expected(
         {
           map: 68.640625,
+          inherited: 28.5,
           arms: 73.640625,
           tip: 79.640625,
           flow: 97.28125,
@@ -145,30 +157,31 @@ describe("styled__score", () => {
     expect(member(drawing)).toEqual(
       expected(
         {
-          map: 66.0753125,
-          arms: 69.70531249999999,
-          tip: 75.70531249999999,
-          flow: 91.97593749999999,
-          root: 60.075312499999995,
+          map: 66.17296875,
+          inherited: 27.90234375,
+          arms: 69.80296874999999,
+          tip: 75.80296874999999,
+          flow: 92.07359374999999,
+          root: 60.172968749999995,
           b: 22.40234375,
-          tipW: 58.075312499999995,
-          baseW: 45.075312499999995,
+          tipW: 58.172968749999995,
+          baseW: 45.172968749999995,
           bName: 26.21044921875,
-          scoreName: 64.229609375,
-          wedgeLabel: 40.716914062499995,
-          regionLabel: 86.98753906249999,
-          jumpLabel: 109.8881640625,
+          scoreName: 64.327265625,
+          wedgeLabel: 40.814570312499995,
+          regionLabel: 87.08519531249999,
+          jumpLabel: 109.9858203125,
         },
         {
-          c1: [398.080078125, 100.8159375],
-          c2: [198.080078125, 100.8159375],
-          base: [106.04900190210854, 92.68039036189639],
-          left: [105.69677547116035, 96.66485225045066],
-          right: [106.40122833305674, 88.69592847334211],
+          c1: [398.080078125, 100.91359375],
+          c2: [198.080078125, 100.91359375],
+          base: [106.04900190210854, 92.77804661189639],
+          left: [105.69677547116035, 96.76250850045066],
+          right: [106.40122833305674, 88.79358472334211],
         },
       ),
     );
-    expect(height(drawing, "score")).toBe(112.2465625);
+    expect(height(drawing, "score")).toBe(112.34421875);
   });
 
   it("sums each band's width before adding its start (card spacing 0.7)", () => {
@@ -180,30 +193,31 @@ describe("styled__score", () => {
     expect(member(drawing)).toEqual(
       expected(
         {
-          map: 64.1453125,
-          arms: 65.8453125,
-          tip: 71.8453125,
-          flow: 86.1859375,
-          root: 58.1453125,
+          map: 64.24296875,
+          inherited: 27.90234375,
+          arms: 65.94296875,
+          tip: 71.94296875,
+          flow: 86.28359375,
+          root: 58.24296875,
           b: 22.40234375,
-          tipW: 56.1453125,
-          baseW: 43.1453125,
+          tipW: 56.24296875,
+          baseW: 43.24296875,
           bName: 26.21044921875,
-          scoreName: 62.299609375,
-          wedgeLabel: 38.7869140625,
-          regionLabel: 83.1275390625,
-          jumpLabel: 102.16816406250001,
+          scoreName: 62.397265625,
+          wedgeLabel: 38.8845703125,
+          regionLabel: 83.2251953125,
+          jumpLabel: 102.26582031250001,
         },
         {
-          c1: [398.080078125, 92.45260416666669],
-          c2: [198.080078125, 92.45260416666669],
-          base: [106.0644157962673, 86.68628932739941],
-          left: [105.81423988256759, 90.67845816303306],
-          right: [106.314591709967, 82.69412049176576],
+          c1: [398.080078125, 92.55026041666669],
+          c2: [198.080078125, 92.55026041666669],
+          base: [106.0644157962673, 86.78394557739941],
+          left: [105.81423988256759, 90.77611441303306],
+          right: [106.314591709967, 82.79177674176576],
         },
       ),
     );
-    expect(height(drawing, "score")).toBe(104.5265625);
+    expect(height(drawing, "score")).toBe(104.62421875);
   });
 });
 

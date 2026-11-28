@@ -51,39 +51,44 @@ describe("joint rows at two depths (joint_rows)", () => {
 
   it("lays the children bands of each row's lines out together", () => {
     expect(lines(drawing)).toEqual({
-      piece: 81.5,
-      b: 67.5,
-      d: 67.5,
-      b1: 50,
-      d1: 50,
-      b11: 27.5,
-      d11: 27.5,
+      piece: 91.5,
+      b: 77.5,
+      d: 77.5,
+      b1: 60,
+      d1: 60,
+      b11: 37.5,
+      d11: 37.5,
     });
     const maps = drawing.elements.flatMap((item) =>
       item.type === "map" ? [[item.address, item.yc]] : [],
     );
+    // Band by band in traversal order, each line's own maps before those it inherits.
     expect(maps).toEqual([
-      [at("ticks_b"), 62],
-      [at("tempo_d1"), 44.5],
-      [at("ticks_d1"), 39.5],
-      [at("tempo_d11"), 22],
-      [at("ticks_d11"), 17],
+      [at("ticks_b"), 72],
+      [at("ticks_b"), 54.5],
+      [at("ticks_b"), 32],
+      [at("tempo_d1"), 54.5],
+      [at("ticks_d1"), 49.5],
+      [at("tempo_d11"), 32],
+      [at("ticks_d11"), 27],
+      [at("tempo_d1"), 22],
+      [at("ticks_d1"), 17],
     ]);
   });
 
   it("draws one name text per row, top down", () => {
     expect(names(drawing)).toEqual([
-      [at("b11", "name"), "B11, D11", 31.30810546875],
-      [at("b1", "name"), "B1, D1", 53.80810546875],
-      [at("b", "name"), "B, D", 71.30810546875],
-      [at("piece", "name"), "Piece", 85.30810546875],
+      [at("b11", "name"), "B11, D11", 41.30810546875],
+      [at("b1", "name"), "B1, D1", 63.80810546875],
+      [at("b", "name"), "B, D", 81.30810546875],
+      [at("piece", "name"), "Piece", 95.30810546875],
     ]);
   });
 
   it("has the hand-derived figure's height and width", () => {
     const card = drawing.elements.find((item): item is RectElement => item.type === "card");
-    expect(card?.height).toBe(108.4765625);
-    expect([drawing.width, drawing.height]).toEqual([502.282958984375, 126.4765625]);
+    expect(card?.height).toBe(118.4765625);
+    expect([drawing.width, drawing.height]).toEqual([502.282958984375, 136.4765625]);
   });
 });
 

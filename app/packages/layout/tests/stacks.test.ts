@@ -23,6 +23,7 @@ import {
   linearMap,
   load,
   metrics,
+  ordinatesOf,
   set,
   unturned,
   withLocked,
@@ -30,17 +31,6 @@ import {
 
 const drawn = (manifest: Manifest, ...extra: Graphical[]): Drawing =>
   draw(manifest, DEFAULT_PLACEMENT, [DEFAULT_LAYER, ...extra, manifestLayer(manifest)], metrics);
-
-/** The ordinate of every line and map of a drawing, by the ID its address `{id}` carries. */
-function ordinates(drawing: Drawing): Record<string, number> {
-  return Object.fromEntries(
-    drawing.elements.flatMap((item) => {
-      if (item.type === "timeline" || item.type === "child") return [[item.address.id, item.y]];
-      if (item.type === "map") return [[item.address.id, item.yc]];
-      return [];
-    }),
-  );
-}
 
 /** The wedges, as `[address, yt, yb]` with `yb` their base's ordinate, and the baselines of their labels. */
 const wedges = (drawing: Drawing) =>
@@ -58,7 +48,7 @@ describe("a child's conversion maps band", () => {
 
   it("lies above the child's own line by the default band order", () => {
     const drawing = drawn(build("r", 8, ...commands));
-    expect(ordinates(drawing)).toEqual({ m1: 22, m2: 17, r: 41.5, c: 27.5 });
+    expect(ordinatesOf(drawing)).toEqual({ m1: 22, m2: 17, r: 41.5, c: 27.5 });
     expect(drawing.height).toBe(86.4765625);
     expect(element(drawing, at("m1"))).toMatchObject({
       xs: 230.0478515625,
@@ -78,7 +68,7 @@ describe("a child's conversion maps band", () => {
         }),
       ),
     );
-    expect(ordinates(own)).toEqual(below);
+    expect(ordinatesOf(own)).toEqual(below);
     const parent = drawn(
       build(
         "r",
@@ -89,7 +79,7 @@ describe("a child's conversion maps band", () => {
         }),
       ),
     );
-    expect(ordinates(parent)).toEqual(below);
+    expect(ordinatesOf(parent)).toEqual(below);
     expect(own.height).toBe(86.4765625);
   });
 
@@ -104,7 +94,7 @@ describe("a child's conversion maps band", () => {
         }),
       ),
     );
-    expect(ordinates(drawing)).toEqual({
+    expect(ordinatesOf(drawing)).toEqual({
       m1: 59.37890625,
       m2: 54.37890625,
       r: 22.40234375,
@@ -205,17 +195,18 @@ describe("the conversion maps band", () => {
         }),
       ),
     );
-    expect(ordinates(drawing)).toEqual({
-      tempo: 73.4765625,
-      ticks: 28.5,
-      melody: 37,
+    expect(ordinatesOf(drawing)).toEqual({
+      tempo: 77.9765625,
+      "tempo@phrase": 28.5,
+      ticks: 33.5,
+      melody: 41.5,
       phrase: 23,
     });
     expect(element(drawing, at("timestamp_1"))).toMatchObject({
-      yt: 38.5,
-      corners: unturned(51.5),
+      yt: 43,
+      corners: unturned(56),
     });
-    expect(drawing.height).toBe(92.4765625);
+    expect(drawing.height).toBe(96.9765625);
   });
 });
 

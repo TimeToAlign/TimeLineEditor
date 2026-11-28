@@ -29,7 +29,9 @@ import {
   edit,
   element,
   load,
+  mapLine,
   metrics,
+  ordinatesOf,
   set,
   unturned,
 } from "./support.ts";
@@ -58,7 +60,8 @@ const lineY = (drawing: Drawing, id: string): number => {
 
 /**
  * An ordinate of an element on its band's side and the ordinate of the line
- * of the timeline whose band holds it: a child's parent, else its own.
+ * of the timeline whose band holds it: a child's parent, a map's line (its
+ * own timeline's, or a descendant's that inherits it), else its own.
  */
 function ordinate(
   drawing: Drawing,
@@ -71,7 +74,7 @@ function ordinate(
     case "child":
       return [item.y, lineY(drawing, parent.get(item.address.id) as string)];
     case "map":
-      return [item.yc, own(item.address)];
+      return [item.yc, lineY(drawing, mapLine(drawing, item).owner)];
     case "region":
       return [item.ya, own(item.address)];
     case "jump":
@@ -109,7 +112,8 @@ function signs(manifest: Manifest, drawing: Drawing, type: ElementType): number[
 /** The facet, the element type its band holds, the fixture, its root, how many it draws, and its default side's sign. */
 const CASES: readonly [Facet, ElementType, string, string, number, number][] = [
   ["children", "child", "map", "melody", 1, -1],
-  ["conversion_maps", "map", "map", "melody", 2, -1],
+  // `tempo` on `melody`'s line and on `phrase`'s, which inherits it, and `phrase`'s `ticks`.
+  ["conversion_maps", "map", "map", "melody", 3, -1],
   ["markers", "wedge", "map", "melody", 2, 1],
   ["regions", "region", "with_region", "clt_1", 1, 1],
   ["flow_control", "jump", "flow_control", "flow:quarters", 2, 1],
@@ -152,39 +156,33 @@ describe("a band moved across its line", () => {
   });
 });
 
-/** The ordinate of every line and map of a drawing, by the ID its address `{id}` carries. */
-function ordinates(drawing: Drawing): Record<string, number> {
-  return Object.fromEntries(
-    drawing.elements.flatMap((item) => {
-      if (item.type === "timeline" || item.type === "child") return [[item.address.id, item.y]];
-      if (item.type === "map") return [[item.address.id, item.yc]];
-      return [];
-    }),
-  );
-}
-
 describe("a child's band order", () => {
   it("follows its parent's band order verbatim without an entry of its own", () => {
     const drawing = drawn(load("map_root_band_order"));
-    expect(ordinates(drawing)).toEqual({
-      tempo: 42.5,
-      ticks: 28.5,
-      melody: 37,
+    expect(ordinatesOf(drawing)).toEqual({
+      tempo: 47,
+      "tempo@phrase": 28.5,
+      ticks: 33.5,
+      melody: 41.5,
       phrase: 23,
     });
-    expect(element(drawing, at("timestamp_1"))).toMatchObject({ yt: 49, corners: unturned(62) });
-    expect(drawing.height).toBe(92.4765625);
+    expect(element(drawing, at("timestamp_1"))).toMatchObject({
+      yt: 53.5,
+      corners: unturned(66.5),
+    });
+    expect(drawing.height).toBe(96.9765625);
   });
 
   it("is its own entry when it has one", () => {
     const drawing = drawn(load("map_child_band_order"));
-    expect(ordinates(drawing)).toEqual({
-      tempo: 35,
-      ticks: 28.5,
-      melody: 40.5,
+    expect(ordinatesOf(drawing)).toEqual({
+      tempo: 39.5,
+      "tempo@phrase": 28.5,
+      ticks: 33.5,
+      melody: 45,
       phrase: 23,
     });
-    expect(drawing.height).toBe(85.4765625);
+    expect(drawing.height).toBe(89.9765625);
     const restored = drawn(
       edit(
         "map_root_band_order",
@@ -193,13 +191,14 @@ describe("a child's band order", () => {
         }),
       ),
     );
-    expect(ordinates(restored)).toEqual({
-      tempo: 42.5,
-      ticks: 17.5,
-      melody: 37,
-      phrase: 23,
+    expect(ordinatesOf(restored)).toEqual({
+      tempo: 47,
+      "tempo@phrase": 22,
+      ticks: 17,
+      melody: 41.5,
+      phrase: 27.5,
     });
-    expect(restored.height).toBe(92.4765625);
+    expect(restored.height).toBe(96.9765625);
   });
 
   it("returns to its parent's when its entry is set to null", () => {

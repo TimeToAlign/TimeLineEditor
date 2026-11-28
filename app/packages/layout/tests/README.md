@@ -455,21 +455,30 @@ the stack's labels follow the arcs' labels, name before label. The
 
 ### `map`
 
-Root `melody` length 8 with map `tempo` (a LinearMap to seconds: physical,
-continuous); child `phrase` at 2, length 4, with map `ticks` (a LinearMap
-to ticks: logical, discrete). Maps have no names, so the widest
-name is `Melody` (`N = 39.53662109375`), `x0 = 63.53662109375`, `x(t) = x0
-+ 50 t`. The conversion maps band holds `tempo` and reaches 6.5; the
-children band starts at `max(6.5 + 4, 7) = 10.5`; `phrase`'s maps reach
-6.5, less than 7, so its row has halves 7 and 7: `Ea = 24.5`, `y_root =
-32.5`, the root's line at 40.5, `phrase` at 23, `ticks` at `yc = 17.5`,
-`tempo` at 35. `Hc = 67.4765625`; names top down at 26.80810546875 and
-44.30810546875. The arrowhead tip `R = 472.53662109375` is the rightmost
-point: `W = 490.53662109375`, `H = 85.4765625`. Maps span their timelines
-(`tempo` 63.53662109375 to 463.53662109375, `ticks` 163.53662109375 to
-363.53662109375), are drawn before the lines in traversal order, and
-cascade to `tempo` stroke `#0050EF`, dash `none`, and `ticks` `#00CC00`,
-dash `1 1`, both width 1.
+Root `melody` length 8 with map `tempo` "Tempo" (a LinearMap to seconds:
+physical, continuous); child `phrase` at 2, length 4, with map `ticks`
+"Ticks" (a LinearMap to ticks: logical, discrete). Map names are no row
+names, so the widest name is `Melody` (`N = 39.53662109375`), `x0 =
+63.53662109375`, `x(t) = x0 + 50 t`. `melody`'s conversion maps band holds
+`tempo` and reaches 6.5; the children band starts at `max(6.5 + 4, 7) =
+10.5`. `phrase`'s band holds its own `ticks`, then `tempo`, which it
+inherits over its whole span (section 6.4, Conversion maps: `melody`
+spans `[−2, 6]` on `phrase`'s axis, so `[max(0, −2), min(4, 8 − 2)] = [0,
+4]`); two keys, Tempo before Ticks, so `tempo` takes slot 1 (5.5 out) and
+`ticks` slot 2 (10.5 out), `e = 1.5 + 2 × 5 = 11.5`, more than 7: the row
+has the halves 11.5 above and 7 below, `Ea = 10.5 + 7 + 11.5 = 29`,
+`y_root = 37`, the root's line at 45, `phrase` at `45 − (10.5 + 7) =
+27.5`, `ticks` at `yc = 17`, `phrase`'s `tempo` at 22 and `melody`'s at
+39.5. `Hc = 37 + 26.9765625 + 8 = 71.9765625`; names top down at
+31.30810546875 and 48.80810546875. The arrowhead tip `R =
+472.53662109375` is the rightmost point: `W = 490.53662109375`, `H =
+89.9765625`. Maps span their timelines, an inherited map its stretch
+(`tempo` 63.53662109375 to 463.53662109375 on `melody`, `ticks` and
+`phrase`'s `tempo` 163.53662109375 to 363.53662109375), are drawn before
+the lines in traversal order, each line's own before those it inherits
+(`tempo`, `ticks`, `tempo`), and cascade to `tempo` stroke `#0050EF`, dash
+`none`, on both lines (an inherited map is not faded), and `ticks`
+`#00CC00`, dash `1 1`, all width 1.
 
 ### `with_region`
 
@@ -493,7 +502,17 @@ drawings summed from sections 3 and 6. `styled__score`'s root carries its
 markers band above at level 1, from 0 and `2 + 13 + 2 + h(10) =
 28.640625` wide (the wedges and coordinate labels of its `origin` and
 `length`, `timestamp_1` and `timestamp_2`), its children band beyond it from `max(28.640625 + S,
-p0 / 2)`, its row `max(10 + S, h(11))` high; below, its map stack to 7,
+p0 / 2)`, its row of `b` with the inner half `max(p0 / 2, 6.5)` and the
+outer half `p0 / 2`, `p0 = max(10 + S, h(11))`: `b` follows the root's
+band order, so its conversion maps band lies below its line, towards the
+root's, and holds `score`'s `ticks`, which it inherits over its whole span
+(section 6.4: `[max(0, −4), min(4, 8 − 4)] = [0, 4]`, from `x(4) =
+298.080078125` to `x(8)`), in slot 1, `1.5 + 5 − 1 = 5.5` below `b`'s line
+(3 wide), reaching 6.5, and drawn after the root's own `ticks`. At `S = 4`
+the half is 7 and nothing moves; at `S = 2.63` and 0.7 the half is
+`h(11) / 2 = 6.40234375`, so the inner half is 6.5, `0.09765625` more:
+`b` stays at 22.40234375 (its map at 27.90234375) and everything of the
+root's lies `0.09765625` lower, summed as below. Below, its map stack to 7,
 the regions band from `7 + S`, `pr − S` wide with `pr = 6 + 2 + h(10) +
 S`, and the flow control band `S` beyond it, `(4 + S) + 2 + h(10)` wide,
 its jump's apex `4 + S` beyond the flow row; `y_root = 8 + Ea`, every
@@ -502,10 +521,13 @@ of `styled__score` (its card's entry of `places`) fix the order of the
 sums, each where the other order gives another double: at 2.63 each
 distance outwards is summed whole before it becomes an ordinate (the jump
 label's baseline `(y_root + ((f0 + (4 + S)) + 2)) + a(10)` is
-101.8881640625 in item coordinates, 101.88816406249998 summed outwards
-step by step), at 0.7 each band's width is summed before its start is
-added (`Eb = f + (4.7 + 2 + h(10)) = 46.381249999999994`, against 46.38125
-added band by band, so `Hm` is 104.5265625, not 104.52656250000001). At
+101.9858203125 in item coordinates, `y_root = 8 + ((28.640625 + S) +
+(6.5 + 6.40234375))`), at 0.7 each band's width is summed before its
+start is added (`Eb = f + (4.7 + 2 + h(10)) = 46.381249999999994`, so
+`Hm` is `(y_root + Eb) + 8 = 104.62421875`, not 104.62421875000001). Each
+ordinate of the root's is that of the drawing at the half 6.40234375 with
+`y_root` 0.09765625 larger, summed in the same order (the jump's control
+points `0.09765625` lower exactly: 100.91359375 and 92.55026041666669). At
 card spacing 8 `nested` has the pitch 18 and each children band starts at
 `max(1.5 + 8, 9) = 9.5`: its lines at 62, 43.5 and 25, `Hm =
 88.9765625`, as the drawing fixture `nested__length-800-card-spacing-8`
@@ -532,8 +554,10 @@ as its outer edge. A children band starts at the larger of the rule's start and 
 row's pitch (`map`'s `melody` at 10.5 for the pitch 14 and 15 for 30,
 `segment_line`'s `form` at 24.4765625, `unknown_length_child`'s `score` at
 7). Laid out alone, a line's conversion maps band takes the slots of its
-own maps (section 6.4, Conversion maps, a row of one line); its width and
-the line's reach come from those slots, never from the band before them.
+own maps and those it inherits (section 6.4, Conversion maps, a row of one
+line): `map`'s `phrase`, its `ticks` and `melody`'s `tempo`, two keys,
+reaches 11.5 above; its width and the line's reach come from those slots,
+never from the band before them.
 The conversion maps band is the line's stack only at level ±1; a segment
 line with boundaries reaches `k` both ways, its segment labels above only
 (`b`: 20.4765625 above, 8 below). Segments without a line join their
@@ -660,7 +684,30 @@ from sections 4 and 6.4:
   = 65.5`, the wedges from `65.5 + 1.5 = 67` to 80 out (89.40234375 to
   102.40234375), `Eb = 65.5 + 26.9765625 = 92.4765625`, `Hc = 114.87890625`,
   `H = 132.87890625`. Ordered after it the maps lie beyond it and the line
-  has no stack.
+  has no stack. In `map` with `melody`'s order `[children] | [markers,
+  conversion_maps, regions, flow_control]`, followed by `phrase`, the
+  children band lies at level 1 from `max(1.5 + 4, 7) = 7`; `phrase` draws
+  no markers, so its band (`tempo` slot 1, `ticks` slot 2, `e = 11.5`, as
+  in `map`) lies at level −1 below its line, the row's inner half 11.5:
+  `phrase` `7 + 11.5 = 18.5` above `melody`, `Ea = 7 + 11.5 + 7 = 25.5`,
+  `melody` at 41.5, `phrase` at 23, `ticks` at 33.5, `phrase`'s `tempo` at
+  28.5; `melody`'s markers band against its line, the wedges from 1.5 to
+  14.5 below (43 to 56), its maps band at level −2 from `26.9765625 + 4 =
+  30.9765625`, `tempo` `30.9765625 + 5.5 = 36.4765625` below, at
+  77.9765625, `Eb = 30.9765625 + 6.5 = 37.4765625`, `Hc = 33.5 +
+  37.4765625 + 8 = 78.9765625`, `H = 96.9765625`. With `melody`'s
+  conversion maps band moved below its line next to it
+  (`map_root_band_order`, followed by `phrase`) the rows are the same,
+  `melody` at 41.5 and `phrase` at 23, `ticks` at 33.5, `phrase`'s `tempo`
+  at 28.5 and `melody`'s at 47, its wedges `6.5 + 4 + 1.5 = 12` and 25
+  below (53.5 and 66.5), `H = 96.9765625`; with `phrase`'s own entry
+  `[children, conversion_maps] | […]` restoring the default above it, the
+  row's outer half is 11.5: `phrase` at `41.5 − 14 = 27.5`, `ticks` at 17
+  and its `tempo` at 22. `phrase`'s own entry putting its band below
+  (`map_child_band_order`) under `melody`'s default: the children band
+  from 10.5, the row's inner half 11.5, `Ea = 29`, `melody` at 45 with its
+  `tempo` at 39.5, `phrase` at `45 − 22 = 23`, `ticks` at 33.5, its
+  `tempo` at 28.5, `H = 89.9765625` as `map`'s.
 - **The end mark.** `r` (length 8) ends in the arrowhead unlocked (`xe`
   430.0478515625, `W = 457.0478515625`) and the circle locked (`W =
   454.4638671875`); its child `c` ends in the diamond whatever its `locked`.
@@ -692,7 +739,14 @@ from sections 4 and 6.4:
   line, `8 + (59.4296875 + 8.35400390625) = 75.78369140625`.
 - **Rows.** In `joint_rows` the children bands of each row's lines are laid
   out together at two depths, one name per row, at the size of the
-  hand-derived figure. A row takes the room of the children bands on both
+  hand-derived figure (TimeToShare's drawings README, `joint_rows`): every
+  map an unnamed LinearMap, one key, each line drawing its ancestors' maps
+  after its own (section 6.4), so the rows `{b, d}`, `{b1, d1}` and `{b11,
+  d11}` take `J = 1`, 2 and 4 (`b1` and `b11` inherit `ticks_b`, `d11`
+  `tempo_d1` and `ticks_d1`): `piece` at 91.5, `b` and `d` at 77.5, `b1`
+  and `d1` at 60, `b11` and `d11` at 37.5, the maps at 72; 54.5, 32; 54.5,
+  49.5; 32, 27, 22, 17 in that order, `Hm = 118.4765625`, `H =
+  136.4765625`. A row takes the room of the children bands on both
   sides of its lines, one name size and pitch for every row of a joint
   layout; a hidden child takes no room; a joint row mixing segment lines
   and a child counts the child's name alone, and its pitch.
@@ -796,7 +850,12 @@ above `h(11) / 2`).
   `A` and `B` at 78.9765625, `A1` and `B1` at `78.9765625 − (38.4765625 +
   7) = 33.5`, `A`'s map at `78.9765625 − 61.9765625 = 17` and `B`'s at
   `78.9765625 − 33.4765625 = 45.5`. One common start for the two maps
-  bands would wait on itself.
+  bands would wait on itself. `A1` and `B1` inherit `a_tempo` and
+  `b_tempo` (section 6.4): each a maps band at level 1 above its line (the
+  bands before it in the order it follows draw nothing), one row, one key
+  over the touching extents `[0, 200]` and `[200, 400]`, so one shared
+  slot, `e = 6.5`, below the half 7: nothing moves, both maps at `33.5 −
+  5.5 = 28`.
 - **Two slot sequences in one row.** The same band orders with `B`
   holding no child and the maps `b_tempo` (Tempo) and `b_ticks` (Ticks),
   `A` its child `A1` and `a_tempo` (Tempo). `B`'s set has `J = 2`: from
@@ -804,7 +863,8 @@ above `h(11) / 2`).
   `A`'s set has `J = 1`: its children band from 7 to 21, its maps band from
   25, the map 30.5 out, to 31.5. Outer half 39.4765625, `Ea = 53.4765625`:
   `r` at 69.4765625, `A` and `B` at 55.4765625, `A1` at 41.4765625,
-  `a_tempo` at 24.9765625, `b_tempo` at 22 and `b_ticks` at 17. Shared,
+  `a_tempo` at 24.9765625, `b_tempo` at 22 and `b_ticks` at 17; `A1`'s
+  inherited `a_tempo`, one slot (6.5, below the half 7), at 35.9765625. Shared,
   the two Tempo maps would take one slot of one sequence of 2.
 - **What decides the slots.** The slots of the row's bands, a band's start
   and width, and every line's reach are read by the layout from the row
@@ -920,19 +980,21 @@ narrower than `controls`, so no `x` below depends on that spelling. Root,
 quarters, length 37, two maps above (the FloatingMeasureMap and the
 MeasureRecordMap; the measure map both read, which belongs to no timeline,
 is not drawn); children `controls` and `notes`, each from 0 to 37, in rows
-1 and 2. The widest name is `controls` (44.10205078125); `x0 =
-68.10205078125`, `x(t) = x0 + 400 × u`, `u` the double nearest `t / 37`.
-Above: the two-map stack (`1.5 + 2 × 5 = 11.5`), the children band from
-`11.5 + 4 = 15.5`, two rows of 14, `Ea = 15.5 + 28 = 43.5`, `y_root =
-51.5`, the root's line at 59.5. Below: a corpus fixture names no
+1 and 2, each inheriting both maps (section 6.4) over its whole span, two
+keys by type, so each child's maps band above its line is `11.5` wide too.
+The widest name is `controls` (44.10205078125); `x0 = 68.10205078125`,
+`x(t) = x0 + 400 × u`, `u` the double nearest `t / 37`. Above: the
+two-map stack (`1.5 + 2 × 5 = 11.5`), the children band from `11.5 + 4 =
+15.5`, two rows of `7 + 11.5 = 18.5`, `Ea = 15.5 + 37 = 52.5`, `y_root =
+60.5`, the root's line at 68.5. Below: a corpus fixture names no
 timestamp, so no markers band is present, and the flow control band lies
 at level −1 from `1.5 + 4 = 5.5`. Of its breaks and barlines only
 the break at 12 has a name, `fine`, and none a label, so by the initial
 `label-display` `name label` its stack is `fine` alone, one tier one line
 high: the flow row lies `5.5 + 10.4765625 = 15.9765625` out, `yf = 8 +
-51.5 + 15.9765625 = 75.4765625`, and `fine` starts at `x(12) + 3 =
+60.5 + 15.9765625 = 84.4765625`, and `fine` starts at `x(12) + 3 =
 200.83178051097974` (`400 × u = 129.72972972972974`), its baseline `yf −
-d(9) = 73.35400390625`.
+d(9) = 82.35400390625`.
 The arcs, each labelled with its destination's manifestation (the score
 loader writes no label; the To Coda's destination is labelled `coda`),
 widths at 9 by the advance sums `volta` 5092 → 22.376953125, `repeat_end`
@@ -954,13 +1016,13 @@ every row keeps one label tier): `J9` `[64.86, 97.30]`, row 1; `J24`
 starts with `J6` and meets nothing in row 2, row 2; `J34` `[0, 367.57]`,
 row 5; `J37` `[0, 400]`, row 6. With `pj =
 6 + 4 + 10.4765625 = 20.4765625` the apexes lie `8 + (k − 1) × pj` beyond
-the flow row, `yc = yf + 4/3 × that` (the factor formed first, in item
-coordinates, the flow row at 67.4765625, then drawn `8 +`):
-86.14322916666667, 113.4453125, 140.74739583333331, 168.04947916666669,
-195.3515625 and 222.65364583333334 for rows 1 to 6. The band is
-`10.4765625 + 8 + 5 × 20.4765625 + 2 + 10.4765625 = 133.3359375` wide,
-`Eb = 5.5 + 133.3359375 = 138.8359375`, `Hc = 51.5 + 138.8359375 + 8 =
-198.3359375`, `H = 216.3359375`. No `x` depends on the maps above or on
+the flow row, `yc = yf + 4 × that / 3` (in item coordinates, the flow row
+at 76.4765625, then drawn `8 +`): 95.14322916666667, 122.4453125,
+149.74739583333331, 177.04947916666669, 204.3515625 and
+231.65364583333334 for rows 1 to 6. The band is `10.4765625 + 8 + 5 ×
+20.4765625 + 2 + 10.4765625 = 133.3359375` wide, `Eb = 5.5 + 133.3359375 =
+138.8359375`, `Hc = 60.5 + 138.8359375 + 8 = 207.3359375`, `H =
+225.3359375`. No `x` depends on the maps above or on
 the band's ordinates.
 
 The head is computed in item coordinates (8 left of and 8 above the drawn
@@ -2060,47 +2122,70 @@ the chevrons of the ancestor line running on to the right, but in
      card laid out with its own frame's proportions.
    Vertically each card is `score` as the one ungrouped root of a block
    holding nothing else (the fixture after core's `remove` of both groups,
-   both takes and `page`, at `L = LA`): `158.3828125` high, its line
-   `101.9296875` below its top. Its children `exposition` and
-   `recapitulation` share one row and one band order, so they lay out their
-   bands together (section 6.4, Rows of one band order): `recapitulation`,
-   which holds no map, has a conversion maps band all the same, at level 1
-   with `exposition`'s slots, `e = 1.5 + 2 × 5 = 11.5`, so its segment
-   labels lie at `m = max(11.5, k) = 11.5` (the row's one `m`) rather than
-   `k = 8`, its line reaching `11.5 + 2 + 10.4765625 = 23.9765625` above as
-   `exposition`'s does, and both children bands start at `c0 = 23.9765625 +
-   4 = 27.9765625` (`24.4765625` before), each `28.4765625` wide (an empty
-   one `exposition`'s, as wide as the other): the row's outer half and so
-   `score`'s children band and card 3.5 more than `score` laid out line by
-   line would give; its line lies on `score`'s ancestor row in
-   its member's card, below the member's line, at `123.5625`
-   (`exposition`'s card) and `369.7265625` (`recapitulation`'s), the
-   ordinates of the drawing with the hiding layer, whose place origin is
-   the block's corner: each member card's top (53.609375 and 250.8203125)
-   plus `y_root = 8 + Ea` (`Ea` the edge of its children and maps bands
-   above, 23.9765625 and 52.953125) plus 37.9765625 (its markers band below
-   holds one label tier; the ancestor row holds nothing, `7 + 7`, so the
-   cards are 84.953125 and 113.9296875 high); so `score`'s line lies at
-   `123.5625` and `349.75`, and the tops at `123.5625 − 101.9296875 =
-   21.6328125` and `247.8203125`. The block grows left to the
-   second card, `Xl = −698.6901041666667 − OL = −826.0802408854167` (`OL
-   = x0 = 127.39013671875`, `OR = 40`), and up to the first, `Yt =
-   21.6328125 − Pt = −7.171875` with `Pt = 28.8046875`, the first frame's
-   top in the drawing with the hiding layer: origin `(826.0802408854167,
-   7.171875)`, `W = (8 + (−24.0234375 − OL + 1243.3592936197915 + OL + OR
-   + 2)) − Xl = 2095.416097005208`, `H = 497.5078125 + 7.171875 = 504.6796875` (the
-   hiding layer's height, its bottom unchanged). Records: two cards, both
-   addressed `{id: score, part: [card]}`, keyed `{item: group_1, member:
+   both takes and `page`, at `L = LA`): `166.8828125` high, its line
+   `110.4296875` below its top. Every map is an unnamed LinearMap, so the
+   maps of a row share one key and take sub-slots by first fit over their
+   extents (section 6.4), in the order taken: line by line, each line's
+   own, then those its segments without a line join, then those it
+   inherits. Its children `exposition` and `recapitulation` share one row
+   and one band order, so they lay out their bands together (section 6.4,
+   Rows of one band order): `exposition`'s `cmap_2` (`[0, 12]`) sub-slot 1,
+   the joined `cmap_3` of its segment `exposition_second` (`[6, 12]`)
+   sub-slot 2, the inherited `cmap_1` over its whole span (`[0, 12]`)
+   sub-slot 3, then `recapitulation`'s inherited `cmap_1` (`[20, 32]`)
+   sub-slot 1, meeting nothing there: `e = 1.5 + 3 × 5 = 16.5`, so both
+   lines' segment labels lie at `m = max(16.5, k) = 16.5` (the row's one
+   `m`), each line reaching `16.5 + 2 + 10.4765625 = 28.9765625` above,
+   and both children bands start at `c0 = 28.9765625 + 4 = 32.9765625`.
+   Their row holds `recapitulation`'s segment lines `recapitulation_first`
+   and `recapitulation_second` (the segments of `exposition` have no line
+   and inherit nothing): the first inherits `cmap_1` over `[0, 6]`, sub-slot
+   1; the second's own `cmap_4` (`[6, 12]`) meets it only and shares
+   sub-slot 1, and its inherited `cmap_1` (`[6, 12]`) takes sub-slot 2 (it
+   inherits nothing from `recapitulation`, which holds no map): `e = 11.5`,
+   the segment labels at `m = max(11.5, k) = 11.5`, `3.5` beyond the `k =
+   8` they had with `cmap_4` alone (`e = 6.5`); each children band
+   `k + 11.5 + 2 + 10.4765625 = 31.9765625` wide (the inner half `k`, the
+   boundaries' reach; an empty one `exposition`'s, as wide as the other).
+   So `score`'s children row's outer half is `32.9765625 + 31.9765625 =
+   64.953125`, `5 + 3.5 = 8.5` more than
+   with each line's own maps alone, and the card and the line's distance
+   below its top grow by as much. Its line lies on `score`'s ancestor row in
+   its member's card, below the member's line, the ordinates of the
+   drawing with the hiding layer, whose place origin is the block's
+   corner: each member card's top (53.609375 and 255.8203125) plus `y_root
+   = 8 + Ea` plus 37.9765625 (its markers band below holds one label tier;
+   the ancestor row holds nothing, `7 + 7`). In `exposition`'s card its
+   band holds `cmap_2`, `cmap_3` and the inherited `cmap_1`, the three
+   sub-slots above, `Ea = 16.5 + 2 + 10.4765625 = 28.9765625`; in
+   `recapitulation`'s card its band holds the inherited `cmap_1` alone (`e
+   = 6.5`, its segment labels at `k = 8`) and its children's row is the one
+   above, from `20.4765625 + 4`, `Ea = 24.4765625 + 31.9765625 =
+   56.453125`; the cards are
+   89.953125 and 117.4296875 high, the first frame 5 higher, so `score`'s
+   line lies at `53.609375 + 8 + 28.9765625 + 37.9765625 = 128.5625` and
+   `255.8203125 + 8 + 56.453125 + 37.9765625 = 358.25`, the tops at
+   `128.5625 − 110.4296875 = 18.1328125` and `247.8203125`, and the
+   hiding layer's drawing is `497.5078125 + 5 + 3.5 = 506.0078125` high.
+   The block grows left to the second card, `Xl = −698.6901041666667 −
+   OL = −826.0802408854167` (`OL = x0 = 127.39013671875`, `OR = 40`), and
+   up to the first, `Yt = 18.1328125 − Pt = −10.671875` with `Pt =
+   28.8046875`, the first frame's top in the drawing with the hiding
+   layer: origin `(826.0802408854167, 10.671875)`, `W = (8 + (−24.0234375
+   − OL + 1243.3592936197915 + OL + OR + 2)) − Xl = 2095.416097005208`, `H
+   = 506.0078125 + 10.671875 = 516.6796875` (the hiding layer's height, its
+   bottom unchanged). Records: two cards, both addressed `{id: score,
+   part: [card]}`, 166.8828125 high, keyed `{item: group_1, member:
    score}` at `(674.6666666666667, 28.8046875)`, `OL + OR` wider,
    1410.7494303385415, and `{item: group_2, member: score}` at `(8,
-   254.9921875)`, `OL` wider (`score` ends with `recapitulation`),
+   258.4921875)`, `OL` wider (`score` ends with `recapitulation`),
    1370.7494303385417, carrying `ancestor {group: group_1, member:
    exposition}` and `{group: group_2, member: recapitulation}`.
    `lineAxes` lists `score`'s line in each, keyed by its card, cut at the
-   seams: at `123.5625 + 7.171875 = 130.734375` from `8 + xs + OL` plus the origin,
+   seams: at `128.5625 + 10.671875 = 139.234375` from `8 + xs + OL` plus the origin,
    `961.4703776041667`, to `+ 400 = 1361.4703776041667` (0 to 12) and
    from `+ OR = 1401.4703776041667` to `2068.137044270833` (12 to 32);
-   at `356.921875` from `167.41357421875` to the frame's left edge,
+   at `358.25 + 10.671875 = 368.921875` from `167.41357421875` to the frame's left edge,
    `834.0802408854167` (0 to 20), and from `+ OL = 961.4703776041667` to
    `1361.4703776041667` (20 to 32); drawn lengths 12, 20, 20 and 12.
 12. **The hover readers answer for a card's line.** `crossSection`,
@@ -2157,27 +2242,32 @@ the chevrons of the ancestor line running on to the right, but in
    extents meet.
    - **Below** (`bundle_mixed` with `AUTO_ELISIONS`). In name order
      "Facsimile" (`group_2`) is the first item, "Performance" (`group_1`)
-     the second. `recording`'s card behind `group_2` is `excerpt`'s card's
-     rows with one line more: above `recording`'s line it holds
-     `excerpt`'s row as `excerpt`'s card holds `excerpt`'s line above
-     `recording`'s ancestor row, so its top is `excerpt`'s card's,
-     111.0859375 ("The block" below); below the line its markers band
-     holds the derived gaps' name labels, one line, reaching `w/2 + 13 + 2
-     + h(9) = 26.9765625` below the line ("Elisions" point 1) where the
-     ancestor row reaches its half pitch 7: `67.4765625 + 19.9765625 =
-     87.453125` high, its bottom at 198.5390625, 11.9765625 below
-     `group_2`'s (`28.8046875 + 157.7578125 = 186.5625`). So `group_1`
-     lies at `198.5390625 + 8 = 206.5390625`, not 194.5625, and `H =
-     383.7734375 + 71.85546875 + 2 + 8 = 465.62890625`, `annotations` at
-     `206.5390625 + 169.234375 + 8 = 383.7734375`. Against the drawing with
-     the card's gaps hidden (`FULL_CARDS`, where the card ends inside its
-     frame's bottom and `group_1` lies at 194.5625): the records of the
-     items after the card, `group_1` with its cards and bands and
-     `annotations`, lie 11.9765625 lower, each the same size and drawing
-     as many elements, and every other record of an item or a member's
-     card lies where it lies there (ranges aside, since the card's gaps
-     draw elements of their own), all moved by the difference of the two
-     place origins.
+     the second. `recording`'s card behind `group_2` holds `excerpt`'s
+     row above `recording`'s line, and that line on `recording`'s ancestor
+     row in `excerpt`'s card (111.0859375, "The block" below), at
+     `111.0859375 + 19.5 + 37.9765625 = 168.5625`. `excerpt` draws its own
+     `cmap_6` and `recording`'s `cmap_5`, which it inherits, in two
+     sub-slots of one key (`e = 11.5`), in its own card (`y_root = 8 + 11.5
+     = 19.5`, 5 more than with `cmap_6` alone) and in the card behind,
+     where its row's outer half grows from 7 to 11.5: the card's `y_root`
+     is `52.4765625 + 4.5 = 56.9765625`, so its top lies at `168.5625 −
+     56.9765625 = 111.5859375`, 0.5 below `excerpt`'s card's. Below the line
+     its markers band holds the derived gaps' name labels, one line,
+     reaching `w/2 + 13 + 2 + h(9) = 26.9765625` below the line ("Elisions"
+     point 1) where the ancestor row reaches its half pitch 7: `56.9765625
+     + 26.9765625 + 8 = 91.953125` high, its bottom at 203.5390625,
+     11.9765625 below `group_2`'s (`28.8046875 + 162.7578125 =
+     191.5625`). So `group_1` lies at `203.5390625 + 8 = 211.5390625`, not
+     199.5625, and `H = 388.7734375 + 71.85546875 + 2 + 8 = 470.62890625`,
+     `annotations` at `211.5390625 + 169.234375 + 8 = 388.7734375`. Against
+     the drawing with the card's gaps hidden (`FULL_CARDS`, where the card
+     ends inside its frame's bottom and `group_1` lies at 199.5625): the
+     records of the items after the card, `group_1` with its cards and
+     bands and `annotations`, lie 11.9765625 lower, each the same size and
+     drawing as many elements, and every other record of an item or a
+     member's card lies where it lies there (ranges aside, since the card's
+     gaps draw elements of their own), all moved by the difference of the
+     two place origins.
    - **Above** (`bundle_arranged_conflict`, the defaults, not arranged;
      the title's `Pt = 28.8046875`). `score`'s two children `theme_a`
      (0–16) and `theme_b` (8–24) overlap, so its card behind each frame
@@ -2467,8 +2557,8 @@ are, with the layer `AUTO_ELISIONS` setting `auto` on every ancestor card
    elements are drawn in its own coordinates and moved, so its middles are
    the moved ones: its gaps are covered by points 1, 3, 16 and 18. In `bundle_shared_parent` each of
    `score`'s two ancestor cards derives one gap cutting `score`'s map
-   `cmap_1` and its line (125.234375 and 130.734375, 351.421875 and
-   356.921875): its one ellipsis lies at the middle of its card, not on a
+   `cmap_1` and its line (133.734375 and 139.234375, 363.421875 and
+   368.921875, point 11): its one ellipsis lies at the middle of its card, not on a
    row, its name `Score` below it.
 15. **The frame's room** ("Ancestor cards", The frame's room). In
    `group_elided_inside` (`r` and the gaps of point 1), the ancestor card
@@ -4119,27 +4209,28 @@ cards of one length end at one x.
   `annotations`' card 561.052001953125.
 - Heights: `score` 78.953125 (two maps, `y_root = 19.5`; its flow control
   band from 30.9765625, 20.4765625 wide), `performance` and `page`
-  49.4765625, `excerpt` 67.4765625 (`recording`'s map `cmap_5` on its
-  ancestor line, section 8.3, Bands, lies at level 1 above that line, `e =
-  1.5 + 5 = 6.5` against it, so the row's inner half stays `max(7, 6.5) =
-  7`), `annotations` 71.85546875 (its two
+  49.4765625, `excerpt` 72.4765625 (it draws its own `cmap_6` and
+  `recording`'s `cmap_5`, which it inherits, section 6.4, above its line:
+  one key, two overlapping extents, two sub-slots, `e = 11.5`, `y_root =
+  8 + 11.5 = 19.5`; `recording`'s ancestor line draws no map, section
+  8.3, Bands), `annotations` 71.85546875 (its two
   regions share one row, 18.4765625 wide, from 30.9765625).
 - The title at `(8, 18.21044921875)`, `Pt = 8 + h(11) + 8 = 28.8046875`;
   `group_2` at 28.8046875, `8 + 12.8046875 + 4 + 49.4765625 + 8 +
-  67.4765625 + 8 = 157.7578125` high, its cards at 53.609375 and
-  111.0859375 (lines at 68.109375 and 125.5859375), its title's baseline
-  at 47.01513671875; `group_1` at `28.8046875 + 157.7578125 + 8 =
-  194.5625`, 169.234375 high, its cards at 219.3671875 and 306.3203125
-  (lines at 238.8671875 and 320.8203125), its title's baseline at
-  212.77294921875; `annotations`' card at `194.5625 + 169.234375 + 8 =
-  371.796875`, its line at 386.19921875. Every line runs from
+  72.4765625 + 8 = 162.7578125` high, its cards at 53.609375 and
+  111.0859375 (lines at 68.109375 and 130.5859375), its title's baseline
+  at 47.01513671875; `group_1` at `28.8046875 + 162.7578125 + 8 =
+  199.5625`, 169.234375 high, its cards at 224.3671875 and 311.3203125
+  (lines at 243.8671875 and 325.8203125), its title's baseline at
+  217.77294921875; `annotations`' card at `199.5625 + 169.234375 + 8 =
+  376.796875`, its line at 391.19921875. Every line runs from
   126.29150390625 to 526.29150390625; `W = 8 + 561.052001953125 + 2 + 8 =
-  579.052001953125`, `H = 371.796875 + 71.85546875 + 2 + 8 =
-  453.65234375`, both from `annotations`' card's shadow.
+  579.052001953125`, `H = 376.796875 + 71.85546875 + 2 + 8 =
+  458.65234375`, both from `annotations`' card's shadow.
 - Element order: the block, the title, `group_2`, its title, `page`'s
-  card, …, `excerpt`'s card, `recording`'s map `cmap_5` on its ancestor
-  line (an ancestor line's maps first among the maps, section 8.5),
-  `excerpt`'s map `cmap_6`, `recording` (the
+  card, …, `excerpt`'s card, `excerpt`'s map `cmap_6`, then `recording`'s
+  map `cmap_5` on `excerpt`'s line, which inherits it (a line's own maps
+  before those it inherits, section 6.4), `recording` (the
   ancestor line), `excerpt`, …, `group_1`, its title, `score`'s card,
   `score`'s maps `cmap_1` and `cmap_2`, its jump `jump_1`, its line, …: a
   member drawing opens with
@@ -4153,7 +4244,7 @@ cards of one length end at one x.
   line), and each groupstamp 1 across its frame (over `page`'s card) after
   the last item. So of 61 elements: the block `[0, 61)`, key and holder
   null, address `{}`; `group_2` `[2, 27)` holding the cards of `page` `[4,
-  12)` and `excerpt` `[12, 27)` (its ancestor line's map one more);
+  12)` and `excerpt` `[12, 27)` (its inherited map one more);
   `group_1` `[27, 48)` holding the cards of
   `score` `[29, 40)` and `performance` `[40, 48)`, `performance`'s name at
   45, 18 after its frame opens; `annotations`' card `[48, 59)`;
@@ -4175,7 +4266,7 @@ at 16 and `16 + 67.37890625 + 8 = 91.37890625`, the frame `8 + 67.37890625
 + 8 + 49.37890625 + 8 = 140.7578125` high, `H = 156.7578125`. With
 `{addresses: [{part: [name]}]} display none` on `bundle_mixed` everything
 below moves up by `h(11) + F = 20.8046875`: `group_2` at 8, `annotations`'
-card at 350.9921875, `H = 432.84765625`.
+card at 355.9921875, `H = 437.84765625`.
 
 **Hidden cards and frames keep their place** (section 8.4): not drawn, but
 their edges enter `Wb` and `Hb`, a hidden card's shadow does not, and every
@@ -4262,13 +4353,13 @@ the order of the sums apart.
   (`group_2` first, section 8.1) with their stated places (`Mr =
   26.760498046875` and `Ri = 545.052001953125` as in "The block");
   `group_2`'s request gives `Ri = 700 − K − Q = 684`, the frame exactly
-  700 wide and 157.7578125 high, at `(40, 200)`; `group_1`
-  561.052001953125 × 169.234375 at its default `y` `200 + 157.7578125 + 8
-  = 365.7578125`, its `score` line at 410.0625; `annotations` at `L = 300`,
-  its default `y` `365.7578125 + 169.234375 + 8 = 542.9921875`, its card
+  700 wide and 162.7578125 high, at `(40, 200)`; `group_1`
+  561.052001953125 × 169.234375 at its default `y` `200 + 162.7578125 + 8
+  = 370.7578125`, its `score` line at 415.0625; `annotations` at `L = 300`,
+  its default `y` `370.7578125 + 169.234375 + 8 = 547.9921875`, its card
   `118.29150390625 + 300 + 26.760498046875 + 16 = 461.052001953125` wide,
-  its line at 557.39453125; origin `(38, 0)`, `Wb = (8 + 740) + 38 = 786`,
-  `Hb = 542.9921875 + 71.85546875 + 2 + 8 = 624.84765625`. Every item's
+  its line at 562.39453125; origin `(38, 0)`, `Wb = (8 + 740) + 38 = 786`,
+  `Hb = 547.9921875 + 71.85546875 + 2 + 8 = 629.84765625`. Every item's
   lines start at the block's one start, each at its own length.
 - **`bundle_ungrouped__places`** (`{score: {x: −60, y: −150, height:
   120}}`; no frame, `s0 = 71.70361328125`, every card 509.3271484375
@@ -4280,15 +4371,15 @@ the order of the sums apart.
 - **A frame's own length and height request, a card's width request**
   (`bundle_mixed` at `{group_1: {length: 300, height: 200}, annotations:
   {width: 600}}`): `group_2` first at 28.8046875, 561.052001953125 ×
-  157.7578125, its `page` card at 53.609375; `group_1`'s lines end at
-  426.29150390625, the frame `{8, 194.5625, 461.052001953125, 200}` (`Ri =
-  418.29150390625 + 26.760498046875`, `y = 28.8046875 + 157.7578125 +
-  8`), its cards 445.052001953125 wide at 219.3671875 and 306.3203125,
-  lines at 238.8671875 and 320.8203125; `annotations`' card at
-  `194.5625 + 200 + 8 = 402.5625`, its line at 416.96484375, `Ri
+  162.7578125, its `page` card at 53.609375; `group_1`'s lines end at
+  426.29150390625, the frame `{8, 199.5625, 461.052001953125, 200}` (`Ri =
+  418.29150390625 + 26.760498046875`, `y = 28.8046875 + 162.7578125 +
+  8`), its cards 445.052001953125 wide at 224.3671875 and 311.3203125,
+  lines at 243.8671875 and 325.8203125; `annotations`' card at
+  `199.5625 + 200 + 8 = 407.5625`, its line at 421.96484375, `Ri
   = 600 − K − Q = 584`, exactly 600 wide (without the inset `Q` it would
-  be 608); `W = 618`, `H = 402.5625 + 71.85546875 + 2 + 8 =
-  484.41796875`.
+  be 608); `W = 618`, `H = 407.5625 + 71.85546875 + 2 + 8 =
+  489.41796875`.
 - **A fractional origin: the shift is added last.** `bundle_ungrouped` at
   `{score: {x: −60.33, y: −150.33, height: 120}}`: origin `(68.33,
   179.1346875)`, every card keeps 509.3271484375 (laid out from the
@@ -4296,8 +4387,8 @@ the order of the sums apart.
   293.89250000000004, `Wb = 595.6571484375`, `Hb = 338.86906250000004`.
   `bundle_mixed` at `{group_2: {y: 10.11}, annotations: {x: 560, y:
   −40.1}}`: `Oy = 68.9046875`, `group_1`'s default `y` `(10.11 +
-  157.7578125) + 8 = 175.8678125` in place coordinates, drawn at
-  244.7725.
+  162.7578125) + 8 = 180.8678125` in place coordinates, drawn at
+  249.7725.
 
 ## One layout, scales, card sizes and spacings (`items.test.ts`)
 
@@ -4697,11 +4788,13 @@ the float `0.5` is `1.3333333333333333`.
 
 ## Redraw operation counts (`scale.test.ts`)
 
-A synthetic manifest has exactly 1,118 element keys, as core enumerates
+A synthetic manifest has exactly 1,119 element keys, as core enumerates
 them: one root with its named timestamps `origin` and `length` (a wedge and
 a coordinate label each), 60 children with maps, regions, jump targets
 (`repeat_start`), breaks (`fine`, labelled `stop`) and a jump (`repeat_end`,
-its destination labelled `jump`), and a segment line of 40 segments; 114 of
+its destination labelled `jump`), the first holding the child
+`nested_unknown`, which inherits its map `map_0` (section 6.4, one key on
+its line), and a segment line of 40 segments; 114 of
 them are the stacks' ID labels and the symbols of the flow control (26
 breaks with an ID label and the symbol `Fine` each, the jump its ID label
 and 𝄇, the 60 jump targets 𝄆 each: `26 × 2 + 2 + 60`); four are the
@@ -4712,7 +4805,7 @@ segment line, 120 to 160). Every count comes from the inputs a
 draw is given, never from watching the code: each rule counts reads
 of its selector, the metrics table the code points asked, the manifest listings of
 its keys. The rule with no element, class or address is tested
-exactly `1,118 − 27 + 2 × 63 + 39 + 2 × 60 = 1,376` times: each key is resolved once
+exactly `1,119 − 27 + 2 × 63 + 39 + 2 × 60 = 1,377` times: each key is resolved once
 but the 27 ID labels of the breaks and the jump, which the initial
 `label-display` `name label` leaves out of their stacks and so never resolves,
 and each of the 63 lines (the root, its 60 children, the nested child and the

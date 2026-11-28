@@ -216,7 +216,7 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
   const drawing = drawWithoutAncestorCards("bundles/bundle_mixed", [ARCS_ALONE]);
 
   it("opens with its title, then the frames and the ungrouped card F apart", () => {
-    expect(size(drawing)).toEqual([579.052001953125, 453.65234375]);
+    expect(size(drawing)).toEqual([579.052001953125, 458.65234375]);
     expect(drawing.origin).toEqual({ x: 0, y: 0 });
     expect(title(drawing, TITLE_ADDRESS)).toEqual({
       x: 8,
@@ -224,23 +224,23 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
       anchor: "start",
       text: "Mixed",
     });
-    // The frames in name order: "Facsimile" (`group_2`) first, 157.7578125 high, then
-    // "Performance" (`group_1`) the spacing 8 below it, at 28.8046875 + 157.7578125 + 8.
+    // The frames in name order: "Facsimile" (`group_2`) first, 162.7578125 high, then
+    // "Performance" (`group_1`) the spacing 8 below it, at 28.8046875 + 162.7578125 + 8.
     expect(rect(drawing, at("group_2"))).toEqual({
       x: 8,
       y: 28.8046875,
       width: 561.052001953125,
-      height: 157.7578125,
+      height: 162.7578125,
     });
     expect(rect(drawing, at("group_1"))).toEqual({
       x: 8,
-      y: 194.5625,
+      y: 199.5625,
       width: 561.052001953125,
       height: 169.234375,
     });
     expect([title(drawing, at("group_2", "name")), title(drawing, at("group_1", "name"))]).toEqual([
       { x: 16, baseline: 47.01513671875, anchor: "start", text: "Facsimile" },
-      { x: 16, baseline: 212.77294921875, anchor: "start", text: "Performance" },
+      { x: 16, baseline: 217.77294921875, anchor: "start", text: "Performance" },
     ]);
     expect(
       ["page", "excerpt", "score", "performance", "annotations"].map((id) =>
@@ -248,19 +248,19 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
       ),
     ).toEqual([
       { x: 16, y: 53.609375, width: 545.052001953125, height: 49.4765625 },
-      { x: 16, y: 111.0859375, width: 545.052001953125, height: 67.4765625 },
-      { x: 16, y: 219.3671875, width: 545.052001953125, height: 78.953125 },
-      { x: 16, y: 306.3203125, width: 545.052001953125, height: 49.4765625 },
-      { x: 8, y: 371.796875, width: 561.052001953125, height: 71.85546875 },
+      { x: 16, y: 111.0859375, width: 545.052001953125, height: 72.4765625 },
+      { x: 16, y: 224.3671875, width: 545.052001953125, height: 78.953125 },
+      { x: 16, y: 311.3203125, width: 545.052001953125, height: 49.4765625 },
+      { x: 8, y: 376.796875, width: 561.052001953125, height: 71.85546875 },
     ]);
     expect(
       ["page", "excerpt", "score", "performance", "annotations"].map((id) => line(drawing, id)),
     ).toEqual([
       { xs: 126.29150390625, y: 68.109375 },
-      { xs: 126.29150390625, y: 125.5859375 },
-      { xs: 126.29150390625, y: 238.8671875 },
-      { xs: 126.29150390625, y: 320.8203125 },
-      { xs: 126.29150390625, y: 386.19921875 },
+      { xs: 126.29150390625, y: 130.5859375 },
+      { xs: 126.29150390625, y: 243.8671875 },
+      { xs: 126.29150390625, y: 325.8203125 },
+      { xs: 126.29150390625, y: 391.19921875 },
     ]);
   });
 
@@ -290,7 +290,8 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
       ["score", [at("cmap_1"), at("cmap_2"), at("jump_1"), at("score")]],
       ["performance", [at("cmap_3"), at("performance")]],
       ["page", [at("cmap_4"), at("page")]],
-      ["excerpt", [at("cmap_5"), at("cmap_6"), at("recording"), at("excerpt")]],
+      // `excerpt`'s own map, then `recording`'s, which it inherits; the ancestor line draws none.
+      ["excerpt", [at("cmap_6"), at("cmap_5"), at("recording"), at("excerpt")]],
       ["annotations", [at("region_1"), at("region_2"), at("annotations")]],
     ];
     for (const [member, first] of opening) {
@@ -370,7 +371,7 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
     const members = boxesOf(drawing, "card").filter((box) => box.holder !== null);
     expect(members.map(({ contentCount, card }) => ({ contentCount, ...card }))).toEqual([
       sized(49.4765625, 3),
-      sized(67.4765625, 4),
+      sized(72.4765625, 4),
       sized(78.953125, 4),
       sized(49.4765625, 3),
     ]);
@@ -424,8 +425,8 @@ describe("hidden titles", () => {
     ]);
     expect(drawing.elements.some((item) => sameAddress(item.address, TITLE_ADDRESS))).toBe(false);
     expect(rect(drawing, at("group_2"))).toMatchObject({ y: 8 });
-    expect(rect(drawing, at("annotations", "card"))).toMatchObject({ y: 350.9921875 });
-    expect(drawing.height).toBe(432.84765625);
+    expect(rect(drawing, at("annotations", "card"))).toMatchObject({ y: 355.9921875 });
+    expect(drawing.height).toBe(437.84765625);
   });
 });
 

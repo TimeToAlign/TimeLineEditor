@@ -252,6 +252,50 @@ export function element(drawing: Drawing, address: ElementAddress, index = 0): D
 }
 
 /**
+ * The timeline whose line draws the map `map` and the timeline holding it
+ * (section 6.4, Conversion maps): read from the one axis entry of the
+ * drawing at the map's ID, abscissas and ordinate. A map inherited from an
+ * ancestor has that ancestor as its holder.
+ */
+export function mapLine(
+  drawing: Drawing,
+  map: DrawnElement,
+): { readonly owner: string; readonly holder: string } {
+  if (map.type !== "map") throw new Error(`a ${map.type} is no map`);
+  const found = drawing.axes.flatMap((axis) =>
+    axis.maps.filter(
+      (entry) =>
+        entry.id === map.address.id &&
+        entry.xs === map.xs &&
+        entry.xe === map.xe &&
+        entry.yc === map.yc,
+    ),
+  );
+  const [entry] = found;
+  if (entry === undefined || found.length !== 1) {
+    throw new Error(`${found.length} axis entries for ${map.address.id}`);
+  }
+  return { owner: entry.owner, holder: entry.holder };
+}
+
+/**
+ * The ordinate of every line and map of a drawing: a line by its
+ * timeline's ID, a map by its own ID on its timeline's line, and as `id@T`
+ * on the line of a descendant `T` that inherits it (section 6.4).
+ */
+export function ordinatesOf(drawing: Drawing): Record<string, number> {
+  return Object.fromEntries(
+    drawing.elements.flatMap((item) => {
+      if (item.type === "timeline" || item.type === "child") return [[item.address.id, item.y]];
+      if (item.type !== "map") return [];
+      const { owner, holder } = mapLine(drawing, item);
+      const key = owner === holder ? item.address.id : `${item.address.id}@${owner}`;
+      return [[key, item.yc]];
+    }),
+  );
+}
+
+/**
  * The corners of an unturned wedge whose base lies at the ordinate `yb`,
  * `half` to either side of its tip's abscissa (section 6.6): 3, or 3 times
  * its item's scale.

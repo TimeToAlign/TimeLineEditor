@@ -282,25 +282,35 @@ describe("map", () => {
     const x0 = 63.53662109375;
     const xe = 463.53662109375;
     expect(geometry(drawing)).toEqual([
-      ...blockAndCard("melody", 490.53662109375, 85.4765625, 472.53662109375, 67.4765625),
-      { type: "map", address: at("tempo"), xs: x0, xe, yc: 35, spacing: 2, cuts: [] },
+      ...blockAndCard("melody", 490.53662109375, 89.9765625, 472.53662109375, 71.9765625),
+      { type: "map", address: at("tempo"), xs: x0, xe, yc: 39.5, spacing: 2, cuts: [] },
       {
         type: "map",
         address: at("ticks"),
         xs: 163.53662109375,
         xe: 363.53662109375,
-        yc: 17.5,
+        yc: 17,
         spacing: 2,
         cuts: [],
       },
-      { ...root, address: at("melody"), xs: x0, xe, y: 40.5 },
-      { ...child, address: at("phrase"), xs: 163.53662109375, xe: 363.53662109375, y: 23 },
-      ...wedges(x0, xe, 42, 55),
+      // `tempo` inherited on `phrase`'s line, over its whole span, after `phrase`'s own map.
+      {
+        type: "map",
+        address: at("tempo"),
+        xs: 163.53662109375,
+        xe: 363.53662109375,
+        yc: 22,
+        spacing: 2,
+        cuts: [],
+      },
+      { ...root, address: at("melody"), xs: x0, xe, y: 45 },
+      { ...child, address: at("phrase"), xs: 163.53662109375, xe: 363.53662109375, y: 27.5 },
+      ...wedges(x0, xe, 46.5, 59.5),
       {
         type: "name",
         address: at("phrase", "name"),
         x: 16,
-        baseline: 26.80810546875,
+        baseline: 31.30810546875,
         anchor: "start",
         text: "Phrase",
       },
@@ -308,7 +318,7 @@ describe("map", () => {
         type: "name",
         address: at("melody", "name"),
         x: 16,
-        baseline: 44.30810546875,
+        baseline: 48.80810546875,
         anchor: "start",
         text: "Melody",
       },
@@ -316,7 +326,7 @@ describe("map", () => {
         type: "label",
         address: at("timestamp_1", "coordinate"),
         x: x0,
-        baseline: 65.35400390625,
+        baseline: 69.85400390625,
         anchor: "middle",
         text: "0 ♩",
         coordinate: q(0),
@@ -325,17 +335,19 @@ describe("map", () => {
         type: "label",
         address: at("timestamp_2", "coordinate"),
         x: xe,
-        baseline: 65.35400390625,
+        baseline: 69.85400390625,
         anchor: "middle",
         text: "8 ♩",
         coordinate: q(8),
       },
     ]);
-    expect(element(drawing, at("tempo")).style).toMatchObject({
-      stroke: "#0050EF",
-      "stroke-width": 1,
-      "stroke-dasharray": "none",
-    });
+    for (const index of [0, 1]) {
+      expect(element(drawing, at("tempo"), index).style).toMatchObject({
+        stroke: "#0050EF",
+        "stroke-width": 1,
+        "stroke-dasharray": "none",
+      });
+    }
     expect(element(drawing, at("ticks")).style).toMatchObject({
       stroke: "#00CC00",
       "stroke-width": 1,

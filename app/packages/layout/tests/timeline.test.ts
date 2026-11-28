@@ -220,7 +220,8 @@ describe("where a band lies", () => {
     ]);
     const phrase = alone(prepared(scope, "phrase"), undefined);
     expect(phrase.bands.map((band) => [band.facet, band.level])).toEqual([["conversion_maps", 1]]);
-    expect(phrase.edges).toEqual({ above: 6.5, below: 0 });
+    // `phrase`'s `ticks` and the `tempo` it inherits from `melody`: two keys, two slots.
+    expect(phrase.edges).toEqual({ above: 11.5, below: 0 });
   });
 
   it("puts two bands B apart on one side", () => {
