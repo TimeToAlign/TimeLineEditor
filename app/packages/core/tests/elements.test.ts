@@ -30,6 +30,7 @@ import {
   block,
   changed,
   fileText,
+  groupNamed,
   load,
   loadText,
   manifestValue,
@@ -273,7 +274,8 @@ describe("the elements of a manifest", () => {
 
   describe("the line of a groupstamp", () => {
     const LINE = id("timestamp_1", "line");
-    const line = (timeline: string, inside: string[]) => ({
+    // Every line is drawn inside a frame, so it carries the group whose frame holds it.
+    const line = (timeline: string, inside: string[], group: string) => ({
       type: "cross_section",
       address: LINE,
       timeline,
@@ -282,25 +284,38 @@ describe("the elements of a manifest", () => {
       class: CLT,
       facet: null,
       inside,
+      group,
     });
+    const STAMP = "groups/group_groupstamp.yaml";
+    const CHILD = "groups/group_groupstamp_child_member.yaml";
+    const SHARED = "bundles/bundle_groupstamp_shared_member.yaml";
     const atLine = (keys: readonly ElementKey[]) =>
       keys.filter((key) => addressKey(key.address) === addressKey(LINE));
     const PRIMARY = ["block", "frame", "timeline"];
     const FRAME = ["block", "frame"];
 
     it("is listed again for every frame drawing it, held by the frame, after the members", () => {
+      const stamp = groupNamed(STAMP, "Performance");
+      const child = groupNamed(CHILD, "Performance");
+      // The frames are drawn in the order of their groups' names: "Page", then "Performance".
+      const [first, second] = [groupNamed(SHARED, "Page"), groupNamed(SHARED, "Performance")];
       const cases = [
-        ["groups/group_groupstamp.yaml", [line("score", PRIMARY), line("score", FRAME)]],
+        [STAMP, [line("score", PRIMARY, stamp), line("score", FRAME, stamp)]],
         [
-          "groups/group_groupstamp_child_member.yaml",
+          CHILD,
           [
-            line("second-half", ["block", "frame", "timeline", "band", "child"]),
-            line("second-half", FRAME),
+            line("second-half", ["block", "frame", "timeline", "band", "child"], child),
+            line("second-half", FRAME, child),
           ],
         ],
         [
-          "bundles/bundle_groupstamp_shared_member.yaml",
-          [line("t", PRIMARY), line("t", PRIMARY), line("t", FRAME), line("t", FRAME)],
+          SHARED,
+          [
+            line("t", PRIMARY, first),
+            line("t", PRIMARY, second),
+            line("t", FRAME, first),
+            line("t", FRAME, second),
+          ],
         ],
       ] as const;
       for (const [name, expected] of cases) {
@@ -312,7 +327,7 @@ describe("the elements of a manifest", () => {
     });
 
     it("is not listed again where the timestamp is no groupstamp or lists no line", () => {
-      const manifest = load("groups/group_groupstamp.yaml");
+      const manifest = load(STAMP);
       const edited = (change: object): Manifest => ({
         ...manifest,
         graphical: {
@@ -323,7 +338,7 @@ describe("the elements of a manifest", () => {
         },
       });
       expect(atLine(manifestElements(edited({ groupstamp: false })))).toEqual([
-        line("score", PRIMARY),
+        line("score", PRIMARY, groupNamed(STAMP, "Performance")),
       ]);
       expect(atLine(manifestElements(edited({ display: ["wedge", "name"] })))).toEqual([]);
     });

@@ -108,6 +108,13 @@ export interface ElementKey {
    * (section 2.3); absent on every other drawing. Carried from holder to held as `inside` is.
    */
   readonly window?: string;
+  /**
+   * For a group's frame and every drawing it holds at any depth (section 2.1: its title, its
+   * member cards and all they draw), that group's ID, which a selector's `within` naming the
+   * group matches (section 2.3); absent on every other drawing, an ancestor card behind the
+   * frame included. Carried from holder to held as `inside` is.
+   */
+  readonly group?: string;
 }
 
 /** Which of a named timestamp's coordinates a wedge or a label marks (sections 2 and 2.3). */
@@ -143,7 +150,16 @@ export function unownedKey(
   address: ElementAddress,
   holder: ElementKey,
 ): ElementKey {
-  return { ...BLOCK_KEY, type, address, inside: holdersOf(holder) };
+  return { ...BLOCK_KEY, type, address, inside: holdersOf(holder), ...carriedOf(holder) };
+}
+
+/**
+ * The key of the frame of the group `group`, held by the block (section
+ * 2.1): of type `frame`, at `{id: G}`, carrying `G` as its `group`, as
+ * everything it holds does.
+ */
+export function frameKey(group: string): ElementKey {
+  return { ...unownedKey("frame", idAddress(group), BLOCK_KEY), group };
 }
 
 /**
@@ -224,13 +240,15 @@ export function elementKey(
     class: map === undefined ? own : map.type,
     facet: null,
     inside: holdersOf(holder),
-    ...windowOf(holder),
+    ...carriedOf(holder),
   };
 }
 
-/** The `window` an element held by `holder` carries: its holder's, where it has one. */
-const windowOf = (holder: ElementKey): Pick<ElementKey, "window"> =>
-  holder.window === undefined ? {} : { window: holder.window };
+/** The `window` and the `group` an element held by `holder` carries: its holder's, where it has them. */
+const carriedOf = (holder: ElementKey): Pick<ElementKey, "window" | "group"> => ({
+  ...(holder.window === undefined ? {} : { window: holder.window }),
+  ...(holder.group === undefined ? {} : { group: holder.group }),
+});
 
 /**
  * The key of the chunk at index `index` of the FlowMap drawn on the line of
@@ -261,6 +279,7 @@ export function windowBandKey(virtual: string, facet: Facet, chunk: ElementKey):
     class: null,
     facet,
     inside: holdersOf(chunk),
+    ...carriedOf(chunk),
     window: virtual,
   };
 }
@@ -383,7 +402,7 @@ export function bandKey(timeline: string, facet: Facet, holder: ElementKey): Ele
     class: null,
     facet,
     inside: holdersOf(holder),
-    ...windowOf(holder),
+    ...carriedOf(holder),
   };
 }
 
@@ -427,7 +446,11 @@ export function namedTimestamps(manifest: Manifest, timeline: string): readonly 
  * `addresses` by whole address, `class` a timeline's class or a map's type,
  * `facet` a band's facet, `coordinates` a named timestamp's wedge or label of
  * its primary or of a secondary coordinate, `alternate` a region's place in its
- * row with its label and leader (section 2.3).
+ * row with its label and leader, `within` what belongs to a
+ * timeline or its descendants (`ancestry`), what a virtual timeline's
+ * windows show (`ElementKey.window`) or what a group's frame holds
+ * (`ElementKey.group`; section 2.3). IDs are unique across a manifest, so
+ * the three never meet on one ID.
  */
 export function selectorMatches(
   select: Selector,
@@ -452,8 +475,9 @@ export function selectorMatches(
   if (select.coordinates !== undefined && select.coordinates !== element.coordinates) return false;
   if (select.alternate !== undefined && select.alternate !== element.alternate) return false;
   if (select.within !== undefined) {
-    // A virtual timeline's `within` also matches the drawings its chunks' windows show.
-    if (element.window !== select.within) {
+    // A group's `within` matches what its frame holds; a virtual timeline's also the drawings
+    // its chunks' windows show.
+    if (element.group !== select.within && element.window !== select.within) {
       if (element.timeline === null) return false;
       if (!(ancestry.get(element.timeline) ?? []).includes(select.within)) return false;
     }
@@ -1138,7 +1162,6 @@ export function manifestElements(manifest: Manifest): ElementKey[] {
     keys.push(unownedKey("name", TITLE_ADDRESS, BLOCK_KEY));
   }
   const { frames, ungrouped, ancestorCards } = memberDrawings(ordered);
-  const frameOf = (group: string) => unownedKey("frame", idAddress(group), BLOCK_KEY);
   // The gaps of the group elisions of `group`, held by its frame `frame`, labelled or not.
   const groupGaps = (group: string, frame: ElementKey, labels: boolean) => {
     for (const elision of groupElisions(ordered, group)) {
@@ -1150,12 +1173,12 @@ export function manifestElements(manifest: Manifest): ElementKey[] {
   };
   for (const { group, root } of ancestorCards) {
     memberElements(ordered, root, BLOCK_KEY, keys, "ancestor_card", null, true);
-    groupGaps(group.id, frameOf(group.id), false);
+    groupGaps(group.id, frameKey(group.id), false);
   }
   const drawnFrames = frames.map((core) => {
     const drawn = withVirtualMembers(ordered, core);
     const { group, members } = drawn;
-    const frame = frameOf(group.id);
+    const frame = frameKey(group.id);
     keys.push(frame, unownedKey("name", partAddress(idAddress(group.id), "name"), frame));
     const flows = frameFlows(ordered, drawn);
     for (const member of members) {

@@ -23,6 +23,7 @@ import {
   block,
   changed,
   fileText,
+  groupNamed,
   key,
   load,
   loadText,
@@ -953,6 +954,7 @@ describe("elisions on a virtual timeline", () => {
       class: "ContinuousLogicalTimeline",
       facet: null,
       inside: ["block", "frame"],
+      group: groupNamed("groups/virtual_member.yaml", "Performance"),
     };
     expect(keys.filter((item) => item.address.id === "gap")).toEqual([
       own,

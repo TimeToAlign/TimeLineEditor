@@ -1008,6 +1008,8 @@ export interface ManifestIndex {
    * virtual timeline's to itself alone.
    */
   readonly ancestry: ReadonlyMap<string, readonly string[]>;
+  /** Every group's ID: what a selector's `within` naming no timeline may name (drawing.md section 2.3). */
+  readonly groups: ReadonlySet<string>;
   /**
    * Every timeline's, virtual timeline's, entry's, named timestamp's and stored elision's ID,
    * mapped to the timeline it belongs to.
@@ -1029,6 +1031,7 @@ export function indexOf(manifest: Manifest): ManifestIndex {
   const known = indexes.get(manifest);
   if (known !== undefined) return known;
   let ancestry: ReadonlyMap<string, readonly string[]> | undefined;
+  let groups: ReadonlySet<string> | undefined;
   let owners: ReadonlyMap<string, string> | undefined;
   let elements: readonly ElementKey[] | undefined;
   let drawn: ReadonlySet<string> | undefined;
@@ -1039,6 +1042,12 @@ export function indexOf(manifest: Manifest): ManifestIndex {
     get ancestry() {
       ancestry ??= memberAncestry(manifest);
       return ancestry;
+    },
+    get groups() {
+      groups ??= new Set(
+        [...catalogueOf(manifest)].flatMap(([id, found]) => (found.kind === "group" ? [id] : [])),
+      );
+      return groups;
     },
     get owners() {
       owners ??= ownersOf(manifest);

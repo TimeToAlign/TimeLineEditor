@@ -84,7 +84,8 @@ export function draw(
   reading: FlowReading | null = null,
 ): Drawing {
   const measure = new TextMeasure(metrics);
-  const cascade = new Cascade(layers, indexOf(manifest).ancestry);
+  const index = indexOf(manifest);
+  const cascade = new Cascade(layers, index.ancestry, index.groups);
   const context: Context = { manifest, placement, cascade, measure, reading };
   const block: Holder = { key: BLOCK_KEY, style: cascade.resolve(BLOCK_KEY, undefined) };
 

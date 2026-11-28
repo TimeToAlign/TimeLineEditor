@@ -1,4 +1,10 @@
-import { addressKey, idAddress, type Manifest, sameAddress } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  idAddress,
+  indexOf,
+  type Manifest,
+  sameAddress,
+} from "@timetoalign/tilie-core";
 import { BLOCK_KEY, bandKey, manifestElements } from "@timetoalign/tilie-core/drawing";
 import type { Address, Graphical, Rule, Selector } from "@timetoalign/timetoshare";
 import { describe, expect, it, vi } from "vitest";
@@ -19,6 +25,7 @@ import {
   drawFixture,
   edit,
   element,
+  groupNamed,
   load,
   loadFile,
   manifestNames,
@@ -75,6 +82,15 @@ describe("rank", () => {
   it("3. a deeper within outranks a shallower one with every lower member", () => {
     const { addresses: _, within: __, ...rest } = ALL;
     expect(stroke(winnerFirst({ within: "c" }, { ...rest, within: "r" }))).toBe("#111111");
+  });
+
+  it("3. a group's within lies between none and a root", () => {
+    const { addresses: _, within: __, ...rest } = ALL;
+    const grouped: ElementKey = { ...key, group: "g" };
+    const strokeOf = (layers: Graphical[]) =>
+      new Cascade(layers, ancestry, new Set(["g"])).resolve(grouped, undefined).stroke;
+    expect(strokeOf(winnerFirst({ within: "g" }, rest))).toBe("#111111");
+    expect(strokeOf(winnerFirst({ within: "r" }, { ...rest, within: "g" }))).toBe("#111111");
   });
 
   it("4. class outranks element, inside, domain and modality", () => {
@@ -371,6 +387,83 @@ describe("a band's display", () => {
         display([{ id: "clt_1", facet: "children" }], "none"),
       ),
     ).toEqual([at("region_1")]);
+  });
+});
+
+describe("a rule within a group", () => {
+  const name = "groups/group_child_member";
+  const manifest = loadFile(name);
+  const group = groupNamed(name, "Second half");
+  const index = indexOf(manifest);
+  const regions = { element: "band", facet: "regions" } as const;
+  const display = (select: Selector, value: "inline" | "none"): Rule => ({
+    select,
+    set: { display: value },
+  });
+  /** The regions bands of `manifest`'s keys with their holder chains, and their display. */
+  const bandsWith = (...rules: Rule[]) => {
+    const cascade = new Cascade([DEFAULT_LAYER, { rules }], index.ancestry, index.groups);
+    return index.elements.flatMap((item) =>
+      item.type === "band" && item.facet === "regions"
+        ? [[item.address.id, item.inside.join(" "), cascade.resolve(item, undefined).display]]
+        : [],
+    );
+  };
+  const IN_ANCESTOR_CARD = "block timeline band child";
+  const IN_FRAME = "block frame timeline";
+
+  it("hides the bands its frame holds, never the same timeline's in an ancestor card", () => {
+    expect(bandsWith(display({ ...regions, within: group }, "none"))).toEqual([
+      ["second-half", IN_ANCESTOR_CARD, "inline"],
+      ["piece", "block timeline", "inline"],
+      ["second-half", IN_FRAME, "none"],
+      ["recording", IN_FRAME, "none"],
+    ]);
+    expect(bandsWith()).toEqual([
+      ["second-half", IN_ANCESTOR_CARD, "inline"],
+      ["piece", "block timeline", "inline"],
+      ["second-half", IN_FRAME, "inline"],
+      ["recording", IN_FRAME, "inline"],
+    ]);
+  });
+
+  it("is outranked by every timeline's within and outranks a rule with none", () => {
+    const hidden = display({ ...regions, within: group }, "none");
+    for (const timeline of ["second-half", "piece"]) {
+      expect(bandsWith(display({ ...regions, within: timeline }, "inline"), hidden)).toEqual([
+        ["second-half", IN_ANCESTOR_CARD, "inline"],
+        ["piece", "block timeline", "inline"],
+        ["second-half", IN_FRAME, "inline"],
+        ["recording", IN_FRAME, "none"],
+      ]);
+    }
+    expect(bandsWith(hidden, display(regions, "inline"))).toEqual([
+      ["second-half", IN_ANCESTOR_CARD, "inline"],
+      ["piece", "block timeline", "inline"],
+      ["second-half", IN_FRAME, "none"],
+      ["recording", IN_FRAME, "none"],
+    ]);
+  });
+
+  it("removes the regions of the frame's cards from the drawing, not the ancestor card's", () => {
+    const region = (id: string, start: unknown, end: unknown) => ({
+      type: "add",
+      into: target(id),
+      region: { id: `${id}-region`, name: null, start, end, meta: {} },
+    });
+    const edited = edit(
+      name,
+      region("second-half", quarters(0), quarters(2)),
+      region("recording", 0, 2),
+    );
+    const drawnWith = (...rules: Rule[]) =>
+      draw(edited, DEFAULT_PLACEMENT, [DEFAULT_LAYER, { rules }], metrics).elements.flatMap(
+        (item) => (item.type === "region" ? [item.address.id] : []),
+      );
+    expect(drawnWith()).toEqual(["second-half-region", "second-half-region", "recording-region"]);
+    expect(drawnWith(display({ ...regions, within: group }, "none"))).toEqual([
+      "second-half-region",
+    ]);
   });
 });
 

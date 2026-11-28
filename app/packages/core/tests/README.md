@@ -764,9 +764,13 @@ check of who holds what.
     primary held by the child (`["block", "frame", "timeline", "band",
     "child"]`), then `group_1`'s, of `second-half`; and
     `bundles/bundle_groupstamp_shared_member.yaml` (`timestamp_1` on `t`,
-    a member of `g1` and `g2`): the primary in `g1`'s card and in `g2`'s
-    (each `["block", "frame", "timeline"]`), then `g1`'s and `g2`'s lines.
-    In each, the group lines are the keys just before the first
+    a member of `g1` and `g2`): the primary in each frame's card of `t`
+    (each `["block", "frame", "timeline"]`), then each frame's line.
+    Every one of these keys carries the group whose frame holds it, named
+    through `groupNamed`: the frames are drawn in the order of their
+    groups' names, `g2` ("Page") before `g1` ("Performance"), so the
+    primaries carry `g2` then `g1`, and so do the two lines across the
+    frames. In each, the group lines are the keys just before the first
     alignment anchor's (none there), that is the last ones. With
     `display` not listing `cross_section` (`["wedge", "name"]`), or with
     `groupstamp: false`, no key at the address remains. `{element:
@@ -2371,7 +2375,21 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    inside: "ancestor"}` the wedges of `timestamp_3` and `timestamp_4`;
    `{element: "name", inside: "ancestor"}` only the name of `piece`;
    `{inside: "frame"}` every key after the frame and its title's holder,
-   the frame itself excepted.
+   the frame itself excepted. **A `within` naming the group** (drawing.md
+   §2.3) matches what its frame holds, at any depth, and only those
+   drawings: the group, named through `groupNamed` (its name "Second
+   half"), is carried by the frame's key and by every key after it, and by
+   no key before (the block and the whole ancestor card, `second-half`'s
+   row in it included); `{within: G}` matches exactly the frame and every
+   key after it, and `{element: "band", facet: "regions", within: G}`
+   exactly the regions bands of `second-half` and `recording` in their
+   cards (`[block, frame, timeline]` each), never `second-half`'s regions
+   band in `piece`'s ancestor card (`[block, timeline, band, child]`),
+   which `{element: "band", facet: "regions", within: "second-half"}`
+   matches beside the frame's. The index knows the group's ID as a group
+   (`indexOf(manifest).groups` holds `G`, never a timeline's ID), which is
+   all the cascade's rank reads; the match itself compares the ID whole,
+   since IDs are unique across a manifest.
 4. **Elements of a named manifest with two groups.** The addresses of
    `bundle_mixed.yaml`'s enumeration are written out whole: the block `{}`;
    the title `{part: ["name"]}` (whether the manifest is named, as here, or
@@ -3520,7 +3538,9 @@ spells a value as canonical YAML does.
     elision), and `manifestElements` lists `gap` once, as the frame's own
     gap after every item: `{id: "gap"}` of type `elision` on
     `allegro_default` inside `[block, frame]`, then its `ellipsis` and its
-    `name` label inside `[block, frame, elision]`; no card lists it.
+    `name` label inside `[block, frame, elision]`, each carrying the
+    group `performance` (named through `groupNamed`) as held by its frame;
+    no card lists it.
 
 ## Arrangements (`arrangement.test.ts`)
 

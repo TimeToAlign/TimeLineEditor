@@ -196,6 +196,15 @@ export function conversionMapOf(name: string, type: string): string {
   return theOne(maps, (map) => map.type === type, `${type}s in ${name}`).id;
 }
 
+/** The ID of the one group named `groupName` in a manifest fixture: how a test names a group whose ID a loader mints. */
+export function groupNamed(name: string, groupName: string): string {
+  return theOne(
+    load(name).groups,
+    (group) => group.name === groupName,
+    `groups ${groupName} in ${name}`,
+  ).id;
+}
+
 /**
  * The ID of the one member of the one group named `groupName` in a manifest
  * fixture: what a test names a group member by whose ID a loader mints.

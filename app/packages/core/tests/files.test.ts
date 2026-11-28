@@ -10,7 +10,7 @@ import { removedBy } from "../src/manifest/remove.ts";
 import { findTimeline, timelineAncestry } from "../src/manifest/tree.ts";
 import type { Manifest } from "../src/manifest/types.ts";
 import type { Address } from "../src/workspace/address.ts";
-import { manifestIds, resolveElement } from "../src/workspace/address.ts";
+import { indexOf, manifestIds, resolveElement } from "../src/workspace/address.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import { createStore } from "../src/workspace/store.ts";
 import type { View } from "../src/workspace/view.ts";
@@ -26,6 +26,7 @@ import {
   conversionMapOf,
   deepFreeze,
   fileText,
+  groupNamed,
   key,
   load,
   loadText,
@@ -323,6 +324,33 @@ describe("the elements of a group manifest", () => {
     expect(matched({ element: "name", inside: "ancestor" })).toEqual([id("piece", "name")]);
     const frame = keys.findIndex((key) => key.type === "frame");
     expect(matched({ inside: "frame" })).toEqual(keys.slice(frame + 1).map((key) => key.address));
+  });
+
+  it("are matched within the group by what its frame holds, and only those drawings", () => {
+    const group = groupNamed(GROUP, "Second half");
+    const frame = keys.findIndex((key) => key.type === "frame");
+    expect(keys.map((key) => key.group ?? null)).toEqual(
+      keys.map((_, index) => (index < frame ? null : group)),
+    );
+    const matching = (select: object) =>
+      keys.filter((key) => selectorMatches(select, key, ancestry));
+    expect(matching({ within: group })).toEqual(keys.slice(frame));
+    const regions = (within: string) =>
+      matching({ element: "band", facet: "regions", within }).map((key) => [
+        key.address,
+        key.inside.join(" "),
+      ]);
+    expect(regions(group)).toEqual([
+      [bandOf("second-half", "regions"), "block frame timeline"],
+      [bandOf("recording", "regions"), "block frame timeline"],
+    ]);
+    expect(regions("second-half")).toEqual([
+      [bandOf("second-half", "regions"), "block timeline band child"],
+      [bandOf("second-half", "regions"), "block frame timeline"],
+    ]);
+    const { groups } = indexOf(manifest);
+    expect([...groups]).toEqual([group]);
+    expect(groups.has("second-half")).toBe(false);
   });
 });
 

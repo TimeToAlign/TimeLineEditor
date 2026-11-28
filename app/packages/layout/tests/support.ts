@@ -119,6 +119,14 @@ export function flowControlAt(name: string, role: string, quarter: number): stri
   return (found[0] as (typeof found)[number]).id;
 }
 
+/** The ID of the one group named `groupName` in a fixture: how a test names a group whose ID a loader mints. */
+export function groupNamed(name: string, groupName: string): string {
+  const found = loadFile(name).groups.filter((group) => group.name === groupName);
+  if (found.length !== 1)
+    throw new Error(`${found.length} groups ${groupName} in ${name}, not one`);
+  return (found[0] as (typeof found)[number]).id;
+}
+
 /** A fixture of one root and no group by name. */
 export function load(name: string): Manifest {
   const manifest = loadFile(name);

@@ -21,8 +21,8 @@ import {
   samePlaceKey,
 } from "@timetoalign/tilie-core";
 import {
-  BLOCK_KEY,
   elementKey,
+  frameKey,
   type GroupFrame,
   type MemberDrawing,
   reachOf,
@@ -392,7 +392,7 @@ export function placeItems(
     const item: PlaceKey = { item: group.id };
     const ref = containerOf(context, item);
     const address = idAddress(group.id);
-    const key = unownedKey("frame", address, BLOCK_KEY);
+    const key = frameKey(group.id);
     const holder: Holder = { key, style: context.cascade.resolve(key, block.style) };
     const title = titleOf(context, partAddress(address, "name"), group.id, group.name, holder);
     const frame: Frame = { ref, address, holder, title };

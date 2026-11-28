@@ -36,6 +36,7 @@ export {
   cardStamps,
   chunkKey,
   elementKey,
+  frameKey,
   leaderKey,
   manifestElements,
   memberFlow,

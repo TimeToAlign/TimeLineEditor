@@ -235,7 +235,28 @@ region of `c` in its regions band, its key carrying `alternate: true`,
 outranked by `{within: c}`; of it with `element` and `{class: …}`, both of
 rank 4, the one naming `element` too wins wherever it stands; `{alternate:
 false}` sets nothing on that region; "Braces alternating in tone" 6 shows
-the rank in a drawing). A missing named style
+the rank in a drawing). The depth of a `within`
+naming a group lies between none and a root (section 2.5, item 3: none
+0, a group 1, a root 2, its children 3): on the key of `c` carrying a
+group `g` of the cascade's groups, `{within: g}` outranks every lower
+member with no `within`, and `{within: r}` outranks `{within: g}` with
+every lower member. On `groups/group_child_member` (its group named
+through `groupNamed`, "Second half"), over core's keys and the default
+layer: a rule `{element: band, facet: regions, within: G}` `display:
+none` hides exactly the regions bands of `second-half` and `recording`
+drawn in the frame, and neither `piece`'s nor `second-half`'s regions
+band in `piece`'s ancestor card (both displayed, as the defaults leave
+every regions band); a
+timeline's own `within` rule outranks the group's (`within:
+second-half` `inline`, written before it, keeps `second-half`'s band in
+the frame displayed and hides `recording`'s), and so does the root's
+(`within: piece`), while the group's outranks `{element: band, facet:
+regions}` `inline` written after it. Drawn, with a region added to
+`second-half` and one to `recording`, the group's rule removes the two
+regions from the frame's
+cards and keeps `second-half`'s in the ancestor card: `second-half`'s
+region is drawn once instead of twice, `recording`'s not at all. A
+missing named style
 sets nothing, a `within` outside the manifest matches nothing, and the
 block is never matched by domain, class, facet, an element's address or
 `within`. Recording which rules the cascade tests proves that it tests

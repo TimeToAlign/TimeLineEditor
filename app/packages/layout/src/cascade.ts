@@ -8,8 +8,8 @@
  *
  * - `key`, the drawing's `ElementKey`, built by core from the key of the
  *   element holding it: `BLOCK_KEY` for the block, `unownedKey(type,
- *   address, holder)` for a frame, a title, an alignment anchor's line or
- *   its label, `elementKey(type, address,
+ *   address, holder)` for a title, an alignment anchor's line or its label,
+ *   `frameKey(group)` for a group's frame, `elementKey(type, address,
  *   timeline, holder, map?)` for every element of a timeline (a card, a
  *   line, an ancestor line, a mark, a map, a region, a segment's node, …),
  *   `bandKey(timeline, facet, holder)` for one of a timeline's five bands,
@@ -252,6 +252,9 @@ function compareRanks(left: readonly number[], right: readonly number[]): number
   return 0;
 }
 
+/** No group: what a cascade read on timelines alone takes. */
+const NO_GROUPS: ReadonlySet<string> = new Set();
+
 /**
  * The rules of every layer, lowest rank first (section 2.5: layer,
  * `addresses`, `within` depth, `class`, `facet`, `coordinates` or `alternate`, `element`,
@@ -259,7 +262,10 @@ function compareRanks(left: readonly number[], right: readonly number[]): number
  * `alternate` keeps only its declarations that paint (`painting`, section 2.3): a region's place
  * in its row is known only once the rows are, so such a rule never changes what is displayed or
  * how wide a label is. `ancestry` maps every timeline id to the ids from its root down to it, so
- * its length is the timeline's depth (the roots 1).
+ * its length is the timeline's depth (the roots 1); `groups` holds every group's ID (core's
+ * `indexOf(manifest).groups`). The depth of a `within` is 0 for none (and for an ID naming
+ * neither), 1 for a group, the timeline's depth plus 1 for a timeline: a group's `within`
+ * outranks none and is outranked by every timeline's.
  */
 export class Cascade {
   readonly #general: readonly Ranked[];
@@ -272,6 +278,7 @@ export class Cascade {
   constructor(
     layers: readonly (Graphical | undefined)[],
     ancestry: ReadonlyMap<string, readonly string[]>,
+    groups: ReadonlySet<string> = NO_GROUPS,
   ) {
     this.#ancestry = ancestry;
     const ranked: Ranked[] = [];
@@ -287,7 +294,12 @@ export class Cascade {
         if (found === undefined) return;
         const { select } = rule;
         const set = select.alternate === undefined ? found : painting(found);
-        const within = select.within === undefined ? 0 : (ancestry.get(select.within)?.length ?? 0);
+        const within =
+          select.within === undefined
+            ? 0
+            : groups.has(select.within)
+              ? 1
+              : (ancestry.get(select.within)?.length ?? -1) + 1;
         ranked.push({
           select,
           set,
