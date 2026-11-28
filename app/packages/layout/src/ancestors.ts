@@ -17,9 +17,7 @@ import { bandKey, cardStamps, type ElementKey, elementKey } from "@timetoalign/t
 import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
 import {
   bandSides,
-  bandStart,
   type Centred,
-  fillSide,
   type LaidBand,
   type LineElements,
   levelsOf,
@@ -57,7 +55,13 @@ import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
 import { regionsAlone, regionsBand } from "./regions.ts";
 import { wedgeCorners } from "./rotation.ts";
 import { type Carried, carried, cut, gapOf, type Span, tiersOf } from "./stacks.ts";
-import { type LinePlace, linePosition } from "./timeline.ts";
+import {
+  type BandLine,
+  bandOwnStart,
+  type LinePlace,
+  linePosition,
+  placeBands,
+} from "./timeline.ts";
 import {
   type Entry,
   endOf,
@@ -304,7 +308,7 @@ export function ancestorLines(scope: Scope): AncestorLine[] {
  * `conversion_maps`, with the room as a markers band next to `line` on the
  * outer side; a band is present only where it draws an element, never shown
  * explicitly. The line reaches out by its map stack alone (section 6.4,
- * Level 0), and each side is filled as a timeline's own (`fillSide`).
+ * Level 0), and its bands are placed as a timeline's own (`placeBands`).
  */
 function lineBands(
   scope: Scope,
@@ -383,15 +387,12 @@ function lineBands(
   ]);
   const levels = levelsOf(reduced, present);
   const w = style["stroke-width"];
-  const sides = bandSides(reduced);
-  const mapsSide = sides.conversion_maps;
+  const mapsSide = bandSides(reduced).conversion_maps;
   const mapsLevel = levels[mapsSide].indexOf("conversion_maps") + 1;
   const slots =
     maps.length === 0
       ? undefined
       : slotsOver(mapsSide, mapsSide === "above" ? mapsLevel : -mapsLevel, sources, maps, w);
-  const lineReach = (side: Side) =>
-    levels[side][0] === "conversion_maps" && slots !== undefined ? slots.width : 0;
   const prepared: Readonly<Partial<Record<Facet, PreparedBand>>> = {
     markers: {
       facet: "markers",
@@ -404,42 +405,30 @@ function lineBands(
     regions,
     conversion_maps: conversionMapsBand(maps),
   };
-  const bandOf = (facet: Facet) => {
-    const band = prepared[facet];
-    if (band === undefined) throw new Error(`an ancestor line has no ${facet} band`);
-    return band;
+  // Laid out as a timeline's own line, reaching out by its map stack alone (no segment labels).
+  const placed: BandLine = {
+    levels,
+    band: (facet) => {
+      const band = prepared[facet];
+      if (band === undefined) throw new Error(`an ancestor line has no ${facet} band`);
+      return band;
+    },
+    reach: (_side, against) => against,
+    w,
+    S,
   };
-  // The conversion maps band starts after the bands nearer the line on its side (section 6.4,
-  // Where a band lies), as wide as its slots make it.
-  const lower = levels[mapsSide].slice(0, mapsLevel - 1);
-  const before = fillSide(mapsSide, lower.map(bandOf), lineReach(mapsSide), S, w, {});
+  // Its conversion maps band, the one line of its row, is as wide as its slots make it.
   const spans =
     slots === undefined
       ? {}
       : {
           conversion_maps: {
-            start: bandStart(
-              "conversion_maps",
-              lower.length === 0 ? undefined : before.edge,
-              lineReach(mapsSide),
-              w,
-              S,
-            ),
+            start: bandOwnStart(placed, slots, "conversion_maps", {}),
             width: slots.width,
           },
         };
-  const fill = (side: Side) =>
-    fillSide(side, levels[side].map(bandOf), lineReach(side), S, w, spans);
-  const above = fill("above");
-  const below = fill("below");
-  return {
-    sources,
-    regions,
-    maps,
-    slots,
-    laid: [...above.bands.toReversed(), ...below.bands],
-    edges: { above: above.edge, below: below.edge },
-  };
+  const { laid, edges } = placeBands(placed, slots, spans);
+  return { sources, regions, maps, slots, laid, edges };
 }
 
 /**

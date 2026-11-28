@@ -23,6 +23,7 @@ import {
   fillSide,
   type JointSpans,
   type LaidBand,
+  type LaidSide,
   type LineElements,
   type LineMarker,
   type LinePosition,
@@ -224,36 +225,128 @@ function childrenBand(children: readonly Entry[]): PreparedBand {
 }
 
 /**
- * The width of the band lying against the line of `prepared` on `side` and
- * sharing its room (section 6.4, Where a band lies, Level 0 and Segment
- * lines): the conversion maps band at level 1 or −1, the line's map stack,
- * `e` by its slots `slots`, or the markers band at level 1, which the line's
- * segment labels lie beyond; else 0.
+ * A line as its bands are laid out at it (section 6.4, Where a band lies):
+ * a timeline's own line (`bandLineOf`) or an ancestor line (section 8.3,
+ * Bands), each with its own band order and its own bands.
  */
-function againstOf(prepared: PreparedTimeline, slots: Slots | undefined, side: Side): number {
-  const facet = prepared.levels[side][0];
+export interface BandLine {
+  /** The facets of its present bands on each side, from level 1 or −1 outwards (section 6.4, Levels). */
+  readonly levels: Readonly<Record<Side, readonly Facet[]>>;
+  /** Each present band; the children and conversion maps bands take their spans from their rows. */
+  readonly band: (facet: Facet) => PreparedBand;
+  /** How far the line reaches on `side`, `against` the width of the band lying against it there (`LevelZero.reach`). */
+  readonly reach: (side: Side, against: number) => number;
+  /** The line's stroke width `w`. */
+  readonly w: number;
+  /** The card spacing `S`. */
+  readonly S: number;
+}
+
+/** A line's bands laid out on both sides (`placeBands`). */
+export interface PlacedBands {
+  readonly above: LaidSide;
+  readonly below: LaidSide;
+  /** Its present bands, top to bottom. */
+  readonly laid: readonly LaidBand[];
+  /** The outer edge of each side. */
+  readonly edges: Readonly<Record<Side, number>>;
+  /** How far its line reaches on each side (`lineReach`). */
+  readonly reach: Readonly<Record<Side, number>>;
+}
+
+/** A timeline's own line as its bands are laid out at it. */
+function bandLineOf(prepared: PreparedTimeline): BandLine {
+  const { levels, bands, levelZero, line, scope } = prepared;
+  return {
+    levels,
+    band: (facet) => bands[facet],
+    reach: (side, against) => levelZero.reach(side, against),
+    w: line.style["stroke-width"],
+    S: scope.S,
+  };
+}
+
+/**
+ * The width of the band lying against `line` on `side` and sharing its room
+ * (section 6.4, Where a band lies, Level 0 and Segment lines): the
+ * conversion maps band at level 1 or −1, the line's map stack, `e` by its
+ * slots `slots`, or the markers band at level 1, which the line's segment
+ * labels lie beyond; else 0.
+ */
+function againstOf(line: BandLine, slots: Slots | undefined, side: Side): number {
+  const facet = line.levels[side][0];
   if (facet === "conversion_maps") {
     if (slots === undefined)
       throw new Error("a conversion maps band is laid out without its slots");
     return slots.width;
   }
-  return facet === "markers" && side === "above" ? prepared.bands.markers.width : 0;
+  return facet === "markers" && side === "above" ? line.band("markers").width : 0;
 }
 
 /**
- * How far the line of `prepared` reaches on each side (section 6.4, Level
- * 0), `slots` the slots of its conversion maps band when it is present: its
- * map stack on a side is that band when it lies there at level 1 or −1,
- * reaching `e`, and empty otherwise.
+ * How far `line` reaches on each side (section 6.4, Level 0), `slots` the
+ * slots of its conversion maps band when it is present: its map stack on a
+ * side is that band when it lies there at level 1 or −1, reaching `e`, and
+ * empty otherwise.
  */
+function lineReach(line: BandLine, slots: Slots | undefined): Readonly<Record<Side, number>> {
+  return {
+    above: line.reach("above", againstOf(line, slots, "above")),
+    below: line.reach("below", againstOf(line, slots, "below")),
+  };
+}
+
+/** How far the line of `prepared` reaches on each side (`lineReach`). */
 export function reachOf(
   prepared: PreparedTimeline,
   slots: Slots | undefined,
 ): Readonly<Record<Side, number>> {
-  const { levelZero } = prepared;
+  return lineReach(bandLineOf(prepared), slots);
+}
+
+/**
+ * The own start of the children band or the conversion maps band `facet`
+ * of `line` on its side (section 6.4, Where a band lies): the start
+ * `bandStart` gives it after the present bands at lower levels of its side,
+ * those laid out with other lines' at `spans`, the line reaching as `slots`
+ * makes it (`lineReach`). Defined only for a present band.
+ */
+export function bandOwnStart(
+  line: BandLine,
+  slots: Slots | undefined,
+  facet: "children" | "conversion_maps",
+  spans: JointSpans,
+): number {
+  const side = line.levels.above.includes(facet) ? "above" : "below";
+  const reach = lineReach(line, slots)[side];
+  const lower = line.levels[side].slice(0, line.levels[side].indexOf(facet));
+  const before = fillSide(side, lower.map(line.band), reach, line.S, line.w, spans);
+  return bandStart(facet, lower.length === 0 ? undefined : before.edge, reach, line.w, line.S);
+}
+
+/**
+ * The present bands of `line` laid out on both sides (section 6.4, Where a
+ * band lies): its reach by its slots `slots` (`lineReach`), each side filled
+ * by `fillSide` from its present bands in level order, the children and
+ * conversion maps bands, and every band of a row of one band order, where
+ * `spans` says; its outer edges.
+ */
+export function placeBands(
+  line: BandLine,
+  slots: Slots | undefined,
+  spans: JointSpans,
+): PlacedBands {
+  const reach = lineReach(line, slots);
+  const fill = (side: Side) =>
+    fillSide(side, line.levels[side].map(line.band), reach[side], line.S, line.w, spans);
+  const above = fill("above");
+  const below = fill("below");
   return {
-    above: levelZero.reach("above", againstOf(prepared, slots, "above")),
-    below: levelZero.reach("below", againstOf(prepared, slots, "below")),
+    above,
+    below,
+    laid: [...above.bands.toReversed(), ...below.bands],
+    edges: { above: above.edge, below: below.edge },
+    reach,
   };
 }
 
@@ -472,10 +565,8 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
 
 /**
  * The own start of the children band or the conversion maps band of
- * `prepared`, `facet`, on its side (section 6.4, Where a band lies): the
- * start `bandStart` gives it after the present bands at lower levels of its
- * side, those laid out with other lines' at `spans`, its line reaching as
- * `slots` makes it (`reachOf`); for a children band the larger of that and
+ * `prepared`, `facet`, on its side (section 6.4, Where a band lies):
+ * `bandOwnStart` at its line; for a children band the larger of that and
  * `pl / 2`, `pl` the pitch of the row its line lies in (`p0` for the root).
  * Defined only for a present band.
  */
@@ -486,20 +577,7 @@ export function ownStart(
   spans: JointSpans,
   pl: number,
 ): number {
-  const { scope, line, sides, levels, bands } = prepared;
-  const side = sides[facet];
-  const reach = reachOf(prepared, slots)[side];
-  const lower = levels[side].slice(0, levels[side].indexOf(facet));
-  const w = line.style["stroke-width"];
-  const before = fillSide(
-    side,
-    lower.map((each) => bands[each]),
-    reach,
-    scope.S,
-    w,
-    spans,
-  );
-  const start = bandStart(facet, lower.length === 0 ? undefined : before.edge, reach, w, scope.S);
+  const start = bandOwnStart(bandLineOf(prepared), slots, facet, spans);
   return facet === "children" ? Math.max(start, pl / 2) : start;
 }
 
@@ -585,9 +663,8 @@ export function layoutTimeline(
   maps: LaidMaps | undefined,
   joint?: JointSpans,
 ): TimelineDrawing {
-  const { scope, line, levels, bands } = prepared;
+  const { scope, line, bands } = prepared;
   const slots = maps?.slots;
-  const reach = reachOf(prepared, slots);
   const w = line.style["stroke-width"];
   const spans: JointSpans = joint ?? {
     ...(children === undefined
@@ -597,19 +674,8 @@ export function layoutTimeline(
       ? {}
       : { conversion_maps: { start: maps.start, width: maps.slots.width } }),
   };
-  const fill = (side: Side) =>
-    fillSide(
-      side,
-      levels[side].map((facet) => bands[facet]),
-      reach[side],
-      scope.S,
-      w,
-      spans,
-    );
-  const above = fill("above");
-  const below = fill("below");
-  const edges = { above: above.edge, below: below.edge };
-  const laid = [...above.bands.toReversed(), ...below.bands];
+  const bandLine = bandLineOf(prepared);
+  const { above, below, laid, edges, reach } = placeBands(bandLine, slots, spans);
 
   const descendants = linesIn(children)
     .sort(scope.byTraversal)
@@ -623,7 +689,7 @@ export function layoutTimeline(
     const side = prepared.sides.markers;
     const start = markersStart(prepared, (side === "above" ? above : below).bands, reach[side], w);
     const parts = [
-      prepared.levelZero.draw(at, againstOf(prepared, slots, "above")),
+      prepared.levelZero.draw(at, againstOf(bandLine, slots, "above")),
       ...laid.map((band) =>
         band.facet === "conversion_maps" && slots !== undefined
           ? drawMaps(prepared.maps, slots, band.start, band.side, at)
