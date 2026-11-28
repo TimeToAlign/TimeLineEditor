@@ -20,6 +20,7 @@ import {
   isSelected,
   NOTHING_SELECTED,
   selectionOf,
+  withoutHidden,
 } from "../src/selection.ts";
 import {
   A,
@@ -166,6 +167,8 @@ describe("existing", () => {
       keys({ block: A }, { block: B }, inBlock(B, idAddress("bare"))),
     );
     expect(keysOf(existing(hidden, selection, null))).toEqual(keys({ block: A }));
+    expect(keysOf(withoutHidden(hidden, selection))).toEqual(keys({ block: A }));
+    expect(withoutHidden(two, selection)).toBe(selection);
   });
 
   it("returns the selection itself when everything exists", () => {

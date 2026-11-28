@@ -286,10 +286,11 @@ export function canvasArrangementCommand(
 }
 
 /**
- * The `set` putting the block `moved` where `order` (every block of `view`
- * in their order, `moved` at its new place) has it: one new `index` between
- * those of its neighbours there (core's `indexBetween`), the other blocks
- * keeping theirs; `null` when `moved` keeps its place.
+ * The `set` putting the block `moved` where `order` (the blocks of `view`
+ * the canvas arranges, the shown ones, in their order, `moved` at its new
+ * place) has it: one new `index` between those of its neighbours there
+ * (core's `indexBetween`), every other block keeping its own, a hidden one
+ * included; `null` when `moved` keeps its place.
  */
 export function blockIndexCommand(
   view: View,

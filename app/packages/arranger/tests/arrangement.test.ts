@@ -436,6 +436,26 @@ describe("arranged blocks", () => {
     expect(across).toEqual({ taken: true, dispatched: [], refused: [] });
   });
 
+  it("steps the arrows over a hidden block", () => {
+    const hidden = changed(vertical, {
+      type: "set",
+      changes: [{ target: { block: B }, values: { hidden: true } }],
+    });
+    const indexOf = (id: string) => blockIn(hidden, id).index;
+    expect(pressed(hidden, selectionOf([{ block: A }]), null, "ArrowDown").dispatched).toEqual([
+      {
+        type: "set",
+        changes: [{ target: { block: A }, values: { index: indexBetween(indexOf(C), null) } }],
+      },
+    ]);
+    expect(pressed(hidden, selectionOf([{ block: C }]), null, "ArrowUp").dispatched).toEqual([
+      {
+        type: "set",
+        changes: [{ target: { block: C }, values: { index: indexBetween(null, indexOf(A)) } }],
+      },
+    ]);
+  });
+
   it("moves a block a row down in a matrix", () => {
     const five = [D, E].reduce(
       (view, id) =>

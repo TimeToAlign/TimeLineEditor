@@ -37,7 +37,7 @@ import { addressParts } from "./editing.ts";
 import type { GapEdge, GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, isDefaultGap, isGap, piecesOf, subjectOf } from "./gaps.ts";
 import type { PaneSource } from "./pane.ts";
-import { blocksInOrder } from "./project.ts";
+import { shownBlocksInOrder } from "./project.ts";
 import {
   blockIndexCommand,
   itemArrangementCommand,
@@ -246,7 +246,8 @@ function selectedItem(context: KeyContext) {
 /**
  * An arrow on an arranged level (`rules.arranged`): the one selected block on
  * the arranger, or the one selected item in the bundle editor, moves
- * `arrangedStep` places along the arrangement, one `set` (a block's new
+ * `arrangedStep` places along the arrangement (a block's places are those
+ * of the shown blocks: a hidden one takes none), one `set` (a block's new
  * `index`, a block's arrangement's order); nothing beyond the first or the
  * last place. Side by side, an order the stretches refuse (`rowRefusal`)
  * is refused with its reason. `null` where the level is not arranged or
@@ -261,7 +262,7 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
     const [id] = ids;
     if (id === undefined) return null;
     if (ids.length > 1) return true;
-    const order = blocksInOrder(context.view).map((block) => block.id);
+    const order = shownBlocksInOrder(context.view).map((block) => block.id);
     const next = steppedOrder(order, id, step);
     const moved = next === null ? null : blockIndexCommand(context.view, next, id);
     if (moved !== null) context.dispatch(moved);

@@ -73,5 +73,6 @@ export {
   isSelected,
   NOTHING_SELECTED,
   selectionOf,
+  withoutHidden,
 } from "./selection.ts";
 export { openable } from "./selectionRules.ts";

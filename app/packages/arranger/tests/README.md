@@ -1026,7 +1026,10 @@ given, and `isSelected` asks for an address by its key.
   ["name"]}` stays while its manifest is named (`bundle_mixed`), goes on an
   anonymous one (`nested`), as core resolves it. Nothing of a hidden block
   is kept: with `bare` beside `nested` as B, `{block: B}` and `{block: B,
-  id: "bare"}` go once B is `hidden: true`, `{block: A}` stays. A selection wholly kept
+  id: "bare"}` go once B is `hidden: true`, `{block: A}` stays; `withoutHidden`,
+  the filter of every selection set (a host's `select` included), keeps
+  `{block: A}` alone of the same three and returns the selection itself
+  while B is shown. A selection wholly kept
   is returned as the identical object, so the canvas does not re-render.
   On opening editors over `bundle_mixed` with `bare` beside it: the bundle
   editor keeps `{block: A}`, `{block: A, id: "group_1"}` and `{block: A,
@@ -2232,7 +2235,12 @@ block comes first.
 - **Keys**: Down on the one selected `A` (Vertical) stores `A`'s index
   between `B`'s and `C`'s; Up on it stores nothing and takes the key; in a
   Matrix of two columns Down on `A` moves it two places, `[B, C, A, D, E]`;
-  the arrows nudge nothing while arranged.
+  the arrows nudge nothing while arranged. A hidden block takes no place
+  the arrows step over: with `B` hidden, Down on `A` stores `A`'s index
+  `indexBetween(C's index, null)` (past `C`, the next shown block; stepping
+  over the hidden `B` would store one between `B`'s and `C`'s and leave `A`
+  drawn where it was), and Up on `C` stores `C`'s index `indexBetween(null,
+  A's index)`.
 
 **Items** (`gestures/arranged.ts`, `gestures/held.ts`, `reorder.ts`, on
 `bundle_arranged_roots` Horizontal, its bundle editor open; a drop's point

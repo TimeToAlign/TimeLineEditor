@@ -87,7 +87,7 @@ export function blocksInOrder(view: View): readonly Block[] {
 }
 
 /** The blocks of `view` the canvas draws, in `blocksInOrder`'s order: every block but the hidden ones. */
-function shownBlocksInOrder(view: View): readonly Block[] {
+export function shownBlocksInOrder(view: View): readonly Block[] {
   return blocksInOrder(view).filter((block) => block.hidden !== true);
 }
 

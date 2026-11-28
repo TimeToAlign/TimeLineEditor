@@ -94,6 +94,17 @@ export function offersBand(view: View, band: SelectedBand, editing: Editing | nu
 }
 
 /**
+ * `selection` without the addresses of `view`'s hidden blocks, the
+ * canvas drawing none of them; the selection itself where it holds none.
+ */
+export function withoutHidden(view: View, selection: Selection): Selection {
+  const kept = [...selection.values()].filter(
+    (address) => view.blocks[blockOf(address)]?.hidden !== true,
+  );
+  return kept.length === selection.size ? selection : selectionOf(kept);
+}
+
+/**
  * The addresses of `selection` that `view` keeps under `editing`, the
  * innermost open editor (`null` on the arranger): each must name something
  * (core's `resolveAddress`; the title only of a named manifest, the one

@@ -26,6 +26,7 @@ import {
   liveStore,
   NOTHING_SELECTED,
   selectionOf,
+  withoutHidden,
 } from "@timetoalign/tilie-arranger";
 import type { FileServer } from "@timetoalign/tilie-client";
 import type {
@@ -311,12 +312,18 @@ export class WorkspaceSession {
     this.#unsubscribe = this.store.subscribe(() => this.#changed());
   }
 
-  /** The viewer's selection: addresses of blocks and of their elements; never written to the workspace. */
+  /**
+   * The viewer's selection: addresses of blocks and of their elements;
+   * never written to the workspace. Nothing of a hidden block is ever
+   * selected (`withoutHidden`), whoever sets it: the canvas, the inspector
+   * or a host's `select`.
+   */
   get selection(): Selection {
     return this.#selection;
   }
 
-  set selection(next: Selection) {
+  set selection(wanted: Selection) {
+    const next = withoutHidden(this.store.view, wanted);
     if (sameSelection(next, this.#selection)) return;
     this.#selection = next;
     this.#options.selected?.([...next.values()]);
