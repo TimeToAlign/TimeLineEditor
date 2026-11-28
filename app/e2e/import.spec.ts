@@ -1,6 +1,7 @@
 /**
  * A manifest is imported once: importing a file whose bytes a block holds
- * already is refused with a warning naming that block, which is selected
+ * already is refused with a warning naming the file (its manifest's `name`,
+ * else the file name) and that block, which is selected
  * where the open editor keeps it, and every open editor stays open; a
  * changed file is another manifest. A reload
  * keeps the server connection: the token handed over in the fragment is
@@ -42,7 +43,7 @@ test("a manifest a block holds already is refused, its block selected", async ({
   const cards = manifestFixture("flow/virtual_cards");
   const block = await importFixture(page, "flow/virtual_cards");
   expect(await refusedImport(page, "virtual_cards.yaml", cards)).toBe(
-    'virtual_cards.yaml is already open as "Virtual cards", which is now selected.',
+    'Virtual cards is already open as "Virtual cards", which is now selected.',
   );
   expect([await journalLength(page), await blockCount(page)]).toEqual([1, 1]);
   expect(await selection(page)).toEqual([{ block }]);
@@ -67,7 +68,7 @@ test("a manifest a block holds already is refused, its block selected", async ({
   const [added] = await selection(page);
   expect(added?.block === undefined || added.block === op106.block).toBe(false);
   expect(await refusedImport(page, "op106_work.yaml", work)).toBe(
-    'op106_work.yaml is already open as "Beethoven, Piano Sonata No. 29, Op. 106", which is now selected.',
+    'Beethoven, Piano Sonata No. 29, Op. 106 is already open as "Beethoven, Piano Sonata No. 29, Op. 106", which is now selected.',
   );
   expect([await journalLength(page), await blockCount(page)]).toEqual([4, 4]);
   expect(await selection(page)).toEqual([{ block: op106.block }]);
@@ -79,7 +80,7 @@ test("a refused import leaves the open editors open", async ({ page }) => {
   const bundleEditor = [{ target: { block }, kind: "bundle" }];
   await enter(page, { block }, await viewportOf(page));
   expect(await refusedImport(page, "virtual_cards.yaml", cards)).toBe(
-    'virtual_cards.yaml is already open as "Virtual cards", which is now selected.',
+    'Virtual cards is already open as "Virtual cards", which is now selected.',
   );
   expect([await editing(page), await journalLength(page), await blockCount(page)]).toEqual([
     bundleEditor,

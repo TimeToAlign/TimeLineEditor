@@ -591,15 +591,16 @@ deleted: `flow/virtual_cards.yaml` imported (it has no `id` and no
 `graphical`, as the fixtures imported by hand have none), the selection
 emptied and the same file imported again, the journal stays at one entry
 and one block, the imported block is selected again and one warning reads
-exactly `virtual_cards.yaml is already open as "Virtual cards", which is
-now selected.`; `bare.yaml`, another manifest, is then imported (two
+exactly `Virtual cards is already open as "Virtual cards", which is
+now selected.` (the refused file is named by its manifest's `name`, else
+by its file name, as Open… and a drop name it); `bare.yaml`, another manifest, is then imported (two
 entries). `statements/op106_work.yaml` imported (three entries), then the
 same file with its `name` changed to "Op. 106, revised": other bytes,
 another manifest, imported (four entries, four blocks, the new block
 selected); `op106_work.yaml` unchanged imported again is refused (four
-entries), the first block selected, the warning `op106_work.yaml is
-already open as "Beethoven, Piano Sonata No. 29, Op. 106", which is now
-selected.`. A
+entries), the first block selected, the warning `Beethoven, Piano Sonata
+No. 29, Op. 106 is already open as "Beethoven, Piano Sonata No. 29, Op.
+106", which is now selected.`. A
 refused import leaves the open editors open: `flow/virtual_cards.yaml`
 imported and its bundle editor entered, the same file refused leaves that
 editor the one open, one journal entry and one block, the block selected
@@ -607,7 +608,7 @@ and the same warning; `bare.yaml` then imported is added (two entries, two
 blocks) and leaves the editor first (none open); the bundle editor of
 `virtual_cards` entered again and `bare.yaml` imported once more, it is
 refused with the warning `bare.yaml is already open as "Anonymous
-bundle".` (an editor keeps no
+bundle".` (`bare` has no `name`; an editor keeps no
 address of another block, so the holder is not selected and nothing is),
 the editor still open, two entries and two blocks. The
 connection: the server stubbed in the page's routes answers the health
