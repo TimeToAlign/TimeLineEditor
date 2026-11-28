@@ -50,15 +50,20 @@ What a message is, and what is not:
 - A **message** reports something that happened: a refusal, a failure,
   a completed operation the user may otherwise not notice.
 - **Inline validation** describes the field or the panel it sits beside
-  (the refusals under a field of a dialog, the file dialog's notes, the
-  problem lists of the inspector's panels, the Manifest tab's problems):
-  it belongs to what is shown and stays there.
+  (the refusals under a field of a dialog, the import dialog's list of
+  what could not be read, the problem lists of the inspector's panels,
+  the Manifest tab's problems): it belongs to what is shown and stays
+  there.
 - **A standing state** says how something is set (a pressed toolbar
   button, a panel's status line such as a MatchClaim table's). A live
   region announcing a state change to screen readers alone (the canvas's
   pinned coordinate, the font's loading) is neither shown nor a message.
 - The grey box of Show matches mixed the two: it said why nothing was
   drawn. Its standing half is the pressed button; its reason is a message.
+
+Amended 2026-11-28: the second example of inline validation was the notes
+of the editor's own file dialog, which is gone; the import dialog's list
+takes its place.
 
 ## Decision
 

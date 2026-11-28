@@ -144,7 +144,13 @@ TimeToShare's readers and writers and answers it as a zip.
 
 - An unchanged package, exported whole, unpacks over its clone with no
   difference; an edited manifest differs alone, and the registry only where
-  its non-event rows had to follow.
+  its non-event rows had to follow. The editor sends an edited manifest as
+  its canonical YAML of it, with the format's whole `@context`, so such a
+  file differs from its original in more lines than the edit.
+- The editor sends `package.yaml` and table files only. A file a manifest
+  names that is no table (a recording, a score, a parse's source) is not in
+  the zip: the package stands alone only where it is unpacked over its
+  source.
 - A composed package rewrites its tables: their rows equal the sources'
   rows, but their files are new, and `git diff` shows them changed.
 - ID clashes between merged packages are not resolved: the package check

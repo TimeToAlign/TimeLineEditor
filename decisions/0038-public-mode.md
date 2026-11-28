@@ -71,9 +71,10 @@ reached under several names) starts the server in public mode:
   POST, PUT, PATCH, DELETE and OPTIONS (any other method is answered 405),
   so that no request to the API falls through to the editor's files.
   `GET /api/health` says which kind of server answers: its member `files`
-  is `true` in a local run and `false` in public mode, and the editor offers
-  its own file dialog only where the answer does not say `false`, using the
-  browser's pickers and downloads otherwise, as without a server.
+  is `true` in a local run and `false` in public mode, and the editor reads
+  and writes through the server's file routes only where the answer does
+  not say `false` (the folder `tilie PATH` names, decision 0033), opening
+  and saving through the browser otherwise, as without a server.
 - **Body limit.** A request body over 16 MiB is refused with 413
   `{"detail": "body larger than 16 MiB"}`: at once when `Content-Length`
   says so, without reading the body, and as soon as the bytes received pass
@@ -83,15 +84,16 @@ reached under several names) starts the server in public mode:
   or of more than 128 MiB uncompressed, is refused with 413 `{"detail":
   {"path": [], "message": "table of more than 1,000,000 rows"}}` or
   `"table larger than 128 MiB uncompressed"`, on each of the four routes
-  that read one. The bounds are checked first from the Parquet footer,
+  that read one, and on `POST /api/packages`, the package export, over
+  every posted file the Parquet reader opens (decision 0041). The bounds are checked first from the Parquet footer,
   before any row is decoded (the larger of the file's and the row groups'
   row counts, and the row groups' summed uncompressed size), then on the
   decoded table, 1,024 rows at a time, stopping at the batch that passes
   the size bound: a footer is the sender's statement, and even an honest
   one states a value repeated by dictionary encoding only once. A local run
   has no bounds.
-- **Work at once.** At most two computations on a posted body (measure maps
-  and the MatchClaim routes) run at once; further ones wait their turn on
+- **Work at once.** At most two computations on a posted body (measure maps,
+  the MatchClaim routes and the package export) run at once; further ones wait their turn on
   the event loop, holding no worker thread, and are not refused. Health,
   the answers to unserved paths and the editor's files never wait. Uvicorn
   serves at most 32 connections at once and answers 503 beyond them. A
@@ -105,6 +107,12 @@ reached under several names) starts the server in public mode:
   routes are refused when they are built (`ValueError`, "file routes need
   a token"), so the unsafe combination the separate options would have
   allowed is no state of the settings either.
+
+Amended 2026-11-28: the editor's own file dialog, which the health answer
+used to switch on, is gone (decision 0023). `POST /api/packages`, the
+package export (decision 0041), is served in public mode as a computation
+within the table bounds above; it and a MatchClaim table of several files
+pass through a temporary folder made for the request.
 
 ## The container image
 
@@ -129,7 +137,9 @@ What a public server gives up, and what it keeps:
   keeps. Those routes compute an answer from what the request posts (a
   manifest, a MatchClaim table) and keep nothing between requests, or ask
   MusicBrainz through the server's paced client; none reads or writes
-  anything on the server's machine.
+  anything on the server's machine but a temporary folder of its own for
+  the request (the posted files of a package export, or of a MatchClaim
+  table of several files), removed before it answers.
 - **No files.** The routes that read and write files by path are absent,
   not guarded: no token, header or path reaches them.
 - **Hosts and origins** stay checked as in a local run, against the given

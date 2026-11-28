@@ -82,6 +82,14 @@ imports and saves files by path through the server's file routes and its
 own file dialog (decision 0033); these functions serve it where no server
 answers.
 
+Amended again 2026-11-28: the editor's own file dialog is gone. Open…,
+Import manifest… and Save as… use these functions with a server as
+without one. A whole folder is chosen in the system's folder dialog (a
+file input with `webkitdirectory`), given as a zip file (decision 0040)
+or dropped on the editor; through the server's file routes the editor
+reads only the folder `tilie PATH` names (decision 0033), and Save writes
+a workspace opened from there back in place.
+
 ## Review date
 
 2027-04-12.
