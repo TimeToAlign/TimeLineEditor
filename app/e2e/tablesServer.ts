@@ -3,7 +3,8 @@
  * of the MatchClaim tables: the table route replayed from the client's
  * recording, the health check answered, refused or held until the spec
  * answers or refuses it, and the user's files on the server (`story/` holding the
- * table fixture's manifest alone, `other/` its MatchClaim table).
+ * table fixture's manifest alone, `other/` its MatchClaim table), the
+ * server's folder named `files`.
  */
 
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { packageDir, SCHEMA_VERSION } from "./schema.ts";
-import { chooseItem, withoutPickers } from "./support.ts";
+import { withoutPickers } from "./support.ts";
 
 const TABLES = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION);
 export const MANIFEST = readFileSync(path.join(TABLES, "tables.tts.yaml"));
@@ -125,12 +126,15 @@ export function blocks(page: Page): Promise<string[]> {
   return page.evaluate(() => Object.keys(window.__tilie.store().view.blocks));
 }
 
-/** Import the table fixture's manifest from `story/` through "Import manifest…" and the file dialog; its block. */
+/**
+ * Import the table fixture's manifest from `story/` of the server's folder,
+ * as `tilie files/story/tables.tts.yaml` opens the page (the fragment's
+ * `folder` and `open`); its block. The page is opened anew, its routes kept.
+ */
 export async function importManifest(page: Page): Promise<string> {
-  await chooseItem(page, "Import manifest…");
-  const open = page.getByRole("dialog", { name: "Open" });
-  await open.getByRole("option", { name: "story/" }).dblclick();
-  await open.getByRole("option", { name: "tables.tts.yaml" }).dblclick();
+  await page.goto("about:blank");
+  await page.goto("/#folder=files&open=story/tables.tts.yaml");
+  await page.waitForFunction(() => window.__tilie?.health() !== null);
   await expect.poll(() => blocks(page)).toHaveLength(1);
   return (await blocks(page))[0] ?? "";
 }

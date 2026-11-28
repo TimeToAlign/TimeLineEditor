@@ -5,7 +5,7 @@
  * table is served beside it, loads it without a question; the same
  * manifest imported from a folder of the server's files that does not
  * hold its table asks for it in the tables dialog, which takes a file
- * located in the editor's file dialog or a URL, or is cancelled, which the
+ * located in the browser's file picker or a URL, or is cancelled, which the
  * message bar then says as information. Without a server answering (the
  * health check refused), turning Show matches on asks nothing and the
  * message bar says as information that matches need a running server and
@@ -73,13 +73,15 @@ async function showMatches(page: Page): Promise<void> {
   await page.getByTestId("matches").click();
 }
 
-/** Locate the MatchClaim table at `other/match_claims.parquet` from the tables dialog `dialog`. */
+/** Locate the MatchClaim table from the tables dialog `dialog`: `match_claims.parquet`, picked in the browser. */
 async function locateTable(page: Page, dialog: Locator): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Locate…" }).click();
-  const open = page.getByRole("dialog", { name: "Open" });
-  await open.getByRole("button", { name: "Root" }).click();
-  await open.getByRole("option", { name: "other/" }).dblclick();
-  await open.getByRole("option", { name: "match_claims.parquet" }).dblclick();
+  await (await chooser).setFiles({
+    name: "match_claims.parquet",
+    mimeType: "application/octet-stream",
+    buffer: PARQUET,
+  });
 }
 
 test("a fixture whose tables are served beside it loads them without a question", async ({

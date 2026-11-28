@@ -555,81 +555,59 @@ refused, Ctrl/Cmd+S calls the save picker. Renamed in the header (a click
 on the title, "Variations", Enter: the title reads "• Variations"),
 Ctrl/Cmd+S calls the save picker once and writes nothing into the opened
 handle, but the hook's `text()` into the picked one.
-**Through the server's files** (the health route and the file routes
-answered in the page: the folders `story` and `work` at the root,
-`story/step1.yaml` the table fixture's manifest named LayerIt naming
-`step1.match_claims.parquet`, which `story` holds too; every read and
-write recorded; the table route replayed from the client's recording):
-Import manifest… opens the file dialog "Open", its list "Contents of the
-root folder" focused and showing `story/`, `work/`; ArrowDown and Enter
-open `story`, ArrowDown and Enter take `step1.yaml` (one block).
-Ctrl/Cmd+S opens "Save as" offering `untitled.tle.json`; Root, a
-double-click on `work/`, the name `layerit` and Save write exactly one
-file, `work/layerit.tle.json`, whose `settings.manifests` entry of the
-block holds the location `../story/step1.yaml`; the page's title is then
-"layerit.tle.json – TimeLineEditor". Renamed "LayerIt" in the header,
-Ctrl/Cmd+S opens "Save as" offering `LayerIt.tle.json`, and Cancel writes
-nothing. Saved into `story` as `layerit`, the page reloaded and the file
-opened through Open… (a double-click on `story/`, then on
-`layerit.tle.json`), the toolbar's Show matches reads exactly one file,
+**Through the server's folder** (the pickers deleted; the health route
+and the file routes answered in the page: the folders `story` and `work`
+at the root, `story/step1.yaml` the table fixture's manifest named
+LayerIt naming `step1.match_claims.parquet`, which `story` holds too;
+every read and write recorded; the table route replayed from the
+client's recording; the page opened as `tilie PATH` opens it,
+`/#token=e2e&folder=LayerIt&open=<path>`): at `story/step1.yaml` the
+manifest is imported at once (one block, no dialog), the fragment gone
+from the address, and the block's manifest file records the folder
+`LayerIt` and the path `story/step1.yaml`. That workspace's text placed
+at `story/layerit.tle.json` and the page opened at that path, the
+workspace opens as saved ("layerit.tle.json – TimeLineEditor", no
+dialog); Show matches reads exactly one file,
 `story/step1.match_claims.parquet`, sends one table request and opens no
-dialog.
-**Save as… and Save by path** (the same server): `step1.yaml` imported from
-`story`, the File menu's "Save as…" opens "Save as" in `story` (the folder
-of the last file chosen) offering `untitled.tle.json`; the name `first`
-and Save write exactly `story/first.tle.json`, holding the hook's `text()`
-and the block's location `step1.yaml` (the manifest beside it), and the
-page's title becomes "first.tle.json – TimeLineEditor". A change (the
-workspace's rules) marks the title "• first.tle.json"; the File menu's
-Save then writes `story/first.tle.json` again with the new `text()`,
-opens no dialog and clears the mark. "Save as…" again offers
-`first.tle.json`; Save asks "Replace first.tle.json?" once, Replace
-writes the same path, and the next change's Save writes it once more,
-asking nothing. Renamed "Second" in the header, the File menu's Save
-writes nothing but opens "Save as" offering `Second.tle.json`, whose Save
-writes `story/Second.tle.json`, the title then "Second.tle.json –
-TimeLineEditor".
-**Accessibility of the file dialog and the title** (the same server, a
-fresh page each, an empty workspace): axe-core reports no violation in
-"Open" with `story/` chosen by ArrowDown in the root's list and, after
-Enter, in the list of `story`; in "Save as" at the root with the name
-`a/b` refused ("A file name holds no /."); in "Save as" showing `story`,
-which holds no workspace file, so its list has no option; in the
-question "Replace first.tle.json?" asked when "Save as…" offers the file
-just saved at the root; in the tables dialog asking where the MatchClaim
-table lies (`step1.yaml` imported, the read of
+dialog. A change (the workspace's rules) marks the title; Ctrl/Cmd+S
+writes exactly `story/layerit.tle.json` with the hook's `text()` and
+clears the mark. Renamed "LayerIt" in the header, Ctrl/Cmd+S downloads
+`LayerIt.tle.json` holding the hook's `text()` and writes nothing more on
+the server.
+**Accessibility** (the same server, a fresh page each): axe-core reports
+no violation in the tables dialog asking where the MatchClaim table lies
+(`step1.yaml` opened by path, the read of
 `story/step1.match_claims.parquet` answered 404, Show matches turned on:
 the dialog "step1.match_claims.parquet is not beside …" with its
-"Locate…" button); and on the header's title after the rename "Second"
-(the button "• Second" followed by the muted "— first.tle.json") and with
-its field refusing an empty name (`aria-invalid`). In the folder without an
-option the list holds no item, and the dialog's one status, the note
-"Nothing to show here.", stands in the list's place: drawn inside the
-list's frame where its first entry would stand, its box 1 px right of and
-below the list's top left corner and within the list's box. In the
-document the note follows the list box, which owns options only.
+"Locate…" button), and on the header's title of the empty workspace
+opened by path at `work/first.tle.json` after the rename "Second" (the
+button "• Second" followed by the muted "— first.tle.json") and with its
+field refusing an empty name (`aria-invalid`).
 
 **`import.spec.ts`** (Chromium) proves that a manifest is imported once and
-that a reload keeps the server connection. With the pickers deleted:
-`flow/virtual_cards.yaml` imported (it has no `id` and no `graphical`, as
-the fixtures imported by hand have none), the selection emptied and the
-same file imported again, the journal stays at one entry and one block,
-the imported block is selected again and one warning reads exactly
-`virtual_cards.yaml was not imported: the workspace holds it already, in
-the block "Virtual cards", which is now selected.`; `bare.yaml`, another
-manifest without an `id`, is then imported (two entries). By `id`:
-`statements/op106_work.yaml` imported (three entries), then the same file
-with its `name` changed to "Op. 106, revised", which is still the manifest
-`op106`: refused (three entries), its block selected, the warning naming
-the block by its name, "Beethoven, Piano Sonata No. 29, Op. 106". A
+that a reload keeps the server connection. A file picked alone is the
+same manifest as a block's where its bytes are the same. With the pickers
+deleted: `flow/virtual_cards.yaml` imported (it has no `id` and no
+`graphical`, as the fixtures imported by hand have none), the selection
+emptied and the same file imported again, the journal stays at one entry
+and one block, the imported block is selected again and one warning reads
+exactly `virtual_cards.yaml is already open as "Virtual cards", which is
+now selected.`; `bare.yaml`, another manifest, is then imported (two
+entries). `statements/op106_work.yaml` imported (three entries), then the
+same file with its `name` changed to "Op. 106, revised": other bytes,
+another manifest, imported (four entries, four blocks, the new block
+selected); `op106_work.yaml` unchanged imported again is refused (four
+entries), the first block selected, the warning `op106_work.yaml is
+already open as "Beethoven, Piano Sonata No. 29, Op. 106", which is now
+selected.`. A
 refused import leaves the open editors open: `flow/virtual_cards.yaml`
 imported and its bundle editor entered, the same file refused leaves that
 editor the one open, one journal entry and one block, the block selected
 and the same warning; `bare.yaml` then imported is added (two entries, two
 blocks) and leaves the editor first (none open); the bundle editor of
 `virtual_cards` entered again and `bare.yaml` imported once more, it is
-refused with the warning `bare.yaml was not imported: the workspace holds
-it already, in the block "Anonymous bundle".` (an editor keeps no
+refused with the warning `bare.yaml is already open as "Anonymous
+bundle".` (an editor keeps no
 address of another block, so the holder is not selected and nothing is),
 the editor still open, two entries and two blocks. The
 connection: the server stubbed in the page's routes answers the health
@@ -645,6 +623,32 @@ the empty token's header as the browser trims it)
 and shows the "offline" mark: the token belongs to the tab it was handed
 to.
 
+**`folders.spec.ts`** (Chromium) proves Open folder…, the import dialog,
+hidden blocks and the drop of a zip. The test writes the folder `Three`
+into its output folder: `package.yaml` named "Three manifests" (no
+tables) listing `a.tts.yaml` (`bare`'s text), `b.tts.yaml`
+(`flow/virtual_cards`, "Virtual cards") and `c.tts.yaml`
+(`statements/op106_work`, "Beethoven, Piano Sonata No. 29, Op. 106").
+Open folder…, its file chooser answered with that folder (a
+`webkitdirectory` input), opens "Import manifests" with one group, "Three
+manifests", the note "Unchecked manifests are imported hidden." and the
+rows `a.tts.yaml`, "Virtual cards" and the Op. 106 name, the focus on the
+package's own checkbox "All manifests of Three manifests"; "Virtual
+cards" unchecked, that checkbox is mixed (`indeterminate`) and axe-core
+reports no violation in the open dialog. Import gives three blocks in
+that order, only "Virtual cards" `hidden: true`, which has no node on the
+canvas while the others have one, the selection the two shown blocks. The
+Arranger tab's checkbox "Virtual cards shown" is unchecked; checked, the
+block's `hidden` is gone and its node drawn. The same folder again: the
+three rows each read "… already open", Import is disabled, Cancel leaves
+the journal's length and three blocks. The package zipped in the test
+(fflate, the editor's own dependency, every entry below `Three/`) and
+dispatched as a `DataTransfer` holding `Three.zip`: `dragenter` shows
+the drop target "Drop folders, zip files, manifests or a workspace file
+to open them.", `drop` removes it and opens the same dialog, every row
+already open; Cancel leaves the journal as it was. State is read through
+the hook, the canvas's nodes by their `data-id`, never pixels.
+
 **`matchclaim-loading.spec.ts`** (Chromium) proves that Show matches loads
 the MatchClaim table a manifest names while a server answers, and asks
 nothing while none does. The stubbed server is `tablesServer.ts`'s,
@@ -653,15 +657,18 @@ client's recording (`match-claims.answer.bin`, `rows` read from its
 header); the health check is stubbed, answered (`{name, version,
 timetoalign}`) with the user's files on the server stubbed too (`story/`
 holding the table fixture's `tables.tts.yaml` alone, `other/` its
-`match_claims.parquet`), refused with 503, or held until the test answers
+`match_claims.parquet`, the server's folder called `files`), refused with
+503, or held until the test answers
 or refuses it. Answered: the table fixture opened from the Fixture
 menu, its table served beside it, loads it on the `m` key without a dialog
-and with one table request; the same manifest imported from `story/`
-through the file dialog, Show matches (its toolbar button) opens
-"match_claims.parquet is not beside The manifest, at story/tables.tts.yaml"
-with one group, "MatchClaim table match_claims.parquet", Load disabled
-until something is entered, and Locate… then `other/match_claims.parquet`
-in the file dialog loads it with one request; a URL entered is fetched
+and with one table request; the same manifest imported from `story/` of
+the server's folder (the page opened anew at
+`/#folder=files&open=story/tables.tts.yaml`, as `tilie` opens it), Show
+matches (its toolbar button) opens "match_claims.parquet is not beside
+The manifest, at story/tables.tts.yaml" with one group, "MatchClaim table
+match_claims.parquet", Load disabled until something is entered, and
+Locate… answered in the browser's file chooser with
+`match_claims.parquet` (the fixture's bytes) loads it with one request; a URL entered is fetched
 once and loaded; Cancel loads nothing and adds exactly one message, the
 information "No MatchClaim table loaded.". "Load
 MatchClaims…" in the Matchstamp tab's MatchClaim filter, on the same
@@ -1210,7 +1217,7 @@ table changed ("…, changed", "Save MatchClaims…" shown, the difference
 "MatchClaims the belief filter leaves out"). In the world of
 `matchclaim-loading.spec.ts` (its stubbed server shared through
 `tablesServer.ts`, the health check answered, the table fixture's
-manifest imported from `story/` through the file dialog): the tables
+manifest imported from `story/` of the server's folder, by path): the tables
 dialog "match_claims.parquet is not beside The manifest, at
 story/tables.tts.yaml" that Show matches opens, with "Locate…" and Load
 disabled, and again once a URL is entered. On `group_elided_members`
@@ -2808,9 +2815,8 @@ MatchClaim's provenance and the user's belief end to end, on the same
 fixture imported with its table. The health check is held while the
 import uses the browser's picker and answered once the block exists
 (`tablesServer.ts`'s `holdHealth` and `answerHealth`): only a server that
-answered reads tables, records beliefs and reads events, and from then on
-the workspace is saved through the server's "Save as" dialog, over an
-empty root whose writes are recorded. The user is set before the page loads
+answered reads tables, records beliefs and reads events; with the pickers
+deleted, the workspace and the table are saved as downloads. The user is set before the page loads
 (`tilie.user` `{name: "Ana", orcid: "0000-0002-1825-0097"}`), so the
 user's IRI is `ME` = `https://orcid.org/0000-0002-1825-0097`, the actor
 whose `true` the fixture records in `claim_1`; the clock is fixed at
@@ -2858,14 +2864,13 @@ leaves a Blob body out.
 3. **New with a changed table and an unsaved workspace** asks
    "untitled.tle.json and the MatchClaim table match_claims.parquet have
    unsaved changes. Save them?"; Cancel keeps the block and the changed
-   table. Asked again, Save opens "Save as" offering `untitled.tle.json`
-   at the root; its Save writes exactly one file on the server,
+   table. Asked again, Save downloads exactly two files,
    `untitled.tle.json` with the workspace's text as it was before New,
-   and the page downloads exactly one, `match_claims.parquet` byte-equal
-   to the belief route's answer; the empty workspace is then open (no
-   block, file name `untitled.tle.json`).
+   and `match_claims.parquet` byte-equal to the belief route's answer;
+   the empty workspace is then open (no block, file name
+   `untitled.tle.json`).
 4. **New with only the table changed** (the workspace saved first by
-   Ctrl+S, through "Save as" as above: one write, `untitled.tle.json`)
+   Ctrl+S, a download of `untitled.tle.json`)
    asks "The MatchClaim table match_claims.parquet has unsaved
    changes. Save them?"; Discard opens the empty workspace, and New again
    asks nothing.

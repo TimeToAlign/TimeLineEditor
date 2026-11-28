@@ -12,9 +12,8 @@
  * `claim_1` written below; `POST /api/match-claims/belief` by a Parquet file's
  * bytes, which the editor holds, sends back to the table route and saves
  * unchanged. The health check is held until the import has used the
- * browser's picker, then answered, so a server reads tables; from then on
- * the workspace is saved through the server's files (an empty root, each
- * write recorded). A changed table is then never dropped unasked: New asks
+ * browser's picker, then answered, so a server reads tables; the workspace
+ * and the table are saved as downloads, the browser's pickers deleted. A changed table is then never dropped unasked: New asks
  * to save it with the workspace, or alone once the workspace is saved.
  * While the health check is still held, the table is read but no server reads
  * tables: an expanded MatchClaim, its Provenance open, says why exactly once
@@ -82,8 +81,6 @@ interface Seen {
   events: number;
   provenance: unknown[];
   beliefs: unknown[];
-  /** The files written on the server: each path and text. */
-  writes: [string, string][];
 }
 
 /** The page function the parameters of a provenance or belief request are handed to. */
@@ -123,18 +120,9 @@ async function reportParameters(page: Page, seen: Seen): Promise<void> {
  * check held, the server's root empty; the requests are counted.
  */
 async function openPage(page: Page): Promise<Seen> {
-  const seen: Seen = { tables: 0, events: 0, provenance: [], beliefs: [], writes: [] };
+  const seen: Seen = { tables: 0, events: 0, provenance: [], beliefs: [] };
   await withoutPickers(page);
   await holdHealth(page);
-  await page.route("**/api/folders?*", (route) =>
-    route.fulfill({ json: { path: "", entries: [] } }),
-  );
-  await page.route("**/api/files?*", (route) => {
-    const at = new URL(route.request().url()).searchParams.get("path") ?? "";
-    const text = route.request().postData() ?? "";
-    seen.writes.push([at, text]);
-    return route.fulfill({ json: { path: at, size: Buffer.byteLength(text) } });
-  });
   await reportParameters(page, seen);
   await page.addInitScript((orcid) => {
     localStorage.setItem("tilie.user", JSON.stringify({ name: "Ana", orcid }));
@@ -218,11 +206,14 @@ const NO_SERVER =
 /** The Matchstamp tab's MatchClaims. */
 const claims = (page: Page) => page.getByRole("region", { name: "MatchClaims", exact: true });
 
-/** Save the workspace in the "Save as" dialog of the server's files, as it offers it. */
-async function saveAsOffered(page: Page): Promise<void> {
-  const save = page.getByRole("dialog", { name: "Save as" });
-  await expect(save.getByRole("textbox", { name: "File name" })).toHaveValue("untitled.tle.json");
-  await save.getByRole("button", { name: "Save" }).click();
+/** The download among `downloads` suggested as `name`, polled: the browser reports each on its own time. */
+async function downloadNamed(downloads: readonly Download[], name: string): Promise<Download> {
+  await expect
+    .poll(() => downloads.map((download) => download.suggestedFilename()).includes(name))
+    .toBe(true);
+  const found = downloads.find((download) => download.suggestedFilename() === name);
+  if (found === undefined) throw new Error(`no download ${name}`);
+  return found;
 }
 
 /** The button answering `label` in the open question. */
@@ -355,7 +346,7 @@ test("an expanded MatchClaim says once why nothing is read while the health chec
 test("New asks to save a changed table with the unsaved workspace, and saves both", async ({
   page,
 }) => {
-  const seen = await openPage(page);
+  await openPage(page);
   await changeTable(page);
 
   await chooseItem(page, "New workspace");
@@ -374,28 +365,26 @@ test("New asks to save a changed table with the unsaved workspace, and saves bot
   page.on("download", (download) => downloads.push(download));
   await chooseItem(page, "New workspace");
   await answerButton(page, "Save").click();
-  await saveAsOffered(page);
   await expect.poll(() => blockCount(page)).toBe(0);
-  expect(seen.writes).toEqual([["untitled.tle.json", workspace]]);
-  // The page clicks the table's download before it empties the workspace, but the browser reports
-  // the download on its own time (Firefox after the workspace is already empty): wait for it.
-  await expect.poll(() => downloads.length).toBe(1);
-  const [table] = downloads;
-  if (table === undefined) throw new Error("the table's download expected");
-  expect(table.suggestedFilename()).toBe("match_claims.parquet");
+  // The page clicks both downloads before it empties the workspace, but the browser reports
+  // each on its own time (Firefox after the workspace is already empty): wait for them.
+  const saved = await downloadNamed(downloads, "untitled.tle.json");
+  expect(readFileSync(await saved.path(), "utf8")).toBe(workspace);
+  const table = await downloadNamed(downloads, "match_claims.parquet");
   expect(readFileSync(await table.path()).equals(BELIEVED)).toBe(true);
+  expect(downloads.length).toBe(2);
   await expect(page).toHaveTitle("untitled.tle.json – TimeLineEditor");
 });
 
 test("New asks about a changed table alone once the workspace is saved, and Discard drops it", async ({
   page,
 }) => {
-  const seen = await openPage(page);
+  await openPage(page);
   await changeTable(page);
+  const download = page.waitForEvent("download");
   await page.keyboard.press("Control+S");
-  await saveAsOffered(page);
+  expect((await download).suggestedFilename()).toBe("untitled.tle.json");
   await expect(page).toHaveTitle("untitled.tle.json – TimeLineEditor");
-  expect(seen.writes.map(([at]) => at)).toEqual(["untitled.tle.json"]);
 
   await chooseItem(page, "New workspace");
   await expect(page.getByRole("dialog")).toHaveText(
