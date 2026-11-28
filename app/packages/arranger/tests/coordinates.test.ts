@@ -208,32 +208,69 @@ describe("hovering", () => {
   const map = () => viewWith("map");
 
   it.each([
-    [48.5, ["melody", null, 263.53662109375]],
-    [48.515625, null],
-    [37, ["melody", "tempo", 263.53662109375]],
-    [37.75, ["melody", null, 263.53662109375]],
+    [53, ["melody", null, 263.53662109375]],
+    [53.015625, null],
+    [41.5, ["melody", "tempo", 263.53662109375]],
+    [42.25, ["melody", null, 263.53662109375]],
   ])("at y %d hovers %j", (y, expected) => {
     expect(hovered(map(), 263.53662109375, y)).toEqual(expected);
   });
 
   it("reaches 8 past a line's end and holds the abscissa to it", () => {
-    expect(hovered(map(), 471.53662109375, 40.5)).toEqual(["melody", null, MELODY_END]);
-    expect(hovered(map(), 471.55224609375, 40.5)).toBeNull();
+    expect(hovered(map(), 471.53662109375, 45)).toEqual(["melody", null, MELODY_END]);
+    expect(hovered(map(), 471.55224609375, 45)).toBeNull();
   });
 
   it("prefers the nearer map of a child and holds the abscissa to its span", () => {
-    expect(hovered(map(), 156, 20)).toEqual(["phrase", "ticks", 163.53662109375]);
+    expect(hovered(map(), 156, 18)).toEqual(["phrase", "ticks", 163.53662109375]);
+    expect(hovered(map(), 156, 20)).toEqual(["phrase", "tempo", 163.53662109375]);
+  });
+
+  it("reads an inherited map on its own line's row, at the line's offset on its holder", () => {
+    const view = map();
+    const reading = readAt(view, 263.53662109375, 22);
+    if (reading === null) throw new Error("phrase's tempo is not read");
+    const { hit } = reading;
+    expect([hit.axis.timeline, hit.map?.id, hit.map?.owner, hit.map?.holder]).toEqual([
+      "phrase",
+      "tempo",
+      "phrase",
+      "melody",
+    ]);
+    expect([reading.row, reading.position]).toEqual([{ timeline: "phrase", map: "tempo" }, q(2)]);
+    expect(
+      flagParts(reading.pin).map(({ name, rows }) => [
+        name,
+        rows.map((row) => [row.row, rowValueText(row, 3)]),
+      ]),
+    ).toEqual([
+      [
+        "Phrase",
+        [
+          [{ timeline: "phrase", map: "ticks" }, "960 ticks"],
+          [{ timeline: "phrase", map: "tempo" }, "2″"],
+          [{ timeline: "phrase", map: null }, "2 ♩"],
+        ],
+      ],
+      [
+        "Melody",
+        [
+          [{ timeline: "melody", map: "tempo" }, "2″"],
+          [{ timeline: "melody", map: null }, "4 ♩"],
+        ],
+      ],
+    ]);
   });
 
   it.each([
-    [42.5, ["melody", "tempo"]],
-    [43, ["melody", null]],
-    [37.75, ["melody", "tempo"]],
-    [37.25, ["melody", "tempo_2"]],
-    [33, ["melody", "tempo_2"]],
-    [32.984375, null],
-    [47.5, ["melody", null]],
-    [47.515625, null],
+    [52, ["melody", "tempo"]],
+    [52.5, ["melody", null]],
+    [47.25, ["melody", "tempo"]],
+    [46.75, ["melody", "tempo_2"]],
+    [42.5, ["melody", "tempo_2"]],
+    [42.484375, null],
+    [57, ["melody", null]],
+    [57.015625, null],
   ])("at zoom 2 on ratio 2 covers the line and its maps: at y %s hovers %j", (y, expected) => {
     const reading = readAt(twoSlots(), 263.53662109375, y, { zoom: 2, ratio: 2 });
     expect(
@@ -266,14 +303,14 @@ describe("hovering", () => {
     const view = withLate();
     const [, late] = drawnLine(view, "late");
     expect([late.y, late.xStart, late.xEnd, late.length, late.drawnLength]).toEqual([
-      97.87890625,
+      102.37890625,
       63.53662109375,
       463.53662109375,
       null,
       q(0),
     ]);
     expect([...axes(view).values()].some((line) => line.timeline === "late")).toBe(false);
-    expect(hovered(view, 263.53662109375, 97.87890625)).toBeNull();
+    expect(hovered(view, 263.53662109375, 102.37890625)).toBeNull();
   });
 });
 
@@ -525,8 +562,8 @@ describe("a later ancestor card over an earlier one", () => {
   it("lies where layout's record puts the two cards and their lines", () => {
     const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
     expect(cards.map(({ key, x, y, width, height }) => [key, x, y, width, height])).toEqual([
-      [FIRST, 8, 43.6015625, 1410.7494303385415, 155.875],
-      [SECOND, 533.3333333333333, 91.8046875, 1370.7494303385417, 155.875],
+      [FIRST, 8, 40.1015625, 1410.7494303385415, 164.375],
+      [SECOND, 533.3333333333333, 86.8046875, 1370.7494303385417, 164.375],
     ]);
     const frames = drawing.boxes.filter((box) => box.kind === "frame");
     expect(frames.map(({ x, width }) => [x, x + width])).toEqual([
@@ -540,10 +577,10 @@ describe("a later ancestor card over an earlier one", () => {
     const score = lineIn(FIRST, "score");
     const exposition = lineIn(SECOND, "exposition");
     expect(score && [score.y, score.xStart, score.xEnd]).toEqual([
-      145.53125, 294.8037109375, 694.8037109375,
+      150.53125, 294.8037109375, 694.8037109375,
     ]);
     expect(exposition && [exposition.y, exposition.xStart, exposition.xEnd]).toEqual([
-      156.2578125, 692.7469075520833, 1092.7469075520833,
+      159.7578125, 692.7469075520833, 1092.7469075520833,
     ]);
   });
 
@@ -554,11 +591,11 @@ describe("a later ancestor card over an earlier one", () => {
   });
 
   it.each([
-    ["the first card's score line, inside the second card", 1200, 145.53125, null],
+    ["the first card's score line, inside the second card", 1200, 150.53125, null],
     [
       "the second card's exposition row, inside the first card",
       900,
-      156.2578125,
+      159.7578125,
       ["exposition", SECOND],
     ],
   ])("on %s at (%d, %d) reads %j, the cards raised or not", (_, x, y, expected) => {
@@ -573,10 +610,10 @@ describe("a later ancestor card over an earlier one", () => {
     const at = (root: string | null) =>
       placesAt(drawing, "score", q(45, 4), root).map(({ axis, x }) => [axis.card, axis.y, x]);
     expect(at(null)).toEqual([
-      [{ item: "group_1", member: "exposition" }, 145.53125, 669.8037109375],
-      [SECOND, 193.734375, 1067.7469075520833],
+      [{ item: "group_1", member: "exposition" }, 150.53125, 669.8037109375],
+      [SECOND, 197.234375, 1067.7469075520833],
     ]);
-    expect(at(raised)).toEqual([[SECOND, 193.734375, 1067.7469075520833]]);
+    expect(at(raised)).toEqual([[SECOND, 197.234375, 1067.7469075520833]]);
   });
 });
 
@@ -994,7 +1031,7 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
 
   it.each([
     ["groups/group_grandchild", "score", "movement", q(8), 85.18359375],
-    ["bundles/bundle_mixed", "recording", "excerpt", q(33075), 126.0859375],
+    ["bundles/bundle_mixed", "recording", "excerpt", q(33075), 131.0859375],
   ])(
     "has in %s with %s's card raised one place of %s %s, the card's row at %d",
     (fixture, editor, timeline, value, y) => {
@@ -1012,9 +1049,11 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
   );
 
   it("on an ancestor card's line lists the maps that line draws", () => {
+    // `exposition`'s line inherits `score`'s `cmap_1` in either card, its third sub-slot, above.
     const exposition = [
       "exposition",
       [
+        ["cmap_1", "4 320 ticks"],
         ["cmap_2", "4 320 ticks"],
         ["coordinate", "9 ♩"],
       ],
@@ -1026,42 +1065,25 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
         ["coordinate", "3 ♩"],
       ],
     ];
+    // The ancestor card draws `score`'s own line with its `cmap_1`.
+    const inCard = [
+      exposition,
+      second,
+      [
+        "score",
+        [
+          ["cmap_1", "4 320 ticks"],
+          ["coordinate", "9 ♩"],
+        ],
+      ],
+    ];
     expect(nameOnSecond("bundles/bundle_shared_parent", null, "score", q(9), [9, 1])).toEqual({
-      ordinates: [145.53125, 371.71875],
+      ordinates: [150.53125, 380.21875],
       read: [true, q(9)],
-      flag: [
-        exposition,
-        second,
-        [
-          "score",
-          [
-            ["cmap_1", "4 320 ticks"],
-            ["coordinate", "9 ♩"],
-          ],
-        ],
-      ],
-      onLine: [
-        exposition,
-        second,
-        [
-          "score",
-          [
-            ["cmap_1", "4 320 ticks"],
-            ["coordinate", "9 ♩"],
-          ],
-        ],
-      ],
-      first: [
-        exposition,
-        second,
-        [
-          "score",
-          [
-            ["cmap_1", "4 320 ticks"],
-            ["coordinate", "9 ♩"],
-          ],
-        ],
-      ],
+      flag: inCard,
+      onLine: inCard,
+      // The ancestor line in `exposition`'s card draws no map: `score` gives its coordinate alone.
+      first: [exposition, second, ["score", [["coordinate", "9 ♩"]]]],
     });
   });
 
@@ -1244,7 +1266,7 @@ describe("the cross-section", () => {
   it("of a root holds its children with their maps", () => {
     expect(shape(specOf(viewWith("map"), "melody"))).toEqual([
       ["melody", q(0), q(8), ["tempo"]],
-      ["phrase", q(2), q(4), ["ticks"]],
+      ["phrase", q(2), q(4), ["ticks", "tempo"]],
     ]);
     const { anchor, members } = specOf(viewWith("map"), "melody");
     expect([anchor.name, anchor.unit, anchor.numberType, members[0]?.name]).toEqual([
@@ -1258,12 +1280,13 @@ describe("the cross-section", () => {
 
   it("of a child holds every timeline of its card, the root with the maps drawn for it", () => {
     // What the child's cross-section line crosses in the card: the root `melody` too, at minus the
-    // child's offset 2, with its map `tempo` drawn in the card.
+    // child's offset 2, with its map `tempo` drawn in the card; `phrase` inherits `tempo` and lists
+    // it too, as its line draws it: its own `ticks` first, then the inherited map.
     expect(shape(specOf(viewWith("map"), "phrase"))).toEqual([
-      ["phrase", q(0), q(4), ["ticks"]],
+      ["phrase", q(0), q(4), ["ticks", "tempo"]],
       ["melody", q(-2), q(8), ["tempo"]],
     ]);
-    const reading = readAt(viewWith("map"), MELODY_START + 200, 40.5);
+    const reading = readAt(viewWith("map"), MELODY_START + 200, 45);
     expect(
       reading?.pin.timestamp.parts.map(({ timeline, position }) => [timeline, position]),
     ).toEqual([
@@ -1305,7 +1328,17 @@ describe("the cross-section", () => {
       36.4765625,
       152.294921875,
       302.294921875,
-      [{ id: "b2_ticks", owner: "b2", xs: 227.294921875, xe: 302.294921875, yc: 30.9765625 }],
+      [
+        {
+          id: "b2_ticks",
+          owner: "b2",
+          holder: "b2",
+          offset: q(0),
+          xs: 227.294921875,
+          xe: 302.294921875,
+          yc: 30.9765625,
+        },
+      ],
     ]);
     expect(shape(specOf(view, "b"))).toEqual([
       ["b", q(0), q(12), []],
@@ -1336,22 +1369,22 @@ describe("the position, snapped on the hovered row", () => {
     expect([score.xStart, score.xEnd, score.y, score.maps.map((map) => map.yc)]).toEqual([
       397.9951171875,
       797.9951171875,
-      238.8671875,
-      [233.3671875, 228.3671875],
+      243.8671875,
+      [238.3671875, 233.3671875],
     ]);
     return readAt(view, score.xStart + 3.13 / 0.03, y, { zoom: 3.75, granularity });
   }
 
   it.each([
-    [238.8671875, DEFAULT_GRANULARITY, { timeline: "score", map: null }, q(47, 15)],
-    [233.3671875, DEFAULT_GRANULARITY, { timeline: "score", map: "cmap_1" }, q(751, 240)],
+    [243.8671875, DEFAULT_GRANULARITY, { timeline: "score", map: null }, q(47, 15)],
+    [238.3671875, DEFAULT_GRANULARITY, { timeline: "score", map: "cmap_1" }, q(751, 240)],
     [
-      228.3671875,
+      233.3671875,
       { denominator: 2520, decimals: 1 },
       { timeline: "score", map: "cmap_2" },
       q(16, 5),
     ],
-    [228.3671875, DEFAULT_GRANULARITY, { timeline: "score", map: "cmap_2" }, q(313, 100)],
+    [233.3671875, DEFAULT_GRANULARITY, { timeline: "score", map: "cmap_2" }, q(313, 100)],
   ])("on bundle_mixed's score at y %d with %j: %j gives %s", (y, granularity, row, position) => {
     const reading = onScore(y, granularity);
     expect([reading?.row, reading?.position]).toEqual([row, position]);
@@ -1572,11 +1605,11 @@ describe("a named timestamp's pin", () => {
         length: null,
         reach: q(0),
         maps: [],
-        ordinate: 97.87890625,
+        ordinate: 102.37890625,
       },
       members: [],
     });
-    expect(drawnY(view, "late")).toBe(97.87890625);
+    expect(drawnY(view, "late")).toBe(102.37890625);
     expect(pin?.timestamp.parts.map(({ timeline, position }) => [timeline, position])).toEqual([
       ["late", q(0)],
     ]);
@@ -2079,11 +2112,11 @@ describe("a timestamp named on an ancestor line", () => {
     );
     expect(line && [line.card, line.y, line.xStart, line.xEnd]).toEqual([
       { item: "group_2", member: "excerpt" },
-      163.5625,
+      168.5625,
       xStart,
       xStart + 400,
     ]);
-    const reading = readAt(view, xStart + 200, 163.5625);
+    const reading = readAt(view, xStart + 200, 168.5625);
     if (reading === null) throw new Error("the ancestor line is not read");
     expect([reading.hit.axis.start, reading.hit.axis.drawnLength, reading.position]).toEqual([
       q(44100),
@@ -2091,21 +2124,18 @@ describe("a timestamp named on an ancestor line", () => {
       q(88200),
     ]);
     const flag = parts(reading.pin);
+    // The ancestor line draws no map: `recording`'s `cmap_5` is drawn on `excerpt`'s line, which
+    // inherits it, so it is listed there, above `cmap_6`, and `recording` gives its coordinate alone.
     expect(flag).toEqual([
       [
         "excerpt",
         [
+          ["cmap_5", "2″"],
           ["cmap_6", "1″"],
           ["coordinate", "44 100 smp"],
         ],
       ],
-      [
-        "recording",
-        [
-          ["cmap_5", "2″"],
-          ["coordinate", "88 200 smp"],
-        ],
-      ],
+      ["recording", [["coordinate", "88 200 smp"]]],
     ]);
     const block = blockIn(view, A);
     const pin = namedPin(
@@ -2141,17 +2171,12 @@ describe("a timestamp named on an ancestor line", () => {
       [
         "excerpt",
         [
+          ["cmap_5", "2″"],
           ["cmap_6", "1″"],
           ["coordinate", "44 100 smp"],
         ],
       ],
-      [
-        "recording",
-        [
-          ["cmap_5", "2″"],
-          ["coordinate", "88 200 smp"],
-        ],
-      ],
+      ["recording", [["coordinate", "88 200 smp"]]],
     ]);
   });
 });
@@ -2338,7 +2363,7 @@ describe("the flag", () => {
   it("writes a float to the granularity's places", () => {
     const view = viewWith(MIXED);
     const score = axis(view, "score");
-    const reading = readAt(view, score.xStart + 3.13 / 0.03, 228.3671875, {
+    const reading = readAt(view, score.xStart + 3.13 / 0.03, 233.3671875, {
       zoom: 3.75,
       granularity: { denominator: 2520, decimals: 1 },
     });
@@ -2368,6 +2393,7 @@ describe("the flag", () => {
         "Phrase",
         [
           ["Ticks", "960 ticks"],
+          ["Tempo", "2″"],
           ["coordinate", "2 ♩"],
         ],
       ],
@@ -2388,6 +2414,7 @@ describe("the flag", () => {
         "Phrase",
         [
           ["coordinate", "2 ♩"],
+          ["Tempo", "2″"],
           ["Ticks", "960 ticks"],
         ],
       ],
@@ -2405,6 +2432,7 @@ describe("the flag", () => {
         "Phrase",
         [
           ["coordinate", "2 ♩"],
+          ["Tempo", "2″"],
           ["Ticks", "960 ticks"],
         ],
       ],
@@ -2421,16 +2449,29 @@ describe("the flag", () => {
   it("carries each drawn map's ordinate, layout's record of its drawing", () => {
     for (const fixture of ["map", "map_root_band_order", "map_child_band_order"]) {
       const view = viewWith(fixture);
+      // Each drawing by the timeline whose line draws it: `tempo` twice, on `melody`'s own line
+      // and inherited on `phrase`'s, each listed under its line's timeline.
       const drawn = new Map(
-        drawingIn(view).axes.flatMap(({ maps }) => maps.map(({ id, yc }) => [id, yc] as const)),
+        drawingIn(view).axes.flatMap(({ maps }) =>
+          maps.map(({ id, owner, yc }) => [`${owner} ${id}`, yc] as const),
+        ),
       );
+      expect([...drawn.keys()].sort()).toEqual(["melody tempo", "phrase tempo", "phrase ticks"]);
       const spec = specOf(view, "melody");
       expect([
         spec.anchor.mapOrdinates,
         spec.members.map(({ timeline, mapOrdinates }) => [timeline, mapOrdinates]),
       ]).toEqual([
-        new Map([["tempo", drawn.get("tempo")]]),
-        [["phrase", new Map([["ticks", drawn.get("ticks")]])]],
+        new Map([["tempo", drawn.get("melody tempo")]]),
+        [
+          [
+            "phrase",
+            new Map([
+              ["ticks", drawn.get("phrase ticks")],
+              ["tempo", drawn.get("phrase tempo")],
+            ]),
+          ],
+        ],
       ]);
     }
   });
@@ -2581,9 +2622,13 @@ describe("what a timestamp's line crosses in its card", () => {
       ],
       phrase: [
         ["ticks", "960 ticks"],
+        ["tempo", "2″"],
         ["coordinate", "2 ♩"],
       ],
-      motif: [["coordinate", "1 ♩"]],
+      motif: [
+        ["tempo", "2″"],
+        ["coordinate", "1 ♩"],
+      ],
     });
     const topDown = ["melody", "phrase", "motif"].sort(
       (left, right) => drawnY(view, left) - drawnY(view, right),

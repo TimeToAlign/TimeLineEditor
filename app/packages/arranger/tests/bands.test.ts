@@ -495,7 +495,27 @@ describe("on layout's drawing of styled__score", () => {
         elements: 1,
       },
     ]);
-    expect(offeredBands(drawing, "b")).toEqual([]);
+    // `b` draws the map it inherits from `score` in its own conversion maps band, on its line.
+    const lineOfB = drawing.elements.find(
+      (element) => element.type === "child" && sameAddress(element.address, idAddress("b")),
+    );
+    expect(
+      offeredBands(drawing, "b").map(({ address, band: { facet, level, line, elements } }) => ({
+        address,
+        facet,
+        level,
+        line,
+        elements,
+      })),
+    ).toEqual([
+      {
+        address: bandAddress("b", "conversion_maps"),
+        facet: "conversion_maps",
+        level: -1,
+        line: lineOfB?.type === "child" ? lineOfB.y : Number.NaN,
+        elements: 1,
+      },
+    ]);
   });
 
   it.each(STYLED_STEPS)("steps, drops and hits %s as the records S do", (facet, up, down) => {

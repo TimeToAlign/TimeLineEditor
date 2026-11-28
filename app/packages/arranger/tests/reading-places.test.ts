@@ -426,7 +426,7 @@ const EXPECTED: readonly Expected[] = [
       ),
     ],
     points: [
-      [2142, 588],
+      [2207, 523],
       [585, 0],
     ],
   },

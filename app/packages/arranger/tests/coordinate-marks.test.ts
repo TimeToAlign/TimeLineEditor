@@ -48,7 +48,7 @@ interface Mounted {
 type MeasureMaps = (manifest: string) => Promise<readonly MeasureKnots[] | "unsupported">;
 
 /** `melody`'s line in `map` and the abscissas of 4 and 2 quarters on it (50 units a quarter). */
-const MELODY_Y = 40.5;
+const MELODY_Y = 45;
 const AT_4 = 263.53662109375;
 const AT_2 = 163.53662109375;
 const VIEW: Viewport = { x: 0, y: 0, zoom: 1 };
@@ -260,14 +260,14 @@ describe("the hovered position", () => {
     const wedge = one('polygon[data-id="four"]:not([data-part])', node);
     const lines = [...node.querySelectorAll('line[data-id="four"][data-part="line"]')];
     // The line across the card, cut where the wedge and its label stack stand: two pieces. The
-    // hover draws no labels, so its lower piece starts at the wedge's base, 55, where the named
+    // hover draws no labels, so its lower piece starts at the wedge's base, 59.5, where the named
     // one's starts below its name label.
     expect(lines).toHaveLength(2);
     const [upper, lower] = lines.map((line) => attributes(line, LINE));
-    expect(lower?.y1).toBe("67.4766");
+    expect(lower?.y1).toBe("71.9766");
     expect(marks("hover")).toEqual({
       wedge: attributes(wedge, WEDGE),
-      lines: [upper, { ...lower, y1: "55" }],
+      lines: [upper, { ...lower, y1: "59.5" }],
     });
   });
 
@@ -757,7 +757,7 @@ describe("the flag", () => {
       `${x + AT_4 - 0.5}px`,
       "1px",
       `${y + 8 - 22}px`,
-      "54.5px",
+      "59px",
     ]);
     expect([flag.style.left, flag.style.top]).toEqual([`${x + AT_4 + 0.5}px`, `${y + 8 - 22}px`]);
   });
@@ -791,6 +791,7 @@ describe("the flag", () => {
         "Phrase",
         [
           ["Ticks", "960 ticks", "false"],
+          ["Tempo", "2″", "false"],
           ["coordinate", "2 ♩", "false"],
         ],
       ],
@@ -802,7 +803,7 @@ describe("the flag", () => {
         ],
       ],
     ]);
-    await hoverAt(client(AT_4, 35));
+    await hoverAt(client(AT_4, 39.5));
     expect(
       [...document.querySelectorAll('.tilie-coordinates-row[data-hovered="true"]')].map((row) =>
         row.getAttribute("data-map"),
@@ -820,8 +821,8 @@ describe("the flag", () => {
         row.getAttribute("data-map"),
       ]);
     expect(primary()).toEqual([["melody", null]]);
-    // On `phrase`'s line (23) at the same abscissa: `phrase` at 2 is the primary coordinate.
-    await hoverAt(client(AT_4, 23));
+    // On `phrase`'s line (27.5) at the same abscissa: `phrase` at 2 is the primary coordinate.
+    await hoverAt(client(AT_4, 27.5));
     expect(primary()).toEqual([["phrase", null]]);
   });
 });

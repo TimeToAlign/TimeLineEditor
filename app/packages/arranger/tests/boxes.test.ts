@@ -483,10 +483,10 @@ describe("the boxes holding part of the selection", () => {
         width,
         height: 71.85546875,
       });
-      expect(rect(g1)).toEqual({ x: 8, y: 194.5625, width, height: 166.7265625 });
+      expect(rect(g1)).toEqual({ x: 8, y: 199.5625, width, height: 166.7265625 });
       expect(rect(cardKey("group_1", "score"))).toEqual({
         x: 16,
-        y: 219.3671875,
+        y: 224.3671875,
         width: 545.052001953125,
         height: 76.4453125,
       });

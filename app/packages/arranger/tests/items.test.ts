@@ -64,9 +64,9 @@ const SCORE: PlaceKey = { item: "group_1", member: "score" };
  * "With `recording`'s ancestor card").
  */
 const DRAWN = {
-  group_1: { x: 8, y: 194.5625 },
+  group_1: { x: 8, y: 199.5625 },
   group_2: { x: 8, y: 28.8046875 },
-  annotations: { x: 8, y: 369.2890625 },
+  annotations: { x: 8, y: 374.2890625 },
 };
 
 function placeOf(of: View, key: PlaceKey): ItemBox["item"]["place"] {
@@ -101,7 +101,7 @@ describe("itemMoveCommand", () => {
     const moved = placed(view, A, "group_1", { x: 12 });
     expect(itemMoveCommand(moved, A, FRAME_2, 40, 200, metrics)?.changes[1]).toEqual({
       target: at("group_1"),
-      values: { place: { y: 194.5625 } },
+      values: { place: { y: 199.5625 } },
     });
   });
 
@@ -119,13 +119,13 @@ describe("itemMoveCommand", () => {
       type: "set",
       changes: [
         { target: at("group_2"), values: { place: { x: 40, y: 200 } } },
-        { target: at("annotations"), values: { place: { x: 40, y: 540.484375 } } },
+        { target: at("annotations"), values: { place: { x: 40, y: 545.484375 } } },
         { target: at("group_1"), values: { place: DRAWN.group_1 } },
       ],
     });
     const after = changed(view, command);
     expect(placeOf(after, FRAME_2)).toMatchObject({ x: 40, y: 200 });
-    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 40, y: 540.484375 });
+    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 40, y: 545.484375 });
     expect(placeOf(after, FRAME_1)).toMatchObject(DRAWN.group_1);
   });
 
@@ -135,14 +135,14 @@ describe("itemMoveCommand", () => {
       type: "set",
       changes: [
         { target: at("group_2"), values: { place: { x: 40, y: 200 } } },
-        { target: at("group_1"), values: { place: { x: 40, y: 365.7578125 } } },
-        { target: at("annotations"), values: { place: { x: 40, y: 540.484375 } } },
+        { target: at("group_1"), values: { place: { x: 40, y: 370.7578125 } } },
+        { target: at("annotations"), values: { place: { x: 40, y: 545.484375 } } },
       ],
     });
     const after = changed(view, command);
     expect(placeOf(after, FRAME_2)).toMatchObject({ x: 40, y: 200 });
-    expect(placeOf(after, FRAME_1)).toMatchObject({ x: 40, y: 365.7578125 });
-    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 40, y: 540.484375 });
+    expect(placeOf(after, FRAME_1)).toMatchObject({ x: 40, y: 370.7578125 });
+    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 40, y: 545.484375 });
   });
 
   it("gives null when no item travels, and refuses a key of together that is no item", () => {
@@ -212,7 +212,7 @@ describe("itemsMovedWith", () => {
     });
     expect(placeOf(over, FRAME_1)).toMatchObject({
       x: 8,
-      y: 194.5625,
+      y: 199.5625,
       width,
       height: 166.7265625,
     });
@@ -411,7 +411,7 @@ function one(key: PlaceKey, place: PlaceValues): PlaceChanges {
 describe("itemResizeValues, scale", () => {
   it.each([
     [view, "bottom-right", 40, 20, { scale: 1.2783203125 }],
-    [view, "top-left", -40, -20, { scale: 1.2783203125, x: -148.15234375, y: 349.2900390625 }],
+    [view, "top-left", -40, -20, { scale: 1.2783203125, x: -148.15234375, y: 354.2900390625 }],
     [view, "bottom-right", -1000, -1000, { scale: 0.125 }],
     [doubled(view), "bottom-right", 80, 40, { scale: 1.2783203125 }],
     [
@@ -451,8 +451,8 @@ describe("itemResizeValues, box", () => {
     ["right", -20, 0, { width: null }],
     ["left", -21, 0, { width: 601, x: -13 }],
     ["left", 100, 0, { width: null, x: 26.9482421875 }],
-    ["bottom", 0, 10.5, { height: 168.2578125 }],
-    ["top", 0, -16, { height: 173.7578125, y: 12.8046875 }],
+    ["bottom", 0, 10.5, { height: 173.2578125 }],
+    ["top", 0, -16, { height: 178.7578125, y: 12.8046875 }],
   ] as const)("group_2 %s by (%d, %d)", (handle, dx, dy, expected) => {
     expect(values(wide, "bundle", FRAME_2, "box", handle, dx, dy)).toStrictEqual(
       byPlace([FRAME_2, expected]),
@@ -476,7 +476,7 @@ describe("itemResizeValues, box", () => {
     expect((node?.position.x ?? 0) + 21 + place.x + place.width).toBe(628);
     expect(placeOf(after, FRAME_1)).toMatchObject(DRAWN.group_1);
     // With the card hidden, `annotations` lies 8 below `group_2`'s frame (README's table).
-    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 8, y: 369.2890625 });
+    expect(placeOf(after, ANNOTATIONS)).toMatchObject({ x: 8, y: 374.2890625 });
   });
 
   it("sizes a member's own card, in item coordinates under its group's scale", () => {
@@ -515,7 +515,7 @@ describe("itemResizeValues, stretch", () => {
     [view, "left", -21, 0, { length: 421, x: -13 }],
     [view, "right", -500, 0, { length: 8 }],
     [view, "bottom", 0, 20, { spacing: 24 }],
-    [view, "top", 0, -20, { spacing: 24, y: 349.2890625 }],
+    [view, "top", 0, -20, { spacing: 24, y: 354.2890625 }],
     [view, "bottom-right", 20, 20, { length: 420, spacing: 24 }],
     [view, "bottom", 0, -2, { spacing: 2 }],
     [view, "bottom", 0, -40, { spacing: 0 }],
@@ -533,7 +533,7 @@ describe("itemResizeValues, stretch", () => {
       byPlace([FRAME_1, { spacing: 52 }]),
     );
     expect(values(view, "bundle", FRAME_1, "stretch", "top", 0, -44)).toStrictEqual(
-      byPlace([FRAME_1, { spacing: 52, y: 150.5625 }]),
+      byPlace([FRAME_1, { spacing: 52, y: 155.5625 }]),
     );
     const tallCard = placed(view, A, "performance", { height: TWICE_PERFORMANCE });
     expect(values(tallCard, "bundle", FRAME_1, "stretch", "bottom", 0, 60)).toStrictEqual(

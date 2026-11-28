@@ -25,7 +25,7 @@ const part = (
   ...words: ("start" | "end" | "name" | "label" | "symbol")[]
 ): ElementAddress =>
   words.reduce<OwnerAddress>((owner, word) => partAddress(owner, word), idAddress(id));
-const bottom = { x: 40, y: 195.265625, width: 600, height: 84 };
+const bottom = { x: 40, y: 195.265625, width: 600, height: 96 };
 /** `recording`'s timeline editor: the one editor raising its ancestor card. */
 const RECORDING: Editing = { target: inBlock(A, idAddress("recording")), kind: "timeline" };
 /** The canvas rectangle of the box under `key` in `node`'s drawing, `by` larger on every side. */
@@ -43,7 +43,7 @@ const full = withFullCards(view);
 
 describe("elementsInRect", () => {
   it("selects the elements wholly inside, never a box", () => {
-    const card = { x: 56, y: 339.84375, width: 547.9150390625, height: 76.4453125 };
+    const card = { x: 56, y: 354.34375, width: 547.9150390625, height: 76.4453125 };
     expect(elementsInRect(node, card, every, metrics)).toEqual(
       at(
         idAddress("cmap_1"),
@@ -61,6 +61,7 @@ describe("elementsInRect", () => {
     expect(elementsInRect(node, bottom, every, metrics)).toEqual(
       at(
         idAddress("cmap_6"),
+        idAddress("cmap_5"),
         idAddress("cmap_7"),
         idAddress("region_3"),
         idAddress("excerpt"),
@@ -98,8 +99,8 @@ describe("elementsInRect", () => {
       elementsInRect(node, around(node, { item: "group_2", member: "excerpt" }), every, metrics),
     ).toEqual(
       at(
-        idAddress("cmap_5"),
         idAddress("cmap_6"),
+        idAddress("cmap_5"),
         idAddress("cmap_7"),
         idAddress("region_3"),
         idAddress("recording"),
@@ -119,8 +120,8 @@ describe("elementsInRect", () => {
         idAddress("timestamp_5"),
         idAddress("timestamp_6"),
         part("page", "name"),
-        idAddress("cmap_5"),
         idAddress("cmap_6"),
+        idAddress("cmap_5"),
         idAddress("cmap_7"),
         idAddress("region_3"),
         idAddress("recording"),
@@ -144,8 +145,8 @@ describe("elementsInRect", () => {
     const strip = { ...card, width: frame.x - 2 - card.x };
     expect(elementsInRect(node, strip, every, metrics)).toEqual([]);
     const behind = [
-      idAddress("cmap_5"),
       idAddress("cmap_6"),
+      idAddress("cmap_5"),
       idAddress("cmap_7"),
       idAddress("region_3"),
       idAddress("recording"),

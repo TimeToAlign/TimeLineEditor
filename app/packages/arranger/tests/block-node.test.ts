@@ -914,16 +914,16 @@ describe("the item move", () => {
       type: "set",
       changes: [
         { target: inA(idAddress("group_2")), values: { place: { x: 40, y: 200 } } },
-        { target: inA(idAddress("group_1")), values: { place: { x: 8, y: 194.5625 } } },
-        { target: inA(idAddress("annotations")), values: { place: { x: 8, y: 369.2890625 } } },
+        { target: inA(idAddress("group_1")), values: { place: { x: 8, y: 199.5625 } } },
+        { target: inA(idAddress("annotations")), values: { place: { x: 8, y: 374.2890625 } } },
       ],
     });
     expect(BOTH).toEqual({
       type: "set",
       changes: [
         { target: inA(idAddress("group_2")), values: { place: { x: 40, y: 200 } } },
-        { target: inA(idAddress("annotations")), values: { place: { x: 40, y: 540.484375 } } },
-        { target: inA(idAddress("group_1")), values: { place: { x: 8, y: 194.5625 } } },
+        { target: inA(idAddress("annotations")), values: { place: { x: 40, y: 545.484375 } } },
+        { target: inA(idAddress("group_1")), values: { place: { x: 8, y: 199.5625 } } },
       ],
     });
   });

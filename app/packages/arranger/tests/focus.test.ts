@@ -50,17 +50,17 @@ describe("targetBounds", () => {
       x: 40,
       y: 80,
       width: 579.052001953125,
-      height: 469.14453125,
+      height: 478.64453125,
     });
     expect(targetBounds(node, at("group_1"), metrics)).toEqual({
       x: 48,
-      y: 292.5625,
+      y: 302.0625,
       width: 561.052001953125,
       height: 166.7265625,
     });
     expect(targetBounds(node, at("annotations"), metrics)).toEqual({
       x: 48,
-      y: 467.2890625,
+      y: 476.7890625,
       width: 561.052001953125,
       height: 71.85546875,
     });
@@ -90,7 +90,7 @@ describe("targetBounds", () => {
   it("spans a child's drawn elements, its line and its name", () => {
     expect(targetBounds(node, at("dlt_1"), metrics)).toEqual({
       x: 64,
-      y: 199.68359375,
+      y: 204.18359375,
       width: 306.79150390625,
       height: 12.8046875,
     });
@@ -102,7 +102,7 @@ describe("targetBounds", () => {
     if (shown === undefined) throw new Error("no node");
     expect(targetBounds(shown, at("dlt_1"), metrics)).toEqual({
       x: 64,
-      y: 199.68359375,
+      y: 204.18359375,
       width: 306.79150390625,
       height: 12.8046875,
     });
@@ -116,14 +116,14 @@ describe("targetBounds", () => {
       x: -215.70361328125,
       y: 133.609375,
       width: 2233.755615234375,
-      height: 142.953125,
+      height: 152.453125,
     });
   });
 
   it("scales with the block", () => {
     expect(targetBounds(nodeOf(2), at("group_1"), metrics)).toEqual({
       x: 56,
-      y: 505.125,
+      y: 524.125,
       width: 1122.10400390625,
       height: 333.453125,
     });

@@ -228,9 +228,9 @@ own tests.
 
   | item | place key | address | `x` | `y` | `length` | `width` | `height` |
   |---|---|---|---|---|---|---|---|
-  | `group_2` | `{item: "group_2"}` | `{id: "group_2"}` | 8 | 28.8046875 | 400 | 561.052001953125 | 157.7578125 |
-  | `group_1` | `{item: "group_1"}` | `{id: "group_1"}` | 8 | 194.5625 | 400 | 561.052001953125 | 166.7265625 |
-  | `annotations` | `{item: "annotations"}` | `{id: "annotations", part: ["card"]}` | 8 | 369.2890625 | 400 | 561.052001953125 | 71.85546875 |
+  | `group_2` | `{item: "group_2"}` | `{id: "group_2"}` | 8 | 28.8046875 | 400 | 561.052001953125 | 162.7578125 |
+  | `group_1` | `{item: "group_1"}` | `{id: "group_1"}` | 8 | 199.5625 | 400 | 561.052001953125 | 166.7265625 |
+  | `annotations` | `{item: "annotations"}` | `{id: "annotations", part: ["card"]}` | 8 | 374.2890625 | 400 | 561.052001953125 | 71.85546875 |
 
   - Heights (sections 6.4, 6.5, 8.3, 8.4): the cards are `score` 76.4453125
     (two maps above; below the wedges, `S` further out, its flow control
@@ -243,14 +243,19 @@ own tests.
     so `Hs = 17.96875` wide, where the arc's row and label tier took `(4 +
     S) + 2 + h(9) = 20.4765625`), `performance`
     and `page` 49.4765625 (one map), `annotations` 71.85546875 (one row of
-    regions), and `excerpt` 67.4765625: its map reaches `e = 1.5 + 5 = 6.5`
-    above its line, so `y_root = 8 + 6.5 = 14.5`; below its line lie its
+    regions), and `excerpt` 72.4765625: it draws its own `cmap_6` and
+    `recording`'s `cmap_5`, which it inherits over its whole span (section
+    6.4, Conversion maps: a child lies on its parent's axis, so every map
+    of an ancestor converts it), both unnamed LinearMaps, so one key and
+    two overlapping extents, two sub-slots (`cmap_6`, taken first, in slot
+    1): its maps reach `e = 1.5 + 2 × 5 = 11.5` above its line, so `y_root
+    = 8 + 11.5 = 19.5` (layout's README, `bundle_mixed`); below its line lie its
     markers band (`Eb = 26.9765625`) and, outermost, the ancestor band of
     `recording` (section 8.3, below the member in the default band order),
     from `max(p0 / 2, Eb + S) = 30.9765625`, one row `i1 + o1 = 7 + 7`
     wide: nothing but the line is drawn on an ancestor line by default (no
-    mark of the member's start or end, section 8.3), so `o1 = q1 / 2`. The
-    card is `14.5 + 44.9765625 + 8` high. A
+    mark of the member's start or end, and no map, section 8.3), so `o1 =
+    q1 / 2`. The card is `19.5 + 44.9765625 + 8` high. A
     frame is its title's slot `Q + h(11) + 4 = 24.8046875`, its cards its
     spacing 8 apart and `Q = 8` below them.
   - Widths: the block holds frames, so the name column starts at `n = Q + K
@@ -265,11 +270,11 @@ own tests.
     cards span `Q = 8` to `Ri + K` in item coordinates: they lie at x 16
     and are 545.052001953125 wide, `Wc(L) = 145.052001953125 + L` (the cards `{item: "group_2", member: "page"}` at y 53.609375,
     `{item: "group_2", member: "excerpt"}` at 111.0859375, `{item:
-    "group_1", member: "score"}` at 219.3671875 and `{item: "group_1",
-    member: "performance"}` at 303.8125). Every line runs from `8 + s0 =
+    "group_1", member: "score"}` at 224.3671875 and `{item: "group_1",
+    member: "performance"}` at 308.8125). Every line runs from `8 + s0 =
     126.29150390625` to 526.29150390625. The block is
-    `P + 561.052001953125 + 2 + P = 579.052001953125` by `369.2890625 +
-    71.85546875 + 2 + P = 451.14453125` (the ungrouped card's shadow), its
+    `P + 561.052001953125 + 2 + P = 579.052001953125` by `374.2890625 +
+    71.85546875 + 2 + P = 456.14453125` (the ungrouped card's shadow), its
     place origin at `(0, 0)`.
   - **With `recording`'s ancestor card** (the defaults, which the tests of
     the item commands draw: `itemMoveCommand`, `itemResizeValues`,
@@ -281,11 +286,13 @@ own tests.
     item keeps its `y`, shadows not counted). `recording`'s card behind
     `group_2`, drawn whole under the initial `elision-mode` `custom`
     (section 8.9: it derives no elision and holds no stored one), is
-    aligned to `excerpt` (section 8.8): its top is `excerpt`'s card's,
-    111.0859375, and with no gap its markers band holds no label, so it
-    is 66.87890625 high and ends at 177.96484375, inside `group_2`'s frame
-    (`28.8046875 + 157.7578125 = 186.5625`). So every item lies where the
-    table puts them, `annotations` at 369.2890625; the card, 2249.755615234375
+    aligned to `excerpt` (section 8.8): its `recording` line lies on
+    `recording`'s ancestor row in `excerpt`'s card, `111.0859375 + 19.5 +
+    37.9765625 = 168.5625`, 52.4765625 below its top, which lies at
+    116.0859375, and with no gap its markers band holds no label, so it
+    is 66.87890625 high and ends at 182.96484375, inside `group_2`'s frame
+    (`28.8046875 + 162.7578125 = 191.5625`). So every item lies where the
+    table puts them, `annotations` at 374.2890625; the card, 2249.755615234375
     wide from x 8, moves the place origin to x 271.70361328125, every
     frame and card lying that far right of the table's `x` on the canvas.
     The values below that read the items' drawn places at the defaults are
@@ -294,31 +301,35 @@ own tests.
     the block reaches `−30 − P = −38` on the left and `−20 − 28.8046875` at
     the top (section 8.4: the title's slot is the items' top border), so
     the place origin lies at `(38, 48.8046875)`, and the block is `(8 +
-    569.052001953125) + 38 = 615.052001953125` wide and `(8 + 194.5625
-    + 166.7265625) + 48.8046875 = 418.09375` high. With `{x: −30}` alone
-    the origin is `(38, 0)` in `615.052001953125 × 451.14453125`.
+    569.052001953125) + 38 = 615.052001953125` wide and `(8 + 199.5625
+    + 166.7265625) + 48.8046875 = 423.09375` high. With `{x: −30}` alone
+    the origin is `(38, 0)` in `615.052001953125 × 456.14453125`.
   - **`mixed`** is `bundle_mixed` with the child `dlt_1` (`samples`,
     offset 0, length 44100, half of `excerpt`) added to `excerpt`, drawn
     on `excerpt`'s card from x 126.29150390625 to `126.29150390625 + 400 ×
     1/2` in the children band above `excerpt`'s line (section 6.4). That
-    band starts at `max(p0 / 2, 6.5 + S) = 10.5` and ends at `10.5 + 14`,
-    the child's line `10.5 + 7 = 17.5` above `excerpt`'s, so `y_root = 8 +
-    24.5 = 32.5`; below the line lie its markers band (`Eb =
-    26.9765625`) and, outermost, the ancestor band of `recording`
-    (`recording`'s band order puts its children above its line, so its
-    line lies below the member; layout's README, "Ancestor lines"), from
-    `max(7, 26.9765625 + 4) = 30.9765625`, one row `7 + 7`: the
-    card is `32.5 + 44.9765625 + 8 = 85.4765625` high, 18 more than
-    without `dlt_1` (`14.5 + 44.9765625 + 8`). From the card's top
-    111.0859375, `excerpt`'s line lies at 143.5859375, `dlt_1`'s at
-    126.0859375 and `recording`'s ancestor line at 181.5625; `dlt_1`'s
+    band starts at `max(p0 / 2, 11.5 + S) = 15.5`; `dlt_1`'s line draws
+    the maps it inherits, `excerpt`'s `cmap_6` and `recording`'s `cmap_5`,
+    each over its whole span (one key, two overlapping extents, two
+    sub-slots, `e = 11.5`), so its row's upper half is 11.5 and its lower
+    7: the child's line lies `15.5 + 7 = 22.5` above `excerpt`'s, and
+    `y_root = 8 + (15.5 + 7 + 11.5) = 42`; below the line lie its markers
+    band (`Eb = 26.9765625`) and, outermost, the ancestor band of
+    `recording` (`recording`'s band order puts its children above its
+    line, so its line lies below the member; layout's README, "Ancestor
+    lines"), from `max(7, 26.9765625 + 4) = 30.9765625`, one row `7 + 7`:
+    the card is `42 + 44.9765625 + 8 = 94.9765625` high, 22.5 more than
+    without `dlt_1` (`19.5 + 44.9765625 + 8`). From the card's top
+    111.0859375, `excerpt`'s line lies at 153.0859375, `dlt_1`'s at
+    130.5859375 and `recording`'s ancestor line at 191.0625; `dlt_1`'s
     name `{id: "dlt_1", part: ["name"]}`, anchored at x `8 + n = 24` and
-    26.85009765625 wide, is centred on its line and spans y 119.68359375
-    to 132.48828125 (`h(11)` high). The child
-    changes neither `N`, `s0` nor `Mr`. `mixed`'s block is `579.052001953125
-    × 469.14453125`: `group_2` is 175.7578125 high, `group_1` lies at y
-    `28.8046875 + 175.7578125 + 8 = 212.5625` and `annotations` at
-    387.2890625.
+    26.85009765625 wide, is centred on its line and spans y 124.18359375
+    to 136.98828125 (`h(11)` high); its inherited maps carry their own
+    maps' addresses, not `dlt_1`'s. The child changes neither `N`, `s0`
+    nor `Mr`. `mixed`'s block is `579.052001953125 × 478.64453125`:
+    `group_2` is `162.7578125 + 22.5 = 185.2578125` high, `group_1` lies
+    at y `28.8046875 + 185.2578125 + 8 = 222.0625` and `annotations` at
+    396.7890625.
 
 ## Numbers on the canvas (`numbers.test.ts`)
 
@@ -420,8 +431,8 @@ node and the identity of every node that did not change.
 - **A node lies at its place origin** (section 8.6): `bundle_mixed` at
   (40, 80) with `annotations` at `{x: −30, y: −20}`, its ancestor card
   hidden, lies at `(2,
-  31.1953125)`, `615.052001953125 × 418.09375`; at scale 2 at `(−36,
-  −17.609375)`, `1230.10400390625 × 836.1875`. With no places the node
+  31.1953125)`, `615.052001953125 × 423.09375`; at scale 2 at `(−36,
+  −17.609375)`, `1230.10400390625 × 846.1875` (twice `615.052001953125 × 423.09375`). With no places the node
   lies at the block's `x`, `y`.
 - **Editors.** A holds `bundle_mixed` at (40, 80), B `bare` at (600, 0).
   In A's bundle editor A's node is not draggable and holds every drawn
@@ -1211,8 +1222,8 @@ nothing, the block neither. Without groups (`bundle_ungrouped`) `{id:
 hidden by `{item: "group_1", member: "score"}`, and `{id: "group_1",
 part: ["name"]}` by none. **An item over another** (`over`, drawn
 without `recording`'s ancestor card, which would move the place origin):
-`annotations`' card moved to (8, 225.7578125), 31.1953125 below the top of
-`group_1`'s frame (at 194.5625), lies inside that frame, each
+`annotations`' card moved to (8, 225.7578125), 26.1953125 below the top of
+`group_1`'s frame (at 199.5625), lies inside that frame, each
 drawn as in the table above, and the middle of `score`'s line lies on the
 card on top, `{item: "annotations"}`; yet `{id: "annotations", part:
 ["name"]}` is held by `{item: "annotations"}` alone, `{id: "score"}` by
@@ -1793,19 +1804,19 @@ its own item. A line `{id: "score"}` and a group's title `{id: "group_1",
 part: ["name"]}` are no resized box: no record carries their addresses.
 
 **Moves.** `group_2` to (40, 200) states it there and every other item at
-its drawn position at the defaults (`group_1` (8, 194.5625), `annotations` (8,
-369.2890625), the table's: `bundle_mixed`, "With `recording`'s ancestor
+its drawn position at the defaults (`group_1` (8, 199.5625), `annotations` (8,
+374.2890625), the table's: `bundle_mixed`, "With `recording`'s ancestor
 card"), else `group_1` and `annotations` would follow `group_2` down to
-`200 + 157.7578125 + 8 = 365.7578125` and `365.7578125 + 166.7265625 + 8 =
-540.484375`; an item stating `{x: 12}` gets only its `y` (194.5625). To
+`200 + 162.7578125 + 8 = 370.7578125` and `370.7578125 + 166.7265625 + 8 =
+545.484375`; an item stating `{x: 12}` gets only its `y` (199.5625). To
 (40.0001, 200) the same; to its drawn place (8, 28.8046875) no command; a
 key that is no item (`{item: "score"}`, a member's ID) throws.
 **Several items move by one travel**: with `annotations` along, `group_2`
 travels `(32, 171.1953125)` from its drawn (8, 28.8046875) and `annotations`
-lands at (40, `369.2890625 + 171.1953125 = 540.484375`),
+lands at (40, `374.2890625 + 171.1953125 = 545.484375`),
 its offset kept; the command lists the pressed item, the items moving with
 it in order, then the others' positions. With both others along, `group_1`
-lands at (40, `194.5625 + 171.1953125 = 365.7578125`). No travel, or a key
+lands at (40, `199.5625 + 171.1953125 = 370.7578125`). No travel, or a key
 along that is no item, no command. The node's item move drags `group_2`'s
 frame from (100, 200) to (132, 371.1953125), that travel at zoom 1; in
 `over` (`annotations` at (8, 225.7578125)) `annotations` along lands at
@@ -1862,14 +1873,14 @@ frame's gaps.
 
 **Scale** (on `annotations`' card, arranger): bottom-right by (40, 20)
 `{scale: 1.2783203125}` (2618.03 steps); top-left by (−40, −20) the same
-with `x: −148.15234375, y: 349.2900390625` (the drawn `y` 369.2890625 at
+with `x: −148.15234375, y: 354.2900390625` (the drawn `y` 374.2890625 at
 the defaults less the card's growth `0.2783203125 × 71.85546875 =
 19.9990234375`); by (−1000, −1000) the floor;
 at block scale 2 by (80, 40) the same 1.2783203125; with `scale` 2 stated,
 halving gives `{scale: null}`, the default. On a held card the scale is
 its group's, from the frame's top left to the card's bottom right:
 `group_1 › performance` by (40, 20) gives `{group_1: {scale: 1.1259765625}}`
-(the card's bottom lies `303.8125 + 49.4765625 − 194.5625 =
+(the card's bottom lies `308.8125 + 49.4765625 − 199.5625 =
 158.7265625` below the frame's top: `(158.7265625 + 20) / 158.7265625`,
 2306.05 steps, rounds to 2306 / 2048).
 Only an offered corner scales.
@@ -1877,11 +1888,11 @@ Only an offered corner scales.
 **Box** (on `group_2` with `width` 580, bundle editor): right by 20
 `{width: 600}`, by −20 `{width: null}`; left by −21 `{width: 601, x:
 −13}`, by 100 `{width: null, x: 26.9482421875}`; bottom by 10.5 `{height:
-168.2578125}`; top by −16 `{height: 173.7578125, y: 12.8046875}`; at block
+173.2578125}`; top by −16 `{height: 178.7578125, y: 12.8046875}`; at block
 scale 2 right by 20 `{width: 590}`. Applied, the left row moves the place
 origin to (21, 0) and keeps `group_2`'s right edge at canvas x 628 (drawn
 with the ancestor card hidden, so the other items lie at the table's
-places, `annotations` at y 369.2890625). A held
+places, `annotations` at y 374.2890625). A held
 card sizes its own card in item coordinates: with `group_1` at scale 1.25,
 `group_1 › performance` bottom-right by (50, 30) gives `{group_1 › performance: {width:
 585.05224609375, height: 73.4765625}}`, right by −50 `{width: null}`.
@@ -1893,7 +1904,7 @@ boxes following its own content. On `annotations`' card (bundle editor):
 |---|---|---|---|
 | | right / left | (20, 0) / (−21, 0) | `{length: 420}` / `{length: 421, x: −13}` |
 | | right | (−500, 0) | `{length: 8}` |
-| | bottom / top | (0, 20) / (0, −20) | `{spacing: 24}` / `{spacing: 24, y: 349.2890625}` (`369.2890625 − 20`) |
+| | bottom / top | (0, 20) / (0, −20) | `{spacing: 24}` / `{spacing: 24, y: 354.2890625}` (`374.2890625 − 20`) |
 | | bottom-right | (20, 20) | `{length: 420, spacing: 24}` |
 | | bottom | (0, −2) / (0, −40) | `{spacing: 2}` / `{spacing: 0}` (the floor) |
 | width `2 W(400)` | right / left | (40, 0) / (−42, 0) | `{length: 420, width: 1162.10400390625}` / `{length: 421, width: 1164.10400390625, x: −34}` |
@@ -1901,7 +1912,7 @@ boxes following its own content. On `annotations`' card (bundle editor):
 
 A frame's stretch widens the gap between its cards, each card keeping its
 size: `group_1` bottom by 44 `{group_1: {spacing: 52}}`, top by −44 also
-`y: 150.5625` (`194.5625 − 44`); with `performance` at height `2 Hp` bottom by 60
+`y: 155.5625` (`199.5625 − 44`); with `performance` at height `2 Hp` bottom by 60
 `{group_1: {spacing: 68}}` alone (the frame `208.203125 + Sf` high, the
 card's request unchanged). A held card stretches its group along time and
 its own card vertically, and has no left handle:
@@ -2081,16 +2092,16 @@ cards a frame holds, in drawing order, each at the middle of its
 rectangle. Neither the frame's rectangle nor the next item decides, so a
 hidden frame still orders its cards. On `bundle_mixed` the middles of
 the cards `{item: "group_1", member: "score"}` and `{item: "group_1",
-member: "performance"}` are `219.3671875 + 76.4453125 / 2 = 257.58984375`
-and `303.8125 + 49.4765625 / 2 = 328.55078125` (their `y` plus half
+member: "performance"}` are `224.3671875 + 76.4453125 / 2 = 262.58984375`
+and `308.8125 + 49.4765625 / 2 = 333.55078125` (their `y` plus half
 their height; `group_1`, "Performance", is drawn below `group_2`,
 "Facsimile").
 
 | group | dragged | y | order |
 |---|---|---|---|
 | group_1 | score | 265.7578125 / 335.7578125 | [score, performance] / [performance, score] |
-| group_1 | score | 328.55078125 | [performance, score] (a middle at `y` is not below it) |
-| group_1 | performance | 215.7578125 / 257.58984375 | [performance, score] / [score, performance] |
+| group_1 | score | 333.55078125 | [performance, score] (a middle at `y` is not below it) |
+| group_1 | performance | 215.7578125 / 262.58984375 | [performance, score] / [score, performance] |
 | group_2 | page | 440 | [excerpt, page] |
 
 On `group_child_member` with the frame hidden, `second-half` and
@@ -2100,8 +2111,8 @@ drawn. A group not drawn throws.
 
 **The preview of a drop is its command applied**: dropping `performance`
 first on `bundle_mixed` draws the card `{id: "performance", part:
-["card"]}` at the y 219.3671875 of `score`'s card and `{id: "score", part:
-["card"]}` `49.4765625 + 8` below it, at 276.84375 (the third and fourth
+["card"]}` at the y 224.3671875 of `score`'s card and `{id: "score", part:
+["card"]}` `49.4765625 + 8` below it, at 281.84375 (the third and fourth
 cards drawn, after `group_2`'s `page` and `excerpt`), everything else
 kept, and the stored order is left as it was. **The command** is a `set`
 of `order` on the group, `{block: A, id: "group_1"}`: none for the
@@ -2443,7 +2454,11 @@ are children 2, markers 1, conversion maps −1, regions −2, flow control
 coordinate labels of the named timestamps `origin` and `length`), each
 at the ordinate of `score`'s line; each steps as on S, gives nothing released at its own middle, and is
 hit at its centre through the card in `score`'s editor; the markers band's
-step down is accepted.
+step down is accepted. Its child `b` offers one band, its conversion maps
+band at level −1 on its own line, holding the one map it inherits from
+`score` (section 6.4, Conversion maps: a band holding only inherited maps
+is present; layout's README, the `styled__score` row of the band
+records); without the inherited map it would offer none.
 
 **The selection of bands.** A band is selected by its address; read back,
 `{block: A, id: "melody", facet: "markers"}` is block A, timeline
@@ -2944,22 +2959,23 @@ is exactly that.
 The rectangle an editor centres is its target's container on the canvas,
 read from the drawing's records: on `mixed` at (40, 80), its ancestor
 card hidden, the block `{block:
-A}` `{40, 80, 579.052001953125 × 469.14453125}`, `{block: A, id:
-"group_1"}`'s frame `{48, 292.5625, 561.052001953125 × 166.7265625}`,
-`{block: A, id: "annotations"}`'s card `{48, 467.2890625,
+A}` `{40, 80, 579.052001953125 × 478.64453125}`, `{block: A, id:
+"group_1"}`'s frame `{48, 302.0625, 561.052001953125 × 166.7265625}`,
+`{block: A, id: "annotations"}`'s card `{48, 476.7890625,
 561.052001953125 × 71.85546875}`; a child with no card the rectangle
 around the geometric bounds of its drawn elements (layout's `boundsOf`,
 the drawing specification's section 6.7: a line with its start circle
 and its end's mark, no stroke width counted), `{block: A, id:
-"dlt_1"}`'s line and name `{64, 199.68359375, 306.79150390625 ×
-12.8046875}`: the name's left at 64, its top and height, and on the
+"dlt_1"}`'s line and name `{64, 204.18359375, 306.79150390625 ×
+12.8046875}` (its inherited maps, drawn above it, carry the maps'
+addresses, not `dlt_1`'s): the name's left at 64, its top and height, and on the
 right the line's open diamond (a child whose end is known), whose right
 corner lies `1.5w = 4.5` past the line's end (child `stroke-width` 3,
 section 4's defaults), the end at 166.29150390625 + 200 =
 366.29150390625 (`excerpt`'s start, below, and 44100 samples at 2000 over
 441000), so the right 370.79150390625; the start circle's radius 3 stays
 within the name's height and right of it; at scale 2 the frame
-`{56, 505.125, 1122.10400390625 × 333.453125}` (`80 + 2 × 212.5625`); a target in another
+`{56, 524.125, 1122.10400390625 × 333.453125}` (`80 + 2 × 222.0625`); a target in another
 block (`{block: "0000000009", id: "group_1"}`) throws. A band's address
 centres the band's own record (`excerpt`'s children band: its first
 record's rectangle on the canvas, read from the drawing); a band that is
@@ -2972,7 +2988,7 @@ card draws counts only while the card is raised, as for the marquee
 (`withFullCards`, "Whole ancestor cards" in the fixture facts: the subject is the viewport,
 not the elision), `recording`'s ancestor card shown whole behind
 `group_2`'s frame, `dlt_1`'s rectangle is the same `{64,
-199.68359375, 306.79150390625 × 12.8046875}` (every element outside the
+204.18359375, 306.79150390625 × 12.8046875}` (every element outside the
 card keeps its canvas place), not one stretched over the copy of `dlt_1`
 the card draws; in `recording`'s own timeline editor, which raises the
 card, `recording`'s rectangle spans the card's drawings with the ones
@@ -2998,7 +3014,7 @@ groupstamps `origin` and `length` of `excerpt` (`timestamp_3`,
 drawing, section 8.7's `groupSpans`) down to `excerpt`'s card, so
 `80 + 53.609375 = 133.609375`; the bottom is the end of their
 cross-section pieces at the lower border of `excerpt`'s member card,
-`80 + 111.0859375 + 85.4765625 = 276.5625`, height 142.953125. The
+`80 + 111.0859375 + 94.9765625 = 286.0625`, height 152.453125. The
 card's own rectangle and
 `excerpt`'s card are containers and do not count. What would be wrong: an
 editor fitting a child's view to a copy the user does not see. Likewise a
@@ -3109,7 +3125,9 @@ the frames, and every other element keeps its place on the canvas, so the
 canvas rectangles below are the ones of the drawing without the card),
 each result an address in block A, written below by its element address:
 
-- The rectangle of `score`'s card gives, in drawing order, `{id:
+- The rectangle of `score`'s card (`{56, 354.34375, 547.9150390625 ×
+  76.4453125}`: in the drawing at y 274.34375, below `group_2`'s frame,
+  212.734375 high with `excerpt`'s card above) gives, in drawing order, `{id:
   "cmap_1"}`, `{id: "cmap_2"}`, `{id: "score"}`,
   `score`'s named timestamps `{id: "timestamp_9"}` and `{id:
   "timestamp_10"}` (`origin`, `length`: each its wedge and its coordinate
@@ -3119,37 +3137,46 @@ each result an address in block A, written below by its element address:
   a named timestamp (its wedge, its labels, its line) stands for the
   timestamp, taken where its first part is drawn, and only when every
   part lies inside.
-- `cmap_7` lies in `dlt_1`'s conversion maps band, centred `1.5 + 5 − 1 =
-  5.5` above `dlt_1`'s line; its reach 6.5 stays within the row's half
-  pitch 7, so nothing else moves. The region lies in `excerpt`'s regions
-  band, `26.9765625 + B` below its line, one row wide. `excerpt`'s card
-  then spans y 113.5859375 to 241.515625: from its top, `P`, the children
-  band (`dlt_1`'s row, 14, from 121.5859375), `S`, `excerpt`'s maps band
-  (6.5) and its line at 146.0859375; below it the markers band (to
-  173.0625), the regions band (177.0625 to 195.5390625) and, outermost
-  below (`recording`'s band order puts its children above its line), the
-  ancestor band with `recording`'s ancestor line, below 199.265625 (layout's
-  record), on which no line marks `excerpt`'s start or end (section 8.3).
+- `cmap_7` lies in `dlt_1`'s conversion maps band, which holds it and
+  the maps `dlt_1` inherits, `excerpt`'s `cmap_6` and `recording`'s
+  `cmap_5` (section 6.4, Conversion maps), one key: its own `cmap_7` in
+  slot 1, `1.5 + 5 − 1 = 5.5` above `dlt_1`'s line, `cmap_6` in slot 2
+  (10.5) and `cmap_5` in slot 3 (15.5), `e = 16.5`, the row's upper half.
+  `excerpt`'s own band holds `cmap_6` and the inherited `cmap_5` (`e =
+  11.5`), so its children band starts at 15.5 above its line. The region
+  lies in `excerpt`'s regions band, `26.9765625 + S` below its line, one
+  row wide. In the drawing `excerpt`'s card spans y 111.0859375 to
+  233.5390625: from its top, `P`, `dlt_1`'s row (16.5 above its line, at
+  `111.0859375 + 8 + 16.5 = 135.5859375`, 7 below), the gap to
+  `excerpt`'s maps and its line at `135.5859375 + 22.5 = 158.0859375`;
+  below it the markers band (to 185.0625), the regions band (189.0625 to
+  207.5390625) and, outermost below (`recording`'s band order puts its
+  children above its line), the ancestor band with `recording`'s ancestor
+  line at 218.5390625 (layout's record), on which no line marks
+  `excerpt`'s start or end and no map is drawn (section 8.3).
   `excerpt`'s named timestamps `timestamp_3` and `timestamp_4` (its
   `origin` and `length`) are groupstamps (a child joining a group gets
   them so), whose cross-section lines cross every member card of
   `group_2`, `page`'s above `excerpt`'s included.
-- `{40, 195.265625, 600 × 84}` (drawing y 115.265625 to 199.265625: from above `cmap_7`'s and
-  `dlt_1`'s name's tops, 122.0859375 and 122.18359375, to between the
-  lowest labels of the member, 196.0390625, and the ancestor line,
-  202.0390625) gives `{id: "cmap_6"}` (`excerpt`'s map), `{id:
-  "cmap_7"}`, `{id: "region_3"}`, `{id: "excerpt"}`, `{id: "dlt_1"}`,
-  `{id: "dlt_1", part: ["name"]}`, `{id: "excerpt", part: ["name"]}`,
-  `{id: "region_3", part: ["label"]}`; the ancestor line `{id:
-  "recording"}` below, and `timestamp_3` and `timestamp_4`, whose lines
-  run up through `page`'s card, are left out.
+- `{40, 195.265625, 600 × 96}` (drawing y 115.265625 to 211.265625: from
+  above the topmost map on `dlt_1`'s line, the inherited `cmap_5` at
+  120.0859375, its double line from 119.0859375, to between the lowest
+  labels of the member, above 207.5390625, and the ancestor line, its
+  stroke from 217.0390625) gives, in drawing order, `{id: "cmap_6"}`
+  (drawn on `excerpt`'s line and on `dlt_1`'s, both inside), `{id:
+  "cmap_5"}` (alike; its drawing in the ancestor card behind the frame
+  does not count), `{id: "cmap_7"}`, `{id: "region_3"}`, `{id:
+  "excerpt"}`, `{id: "dlt_1"}`, `{id: "dlt_1", part: ["name"]}`, `{id:
+  "excerpt", part: ["name"]}`, `{id: "region_3", part: ["label"]}`; the
+  ancestor line `{id: "recording"}` below, and `timestamp_3` and
+  `timestamp_4`, whose lines run up through `page`'s card, are left out.
 - Inside `dlt_1` only `{id: "cmap_7"}`, `{id: "dlt_1"}`, `{id: "dlt_1",
   part: ["name"]}`: core's containment decides by what an element belongs
   to; inside `group_1` nothing. A child's line is taken with its end's
   mark: `dlt_1`'s line ends at the canvas abscissa 366.29150390625 and
   its open diamond reaches `1.5w = 4.5` further (the focus section
   above), so inside `dlt_1` the rectangle from (40, 195.265625) to the abscissa
-  370.79150390625 (width 330.79150390625, height 84) takes all three,
+  370.79150390625 (width 330.79150390625, height 96) takes all three,
   and one 0.5 narrower takes `cmap_7` (a map ends at its line's end) and
   the name but not `dlt_1`. What would be wrong: bounds stopping at the
   line's end, which take a line whose diamond the rectangle cuts. Without the rule above, `cmap_7`, `dlt_1`
@@ -3157,9 +3184,9 @@ each result an address in block A, written below by its element address:
   rectangle, and nothing would be taken.
 - A rectangle 2 larger on every side than `excerpt`'s member card (as the
   drawing records it, moved and scaled onto the canvas) takes, in the
-  order their first drawings outside the card come: `cmap_5` (`recording`'s
-  map, drawn on its ancestor line in the member card, section 8.3, Bands,
-  as well as in the ancestor card), `cmap_6`, `cmap_7`,
+  order their first drawings outside the card come: `cmap_6`, `cmap_5`
+  (`recording`'s map, drawn on `excerpt`'s and `dlt_1`'s lines, which
+  inherit it, as well as in the ancestor card), `cmap_7`,
   `region_3`, `recording` (its ancestor line in the member card),
   `excerpt`, `dlt_1`, the names of `recording`, `dlt_1` and `excerpt` and
   `region_3`'s label: the member, its maps, its child and its name, though
@@ -3174,14 +3201,14 @@ each result an address in block A, written below by its element address:
   (`withFullCards`, "Whole ancestor cards" in the fixture facts): their subject is what the
   marquee takes of the card, not its elision, so the card is whole.
 - A rectangle 2 larger than the ancestor card itself (as layout records
-  it, y 282.3125, 106.85546875 high: it lies on `recording`'s ancestor
-  row, and the regions band of `excerpt` it draws, below `excerpt`'s row,
-  puts that row and `dlt_1`'s further above `recording`'s line, so the
-  card covers the member card from above `dlt_1`'s row, whose map
-  `cmap_7` reaches up to 290.3125 and whose name to 290.41015625, down to
-  the ancestor line) takes, unraised, only what the member card draws
-  inside it: `cmap_5` (its drawing on `recording`'s ancestor line in the
-  member card), `cmap_6`, `cmap_7`, `region_3`, `recording`'s ancestor line,
+  it, in the drawing y 111.5859375, 121.35546875 high: it lies on
+  `recording`'s ancestor row, and the regions band of `excerpt` it draws,
+  below `excerpt`'s row, puts that row and `dlt_1`'s further above
+  `recording`'s line, so the card covers the member card from just below
+  its top, above `dlt_1`'s row, whose topmost map `cmap_5` lies at
+  120.0859375, down to the ancestor line) takes, unraised, only what the
+  member card draws inside it: `cmap_6`, `cmap_5` (its drawings on
+  `excerpt`'s and `dlt_1`'s lines in the member card), `cmap_7`, `region_3`, `recording`'s ancestor line,
   `excerpt`, `dlt_1`, the names of `recording`, `dlt_1` and `excerpt` and
   `region_3`'s label; never
   `timestamp_3` and `timestamp_4` (their lines reach into `page`'s card). Its part left
@@ -3289,22 +3316,44 @@ finite reads nothing: in `groups/group_parent_both` (below) the points
 (564.0390625, NaN) and (NaN, 47.20703125) give no reading (what would be
 wrong: with the ordinate NaN every distance is NaN and the first line
 whose span holds the abscissa would be read, `middle`'s; with the abscissa
-NaN core's `snapOnRow` would throw). In `map` (`melody` y
-40.5 from 63.53662109375 to 463.53662109375, its map `tempo` at 35 over
-the same span; `phrase` y 23 from 163.53662109375 to 363.53662109375 with
-`ticks` at 17.5), at the abscissa 263.53662109375:
+NaN core's `snapOnRow` would throw). In `map` (layout's README, "`map`":
+`melody` y 45 from 63.53662109375 to 463.53662109375, its map `tempo` at
+39.5 over the same span; `phrase` y 27.5 from 163.53662109375 to
+363.53662109375, its band holding `melody`'s `tempo`, which it inherits
+over its whole span (section 6.4, Conversion maps), in slot 1 at 22, and
+its own `ticks` in slot 2 at 17, the key Tempo before Ticks), at the
+abscissa 263.53662109375:
 
 | Point y | Hovered | Why |
 |---|---|---|
-| 48.5 | `melody`'s line | 8 below, the bound included |
-| 48.515625 | nothing | 8.015625 below |
-| 37 | `tempo` of `melody` | 2 from the map, 3.5 from the line |
-| 37.75 | `melody`'s line | 2.75 from both: the tie goes to the line |
+| 53 | `melody`'s line | 8 below, the bound included |
+| 53.015625 | nothing | 8.015625 below |
+| 41.5 | `tempo` of `melody` | 2 from the map, 3.5 from the line |
+| 42.25 | `melody`'s line | 2.75 from both: the tie goes to the line |
 
-At (471.53662109375, 40.5), 8 right of `melody`'s end, the line is
-hovered with the abscissa held to 463.53662109375; at 471.55224609375
-nothing is. At (156, 20) `phrase`'s line (3 away) and its `ticks` (2.5)
-are both in reach and `ticks` wins, held to 163.53662109375. In
+(`phrase`'s zone runs from 9 to 35.5, so none of them reaches it.) At
+(471.53662109375, 45), 8 right of `melody`'s end, the line is hovered with
+the abscissa held to 463.53662109375; at 471.55224609375 nothing is. At
+(156, 18) `phrase`'s line (9.5 away, beyond its zone's 8 below it but
+inside the zone), its `tempo` (4) and its `ticks` (1) are in reach and
+`ticks` wins, held to 163.53662109375; at (156, 20) the inherited `tempo`
+(2, `ticks` 3) wins, held alike.
+
+**An inherited map is read on its own line's row.** Every line lists the
+maps it draws, those it inherits included, even where an outer line of
+the same card draws the same map (the flag and the Timestamp tab mirror
+the drawing: a child in samples shows its seconds itself). At
+(263.53662109375, 22) in `map` the hit is `phrase`'s line with its
+drawing of `tempo` (`AxisMap` owner `phrase`, holder `melody`); the row
+is `{timeline: phrase, map: tempo}`, and the position, picked on that
+row, is **2** (`p = 2`, `h = 4 / 200 / 2 = 0.01`: the map reads `phrase`
+at `2 + 2 = 4` on `melody`'s axis, 2 seconds, which snaps to itself and
+inverts back to 2, the offset taken off). The flag lists `Phrase`
+[`ticks` 960 ticks (17), `tempo` 2″ (22), its coordinate 2 ♩ (27.5)],
+then `Melody` [`tempo` 2″ (39.5), its coordinate 4 ♩ (45)]: `tempo` once
+per line drawing it, each read at its line's position. What would be
+wrong: the inherited map read at `phrase`'s own coordinate (1 second),
+its row given to `melody`, or `phrase`'s part without it. In
 `unknown_length` the line of `score` (length unknown, y 37 from
 53.798828125 to 453.798828125) reaches 14 (its child `coda` at 10, 4
 long; its region ends at 8, its segno at 6): its drawn length is 14, so
@@ -3316,27 +3365,33 @@ the timestamp holds `score` at 21/2 and `coda` at 1/2. A root of unknown
 length added to `map` without content, `late` (block A, `add {into:
 {block: A}, timeline: {id: late, unit: quarters, number_type: fraction,
 length: null}, ids: [late_origin]}`, which brings its `origin` `late_origin` at 0), reaches 0:
-its line is drawn (y 97.87890625 from 63.53662109375 to 463.53662109375,
-below `map`'s root in name order)
+its line is drawn (y 102.37890625 from 63.53662109375 to 463.53662109375,
+below `map`'s root in name order, whose card is 71.9765625 high)
 but its drawn length is 0, so it is not among the lines read and nothing
 is hovered on it.
 
 At zoom 2 on device-pixel ratio 2 (tolerance 2), with a second map
-`tempo_2` (`tempo` under another ID) added to `melody`, the line lies at
-45.5, `tempo` in slot 1 at 40 and `tempo_2` in slot 2 at 35 (layout's
-record), so the zone runs from 33 to 47.5. At the abscissa
+`tempo_2` (`tempo` under another ID, so of its key) added to `melody`:
+`melody`'s band holds `tempo` in slot 1 and `tempo_2` in slot 2 (`e =
+1.5 + 2 × 5 = 11.5`), so the children band starts at `max(11.5 + 4, 7) =
+15.5`; `phrase` inherits both, which take its slots 1 and 2 (key Tempo,
+overlapping), its `ticks` slot 3 (`e = 16.5`), so its row's upper half is
+16.5 and `Ea = 15.5 + 7 + 16.5 = 39`: `melody`'s line lies at `8 + 8 +
+39 = 55`, `tempo` at `55 − 5.5 = 49.5`, `tempo_2` at 44.5, so its zone
+runs from 42.5 to 57; `phrase`'s line at `55 − (15.5 + 7) = 32.5` with
+maps at 27, 22 and 17, its zone from 15 to 34.5. At the abscissa
 263.53662109375:
 
 | Point y | Hovered | Why |
 |---|---|---|
-| 42.5 | `tempo` | between line and slot 1, beyond 2 of both; 2.5 from `tempo`, 3 from the line |
-| 43 | `melody`'s line | between line and slot 1; 2.5 from the line, 3 from `tempo` |
-| 37.75 | `tempo` | between the slots; 2.25 from `tempo`, 2.75 from `tempo_2` |
-| 37.25 | `tempo_2` | between the slots; 2.75 from `tempo`, 2.25 from `tempo_2` |
-| 33 | `tempo_2` | 2 beyond the outermost map, the bound included |
-| 32.984375 | nothing | 2.015625 beyond it |
-| 47.5 | `melody`'s line | 2 below the line, the bound included |
-| 47.515625 | nothing | 2.015625 below it |
+| 52 | `tempo` | between line and slot 1, beyond 2 of both; 2.5 from `tempo`, 3 from the line |
+| 52.5 | `melody`'s line | between line and slot 1; 2.5 from the line, 3 from `tempo` |
+| 47.25 | `tempo` | between the slots; 2.25 from `tempo`, 2.75 from `tempo_2` |
+| 46.75 | `tempo_2` | between the slots; 2.75 from `tempo`, 2.25 from `tempo_2` |
+| 42.5 | `tempo_2` | 2 beyond the outermost map, the bound included |
+| 42.484375 | nothing | 2.015625 beyond it, short of `phrase`'s zone |
+| 57 | `melody`'s line | 2 below the line, the bound included |
+| 57.015625 | nothing | 2.015625 below it |
 
 The three rules below are proven on `groups/group_parent_both` (block A at
 (40, 80), scale 1), whose `group_1` lists `middle` (`piece`'s child at
@@ -3515,40 +3570,47 @@ set to the place (1200, 70), so that the two cards overlap, drawn in the
 Full view (`withFullCards`, "Whole ancestor cards" in the fixture facts; the subject is the
 cards' stacking, not their elision), layout's
 record, the oracle: `score`'s card behind `group_1`'s frame (`{item:
-group_1, member: score}`) from (8, 43.6015625), 1410.7494303385415 ×
-155.875 (its bottom 199.4765625), recorded first: its `score` line lies on
-`score`'s ancestor row in `exposition`'s member card, at 145.53125, and
-the card's top 101.9296875 above that row (`score` drawn alone, whose
-children `exposition` and `recapitulation` form a row of one band order:
-layout's README, "Ancestor cards", point 11), below the frame's top 28.8046875,
-so the card reaches above nothing and the origin's ordinate is 0
-(`exposition`'s card draws, below its line, the flow control band of
-`score`'s tree on its stretch, the symbol 𝄇 of `score`'s `jump_1` at 12,
-drawing.md section 6.4, Gathering, which puts its ancestor row `S + Hs =
-4 + (2 + h(12) + 2) = 21.96875` lower, the symbol row keeping the symbol
-gap 2 on both sides of the glyph box; the card itself draws `score`'s
-flow control band as the symbol row alone, `Hs = 17.96875` wide, the
-defaults hiding the arc); the one behind `group_2`'s (`{item:
-group_2, member: score}`) from (533.3333333333333, 91.8046875),
-1370.7494303385417 × 155.875 (`recapitulation`'s stretch, 20 to 32
-quarters, holds none of `score`'s flow control, so its card draws no band
-below its line and its row lies where it lay): `group_2`'s frame at 70,
-`recapitulation`'s card 24.8046875 below (`Q`, the title and its gap),
-its line `8 + 52.953125` below that, `score`'s ancestor row 37.9765625
-further at 193.734375, and the card's top 101.9296875 above that row;
-`group_1`'s frame from x 167.41357421875 to 734.8037109375, `group_2`'s
-from 1359.41357421875 to 1926.8037109375 (each frame's room: `exposition`
-starts where `score` starts, so the first card's `score` line starts
-under its frame and runs in two runs, 294.8037109375 to 694.8037109375,
-0 to 12, then from the frame's right border on); the first card's
-`score` line at `43.6015625 + 101.9296875 = 145.53125`, the second
-card's `exposition` row at `91.8046875 + 64.453125 = 156.2578125`
+group_1, member: score}`) from (8, 40.1015625), 1410.7494303385415 ×
+164.375 (its bottom 204.4765625), recorded first: its `score` line lies on
+`score`'s ancestor row in `exposition`'s member card, at 150.53125
+(`exposition`'s card at 53.609375, its line `8 + 28.9765625` below: its
+band holds its own `cmap_2`, its segment's `cmap_3` and the inherited
+`cmap_1`, three sub-slots, `e = 16.5`, its segment labels above them;
+layout's README, "Ancestor cards", point 11), and the card's top
+110.4296875 above that row (`score` drawn alone, whose children
+`exposition` and `recapitulation` form a row of one band order and draw
+the inherited `cmap_1` too, so the row's outer half is 8.5 more than with
+their own maps alone: layout's README, "Ancestor cards", point 11), below
+the frame's top 28.8046875, so the card reaches above nothing and the
+origin's ordinate is 0 (`exposition`'s card draws, below its line, the
+flow control band of `score`'s tree on its stretch, the symbol 𝄇 of
+`score`'s `jump_1` at 12, drawing.md section 6.4, Gathering, which puts
+its ancestor row `S + Hs = 4 + (2 + h(12) + 2) = 21.96875` lower, the
+symbol row keeping the symbol gap 2 on both sides of the glyph box; the
+card itself draws `score`'s flow control band as the symbol row alone,
+`Hs = 17.96875` wide, the defaults hiding the arc); the one behind
+`group_2`'s (`{item: group_2, member: score}`) from (533.3333333333333,
+86.8046875), 1370.7494303385417 × 164.375 (`recapitulation`'s stretch, 20
+to 32 quarters, holds none of `score`'s flow control, so its card draws
+no band below its line and its row lies where it lay): `group_2`'s frame
+at 70, `recapitulation`'s card 24.8046875 below (`Q`, the title and its
+gap), its line `8 + 56.453125` below that (layout's README, point 11: its
+band holds the inherited `cmap_1`, its children's row above it), `score`'s
+ancestor row 37.9765625 further at 197.234375, and the card's top
+110.4296875 above that row; `group_1`'s frame from x 167.41357421875 to
+734.8037109375, `group_2`'s from 1359.41357421875 to 1926.8037109375 (each
+frame's room: `exposition` starts where `score` starts, so the first
+card's `score` line starts under its frame and runs in two runs,
+294.8037109375 to 694.8037109375, 0 to 12, then from the frame's right
+border on); the first card's `score` line at `40.1015625 + 110.4296875 =
+150.53125`, the second card's `exposition` row 37.4765625 above its
+`score` line, at `197.234375 − 37.4765625 = 159.7578125`
 (692.7469075520833 to 1092.7469075520833). Inside both cards and in no
 frame or member card: at x 1200 (right of the second card's `exposition`
-row, whose map's zone reaches within 8 of the `score` line at x 900) the
-first card's `score` line (145.53125) lies inside the second card's
+row, whose maps' zone reaches within 8 of the `score` line at x 900) the
+first card's `score` line (150.53125) lies inside the second card's
 rectangle and is **not read** (nothing else within 8); at x 900 the
-second card's `exposition` row (156.2578125) lies inside the first
+second card's `exposition` row (159.7578125) lies inside the first
 card's rectangle and **is read** (`exposition`, card `{item: group_2,
 member: score}`). With `score`'s
 timeline editor open, both cards raised, the same two answers: the
@@ -3557,11 +3619,11 @@ the earlier. `score` 45/4 (each card's `score` line under its frame runs
 400 for 12 quarters, the second card's left of its frame 666.66… for 20,
 100 / 3 a quarter on both, so 375 right of a line's start) is placed on
 the arranger on `score`'s ancestor line in `exposition`'s member card at
-(669.8037109375, 145.53125) (294.8037109375 + 375; the first card's
+(669.8037109375, 150.53125) (294.8037109375 + 375; the first card's
 line covered there by the frame and by the second card) and on the
-second card's line at (1067.7469075520833, 193.734375) (its start
-692.7469075520833 + 375, the first card's ordinate 145.53125 moved down
-by 48.203125 with the card); raised, on the second card's
+second card's line at (1067.7469075520833, 197.234375) (its start
+692.7469075520833 + 375, the first card's ordinate 150.53125 moved down
+by 46.703125 with the card); raised, on the second card's
 line alone (the ancestor line now lies under the raised cards, and the
 first card's line under the second card). What would be wrong: the
 earlier card read over the later, or the later covered by the earlier,
@@ -3666,10 +3728,10 @@ line at 564.0390625 each time. "Show matches" draws and hits `middle`
 there too (below, "Where a timeline is seen").
 
 **A reading belongs to the line it was read on.** A timeline's rows
-depend on the line read: an ancestor line draws its timeline's own maps
-in its conversion maps band (drawing specification section 8.3, Bands),
-which its axis lists (layout's record), and another card may cross the
-timeline's descendants at other ordinates. So
+depend on the line read: an ancestor line draws none of its timeline's
+maps (drawing specification section 8.3, Bands), which a line of its own
+draws, and another card may cross the timeline's descendants at other
+ordinates. So
 `timelinePin` and `namedPin` take the line the position was read on
 (`preferred`) and read the cross-section there while that line is one of
 the position's places (`placesAt`), else at the first place (a timestamp
@@ -3681,7 +3743,7 @@ without a line the first place's (drawn in the Full view, `withFullCards`,
 
 | Fixture, editor | Value, places (y) | Flag and named pin on the line | First place |
 |---|---|---|---|
-| `bundle_shared_parent`, none | `score` 9; the ancestor line in `exposition`'s card 145.53125, `group_2`'s ancestor card's line `247.984375 + 24.8046875 + (8 + 52.953125) + 37.9765625 = 371.71875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 211.1796875`; `recapitulation`'s card, its line and `score`'s ancestor row below it, as above) | exposition [`cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [`cmap_1` 4 320 ticks, 9 ♩] | exposition […] / exposition_second […] / score [`cmap_1` 4 320 ticks, 9 ♩] (the ancestor line draws `cmap_1`) |
+| `bundle_shared_parent`, none | `score` 9; the ancestor line in `exposition`'s card 150.53125, `group_2`'s ancestor card's line `252.984375 + 24.8046875 + (8 + 56.453125) + 37.9765625 = 380.21875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 216.1796875`; `recapitulation`'s card, its line and `score`'s ancestor row below it, as above) | exposition [`cmap_1` 4 320 ticks (inherited, slot 3), `cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [`cmap_1` 4 320 ticks, 9 ♩] (the card draws `score`'s line with its own `cmap_1`) | exposition [`cmap_1` 4 320 ticks, `cmap_2` 4 320 ticks, 9 ♩] / exposition_second […] / score [9 ♩] (the ancestor line draws no map; `exposition`'s line inherits `cmap_1`) |
 
 The reading hovers the place's own line and reads the value exactly. A
 preferred line that is no place of the position (`theme`'s line for
@@ -3702,9 +3764,9 @@ lies at the ordinate of `movement`'s ancestor line, 85.18359375 (its rows
 lie at the heights of the member card's ancestor rows, section 8.3). So
 with `score`'s card raised, `movement` 8 has one place, the card's row
 at 85.18359375; with `recording`'s card raised in `bundle_mixed` (its top
-`163.5625 − 52.4765625 = 111.0859375`, 66.87890625 high, drawn whole),
-`excerpt` 33075 has one place, the card's row at 126.0859375 (`excerpt`'s
-own line at 125.5859375 lies inside it). A reading there hovers that row and reads
+`168.5625 − 52.4765625 = 116.0859375`, 66.87890625 high, drawn whole),
+`excerpt` 33075 has one place, the card's row at `116.0859375 + 8 + 7 =
+131.0859375` (`excerpt`'s own line at 130.5859375 lies inside it). A reading there hovers that row and reads
 the value. What would be wrong: a place left
 on a line the raised card covers.
 
@@ -3795,13 +3857,24 @@ of the flag, or a timeline the card does not draw listed.
 
 - **From a root, with its children and their maps.** `map`'s `melody`:
   the anchor `melody` ("Melody", quarters, fraction, 8, `[tempo]`), one
-  member `phrase` ("Phrase", 4, `[ticks]`) at offset 2 (its start 100
-  canvas units right of `melody`'s at 50 a quarter, and its manifest
-  offset).
+  member `phrase` ("Phrase", 4, `[ticks, tempo]`: its own map, then
+  `melody`'s, which its line draws as an inherited map, in drawing
+  order) at offset 2 (its start 100 canvas units right of `melody`'s at
+  50 a quarter, and its manifest offset).
 - **From a child, with the root its card draws.** `phrase`'s line: the
-  anchor `phrase` with `[ticks]`, then `melody` at −2 (8 long) with
+  anchor `phrase` with `[ticks, tempo]`, then `melody` at −2 (8 long) with
   `[tempo]`, the map drawn for `melody` in the same card; read at
-  `melody` 4, `phrase` 2 as before. A child that is a group's member, in
+  `melody` 4, `phrase` 2 as before. Each line lists what it draws:
+  `tempo` under both, never under one alone.
+- **An ancestor line lists no map.** It draws none (section 8.3, Bands):
+  its ancestor's maps are drawn on the member's line and its
+  descendants' as inherited maps, and listed there. Layout's axis of an
+  ancestor line still names the ancestor's own maps (so a reading on it
+  could convert), at the line's own ordinate; the spec leaves them out,
+  so the ancestor's part in a flag is its coordinate alone and a part's
+  rows never tie with an undrawn map. What would be wrong: `recording`'s
+  `cmap_5` listed under its ancestor line beside `excerpt`'s inherited
+  one, after the coordinate by the tie. A child that is a group's member, in
   its own card: `bundle_mixed`'s `excerpt` (at 44100 in `recording`, 88200
   long) hovered at the middle of its line on the line reads `excerpt`
   44100 (an int axis steps by 1) and `recording` 88200, then, on the
@@ -3835,8 +3908,10 @@ ancestors and crossed descendants only) would miss, so it fails on it:
 - **A child, its sibling and its root.** `map` with a second child
   `motif` of `melody` (offset 3, 4 quarters, so 3 to 7, overlapping
   `phrase`'s 2 to 6). The pin of `phrase` at 2 (`timelinePin`, no group)
-  lists `melody` 4 with `tempo`, `phrase` 2 with `ticks` and the sibling
-  `motif` at 4 − 3 = 1, its parts in the order of the ordinates of their
+  lists `melody` 4 with `tempo` (2″), `phrase` 2 with `ticks` (960 ticks)
+  and the inherited `tempo` (2″, read at 2 + 2 on `melody`'s axis), and
+  the sibling `motif` at 4 − 3 = 1 with the inherited `tempo` (2″, at 1 +
+  3), its parts in the order of the ordinates of their
   lines in layout's record (the oracle), the primary `phrase` (the
   spec's anchor). At `phrase` 0.5 (`melody` 2.5) `motif` (3 to 7) is not
   crossed and not listed. What would be wrong: `motif` missing at 2, or
@@ -3898,10 +3973,11 @@ for the right row, `p` and `h`.
 
 - **`bundle_mixed`'s `score`**, drawn in the Full view (`withFullCards`,
   "Whole ancestor cards" in the fixture facts: the subject is the snap, not the elision)
-  (y 238.8671875 from 397.9951171875 to 797.9951171875, 12 quarters over
-  400, so 0.03 a canvas unit; `cmap_1` 480·x onto ticks at 233.3671875,
-  `cmap_2` x/2 onto seconds at 228.3671875; `score`'s card in `group_1`,
-  drawn below `group_2`). The abscissas: with no
+  (y 243.8671875 from 397.9951171875 to 797.9951171875, 12 quarters over
+  400, so 0.03 a canvas unit; `cmap_1` 480·x onto ticks at 238.3671875,
+  `cmap_2` x/2 onto seconds at 233.3671875; `score`'s card in `group_1`
+  at 224.3671875, drawn below `group_2`, its line `y_root = 19.5` below
+  the card's top). The abscissas: with no
   ancestor card every line runs from `8 + s0 = 126.29150390625` (above,
   "Fixture facts"). `recording`'s ancestor card, drawn by default behind
   `group_2`'s frame, is aligned to `excerpt` (88200 samples at 44100 in
@@ -3923,8 +3999,8 @@ for the right row, `p` and `h`.
   At zoom 3.75, ratio 1, `h` = 0.03 / 3.75 / 2 = 0.004, and the abscissa
   397.9951171875 + 3.13 / 0.03 gives `p` = 3.13 (the doubles nearest,
   within 10⁻¹⁴, where every margin below is at least 0.001), core's own
-  pointer. On the line (y 238.8671875) the position is **47/15**; on
-  `cmap_1` (y 233.3671875) **751/240**; on `cmap_2` (y 228.3671875) with
+  pointer. On the line (y 243.8671875) the position is **47/15**; on
+  `cmap_1` (y 238.3671875) **751/240**; on `cmap_2` (y 233.3671875) with
   decimals 1 **16/5**, and with the default decimals 3 the value 1.565
   itself (0 places 2, 1 place 1.6, 2 places 1.57 lie 0.435, 0.035, 0.005
   from it, all beyond `hv` 0.002): **313/100**. The tolerance there is
@@ -4044,7 +4120,7 @@ holds on a line of unknown length: `unknown_length`'s `origin`
 length unknown, no maps; member `coda` at 10, 4 long) and the timestamp
 `score` 0 alone (`coda` starts at 10), and on a zero-length line: `late`'s
 `origin` (`late_origin`, above) reads anchor `late` (length unknown, its
-reach there 0, no maps, at its line's ordinate 97.87890625), no members,
+reach there 0, no maps, at its line's ordinate 102.37890625), no members,
 `late` 0. Where no line draws its timeline (its line
 hidden by a `style` of `{id: "melody"}`, `display: "none"`, so that the
 editor can still show it), it reads on its own axis with all its own maps
@@ -4101,33 +4177,37 @@ value; with it known neither is, `middle` reads 4 ♩ (5.0 of 10.0 × 8) and
 **The flag equals the tab on an ancestor line.** A timestamp named from a
 reading on an ancestor line is read back where it was named: its first
 place is that ancestor line, so its Timestamp tab lists what the flag
-listed there: the ancestor's coordinate with the maps its ancestor line
-draws (section 8.3, Bands: the faded parent line shows the parent's
-conversion maps, so the flag gives their conversions), and what is drawn
-at the crossed lines of the member's card. In `bundles/bundle_mixed` (block A at (40, 80)), drawn in
+listed there: the ancestor's coordinate (an ancestor line draws no map,
+section 8.3, Bands), and what is drawn at the crossed lines of the
+member's card, among them the ancestor's maps, which the member's line
+draws as inherited maps (section 6.4, Conversion maps), so the flag gives
+their conversions. In `bundles/bundle_mixed` (block A at (40, 80)), drawn in
 the Full view (`withFullCards`, "Whole ancestor cards" in the fixture facts: the subject is the
 ancestor line, not the elision), `recording` is drawn as `excerpt`'s ancestor line in `excerpt`'s card (layout's
-record: card `{item: group_2, member: excerpt}`, y 163.5625, below
-`excerpt`'s line at 125.5859375, from
+record: card `{item: group_2, member: excerpt}`, y `111.0859375 + 19.5 +
+37.9765625 = 168.5625`, below `excerpt`'s line at 130.5859375, from
 397.9951171875 to 797.9951171875, start 44100 samples, drawn length
 88200: `excerpt`'s 2 seconds at its offset of 1) and in its ancestor
-card, whose line the frame covers there; the ancestor line draws
-`recording`'s map `cmap_5` (samples to seconds, scalar 1/44100) in its
-conversion maps band. The reading at the ancestor line's middle
-(597.9951171875: 44100 + 200 / 400 × 88200 = 88200 samples) flags
-`excerpt` [`cmap_6` 1″, its coordinate 44 100 smp], then `recording`
-[`cmap_5` 2″ (88200 / 44100), its coordinate 88 200 smp], top to bottom; a timestamp named there (`add` on `recording` at
-88200) gives `namedPin` the same `flagParts`, and the same with every
-ancestor card hidden (the ancestor line then from 126.29150390625 to
-526.29150390625, read at 326.29150390625). What would be wrong:
-`recording` read in samples alone (no conversion of the drawn map), or
-`excerpt` missing (the tab listing `recording` alone). Read on `excerpt`'s own line in that card at its middle
-(every ancestor card hidden; `excerpt` 44100 samples), the flag lists,
-top to bottom, `page` read across the frame `excerpt` shares with it
-[`cmap_4` 720.0 pt, its coordinate 960 px: half of its 1920 pixels, the
-map's scalar 3/4], then the same two timelines with the same rows: the
-ancestor line's `cmap_5` is drawn in the card, so `recording` is given in
-samples and in seconds wherever the card is read.
+card, whose line the frame covers there; `excerpt`'s line draws its own
+`cmap_6` in slot 1 and `recording`'s `cmap_5` (samples to seconds,
+scalar 1/44100), which it inherits, in slot 2, above it. The reading at
+the ancestor line's middle (597.9951171875: 44100 + 200 / 400 × 88200 =
+88200 samples) flags `excerpt` [`cmap_5` 2″ (`(44100 + 44100) / 44100`,
+read at the offset), `cmap_6` 1″, its coordinate 44 100 smp], then
+`recording` [its coordinate 88 200 smp], top to bottom; a timestamp named
+there (`add` on `recording` at 88200) gives `namedPin` the same
+`flagParts`, and the same with every ancestor card hidden (the ancestor
+line then from 126.29150390625 to 526.29150390625, read at
+326.29150390625). What would be wrong: `recording` given in samples
+alone (the inherited map missing), `cmap_5` read at `excerpt`'s own
+coordinate (1″), `cmap_5` listed a second time under `recording` (layout's
+axis names it, undrawn, at the ancestor line's ordinate), or `excerpt`
+missing (the tab listing `recording` alone). Read on `excerpt`'s own
+line in that card at its middle (every ancestor card hidden; `excerpt`
+44100 samples), the flag lists, top to bottom, `page` read across the
+frame `excerpt` shares with it [`cmap_4` 720.0 pt, its coordinate 960 px:
+half of its 1920 pixels, the map's scalar 3/4], then the same two
+timelines with the same rows, wherever the card is read.
 
 **A position's pin on a timeline** (`timelinePin`, the Matchstamp tab's
 coordinates) is read with the one spec a named timestamp's pin is read
@@ -4195,14 +4275,18 @@ line) it fails;
 `1.6″` at 3 places (its rows `cmap_2`, `cmap_1`, then `coordinate`: both
 maps are drawn above `score`'s line, the first in the manifest nearest
 it); `map`'s `melody` read at 4 on its line flags `Phrase` (`Ticks` `960
-ticks`, `coordinate` `2 ♩`), then `Melody` (`Tempo` `2″`, `coordinate`
-`4 ♩`); `map_root_band_order` (`melody`'s order puts its maps below its
-line, and `phrase` follows it) flags each part's coordinate first,
-`Phrase` (`coordinate`, `Ticks`), `Melody` (`coordinate`, `Tempo`);
-`map_child_band_order` (only `phrase`'s order does) flags `Phrase`
-(`coordinate`, `Ticks`), `Melody` (`Tempo`, `coordinate`). On all three
-the spec's map ordinates are exactly the `yc` of each map's drawing in
-layout's record (`tempo` on `melody`, `ticks` on `phrase`);
+ticks` at 17, `Tempo` `2″`, the inherited map, at 22, `coordinate` `2 ♩`
+at 27.5), then `Melody` (`Tempo` `2″`, `coordinate` `4 ♩`);
+`map_root_band_order` (`melody`'s order puts its maps below its line, and
+`phrase` follows it) flags each part's coordinate first, `Phrase`
+(`coordinate`, `Tempo`, `Ticks`: slot 1, the key Tempo, lies nearest the
+line), `Melody` (`coordinate`, `Tempo`); `map_child_band_order` (only
+`phrase`'s order does) flags `Phrase` (`coordinate`, `Tempo`, `Ticks`),
+`Melody` (`Tempo`, `coordinate`). On all three the spec's map ordinates
+are exactly the `yc` of each map's drawing in layout's record, keyed by
+the line drawing it (`tempo` on `melody`; `ticks` and the inherited
+`tempo` on `phrase`). An ancestor line's part lists its coordinate alone
+(above, "The cross-section"), so no row of a part ties with another;
 in `group_measure_map` the `MeasureRecordMap` `cmap_1` of `score` has no
 value without its expanded rows and its row says `needs a server to
 expand its measure map`. The footer says `click to pin`.
@@ -4425,9 +4509,16 @@ read and those reading nothing, cards shown then hidden:
 `group_child_member` 648 and 132, 195 and 0; `group_child_member_stamps`
 776 and 134, 195 and 0; `group_grandchild` 1,164 and 136, 260 and 0;
 `group_parents_mixed` 3,689 and 731, 455 and 0; `bundle_mixed` 1,231 and
-69, 390 and 0; `bundle_shared_parent` 2,142 and 588 (with `score` raised
+69, 390 and 0; `bundle_shared_parent` 2,207 and 523 (with `score` raised
 the 65 points of `take_1`'s line, which the raised card covers, read
-nothing), 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
+nothing; on the arranger the 65 points of the row of
+`recapitulation_second` in the card behind `group_2`'s frame, y
+301.765625, lie under the frame inside the zone of that segment line in
+`recapitulation`'s member card, which draws its own `cmap_4` and the
+inherited `cmap_1` from 299.265625 down to its line at 309.765625, so
+each reads that line, a place of its position; `recapitulation_first`'s
+row, whose line there draws only the inherited `cmap_1`, from
+304.265625, is covered but at one end), 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
 state. With the cards hidden no line is covered, so every point reads.
 What would be wrong: a point read on a line that is no place there, as a
 place rule dropping a member's ancestor-card rows gives in
@@ -5944,16 +6035,16 @@ Mounted on a store holding `bundle_mixed` at (40, 80) and `bare` at
    store's own message, exactly once.
 4. **The view.** Opening moves the view to the edited element: opening
    `group_1` on a canvas of 10000 × 10000 px shows it at (3685.89599609375,
-   3496.296875), zoom 4: block A at (40, 80) is drawn with `recording`'s
+   3458.296875), zoom 4: block A at (40, 80) is drawn with `recording`'s
    ancestor card reaching 121.70361328125 left of its padding (its frame's
    room and name column; "Show coordinates", `bundle_mixed`'s `score`), so
    its node lies at x −81.70361328125 and `group_1`'s frame, from
    129.70361328125, 561.052001953125 wide, centred at canvas x
-   328.5260009765625: `5000 − 4 × 328.5260009765625`; from y 212.5625
+   328.5260009765625: `5000 − 4 × 328.5260009765625`; from y 222.0625
    (`mixed`, below `group_2`), 166.7265625 high, centred at canvas y `80 +
-   212.5625 + 83.36328125 = 375.92578125`: `5000 − 4 × 375.92578125`.
-   `score`'s card inside it, from y 237.3671875, 76.4453125 high, then
-   shows at y `5000 − 4 × (80 + 237.3671875 + 38.22265625) = 3577.640625`.
+   222.0625 + 83.36328125 = 385.42578125`: `5000 − 4 × 385.42578125`.
+   `score`'s card inside it, from y 246.8671875, 76.4453125 high, then
+   shows at y `5000 − 4 × (80 + 246.8671875 + 38.22265625) = 3539.640625`.
    Closing returns it to where each level was entered
    from. A level opened during a move returns to where that move was
    heading. A canvas that changes size centres the edited element again
@@ -6146,7 +6237,7 @@ selected, a Stretch of `group_1` by 60 px reports the block's
 placement as stored, with the drawing its node shows; that drawing equals
 the drawing of the places stored on release, `group_1` at length 460,
 the other items at their drawn positions (`group_2` (8, 28.8046875),
-`annotations` (8, 369.2890625): `bundle_mixed`, "With `recording`'s
+`annotations` (8, 374.2890625): `bundle_mixed`, "With `recording`'s
 ancestor card"). An
 item drag of `group_2`, pressed on its frame's own rectangle (the one
 element of the node's drawing carrying `data-id="group_2"` and neither
@@ -6188,7 +6279,8 @@ specification); the canvas owns only where it draws them and when. So
 what proves the marks is equality with layout's own output, never a
 number read off the screen. Block A holds `map` at (40, 80), the view at
 (0, 0) zoom 1, one device pixel per CSS pixel; `melody`'s line lies at
-y 40.5, its 4 quarters at the abscissa 263.53662109375 and 2 at
+y 45 (layout's README, "`map`": `phrase` above it draws its own `ticks`
+and the inherited `tempo`), its 4 quarters at the abscissa 263.53662109375 and 2 at
 163.53662109375 (layout's record, 50 units a quarter), and both are
 dyadic, so a pointer there picks exactly 4 and 2. `map` holds the named
 timestamps `origin` (`timestamp_1`, at 0) and `length` (`timestamp_2`, at
@@ -6199,9 +6291,9 @@ display: wedge, name label, cross-section line).
 - **Hover.** With Show coordinates on, the pointer on `melody` at 4
   draws one wedge and the line in the pieces whose attributes are exactly
   those of `wedgeAt` and `crossSection` at 263.53662109375 on `melody`'s
-  line key (two: from the card's top 8 to the wedge's tip 42, half the
-  line's stroke width 3 below the line at 40.5, and from the wedge's base
-  55, 13 further down, to the card's bottom 8 + 67.4765625 = 75.4765625):
+  line key (two: from the card's top 8 to the wedge's tip 46.5, half the
+  line's stroke width 3 below the line at 45, and from the wedge's base
+  59.5, 13 further down, to the card's bottom 8 + 71.9765625 = 79.9765625):
   `points` as the writers write points, `fill`; `x1` = `x2`, `y1`, `y2`,
   `stroke`, `stroke-width`, `stroke-dasharray`, no `opacity` (the default
   styles are opaque). They are drawn in an `<svg>` whose `width`, `height`
@@ -6210,8 +6302,8 @@ display: wedge, name label, cross-section line).
   zoom as the drawing does. With `four` added, the hovered marks
   equal its drawn wedge's and its two cross-section line pieces'
   attributes, but for where the lower piece starts: the named line's gap
-  holds its label stack too (the name label "Four", down to 67.4766), the
-  hovered one draws no label, so its gap ends at the wedge's base, 55. With Show
+  holds its label stack too (the name label "Four", down to 71.9766), the
+  hovered one draws no label, so its gap ends at the wedge's base, 59.5. With Show
   coordinates off nothing is marked and no flag is shown. A hovered
   position read across its group (`readsGroup` of the reading's pin) is
   marked across the group's frame as a groupstamp's line is drawn: in
@@ -6263,25 +6355,26 @@ display: wedge, name label, cross-section line).
   drawing point, times the zoom, plus the view's offset. Hovering
   `melody` at 4 on a canvas 1000 pixels wide, with the flag 180 wide, `top`
   is `melody`'s cross-section line's top, the card's upper border 8 (below
-  it `tempo` at 35 and the line at 40.5): the pole's left edge is the
+  it `tempo` at 39.5 and the line at 45): the pole's left edge is the
   node's left + 263.53662109375 − 0.5, its top the node's top + 8 − 22,
-  its height 40.5 − 8 + 22 = 54.5; the flag's left edge is the node's left + 263.53662109375 + 0.5,
+  its height 45 − 8 + 22 = 59; the flag's left edge is the node's left + 263.53662109375 + 0.5,
   its top the pole's. On a canvas 400 pixels wide the flag keeps its side
 and is shifted by exactly its overflow: its unshifted right edge, the
 node's left 40 + 263.53662109375 + 0.5 + 180 = 484.03662109375, lies
 84.03662109375 beyond 400, so its left edge is 400 − 180 = 220, its top
 and the pole unchanged (formerly it flipped to the
 pole's left, at the node's left + 263.53662109375 − 0.5 − 180). It holds two parts,
-  top to bottom as their lines lie (`phrase`'s at 23 above `melody`'s at
-  40.5), each part's rows top to bottom as drawn (its maps' band above its
-  line by the default band order): `Phrase` (`Ticks` `960 ticks`, then
-  `coordinate` `2 ♩`), then `Melody` (`Tempo` `2″` at 35, then
-  `coordinate` `4 ♩` at 40.5), and exactly one row is highlighted:
-  `melody`'s coordinate, and with the pointer on `tempo` (y 35) `tempo`'s.
+  top to bottom as their lines lie (`phrase`'s at 27.5 above `melody`'s at
+  45), each part's rows top to bottom as drawn (its maps' band above its
+  line by the default band order): `Phrase` (`Ticks` `960 ticks` at 17,
+  the inherited `Tempo` `2″` at 22, then `coordinate` `2 ♩`), then
+  `Melody` (`Tempo` `2″` at 39.5, then `coordinate` `4 ♩` at 45), and
+  exactly one row is highlighted: `melody`'s coordinate, and with the
+  pointer on `melody`'s `tempo` (y 39.5) that `tempo` row alone.
   Exactly one row is marked primary (`data-primary`, drawn bold with a
   bar on its left): the coordinate of the timeline read on, the
   timestamp's anchor, whose wedge the mark is: `melody`'s on `melody`'s
-  line, `phrase`'s with the pointer on `phrase`'s line (23) at the same
+  line, `phrase`'s with the pointer on `phrase`'s line (27.5) at the same
   abscissa. What would be wrong: no row or a map's row marked, or the
   mark staying on `melody` while `phrase` is read.
 - **Pin.** Given an unnamed pin at 4 (the one a reading there makes), the

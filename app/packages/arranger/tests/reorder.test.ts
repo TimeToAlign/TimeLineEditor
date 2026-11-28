@@ -33,9 +33,9 @@ describe("memberOrderAt", () => {
   it.each([
     ["group_1", "score", 265.7578125, ["score", "performance"]],
     ["group_1", "score", 335.7578125, ["performance", "score"]],
-    ["group_1", "score", 328.55078125, ["performance", "score"]],
+    ["group_1", "score", 333.55078125, ["performance", "score"]],
     ["group_1", "performance", 215.7578125, ["performance", "score"]],
-    ["group_1", "performance", 257.58984375, ["score", "performance"]],
+    ["group_1", "performance", 262.58984375, ["score", "performance"]],
     ["group_2", "page", 440, ["excerpt", "page"]],
   ] as const)("%s, %s dropped at %d", (group, dragged, y, order) => {
     expect(memberOrderAt(block.manifest, drawing, group, dragged, y)).toEqual(order);
@@ -95,8 +95,8 @@ describe("a reorder's preview", () => {
     );
     // `group_2` ("Facsimile") is drawn first, its cards `page` and `excerpt`; then `group_1`'s.
     expect(cards.slice(2, 4)).toEqual([
-      [cardAddress("performance"), 219.3671875],
-      [cardAddress("score"), 276.84375],
+      [cardAddress("performance"), 224.3671875],
+      [cardAddress("score"), 281.84375],
     ]);
   });
 });
