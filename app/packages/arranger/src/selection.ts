@@ -105,14 +105,16 @@ export function offersBand(view: View, band: SelectedBand, editing: Editing | nu
  * for what a selection keeps, after a change, an undo or a redo and when an
  * editor closes, so a change keeps every address that still names something
  * inside the edited element, and closing an editor drops every band but
- * those of the timeline then edited. The selection itself when nothing is
- * gone, so an unchanged selection keeps its identity.
+ * those of the timeline then edited. Nothing of a hidden block is kept:
+ * the canvas draws none of it. The selection itself when nothing is gone,
+ * so an unchanged selection keeps its identity.
  */
 export function existing(view: View, selection: Selection, editing: Editing | null): Selection {
   const edited = editing === null ? null : addressParts(editing.target);
   const kept = [...selection.values()].filter((address) => {
     const resolved = resolveAddress(view, address);
     if (isCommandError(resolved) || resolved.kind === "workspace") return false;
+    if (resolved.block.hidden === true) return false;
     const band = bandOf(resolved);
     if (band !== null) return offersBand(view, band, editing);
     if (edited === null) return true;

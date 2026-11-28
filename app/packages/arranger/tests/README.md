@@ -461,6 +461,10 @@ node and the identity of every node that did not change.
   position differs from its block (a drag Svelte Flow abandoned) is
   renewed; an equal editor (an equal target, built anew) keeps both nodes,
   another renews them.
+- **A hidden block has no node.** With B `hidden: true` (one `set` of
+  `{block: B}`), the projection is A's node alone, `zIndex` 0, whatever the
+  selection; `hidden` deleted again (`set` `hidden: false`), B's node is
+  back with `zIndex` 1.
 - **The selection alone decides `selected`.** Previous nodes whose flags
   Svelte Flow flipped come back as the selection says, renewed; an
   element's address never selects its block's node.
@@ -1020,7 +1024,9 @@ given, and `isSelected` asks for an address by its key.
   and the fifth (a part resolves only where its timestamp's `display`
   draws it); the title `{block: A, part:
   ["name"]}` stays while its manifest is named (`bundle_mixed`), goes on an
-  anonymous one (`nested`), as core resolves it. A selection wholly kept
+  anonymous one (`nested`), as core resolves it. Nothing of a hidden block
+  is kept: with `bare` beside `nested` as B, `{block: B}` and `{block: B,
+  id: "bare"}` go once B is `hidden: true`, `{block: A}` stays. A selection wholly kept
   is returned as the identical object, so the canvas does not re-render.
   On opening editors over `bundle_mixed` with `bare` beside it: the bundle
   editor keeps `{block: A}`, `{block: A, id: "group_1"}` and `{block: A,
@@ -2206,6 +2212,9 @@ block comes first.
   y(B) + hB + 32)`: packed from the origin, 32 apart.
 - **Horizontal**: `B` at `(O.x + wA + 32, O.y)`, `C` at `(x(B) + wB + 32,
   O.y)`.
+- **A hidden block takes no place**: with `B` hidden (`hidden: true`),
+  Vertical gives exactly two nodes, `A` at `O'` and `C` at `(O'.x, O'.y +
+  hA + 32)`, `O'` the packing origin of `A` and `C` alone.
 - **Matrix** of five blocks (`D` `bare`, `E` `bare` added at (0, 0)) in two
   columns: column widths `max(wA, wC, wE)` and `max(wB, wD)`, row heights
   `max(hA, hB)`, `max(hC, hD)`, `hE`; each block at its cell's top left,

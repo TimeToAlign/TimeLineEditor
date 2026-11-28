@@ -272,6 +272,18 @@ describe("arranged blocks", () => {
     });
   });
 
+  it("gives a hidden block no place", () => {
+    const hidden = changed(THREE, {
+      type: "set",
+      changes: [{ target: { block: B }, values: { hidden: true } }],
+    });
+    const shown = originOf(a, c);
+    expect(positions(canvasArranged(hidden, { direction: "vertical" }))).toEqual({
+      [A]: shown,
+      [C]: { x: shown.x, y: shown.y + a.h + 32 },
+    });
+  });
+
   it("packs them side by side", () => {
     const xB = O.x + a.w + 32;
     expect(positions(canvasArranged(THREE, { direction: "horizontal" }))).toEqual({

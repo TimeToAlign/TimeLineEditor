@@ -147,6 +147,26 @@ describe("project", () => {
     expect(blocksInOrder(lowered)).toBe(blocksInOrder(lowered));
   });
 
+  it("gives a hidden block no node", () => {
+    const hide = (hidden: boolean) =>
+      changed(view, { type: "set", changes: [{ target: { block: B }, values: { hidden } }] });
+    const hidden = hide(true);
+    const chosen = selectionOf([{ block: B }, { block: A }]);
+    expect(
+      project(hidden, chosen, [], metrics, null).map((item) => [item.id, item.zIndex]),
+    ).toEqual([[A, 0]]);
+    const shown = changed(hidden, {
+      type: "set",
+      changes: [{ target: { block: B }, values: { hidden: false } }],
+    });
+    expect(
+      project(shown, selection, [], metrics, null).map((item) => [item.id, item.zIndex]),
+    ).toEqual([
+      [A, 0],
+      [B, 1],
+    ]);
+  });
+
   it("restores the selected flags Svelte Flow changed", () => {
     const tampered = nodes.map((item) => ({ ...item, selected: item.id !== A }));
     const again = project(view, selection, tampered, metrics, null);

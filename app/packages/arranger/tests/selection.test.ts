@@ -155,6 +155,19 @@ describe("existing", () => {
     );
   });
 
+  it("drops everything of a hidden block", () => {
+    const two = viewOf({ id: A, fixture: "nested" }, { id: B, fixture: "bare" });
+    const hidden = changed(two, {
+      type: "set",
+      changes: [{ target: { block: B }, values: { hidden: true } }],
+    });
+    const selection = selectionOf([{ block: A }, { block: B }, inBlock(B, idAddress("bare"))]);
+    expect(keysOf(existing(two, selection, null))).toEqual(
+      keys({ block: A }, { block: B }, inBlock(B, idAddress("bare"))),
+    );
+    expect(keysOf(existing(hidden, selection, null))).toEqual(keys({ block: A }));
+  });
+
   it("returns the selection itself when everything exists", () => {
     const selection = selectionOf([{ block: A }, inA(idAddress("clt_2"))]);
     expect(existing(view, selection, null)).toBe(selection);

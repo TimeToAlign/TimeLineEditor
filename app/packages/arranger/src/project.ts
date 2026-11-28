@@ -86,6 +86,11 @@ export function blocksInOrder(view: View): readonly Block[] {
   return found;
 }
 
+/** The blocks of `view` the canvas draws, in `blocksInOrder`'s order: every block but the hidden ones. */
+function shownBlocksInOrder(view: View): readonly Block[] {
+  return blocksInOrder(view).filter((block) => block.hidden !== true);
+}
+
 /** The gap, in canvas units, between two blocks of an arranged canvas, and between two rows or columns. */
 export const ARRANGEMENT_GAP = 32;
 
@@ -136,14 +141,14 @@ export function arrangedPlaces(
 }
 
 /**
- * The node rectangles of every block of `view` at their places, in index
- * order: each at `nodePosition`, sized as its drawing times its scale.
+ * The node rectangles of every shown block of `view` at their places, in
+ * index order: each at `nodePosition`, sized as its drawing times its scale.
  */
 function placedRects(
   view: View,
   draw: (block: Block) => Drawing,
 ): (NodeRect & { readonly id: string })[] {
-  return blocksInOrder(view).map((block) => {
+  return shownBlocksInOrder(view).map((block) => {
     const drawing = draw(block);
     return {
       id: block.id,
@@ -155,9 +160,10 @@ function placedRects(
 }
 
 /**
- * Where every block of `view` lies on the canvas, by id: packed in index
- * order where the workspace arranges its blocks (`arrangedPlaces`, from the
- * `packingOrigin` of their places), at `nodePosition` otherwise.
+ * Where every shown block of `view` lies on the canvas, by id: packed in
+ * index order where the workspace arranges its blocks (`arrangedPlaces`,
+ * from the `packingOrigin` of their places; a hidden block takes no place),
+ * at `nodePosition` otherwise.
  */
 export function blockPlaces(
   view: View,
@@ -199,7 +205,8 @@ function elementsByBlock(selection: Selection): Map<string, Map<string, ElementA
 }
 
 /**
- * One node per block of `view`, in index order. A node lies at
+ * One node per shown block of `view`, in index order: a hidden block has
+ * none, so nothing of it is drawn, selected or matched on the canvas. A node lies at
  * `nodePosition`, or where an arranged workspace packs it (`blockPlaces`); its size is the drawing's times the block's scale,
  * given as `width`, `height` and `measured` so Svelte Flow never measures
  * it, and its `zIndex` is the block's rank among its siblings. With
@@ -224,7 +231,7 @@ export function project(
   const ranks = new Map<string, number>();
   const edited = editing === null ? null : addressParts(editing.target);
   const places = blockPlaces(view, metrics, pane);
-  return blocksInOrder(view).map((block) => {
+  return shownBlocksInOrder(view).map((block) => {
     const siblings = block.parent ?? "";
     const zIndex = ranks.get(siblings) ?? 0;
     ranks.set(siblings, zIndex + 1);
