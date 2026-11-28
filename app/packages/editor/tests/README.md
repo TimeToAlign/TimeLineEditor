@@ -792,11 +792,13 @@ text where the editor writes them). The request's form is the server's
 blocks, then each folder's files by code point. What proves the request
 is that a package exported unchanged posts the very files it was read
 from under their own names (the server then copies them byte for byte:
-`bach.tts.yaml`, never `Bach.tts.yaml` from the manifest's name), and that
-what the editor changed, and only that, is sent as the editor holds it.
-A manifest of a folder keeps its file's name, its extension written
-`.tts.yaml`; one of no folder is named as Export manifest… names it in
-YAML (`<id or name or "bundle">.tts.yaml`).
+`bach.tts.yaml`, never `Bach.tts.yaml` from the manifest's name), that
+what the editor changed, and only that, is sent as the editor holds it, and
+that an edited manifest's text differs from its file only in the lines of
+the edit, which `git diff` then shows alone. A manifest of a folder keeps
+its file's name, its extension written as its serialization names it
+(`.tts.yaml`, `.tts.json` for both JSON forms); one of no folder is named as
+Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
 
 1. **A whole package.** Both manifests of `shared` imported (Handel
    unchecked, so hidden), Export package… of the whole workspace posts
@@ -812,9 +814,13 @@ YAML (`<id or name or "bundle">.tts.yaml`).
    that path (the manifests' too: unchanged, they are sent as their
    files). The zip is offered as `untitled.zip` and written as answered.
    The workspace renamed "My pieces" posts `name: "My pieces"` and offers
-   `My pieces.zip`. Bach renamed "Bach, edited" (one `set` of its `name`)
-   sends as part 1 `saveManifest` of the edited manifest in its file's
-   form in YAML, Handel's part still its file's bytes. Bach's MatchClaim
+   `My pieces.zip`. Bach renamed "Bach edited" (one `set` of its `name`)
+   sends as part 1 the text of `bach.tts.yaml` (483 bytes, no `@context`)
+   with its first line `name: Bach` replaced by `name: "Bach edited"`
+   (canonical YAML quotes a string holding a space) and every other line
+   unchanged, 492 bytes and still no `@context`: the
+   diff of the two texts is exactly that one line. Handel's part is still
+   its file's bytes. Bach's MatchClaim
    table held with an unsaved belief (`changed`, the file `beliefs`) is
    sent in the folder table's place: `tables/MatchClaim/part_a.parquet` is
    that file, every other part unchanged; Handel holding the same table
@@ -832,6 +838,27 @@ YAML (`<id or name or "bundle">.tts.yaml`).
    (Bach changed, Handel holding the table unchanged), where the unchanged
    block names the parts again after the changed one replaced them, and
    when it comes second (Bach unchanged, Handel changed).
+   **The files the server needs.** The route refusing the first request
+   with `needed` `[{source: 0, path: "bach/alignment.csv"}, {source: 0,
+   path: "bach/gone.csv"}]` (422, as the server names the source files of
+   parses) and answering the second: two requests, the second's header the
+   first's but its source `{files: {"bach/alignment.csv": 3, then the six
+   of item 1 from 4}, absent: ["bach/gone.csv"]}` (the folder holds the one
+   file and not the other), nine parts each the bytes of its file; the zip
+   saved once, nothing posted. A route naming files needed in its answer to
+   the second request too posts "The package was not exported: <its
+   message>" after two requests, and nothing is saved.
+   **The files a manifest names.** `shared` held in memory with Bach's
+   file given a recording, a resource `{id: "#resource_3", media_type:
+   audio/flac, timelines: ["#dpt_1"], type: Audio, url: take.flac}`, and
+   the file `take.flac` (`fLaC take`): the source lists `take.flac` after
+   the six files of item 1 (by code point), its part `fLaC take`, Bach's
+   part its file's bytes. Without `take.flac` in the folder nothing is
+   posted, and the error is "The package was not exported: Bach names
+   take.flac, which the folder shared does not hold."; with the URL
+   `../take.flac`, leading out of the folder, the same naming
+   `../take.flac`. With the URL `https://example.org/take.flac` the
+   request is item 1's: a remote file is no package's.
 2. **A selection from two folders.** Beside `shared`, a folder `story`
    holding the table fixture's manifest `tables.tts.yaml` (no name, no
    ID), its `match_claims.parquet` and its `registry.parquet`, imported
@@ -849,13 +876,15 @@ YAML (`<id or name or "bundle">.tts.yaml`).
    posts `{name: null, manifests: [{file: "bundle.tts.yaml", text: 1,
    source: null, path: null}], sources: []}`, part 1 `saveManifest` of the
    manifest in its file's form (no file to compare it with).
-4. **No folder, a table.** The table fixture's manifest named "LayerIt"
-   picked alone names two tables: nothing is posted, the error "The
-   package was not exported: no open folder holds the manifest LayerIt,
-   so the tables it names cannot be sent."; with a second such manifest
-   named "Other" the error is "The package was not exported: no open
-   folder holds the manifests LayerIt, Other, so the tables they name
-   cannot be sent.".
+4. **No folder, a file named.** The table fixture's manifest named
+   "LayerIt" picked alone names two tables: nothing is posted, the error
+   "The package was not exported: no open folder holds the manifest
+   LayerIt, so the files it names cannot be sent."; with a second such
+   manifest named "Other" the error is "The package was not exported: no
+   open folder holds the manifests LayerIt, Other, so the files they name
+   cannot be sent.". `bare` named "Solo" and given the recording of item 1
+   (its timeline's ID) alone, picked alone, is refused the same way ("…
+   the manifest Solo, so the files it names…").
 5. **Equal file names.** `bare`, `with_region` and `contiguous`, each
    named "Piece" and picked alone, post the files `Piece.tts.yaml`,
    `Piece_2.tts.yaml`, `Piece_3.tts.yaml` in that order;
@@ -871,6 +900,11 @@ YAML (`<id or name or "bundle">.tts.yaml`).
    choosing it answers `"selection"`; with one of the workspace's blocks
    hidden the first option reads "The whole workspace (3 manifests, 1
    hidden)".
+   `wantedFileName` of a manifest read from `pieces/y.json` in pretty JSON
+   (its file `{path: "pieces/y.json", serialization: "json", …}`) is
+   `y.tts.json`, in RFC 8785 JSON too, and of `pieces/y.json` read as YAML
+   `y.tts.yaml`; `packageFileNames(["a.tts.json", "a.tts.json",
+   "a.tts.yaml"])` is `["a.tts.json", "a_2.tts.json", "a.tts.yaml"]`.
 6. **The server's refusal.** The route refusing with 422, the message
    "registry.parquet: duplicate ID" and the problems `{code:
    "duplicate_id", file: "registry.parquet", row: 3, column: ["id"],

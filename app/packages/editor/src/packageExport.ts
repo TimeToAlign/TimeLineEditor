@@ -7,22 +7,27 @@
  *
  * Each manifest lies at the package's root under the name it wants
  * (`wantedFileName`: its own file's, so an unchanged package keeps its
- * names), equal names numbered (`packageFileNames`). It is sent as the
- * editor's canonical YAML of it (as Export
- * manifest… writes it in YAML), except one whose content equals its file's
- * (the bytes read again from its folder, their digest the one recorded at
- * import), which is sent as those bytes, so an unchanged package is
- * exported byte for byte. Per folder the files sent are, by code point of
- * their paths: the `package.yaml` of the package a manifest belongs to (the
- * nearest folder above the manifest whose `package.yaml` lists it, as the
- * format finds it) with every file of every table it lists, and every file
- * of every table a manifest's resources name; a folder table is every
- * Parquet file directly in its folder whose name starts with neither `.`
- * nor `_`. A MatchClaim table holding beliefs not saved yet is sent as the
- * file the block holds, in the place of the folder's.
+ * names), equal names numbered (`packageFileNames`). One whose content
+ * equals its file's (the bytes read again from its folder, their digest the
+ * one recorded at import) is sent as those bytes, so an unchanged package
+ * is exported byte for byte; an edited one in the form its file came in,
+ * with the `@context` that file states (core's `saveManifest` given the
+ * file's text), so it differs from its file where it was edited; one of no
+ * folder as Export manifest… writes it. Per folder the files sent are, by
+ * code point of their paths: the `package.yaml` of the package a manifest
+ * belongs to (the nearest folder above the manifest whose `package.yaml`
+ * lists it, as the format finds it) with every file of every table it
+ * lists, every file of every table a manifest's resources name, and every
+ * other local file they name (a recording, an image, a score file); a
+ * folder table is every Parquet file directly in its folder whose name
+ * starts with neither `.` nor `_`. A MatchClaim table holding beliefs not
+ * saved yet is sent as the file the block holds, in the place of the
+ * folder's. The source files of parses lie in tables the editor cannot
+ * read; the files the server names as needed are sent with a second
+ * request, each the folder holds, and the others stated absent.
  */
 
-import type { PackageHeader } from "@timetoalign/tilie-client";
+import type { NeededFile, PackageHeader } from "@timetoalign/tilie-client";
 import type { Manifest, ManifestFile } from "@timetoalign/tilie-core";
 import {
   compareCodePoints,
@@ -83,40 +88,61 @@ function isTableResource(resource: {
   return location.endsWith("/") || location.endsWith(".parquet");
 }
 
-/** Whether `manifest` names a table in its resources. */
-function namesTable(manifest: Manifest): boolean {
-  return (manifest.resources ?? []).some((resource) => isTableResource(resource));
+/** Whether `url` names a file of no package: it has a scheme or names a host (`//`). */
+function isRemote(url: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9+.-]*:/u.test(url) || url.startsWith("//");
 }
 
-/** The suffix every exported manifest's file name ends in. */
-const SUFFIX = ".tts.yaml";
+/**
+ * Whether `manifest` names a file a folder must hold: a table, or any other
+ * resource whose URL is not remote.
+ */
+function namesFiles(manifest: Manifest): boolean {
+  return (manifest.resources ?? []).some(
+    (resource) => isTableResource(resource) || !isRemote(resource.url),
+  );
+}
 
-/** The extensions a manifest's file name ends in, longest first, dropped before `SUFFIX` is added. */
+/** The suffixes an exported manifest's file name ends in: YAML's, and JSON's for both JSON forms. */
+const YAML_SUFFIX = ".tts.yaml";
+const JSON_SUFFIX = ".tts.json";
+
+/** The extensions a manifest's file name ends in, longest first, dropped before its suffix is added. */
 const MANIFEST_EXTENSIONS = /(\.tts)?\.(yaml|yml|json)$/iu;
 
 /**
  * The file name a manifest wants in a package: its own file's name where
  * it was read from a file of a folder (`file.path`), its extension written
- * `.tts.yaml` (`bach.tts.yaml` stays, `pieces/x.yaml` gives `x.tts.yaml`),
- * so a package exported unchanged keeps its names; else the name Export
- * manifest… gives it in YAML (`manifestFileName`).
+ * as its serialization names it, `.tts.yaml` or `.tts.json` (`bach.tts.yaml`
+ * stays, `pieces/x.yaml` gives `x.tts.yaml`, `y.json` in pretty JSON
+ * `y.tts.json`), so a package exported unchanged keeps its names; else the
+ * name Export manifest… gives it (`manifestFileName`).
  */
 export function wantedFileName(manifest: Manifest, file: ManifestFile): string {
-  if (file.path === undefined) return manifestFileName(manifest, "yaml");
-  return `${baseName(file.path).replace(MANIFEST_EXTENSIONS, "")}${SUFFIX}`;
+  if (file.path === undefined) return manifestFileName(manifest, file.serialization);
+  const suffix = file.serialization === "yaml" ? YAML_SUFFIX : JSON_SUFFIX;
+  return `${baseName(file.path).replace(MANIFEST_EXTENSIONS, "")}${suffix}`;
+}
+
+/** A package's manifest file name without its `.tts.yaml` or `.tts.json`. */
+export function fileStem(name: string): string {
+  return name.endsWith(YAML_SUFFIX) || name.endsWith(JSON_SUFFIX)
+    ? name.slice(0, -YAML_SUFFIX.length)
+    : name;
 }
 
 /**
  * The file names of manifests wanting `wanted` in one package, in their
  * order: each the name it wants, one already given numbered `_2`, `_3`…
- * before `.tts.yaml`, the first number not given yet.
+ * before its `.tts.yaml` or `.tts.json`, the first number not given yet.
  */
 export function packageFileNames(wanted: readonly string[]): string[] {
   const given = new Set<string>();
   return wanted.map((name) => {
-    const stem = name.slice(0, -SUFFIX.length);
+    const stem = fileStem(name);
+    const suffix = name.slice(stem.length);
     let file = name;
-    for (let count = 2; given.has(file); count += 1) file = `${stem}_${count}${SUFFIX}`;
+    for (let count = 2; given.has(file); count += 1) file = `${stem}_${count}${suffix}`;
     given.add(file);
     return file;
   });
@@ -195,36 +221,60 @@ async function packageOf(
 }
 
 /**
- * The text a block's manifest is sent as: the bytes of its file where its
- * content equals the file's (read again from its folder, their digest the
- * one recorded at import, the file canonical YAML), else the editor's
- * canonical YAML of it in its file's form.
+ * The text a block's manifest is sent as, in its file's form (`file`): the
+ * bytes of its file where its content equals the file's; else, where the
+ * file is the one it was read from (read again from its folder, its digest
+ * the one recorded at import), `saveManifest` given the file's text, with
+ * the `@context` the file states; else `saveManifest` alone, the format's
+ * whole context.
  */
 async function manifestText(block: ExportedBlock): Promise<Blob> {
   const { manifest, file, source } = block;
-  const form = { minimal: file.minimal, styling: file.styling, serialization: "yaml" as const };
-  const text = saveManifest(manifest, form);
-  if (source === null || file.path === undefined || file.sha256 === undefined) {
-    return new Blob([text]);
+  const form = { minimal: file.minimal, styling: file.styling, serialization: file.serialization };
+  const bytes = source === null || file.path === undefined ? null : await source.read(file.path);
+  if (bytes === null || file.sha256 === undefined || (await sha256Of(bytes)) !== file.sha256) {
+    return new Blob([saveManifest(manifest, form)]);
   }
-  const bytes = await source.read(file.path);
-  if (bytes === null || (await sha256Of(bytes)) !== file.sha256) return new Blob([text]);
-  const read = readManifestFile(await bytes.text());
-  if (isLoadError(read) || read.file.serialization !== "yaml") return new Blob([text]);
-  return saveManifest(read.manifest, form) === text ? bytes : new Blob([text]);
+  const original = await bytes.text();
+  const text = saveManifest(manifest, form, original);
+  const read = readManifestFile(original);
+  if (!isLoadError(read) && saveManifest(read.manifest, form, original) === text) return bytes;
+  return new Blob([text]);
 }
 
-/** The refusal for the manifests called `labels`, which name tables though no open folder holds them. */
+/** `words` as a list in prose: `a`, `a and b`, `a, b and c`. */
+function inProse(words: readonly string[]): string {
+  const last = words.at(-1) ?? "";
+  return words.length < 2 ? last : `${words.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/** The refusal for the manifests called `labels`, which name files though no open folder holds them. */
 function sourcelessRefusal(labels: readonly string[]): ExportRefusal {
   const [only] = labels;
   return {
     refused:
       labels.length === 1
         ? `The package was not exported: no open folder holds the manifest ${only}, ` +
-          "so the tables it names cannot be sent."
+          "so the files it names cannot be sent."
         : `The package was not exported: no open folder holds the manifests ${labels.join(", ")}, ` +
-          "so the tables they name cannot be sent.",
+          "so the files they name cannot be sent.",
   };
+}
+
+/** A manifest naming files its folder does not hold: its label, the folder's name and the files. */
+interface Lacking {
+  readonly label: string;
+  readonly folder: string;
+  readonly files: readonly string[];
+}
+
+/** The refusal for manifests naming files their folders do not hold, each named with its files. */
+function lackingRefusal(lacking: readonly Lacking[]): ExportRefusal {
+  const sentences = lacking.map(
+    ({ label, folder, files }) =>
+      `${label} names ${inProse(files)}, which the folder ${folder} does not hold`,
+  );
+  return { refused: `The package was not exported: ${sentences.join("; ")}.` };
 }
 
 /**
@@ -233,18 +283,22 @@ function sourcelessRefusal(labels: readonly string[]): ExportRefusal {
  * composed one none): the manifests' file names by `packageFileNames` of
  * the names they want (`wantedFileName`), the
  * texts by `manifestText`, then each folder's files (by the order the
- * blocks first name the folder) as the module's comment says. Refused
- * where a block of no folder names a table, since none of its tables can
- * be sent, and where two blocks hold different unsaved beliefs in one
- * MatchClaim table.
+ * blocks first name the folder) as the module's comment says, with the
+ * files the server named `needed` (each by the index of its folder in the
+ * request), those a folder does not hold stated `absent`. Refused where a
+ * block of no folder names a table or a local file, since none of them can
+ * be sent, where a manifest names a local file its folder does not hold
+ * (the zip would point at nothing), and where two blocks hold different
+ * unsaved beliefs in one MatchClaim table.
  */
 export async function exportRequest(
   blocks: readonly ExportedBlock[],
   name: string | null,
+  needed: readonly NeededFile[] = [],
 ): Promise<ExportRequest | ExportRefusal> {
   const sourceless = blocks.filter(
     (block) =>
-      (block.source === null || block.file.path === undefined) && namesTable(block.manifest),
+      (block.source === null || block.file.path === undefined) && namesFiles(block.manifest),
   );
   if (sourceless.length > 0)
     return sourcelessRefusal(sourceless.map(({ manifest }) => manifestTitle(manifest)));
@@ -257,6 +311,8 @@ export async function exportRequest(
   const read = new Map<FolderSource, SourceFiles>();
   const changedBy = new Map<string, { readonly label: string; readonly file: Blob }>();
   const manifests: PackageHeader["manifests"][number][] = [];
+  const listings = new Map<FolderSource, ReadonlySet<string>>();
+  const lacking: Lacking[] = [];
   for (const [at, block] of blocks.entries()) {
     const text = part(await manifestText(block));
     const file = files[at] ?? "";
@@ -274,6 +330,8 @@ export async function exportRequest(
     }
     manifests.push({ file, text, source: sources.indexOf(source), path });
     const listed = await source.files();
+    const holds = new Set(listed);
+    listings.set(source, holds);
     const found = await packageOf(source, path);
     if (found !== null) {
       reading.paths.add(found.path);
@@ -281,9 +339,19 @@ export async function exportRequest(
         for (const each of tablePaths(listed, found.path, url)) reading.paths.add(each);
       }
     }
+    const missing: string[] = [];
     for (const resource of block.manifest.resources ?? []) {
-      if (!isTableResource(resource)) continue;
-      for (const each of tablePaths(listed, path, resource.url)) reading.paths.add(each);
+      if (isTableResource(resource)) {
+        for (const each of tablePaths(listed, path, resource.url)) reading.paths.add(each);
+        continue;
+      }
+      if (isRemote(resource.url)) continue;
+      const file = resolveIn(path, resource.url);
+      if (file !== null && holds.has(file)) reading.paths.add(file);
+      else missing.push(file ?? resource.url);
+    }
+    if (missing.length > 0) {
+      lacking.push({ label: manifestTitle(block.manifest), folder: source.name, files: missing });
     }
     const url = namedTable(block.manifest);
     const changed = block.table?.changed === true ? block.table.files : [];
@@ -309,9 +377,17 @@ export async function exportRequest(
     for (const each of replaced) reading.replaced.add(each);
     reading.held.set(place, held);
   }
+  if (lacking.length > 0) return lackingRefusal(lacking);
   const listing: PackageHeader["sources"][number][] = [];
-  for (const source of sources) {
+  for (const [index, source] of sources.entries()) {
     const reading = read.get(source);
+    const held = listings.get(source) ?? new Set();
+    const absent: string[] = [];
+    for (const file of needed) {
+      if (file.source !== index) continue;
+      if (held.has(file.path)) reading?.paths.add(file.path);
+      else if (!absent.includes(file.path)) absent.push(file.path);
+    }
     const entries: [string, number][] = [];
     const kept = [...(reading?.paths ?? [])].filter((path) => !reading?.replaced.has(path));
     const paths = new Set([...kept, ...(reading?.held.keys() ?? [])]);
@@ -319,7 +395,8 @@ export async function exportRequest(
       const bytes = reading?.held.get(path) ?? (await source.read(path));
       if (bytes !== null) entries.push([path, part(bytes)]);
     }
-    listing.push({ files: Object.fromEntries(entries) });
+    const files = Object.fromEntries(entries);
+    listing.push(absent.length > 0 ? { files, absent: absent.sort(compareCodePoints) } : { files });
   }
   return { header: { name, manifests, sources: listing }, parts };
 }

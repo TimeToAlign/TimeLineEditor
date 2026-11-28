@@ -100,7 +100,7 @@ import {
   unsavedQuestion,
 } from "./matchClaims.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
-import { exportRequest, packageFileNames, wantedFileName } from "./packageExport.ts";
+import { exportRequest, fileStem, packageFileNames, wantedFileName } from "./packageExport.ts";
 import type { FolderSource, ServerFiles } from "./sources.ts";
 import { baseName, folderOf, fromServer, resolveIn, sha256Of } from "./sources.ts";
 
@@ -1476,9 +1476,11 @@ export class WorkspaceSession {
    * one; a selection is called nothing (a source package keeps its name).
    * The zip the server answers is saved (`saveFile`) as `<workspace
    * name>.zip`, or for a selection `<first manifest's file name>.zip`
-   * without `.tts.yaml`. A refusal, the editor's or the server's (each
-   * problem of the package check with its file, `exportFailure`), is posted
-   * as an error.
+   * without `.tts.yaml` or `.tts.json`. A server naming files the request
+   * lacks (the source files of parses, which the editor cannot read off
+   * their table) is asked once more with them (`exportRequest` given them
+   * `needed`). A refusal, the editor's or the server's (each problem of the
+   * package check with its file, `exportFailure`), is posted as an error.
    * Nothing without a server exporting packages.
    */
   async exportPackage(scope: PackageScope): Promise<void> {
@@ -1498,17 +1500,27 @@ export class WorkspaceSession {
     const [first = ""] = packageFileNames(
       blocks.map(({ manifest, file }) => wantedFileName(manifest, file)),
     );
-    const offered = zipFileName(whole ? view.name : first.slice(0, -".tts.yaml".length));
+    const offered = zipFileName(whole ? view.name : fileStem(first));
+    const name = whole && view.name !== UNTITLED_WORKSPACE ? view.name : null;
     try {
-      const request = await exportRequest(
-        blocks,
-        whole && view.name !== UNTITLED_WORKSPACE ? view.name : null,
-      );
+      let request = await exportRequest(blocks, name);
       if ("refused" in request) {
         this.#options.post("error", request.refused);
         return;
       }
-      const zip = await server.exportPackage(request.header, request.parts);
+      let zip: Blob;
+      try {
+        zip = await server.exportPackage(request.header, request.parts);
+      } catch (error) {
+        const needed = error instanceof ServerError ? (error.refusal?.needed ?? []) : [];
+        if (needed.length === 0) throw error;
+        request = await exportRequest(blocks, name, needed);
+        if ("refused" in request) {
+          this.#options.post("error", request.refused);
+          return;
+        }
+        zip = await server.exportPackage(request.header, request.parts);
+      }
       await saveFile(zip, ZIP_FILE, offered);
     } catch (error) {
       this.#options.post("error", exportFailure(error));
