@@ -51,9 +51,10 @@ reached under several names) starts the server in public mode:
 - **Network.** It binds `0.0.0.0` on `--port` (8000 by default, with the
   same fall-back to a free port as a local run), opens no browser and prints
   `tilie: public mode on port <port>, answering as <hosts>; no token, no
-  file access` on stderr. `--check`, `--root` and `--no-browser` are refused
-  with it (exit code 2): there is no local origin to check, no folder to
-  serve and no browser to open.
+  file access` on stderr. `--check`, `--root`, `--no-browser` and a path to
+  open (`tilie <path>`, decision 0033) are refused with it (exit code 2):
+  there is no local origin to check, no folder to serve, so none to open
+  from, and no browser to open.
 - **Guard.** The `Host` header must equal one of the given hosts exactly, as
   given (`tilie.example.org`, or `localhost:8000` for a trial on one's own
   machine); otherwise 403 `forbidden host`, which keeps the defence against

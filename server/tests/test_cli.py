@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from subprocess import Popen
@@ -20,6 +21,7 @@ from tilie_server.cli import (
     DEFAULT_PORT,
     HOST,
     choose_port,
+    editor_url,
     free_port,
     parse_args,
     public_notice,
@@ -459,3 +461,175 @@ def test_a_local_run_opens_the_browser_the_environment_names(tmp_path: Path) -> 
         stop(process, signal.SIGTERM)
     assert url.startswith(f"http://127.0.0.1:{port}/#token=")
     assert marker.read_text() == url
+
+
+# What to open: `tilie PATH`.
+
+BASE = "http://127.0.0.1:8000"
+links = pytest.mark.skipif(
+    sys.platform == "win32", reason="symbolic links need a privilege on Windows"
+)
+
+
+@pytest.fixture
+def opened(tmp_path: Path) -> Path:
+    """The folder ``T`` of the README's cases."""
+    scores = tmp_path / "scores"
+    scores.mkdir()
+    for name in ("a.tts.yaml", "w.tle.json", "package.yaml", "notes.txt"):
+        (scores / name).write_text("x: 1\n")
+    (tmp_path / "sub dir" / "ä").mkdir(parents=True)
+    (tmp_path / "sub dir" / "ä" / "m.yaml").write_text("x: 1\n")
+    if sys.platform != "win32":
+        (tmp_path / "link.yaml").symlink_to(scores / "a.tts.yaml")
+    return tmp_path
+
+
+def url_of(argv: list[str]) -> tuple[Path, str]:
+    """The root and the editor's address a command line gives, token ``tok``."""
+    args = parse_args(argv)
+    return args.root, editor_url(BASE, "tok", args.root, args.opened)
+
+
+def test_without_a_path_the_address_holds_the_token_alone() -> None:
+    assert url_of([]) == (Path.home(), f"{BASE}/#token=tok")
+
+
+@pytest.mark.parametrize(
+    ("given", "root", "fragment"),
+    [
+        ("scores", "scores", "token=tok&folder=scores"),
+        ("scores/a.tts.yaml", "scores", "token=tok&folder=scores&open=a.tts.yaml"),
+        ("scores/package.yaml", "scores", "token=tok&folder=scores&open=package.yaml"),
+        ("scores/w.tle.json", "scores", "token=tok&folder=scores&open=w.tle.json"),
+        ("sub dir/ä/m.yaml", "sub dir/ä", "token=tok&folder=%C3%A4&open=m.yaml"),
+        pytest.param(
+            "link.yaml",
+            "scores",
+            "token=tok&folder=scores&open=a.tts.yaml",
+            marks=links,
+        ),
+    ],
+)
+def test_a_path_gives_the_root_and_what_to_open(
+    opened: Path, given: str, root: str, fragment: str
+) -> None:
+    assert url_of([str(opened / given)]) == (
+        (opened / root).resolve(),
+        f"{BASE}/#{fragment}",
+    )
+
+
+@pytest.mark.parametrize(
+    ("root", "given", "fragment"),
+    [
+        ("", "sub dir/ä/m.yaml", "&open=sub%20dir/%C3%A4/m.yaml"),
+        ("", "", ""),
+        pytest.param("scores", "link.yaml", "&open=a.tts.yaml", marks=links),
+    ],
+)
+def test_a_path_in_the_root_given_is_opened_relative_to_it(
+    opened: Path, root: str, given: str, fragment: str
+) -> None:
+    folder = (opened / root).resolve()
+    argv = ["--root", str(opened / root), str(opened / given)]
+    assert url_of(argv) == (
+        opened / root,
+        f"{BASE}/#token=tok&folder={urllib.parse.quote(folder.name)}{fragment}",
+    )
+
+
+def refusal_of(argv: list[str], capsys: pytest.CaptureFixture[str]) -> str:
+    """The last line of stderr of a command line the parser refuses with 2."""
+    with pytest.raises(SystemExit) as stopped:
+        parse_args(argv)
+    assert stopped.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("usage: tilie")
+    return captured.err.splitlines()[-1]
+
+
+def test_a_missing_path_is_refused(
+    opened: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    given = str(opened / "missing.yaml")
+    assert refusal_of([given], capsys) == (
+        f"tilie: error: argument PATH: {given!r} is no existing folder or file"
+    )
+
+
+def test_a_file_of_another_kind_is_refused(
+    opened: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    given = str(opened / "scores" / "notes.txt")
+    assert refusal_of([given], capsys) == (
+        f"tilie: error: argument PATH: {given!r} is no folder, package.yaml, "
+        "manifest (.yaml, .yml, .json) or workspace file (.tle.json)"
+    )
+
+
+@pytest.mark.parametrize("given", ["sub dir/ä/m.yaml", "scores/.."])
+def test_a_path_outside_the_root_given_is_refused(
+    opened: Path, given: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = str(opened / "scores")
+    path = str(opened / given)
+    assert refusal_of(["--root", root, path], capsys) == (
+        f"tilie: error: argument PATH: {path!r} does not lie in the root {root!r}"
+    )
+
+
+def test_public_mode_refuses_a_path(
+    opened: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["--public-host", "tilie.example.org", str(opened / "scores")]
+    assert refusal_of(argv, capsys) == PUBLIC_REFUSAL.format(option="PATH").rstrip()
+
+
+def test_the_settings_of_a_path_hold_its_resolved_root(opened: Path) -> None:
+    args = parse_args(["--port", "8001", str(opened / "scores" / "a.tts.yaml")])
+    settings = settings_for(args, 8001)
+    assert settings.root == (opened / "scores").resolve()
+
+
+@posix_signals
+def test_the_command_opens_the_folder_of_the_file_it_is_given(
+    tmp_path: Path, opened: Path
+) -> None:
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<!doctype html>")
+    port = free_port()
+    process = subprocess.Popen(
+        [
+            str(Path(sys.executable).with_name("tilie")),
+            "--no-browser",
+            "--port",
+            str(port),
+            "--static-dir",
+            str(static),
+            str(opened / "scores" / "a.tts.yaml"),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert process.stdout is not None
+        url = process.stdout.readline().removesuffix("\n")
+        match = re.fullmatch(
+            rf"http://127\.0\.0\.1:{port}/#token=(?P<token>[A-Za-z0-9_-]{{43}})"
+            "&folder=scores&open=a\\.tts\\.yaml",
+            url,
+        )
+        assert match is not None, url
+        read = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/files?path=a.tts.yaml",
+            headers={"Authorization": f"Bearer {match['token']}"},
+        )
+        with urllib.request.urlopen(read, timeout=60) as response:
+            assert (response.status, response.read()) == (200, b"x: 1\n")
+    finally:
+        _, stderr = stop(process, signal.SIGTERM)
+    assert process.returncode == 0, stderr

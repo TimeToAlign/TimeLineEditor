@@ -45,6 +45,20 @@ The last option.
   editor may open and save; the user's home folder by default. A root that
   is no existing folder ends the command with exit code 2. The root is
   resolved once, when the app is built.
+- **What to open.** `tilie <path>`, as a desktop program is started with a
+  file, names what the editor opens: a folder, or a file whose name ends
+  (in any case) in `.yaml`, `.yml` or `.json` (a `package.yaml`, a
+  manifest, a workspace file `.tle.json`); anything else, or nothing at
+  the path, ends the command with exit code 2. Without `--root` the root is
+  the path itself for a folder and the file's folder for a file, both
+  resolved (links followed); with `--root` the path must lie in the root,
+  resolved alike, or the command ends with exit code 2 (`argument PATH:
+  '<path>' does not lie in the root '<root>'`). The editor learns what to
+  open from its address's fragment, beside the token, which never reaches
+  the server: `#token=<token>&folder=<the root's last segment>&open=<the
+  path relative to the root, POSIX>`, both values percent-encoded as UTF-8
+  with `/` kept, `open` left out for the root itself, neither written
+  without a path.
 - **`GET /api/folders?path=<p>`** answers `{"path": p, "entries": [{"name",
   "kind": "folder" | "file"}]}`: the folders, then the files ending (in any
   case) in `.tle.json`, `.yaml`, `.yml`, `.json` or `.parquet`, each group

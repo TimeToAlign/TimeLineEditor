@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from collections.abc import Callable, Sequence
@@ -101,6 +102,27 @@ def existing_folder(given: str) -> Path:
     return folder
 
 
+OPENED_KINDS = (".yaml", ".yml", ".json")
+"""The endings, in any case, of the files ``tilie PATH`` opens: a
+``package.yaml``, a manifest, or a workspace file (``.tle.json``)."""
+
+
+def openable(given: str) -> str:
+    """``PATH`` as given; refused unless it names an existing folder, or an
+    existing ``package.yaml``, manifest or workspace file."""
+    path = Path(given)
+    if path.is_dir():
+        return given
+    if not path.is_file():
+        raise argparse.ArgumentTypeError(f"{given!r} is no existing folder or file")
+    if not path.name.lower().endswith(OPENED_KINDS):
+        raise argparse.ArgumentTypeError(
+            f"{given!r} is no folder, package.yaml, manifest (.yaml, .yml, .json) "
+            "or workspace file (.tle.json)"
+        )
+    return given
+
+
 def public_host(given: str) -> str:
     """A host name ``--public-host`` gives; refused when empty, since an empty
     name would admit a request with an empty ``Host`` header."""
@@ -109,16 +131,25 @@ def public_host(given: str) -> str:
     return given
 
 
-EXCLUDED_BY_PUBLIC_HOST = ("check", "root", "no_browser")
-"""The options a public run refuses: it checks nothing, serves no files and
-opens no browser."""
+EXCLUDED_BY_PUBLIC_HOST = {
+    "check": "--check",
+    "root": "--root",
+    "no_browser": "--no-browser",
+    "path": "PATH",
+}
+"""The arguments a public run refuses, by their names on the command line: it
+checks nothing, serves no files, so opens none, and opens no browser."""
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """Parse the command line of ``tilie``; ``None`` reads ``sys.argv``.
 
-    An option a public run excludes is an error next to ``--public-host``;
-    ``--root`` defaults to the home folder only after that check.
+    An argument a public run excludes is an error next to ``--public-host``.
+    ``PATH``, where given, must lie in ``--root`` (both resolved, links
+    followed); without ``--root`` it gives the root, itself for a folder and
+    its folder for a file. ``--root`` defaults to the home folder only after
+    these checks. ``opened`` is then ``PATH`` relative to the root, a POSIX
+    path, ``""`` for the root itself, and ``None`` without ``PATH``.
     """
     parser = argparse.ArgumentParser(
         prog="tilie",
@@ -165,18 +196,38 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "browsers send it (repeatable): bind 0.0.0.0, check no token, serve no "
         f"files, refuse request bodies over {size_named(PUBLIC_BODY_LIMIT)} and "
         f"tables of more than {PUBLIC_TABLE_ROWS:,} rows or "
-        f"{size_named(PUBLIC_TABLE_BYTES)} uncompressed; excludes --check, --root "
-        "and --no-browser",
+        f"{size_named(PUBLIC_TABLE_BYTES)} uncompressed; excludes --check, --root, "
+        "--no-browser and PATH",
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        type=openable,
+        default=None,
+        metavar="PATH",
+        help="a folder, package.yaml, manifest or workspace file (.tle.json) for "
+        "the editor to open; the root unless --root is given, for a file its folder",
     )
     args = parser.parse_args(argv)
     if args.public_host is not None:
-        for name in EXCLUDED_BY_PUBLIC_HOST:
+        for name, option in EXCLUDED_BY_PUBLIC_HOST.items():
             if getattr(args, name) not in (None, False):
-                option = "--" + name.replace("_", "-")
                 parser.error(
                     f"argument {option}: not allowed with argument --public-host"
                 )
-    # Defaulted only now, so that the check above sees whether it was given.
+    args.opened = None
+    if args.path is not None:
+        path = Path(args.path).resolve()
+        if args.root is None:
+            args.root = path if path.is_dir() else path.parent
+        elif not path.is_relative_to(args.root.resolve()):
+            parser.error(
+                f"argument PATH: {args.path!r} does not lie in the root "
+                f"{str(args.root)!r}"
+            )
+        relative = path.relative_to(args.root.resolve()).as_posix()
+        args.opened = "" if relative == "." else relative
+    # Defaulted only now, so that the checks above see whether it was given.
     if args.root is None:
         args.root = Path.home()
     return args
@@ -233,6 +284,31 @@ def uvicorn_config(
         access_log=not check,
         limit_concurrency=settings.connections,
     )
+
+
+def editor_url(base_url: str, token: str, root: Path, opened: str | None) -> str:
+    """The address of the editor of a local run: the token in the fragment,
+    and, where the command names a ``PATH``, what to open beside it.
+
+    The fragment is ``token=<token>``, followed for a ``PATH`` by
+    ``&folder=<the root's last segment>`` and, unless ``PATH`` is the root
+    itself, ``&open=<PATH relative to the root, POSIX>``, both
+    percent-encoded with ``/`` kept. A browser never sends a fragment to the
+    server, so none of it reaches the access log.
+
+    Args:
+        base_url: The server's address, without a trailing ``/``.
+        token: The run's bearer token.
+        root: The run's root, whose resolved path's last segment names it.
+        opened: ``PATH`` relative to the root, ``""`` for the root itself;
+            ``None`` without ``PATH``.
+    """
+    fragment = f"token={token}"
+    if opened is not None:
+        fragment += f"&folder={urllib.parse.quote(root.resolve().name, safe='/')}"
+        if opened:
+            fragment += f"&open={urllib.parse.quote(opened, safe='/')}"
+    return f"{base_url}/#{fragment}"
 
 
 def public_notice(settings: ServerSettings) -> str:
@@ -389,7 +465,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # The token rides in the fragment, which the browser never sends to the
     # server, so it stays out of the access log; the editor reads it from
     # there and removes it from the address bar and the history entry.
-    url = f"{base_url}/#token={token}"
+    url = editor_url(base_url, token, args.root, args.opened)
 
     def announce_started_server() -> None:
         """Print the editor's URL and open it unless ``--no-browser`` is given."""

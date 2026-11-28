@@ -302,11 +302,11 @@ settings none.
 **Referrer policy.** The 403 (host and origin), the 404 of a file route and
 the 413 each carry exactly one `Referrer-Policy: no-referrer` header.
 
-**The command.** `--public-host` together with `--check`, `--root` or
-`--no-browser` is refused by the option parser: exit code 2, nothing on
-stdout, and stderr ending in `tilie: error: argument <option>: not allowed
-with argument --public-host` (argparse's own wording for options that
-exclude each other), naming both options. An empty `--public-host ""`
+**The command.** `--public-host` together with `--check`, `--root`,
+`--no-browser` or a `PATH` is refused by the option parser: exit code 2,
+nothing on stdout, and stderr ending in `tilie: error: argument <option>:
+not allowed with argument --public-host` (argparse's own wording for
+options that exclude each other), naming both, `PATH` by that name. An empty `--public-host ""`
 is refused the same way, `argument --public-host: a host name is not
 empty`, since an empty name would admit a request with an empty `Host`
 header. The settings a command line builds are compared whole: `tilie
@@ -1193,6 +1193,43 @@ sends no fragment, and an authorized health request with the token as the
 bearer succeeds; the complete output then holds exactly the access lines
 `GET / HTTP/1.1` 200 and `GET /api/health HTTP/1.1` 200, and the token
 only once, in the printed URL.
+
+**What to open.** `tilie PATH` names what the editor opens, as a desktop
+program is started with a file: a folder, or a file whose name ends (in
+any case) in `.yaml`, `.yml` or `.json` (a `package.yaml`, a manifest, a
+workspace file `.tle.json`). The command line is proved in process,
+through the option parser and the function writing the editor's address
+from what it parsed, with a temporary folder `T` holding `scores/a.tts.yaml`,
+`scores/w.tle.json`, `scores/package.yaml`, `scores/notes.txt`, a folder
+`sub dir/ä` holding `m.yaml`, and a symbolic link `link.yaml` in `T` to
+`scores/a.tts.yaml`; the token is `tok`, the base address
+`http://127.0.0.1:8000`. Each refusal exits with code 2, prints nothing on
+stdout, and ends stderr with the line given, after argparse's usage line:
+
+| Command line | Root | Address |
+| --- | --- | --- |
+| (no `PATH`) | the home folder | `http://127.0.0.1:8000/#token=tok`, as before |
+| `T/scores` | `T/scores` | `…/#token=tok&folder=scores`: the root itself has no `open` |
+| `T/scores/a.tts.yaml` | `T/scores` | `…/#token=tok&folder=scores&open=a.tts.yaml` |
+| `T/scores/package.yaml`, `T/scores/w.tle.json` | `T/scores` | `open=package.yaml`, `open=w.tle.json` |
+| `T/sub dir/ä/m.yaml` | `T/sub dir/ä` | `…&folder=%C3%A4&open=m.yaml`: percent-encoded as UTF-8 |
+| `--root T T/sub dir/ä/m.yaml` | `T` | `…&folder=<T's last segment>&open=sub%20dir/%C3%A4/m.yaml`: `/` kept |
+| `--root T T` | `T` | `…&folder=<T's last segment>`, no `open` |
+| `T/link.yaml` | `T/scores` | `open=a.tts.yaml`: a link is followed before the root is taken |
+| `--root T/scores T/link.yaml` | `T/scores` | `open=a.tts.yaml`: the link's target lies in the root |
+| `T/missing.yaml` | refused | `tilie: error: argument PATH: '<given>' is no existing folder or file` |
+| `T/scores/notes.txt` | refused | `tilie: error: argument PATH: '<given>' is no folder, package.yaml, manifest (.yaml, .yml, .json) or workspace file (.tle.json)` |
+| `--root T/scores T/sub dir/ä/m.yaml` | refused | `tilie: error: argument PATH: '<given>' does not lie in the root '<T/scores>'` |
+| `--root T/scores T/scores/..` | refused | the same message: `..` is resolved before the check |
+| `--public-host tilie.example.org T/scores` | refused | `tilie: error: argument PATH: not allowed with argument --public-host` |
+
+The settings built with a `PATH` and no `--root` hold the resolved root
+the table names; the token stays in the fragment, never in a path or a
+query. Started as a process with `T/scores/a.tts.yaml` and a built editor,
+the long-running command prints exactly
+`http://127.0.0.1:<port>/#token=<token>&folder=scores&open=a.tts.yaml`,
+and `GET /api/files?path=a.tts.yaml` with that token answers the file's
+bytes: the root is the file's folder.
 
 SIGINT, SIGINT to a command started as a background job (which inherits
 SIGINT as ignored, as every background job of a non-interactive shell
