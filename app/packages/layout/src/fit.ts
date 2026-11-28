@@ -3,6 +3,7 @@
  * (`docs/drawing.md` in TimeToShare, section 6.3).
  */
 
+import type { Rational } from "@timetoalign/tilie-core/numbers";
 import { nth } from "./traversal.ts";
 
 /** An extent `[a, b]` along the axis, from its start `a` to its end `b`. */
@@ -107,10 +108,51 @@ export class Rows {
     return index + 1;
   }
 
+  /**
+   * Places `extent` in row 1 when it conflicts with nothing there, adding row 1 when there is
+   * none; whether it was placed.
+   */
+  placeFirst(extent: Extent): boolean {
+    const [a, b] = extent;
+    const copy: Extent = [a, b];
+    if (this.#rows.length === 0) this.#rows.push(new Row());
+    const first = nth(this.#rows, 0);
+    if (first.conflictsWith(copy, a, b)) return false;
+    first.add(copy, a, b);
+    return true;
+  }
+
   /** The number of rows. */
   get count(): number {
     return this.#rows.length;
   }
+}
+
+/** A label a first fit places: its extent, and whether it lies in one tier (section 6.3). */
+export interface FitLabel {
+  readonly extent: Extent;
+  readonly oneTier: boolean;
+}
+
+/**
+ * The first fit of labels into the tiers `rows` (section 6.3, Labels in one
+ * tier): the labels that fill tiers first, in their order, each into its first
+ * tier that holds no conflicting label; then the labels in one tier, in the
+ * priority order `before` gives over their indices, each into tier 1 when it
+ * conflicts with no label there. The tier of each label, from 1, `undefined`
+ * for a label in one tier that is not drawn.
+ */
+export function labelFit(
+  labels: readonly FitLabel[],
+  before: (left: number, right: number) => number,
+  rows: Rows,
+): (number | undefined)[] {
+  const tier = labels.map((label) => (label.oneTier ? undefined : rows.place(label.extent)));
+  const ranked = labels.flatMap((label, index) => (label.oneTier ? [index] : [])).sort(before);
+  for (const index of ranked) {
+    if (rows.placeFirst(nth(labels, index).extent)) tier[index] = 1;
+  }
+  return tier;
 }
 
 /** The extent `[L × u − wi / 2 − 1, L × u + wi / 2 + 1]` of a centred label (section 6.3). */
@@ -119,27 +161,21 @@ export const labelExtent = (centre: number, width: number): Extent => [
   centre + width / 2 + 1,
 ];
 
-/** First fit of centred labels, in order, into the tiers `rows`: the tier of each. */
-export function labelTiers<T extends { readonly width: number }>(
-  labels: readonly T[],
-  centre: (label: T) => number,
-  rows: Rows,
-): Map<T, number> {
-  return new Map(
-    labels.map((label) => [label, rows.place(labelExtent(centre(label), label.width))]),
-  );
-}
-
 /** The smallest extent covering both `[a1, b1]` and `[a2, b2]`. */
 export const widen = ([a1, b1]: Extent, [a2, b2]: Extent): Extent => [
   Math.min(a1, a2),
   Math.max(b1, b2),
 ];
 
-/** An item a tiered first fit places: its own extent, and its drawn label's when it has one. */
+/**
+ * An item a tiered first fit places: its own extent, and its drawn label's when it has one;
+ * for a label in one tier (section 6.3), what ranks it (section 6.4, Regions): the exact length
+ * of its region's span on the root's axis, longer first, then `L × u` of its centre.
+ */
 export interface TieredItem {
   readonly extent: Extent;
   readonly label: Extent | undefined;
+  readonly oneTier?: { readonly length: Rational; readonly centre: number };
 }
 
 /** What a tiered first fit gives (section 6.4, Regions). */
@@ -165,7 +201,9 @@ export interface Tiered {
  * and each item's label, in the same order, by its label extent into the
  * label tiers of its item's row, each row filling its own tiers. A label
  * that conflicts with one before it in its row's first tier lies in a later
- * tier, joined to its item by a leader line.
+ * tier, joined to its item by a leader line. The labels in one tier (section
+ * 6.3) come after the others, longest region first, then by their centres,
+ * then in order, each into its row's tier 1 or not drawn (tier `undefined`).
  */
 export function tieredFit(items: readonly TieredItem[]): Tiered {
   const rows = new Rows();
@@ -176,7 +214,25 @@ export function tieredFit(items: readonly TieredItem[]): Tiered {
     const k = rows.place(item.extent);
     row.push(k);
     while (labelRows.length < k) labelRows.push(new Rows());
-    tier.push(item.label === undefined ? undefined : nth(labelRows, k - 1).place(item.label));
+    tier.push(
+      item.label === undefined || item.oneTier !== undefined
+        ? undefined
+        : nth(labelRows, k - 1).place(item.label),
+    );
+  }
+  const ranked = items.flatMap((item, index) =>
+    item.label !== undefined && item.oneTier !== undefined
+      ? [{ index, label: item.label, rank: item.oneTier }]
+      : [],
+  );
+  ranked.sort(
+    (left, right) =>
+      right.rank.length.compare(left.rank.length) ||
+      left.rank.centre - right.rank.centre ||
+      left.index - right.index,
+  );
+  for (const { index, label } of ranked) {
+    if (nth(labelRows, nth(row, index) - 1).placeFirst(label)) tier[index] = 1;
   }
   return {
     row,

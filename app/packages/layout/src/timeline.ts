@@ -34,14 +34,21 @@ import {
 import type { AxisTimestamp } from "./boxes.ts";
 import { P } from "./constants.ts";
 import type { Cut } from "./elements.ts";
-import { type Extent, labelTiers, Rows, tieredFit, widen } from "./fit.ts";
+import { type Extent, tieredFit, widen } from "./fit.ts";
 import { flowControlBand } from "./flow.ts";
-import { drawnEntries, type LevelZero, levelZero, ownTiers, type StagedZero } from "./line.ts";
+import {
+  drawnEntries,
+  type LevelZero,
+  levelZero,
+  ownTiers,
+  type StagedZero,
+  segmentTiers,
+} from "./line.ts";
 import { conversionMapsBand, drawMaps, type MapMember, mapMembers, type Slots } from "./maps.ts";
 import { type MarkersBand, markersBand, type StagedMarkers, wedgeElement } from "./markers.ts";
 import { regionsAlone, regionsBand, type StagedRegions } from "./regions.ts";
 import { gapOf, tiersOf } from "./stacks.ts";
-import { type Entry, known, nth, type Scope, shown } from "./traversal.ts";
+import { type Entry, nth, type Scope, shown } from "./traversal.ts";
 
 /**
  * The bands of a timeline as its modules prepare them, those with a first fit
@@ -476,7 +483,8 @@ function assembled(
  * rows, label tiers and pitches are one, at the largest font size of their
  * drawn labels; the segment labels of their segment lines by one first fit
  * into one set of segment-label tiers, at one `m`, which counts `k` when any
- * of them draws a boundary. On each side the band of a facet is present for
+ * of them draws a boundary; the labels in one tier of either kind (section
+ * 6.3) in one priority order across the lines. On each side the band of a facet is present for
  * every line when it is present for one, and the markers and regions bands
  * of each facet are as wide as the widest of them; the children and
  * conversion maps bands take their spans where the row's bands are laid out
@@ -506,11 +514,13 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
   ];
   const regionSize = Math.max(...lines.map((line) => line.stages.regions.size));
   const segmentLines = lines.filter((line) => line.stages.zero.segmentLine);
-  const segmentRows = new Rows();
-  const segmentLabels = segmentLines.flatMap((line) => line.stages.zero.labels);
-  const segmentTier = labelTiers(segmentLabels, (label) => label.x, segmentRows);
+  const segmentFit = segmentTiers(segmentLines.flatMap((line) => line.stages.zero.labels));
+  const segmentTier = slices(
+    segmentFit.tier,
+    segmentLines.map((line) => line.stages.zero.labels.length),
+  );
   const shared = {
-    count: segmentRows.count,
+    count: segmentFit.count,
     bounded: segmentLines.some((line) => line.stages.zero.bounded),
     size: Math.max(...segmentLines.map((line) => line.stages.zero.size)),
   };
@@ -530,7 +540,7 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
       ),
       zero: zero.zero(
         zero.segmentLine
-          ? { ...shared, tier: zero.labels.map((label) => known(segmentTier, label)) }
+          ? { ...shared, tier: nth(segmentTier, segmentLines.indexOf(line)) }
           : ownTiers(zero),
       ),
     };

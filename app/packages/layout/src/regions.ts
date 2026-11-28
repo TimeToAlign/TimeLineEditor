@@ -11,7 +11,7 @@ import type { PreparedBand } from "./bands.ts";
 import { BRACE, LABEL_GAP } from "./constants.ts";
 import { type Extent, labelExtent, type Tiered, type TieredItem, tieredFit } from "./fit.ts";
 import { centredLabel } from "./names.ts";
-import { coordinateValue, midpoint } from "./numbers.ts";
+import { coordinateValue, exactDistance, midpoint } from "./numbers.ts";
 import {
   type Entry,
   type Holder,
@@ -108,7 +108,21 @@ export function regionsBand(
     const labelled = label === undefined ? undefined : labelExtent(relativeX(middle), label.width);
     return { region, middle, label, extent, labelled };
   });
-  const items = placed.map((item) => ({ extent: item.extent, label: item.labelled }));
+  // The labels of a band whose timeline is in `ordinals` lie in one tier (section 6.3), the
+  // longer region first.
+  const oneTier = sources[0]?.manifest.unit === "ordinals";
+  const items = placed.map((item) => ({
+    extent: item.extent,
+    label: item.labelled,
+    ...(oneTier
+      ? {
+          oneTier: {
+            length: exactDistance(item.region.start, item.region.end),
+            centre: relativeX(item.middle),
+          },
+        }
+      : {}),
+  }));
   return {
     items,
     size: maxSize(placed.flatMap((item) => (item.label === undefined ? [] : [item.region.label]))),
@@ -143,16 +157,22 @@ export function regionsBand(
       facet: "regions",
       elements: regions.length,
       width,
-      extents: placed.flatMap((item) =>
-        item.labelled === undefined ? [item.extent] : [item.extent, item.labelled],
+      // A label in one tier that is not drawn has no tier, and takes no room (section 6.3).
+      extents: placed.flatMap((item, index) =>
+        item.labelled === undefined || fit.tier[index] === undefined
+          ? [item.extent]
+          : [item.extent, item.labelled],
       ),
-      centred: placed.flatMap((item) => {
+      centred: placed.flatMap((item, index) => {
         // A region marking a position in a gap is not drawn, nor is its label (section 6.6).
         const x = scope.drawnX(item.middle);
         const elided = [item.region.start, item.region.end].some(
           (value) => scope.drawnX(value) === undefined,
         );
-        return item.label === undefined || x === undefined || elided
+        return item.label === undefined ||
+          fit.tier[index] === undefined ||
+          x === undefined ||
+          elided
           ? []
           : [{ width: item.label.width, x }];
       }),

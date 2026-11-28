@@ -41,6 +41,7 @@ export const HAND_DERIVED: readonly string[] = [
   "nested__length-800-card-spacing-8",
   "segment_line",
   "segment_pages_accolades",
+  "skeleton_ordinals",
   "group__group_child_member",
   "group__group_parents_mixed",
   "group__group_grandchild",

@@ -2939,6 +2939,81 @@ tall as `b`'s. With `a` given its own band order `[regions, line]` the
 band is not aligned: `a`'s extent holds its label, which reaches over
 `b`'s line, so `b` takes the next row, its label lies in its own tier 1
 (`21.85400390625` below its line) and no leader is drawn.
+**Labels in one tier** (section 6.3, Labels in one tier; section 6.4,
+Segment lines and Regions). The segment labels of a line, and the region
+labels of a regions band, whose timeline is in `ordinals` never take a
+second tier: taken in their priority order, each lies in tier 1 when it
+conflicts with no label placed there and is otherwise not drawn, with no
+leader; everything else keeps its tiers. What proves it is which labels are
+drawn and which are not, named, at exact positions: a test that counted
+labels, or read the order back from the drawing, would pass a fit that
+dropped the wrong ones. The subject is the schema package's
+`skeleton_ordinals` (its hand-derived figure's arithmetic, in the schema
+package's drawing README, gives the default placement): the root
+`skeleton` (2 ordinals) of the pages `1` and `2`, page 1 of the accolades
+`1` and `2` (6 and 5 measures), page 2 of the accolade `1` (12 measures),
+the measures `measure_1` to `measure_23` named `1` to `23`, and the
+regions `Chorale 1` (0 to 1), `Chorale 2` (1 to 13/12) and `Chorale 3`
+(13/12 to 4/3). `x0` = 16 + 8929 × 11 / 2048 + 8 = 71.95849609375 at every
+length here, `x = x0 + L × u`, `u` the double nearest the exact quotient
+(section 3.2); the measures' labels have the baseline
+24.35400390625 and the regions' 148.76025390625 (the hand-derived
+figure). A one-digit label is 1303 × 9 / 2048 = 5.72607421875 wide, its
+extent 3.863037109375 to either side of its centre, a two-digit one
+6.72607421875, `Chorale n` 22.667236328125. The accolades' lines form one
+row of one band order, so all 23 measure labels are taken in one priority
+order. Ranks: 1 for a multiple of 100, 2 of 50, 3 of 10, 4 of 5, 5 of 2,
+6 otherwise, 7 without a leading digit.
+
+4. **The default length** (`L` = 400, `u` = position / 2): every segment
+   label is drawn, the measure labels on one baseline (the closest
+   centres, 16.666… apart, never conflict), and of the region labels
+   `Chorale 1` (centre 100) and `Chorale 3` (241.666…), the longer regions
+   (1 and 1/4), while `Chorale 2` (208.333…, 1/12), whose extent
+   `[185.66…, 231.00…]` conflicts with `Chorale 3`'s `[218.99…, 264.33…]`,
+   is not drawn; its brace is. No leader is drawn, and the regions band is
+   `6 + 2 + h(9) + 4 − 4` = 18.4765625 high, one tier.
+5. **One line where labels collide** (`L` = 200, so centres at 100 ×
+   position). The measures' centres are `100 × (2k − 1) / 24` for `k` = 1
+   to 6, `100 × (2j + 9) / 20` for `7` to `11` (`j` = 1 to 5) and `100 × (2j
+   + 23) / 24` for `12` to `23` (`j` = 1 to 12). Taken in priority order:
+   the first measures of their accolades, `12` (rank 5), then `1` and `7`
+   (rank 6, left to right); then `10`, `20` (rank 3); `5`, `15` (rank 4);
+   `2`, `4`, `6`, `8` drawn, `14` and `16` not (each 8.333… from `15`, less
+   than 2 × 6.72607421875), `18`, `22` drawn (rank 5); `3` drawn, and `9`
+   (10 from `10`, less than 3.863037109375 + 6.72607421875), `11`, `13`,
+   `17`, `19`, `21`, `23` not (rank 6). So `measure_9`, `measure_11`,
+   `measure_13`, `measure_14`, `measure_16`, `measure_17`, `measure_19`,
+   `measure_21` and `measure_23` are not drawn, the other 14 are, each at
+   its centre and on the one baseline; `15` (rank 4) beats `14` and `16`
+   (rank 5) on its left and right, and `10` beats `9` on its left. The
+   regions' centres 50, 104.166… and 120.833… leave out `Chorale 2` as at
+   400. Widening the drawn length to 400 draws all 23 again (case 4).
+6. **The first of its segment line beats a rounder label**: case 5 with
+   `measure_6` named `100` (rank 1, 3 × 1303 × 9 / 2048 = 17.17822265625
+   wide): its extent reaches 9.589111328125 right of 45.833…, and `7`'s
+   3.863037109375 left of 55, so they conflict; `7` is the first measure of
+   its accolade and is taken first, and `measure_6` is not drawn. Every
+   other label is drawn or not as in case 5.
+7. **Equal rank, left to right**: case 5 with `measure_17` named `24`
+   (rank 5, two digits): at 145.833… it lies 8.333… from `18` at 154.166…,
+   so the two conflict; both are rank 5 and `24` lies left, so it is taken
+   first and drawn, and `measure_18` is not. It conflicts with nothing
+   else placed before it (`15` at 129.166…, 16.666… away, `20` at
+   170.833…, 25 away). Every other label is drawn or not as in case 5.
+8. **Regions longer first, then left to right**: case 4 orders by length
+   (`Chorale 3` beats `Chorale 2` on its left). With `region_3` ending at
+   7/6, both regions are 1/12 long, centred at 208.333… and 225, and
+   conflict: the left one, `Chorale 2`, is drawn and `Chorale 3` is not.
+9. **Every other unit keeps its tiers**: `segment_pages_accolades` (pixels)
+   at `L` = 100 draws every label: its pages' labels `Page 1` to `Page 4`
+   (7004 × 9 / 2048 = 30.779296875 wide, 25 apart) alternate between
+   tiers 1 and 2, and so do each page's accolade labels (centres 6.0576… to
+   6.4425… apart, below 2 × 3.863037109375), and the labels in tier 2, two
+   pages and eight accolades, have the drawing's ten leaders. The fixtures
+   that are in no `ordinals`, every other one, are drawn as before, byte
+   for byte (the writers' fixture test).
+
 ## Region braces cut at gaps (`region-cuts.test.ts`)
 
 Sections 3.2 (the elided axis), 6.6 (Regions, Elisions) and 7.2 (the

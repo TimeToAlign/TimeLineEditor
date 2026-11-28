@@ -13,7 +13,7 @@ import {
   type RegionElement,
   type TextElement,
 } from "../src/index.ts";
-import { at, build, child, edit, metrics, quarters, set, target } from "./support.ts";
+import { at, build, child, edit, edited, load, metrics, quarters, set, target } from "./support.ts";
 
 /** `h(9)`, `a(9)` and `d(9)` of the bundled font metrics (section 5.1): 1901 and 483 of 2048. */
 const H9 = ((1901 + 483) * 9) / 2048;
@@ -293,6 +293,103 @@ describe("a row of one band order", () => {
     expect(lineY(drawing, "a")).not.toBe(yb);
     expect(labelOf(drawing, "rb").baseline).toBe(yb + 21.85400390625);
     expect(leaders(drawing)).toEqual([]);
+  });
+});
+
+describe("labels in one tier", () => {
+  const skeleton = load("skeleton_ordinals");
+  const x0 = 16 + (8929 * 11) / 2048 + 8;
+  const [measureLine, regionLine] = [24.35400390625, 148.76025390625];
+  const atLength = (manifest: Parameters<typeof draw>[0], length: number): Drawing =>
+    draw(
+      manifest,
+      { ...DEFAULT_PLACEMENT, length },
+      [DEFAULT_LAYER, SECTION_4, manifestLayer(manifest)],
+      metrics,
+    );
+  /** Each segment or region label of `prefix`'s elements: its ID, x and baseline. */
+  const labelsOf = (drawing: Drawing, prefix: string) =>
+    ofType<TextElement>(drawing, "label")
+      .filter((label) => label.address.part?.[0] === "label")
+      .filter((label) => label.address.id?.startsWith(prefix) === true)
+      .map((label) => [label.address.id, label.x, label.baseline]);
+  /** `u` of the centre of `measure_n`: page 1's accolades of 6 and 5, page 2's of 12. */
+  const centre = (n: number): number =>
+    n <= 6 ? (2 * n - 1) / 48 : n <= 11 ? (2 * (n - 6) + 9) / 40 : (2 * (n - 11) + 23) / 48;
+  const measures = (length: number, numbers: readonly number[]) =>
+    numbers.map((n) => [`measure_${n}`, x0 + length * centre(n), measureLine]);
+  const shortDrawn = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 20, 22];
+
+  it("draws every segment label at the default length and leaves out one region label", () => {
+    const drawing = atLength(skeleton, 400);
+    expect(labelsOf(drawing, "measure_")).toEqual(
+      measures(
+        400,
+        Array.from({ length: 23 }, (_, index) => index + 1),
+      ),
+    );
+    expect(labelsOf(drawing, "page_").map(([id]) => id)).toEqual([
+      "page_1",
+      "page_1_accolade_1",
+      "page_1_accolade_2",
+      "page_2",
+      "page_2_accolade_1",
+    ]);
+    expect(labelsOf(drawing, "region_")).toEqual([
+      ["region_1", x0 + 100, regionLine],
+      ["region_3", x0 + 400 * (29 / 48), regionLine],
+    ]);
+    expect(ofType<RegionElement>(drawing, "region").map((brace) => brace.address)).toEqual([
+      at("region_1"),
+      at("region_2"),
+      at("region_3"),
+    ]);
+    expect(ofType(drawing, "leader")).toEqual([]);
+    const regions = drawing.boxes.filter(
+      (box) => box.kind === "band" && box.address.facet === "regions",
+    );
+    expect(regions.map((box) => [box.address.id, box.height])).toEqual([["skeleton", 18.4765625]]);
+  });
+
+  it("leaves out the labels that conflict with labels taken before them", () => {
+    const drawing = atLength(skeleton, 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(200, shortDrawn));
+    expect(labelsOf(drawing, "region_").map(([id]) => id)).toEqual(["region_1", "region_3"]);
+    expect(ofType(drawing, "leader")).toEqual([]);
+  });
+
+  it("takes the first segment of a segment line before a rounder label", () => {
+    const drawing = atLength(edited(skeleton, set("measure_6", { name: "100" })), 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(
+      measures(
+        200,
+        shortDrawn.filter((n) => n !== 6),
+      ),
+    );
+  });
+
+  it("takes labels of one rank from left to right", () => {
+    const drawing = atLength(edited(skeleton, set("measure_17", { name: "24" })), 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(
+      measures(200, [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 17, 20, 22]),
+    );
+  });
+
+  it("takes the longer region first, and regions of one length from left to right", () => {
+    const drawing = atLength(edited(skeleton, set("region_3", { end: quarters(7, 6) })), 400);
+    expect(labelsOf(drawing, "region_")).toEqual([
+      ["region_1", x0 + 100, regionLine],
+      ["region_2", x0 + 400 * (25 / 48), regionLine],
+    ]);
+  });
+
+  it("keeps the tiers of every other unit", () => {
+    const drawing = atLength(load("segment_pages_accolades"), 100);
+    const labels = ofType<TextElement>(drawing, "label").filter(
+      (label) => label.address.part?.[0] === "label",
+    );
+    expect(labels).toHaveLength(20);
+    expect(ofType(drawing, "leader")).toHaveLength(10);
   });
 });
 
