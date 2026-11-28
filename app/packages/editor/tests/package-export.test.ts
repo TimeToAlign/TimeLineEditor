@@ -239,6 +239,64 @@ describe("a whole package", () => {
       ],
     ]);
   });
+
+  it.each([
+    ["first", "bach"],
+    ["second", "handel"],
+  ] as const)(
+    "replaces every part of a shared folder table, the changed block %s",
+    async (_, changed) => {
+      const posted: Posted = [];
+      const asked: Asked[] = [];
+      const session = sessionOf(posted, asked);
+      const files: Record<string, Blob> = {};
+      for (const relative of [
+        "package.yaml",
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+        "bach/alignment.csv",
+        "registry.parquet",
+        "tables/parses.parquet",
+        "tables/Note/part_a.parquet",
+        "tables/Note/part_b.parquet",
+      ]) {
+        files[relative] = new Blob([readFileSync(path.join(SHARED, relative))]);
+      }
+      const part = readFileSync(path.join(SHARED, "tables/MatchClaim/part_a.parquet"));
+      for (const name of ["part_a", "part_b", "part_c"]) {
+        files[`tables/MatchClaim/${name}.parquet`] = new Blob([part]);
+      }
+      const [bach = "", handel = ""] = await imported(session, [heldFolder("shared", files)]);
+      const name = "tables/MatchClaim/";
+      const table = matchTable();
+      const beliefs = new Blob(["beliefs"]);
+      const unchanged = new Blob([part]);
+      session.tables.hold(bach, {
+        name,
+        table,
+        files: [changed === "bach" ? beliefs : unchanged],
+        changed: changed === "bach",
+      });
+      session.tables.hold(handel, {
+        name,
+        table,
+        files: [changed === "handel" ? beliefs : unchanged],
+        changed: changed === "handel",
+      });
+      await session.exportPackage("workspace");
+      expect(posted).toEqual([]);
+      const [request] = asked;
+      if (request === undefined) throw new Error("nothing posted");
+      expect(request.header.sources).toEqual([{ files: sharedFiles(3) }]);
+      expect(request.parts).toHaveLength(8);
+      expect(await textOf(request.parts[4])).toBe("beliefs");
+      await expectFiles(request, 0, (file) =>
+        file === "tables/MatchClaim/part_a.parquet"
+          ? new TextEncoder().encode("beliefs")
+          : readFileSync(path.join(SHARED, file)),
+      );
+    },
+  );
 });
 
 describe("a selection from two folders", () => {

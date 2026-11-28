@@ -668,6 +668,16 @@ YAML (`<id or name or "bundle">.tts.yaml`).
    refuses the export with "The package was not exported: Bach and
    Handel hold different beliefs not saved yet in the MatchClaim table
    tables/MatchClaim/. Save one of them first.", nothing posted.
+   The held file replaces every file of a folder table, whichever block
+   names the table too: with `shared` given a three-part MatchClaim table
+   (`tables/MatchClaim/part_b.parquet` and `part_c.parquet` beside
+   `part_a.parquet`, copies of its bytes), the block holding the unsaved
+   file posts the same header as above, `{files: sharedFiles(3)}`, with
+   `tables/MatchClaim/part_a.parquet` that file and neither `part_b` nor
+   `part_c` sent, and eight parts, both when the changed block comes first
+   (Bach changed, Handel holding the table unchanged), where the unchanged
+   block names the parts again after the changed one replaced them, and
+   when it comes second (Bach unchanged, Handel changed).
 2. **A selection from two folders.** Beside `shared`, a folder `story`
    holding the table fixture's manifest `tables.tts.yaml` (no name, no
    ID), its `match_claims.parquet` and its `registry.parquet`, imported

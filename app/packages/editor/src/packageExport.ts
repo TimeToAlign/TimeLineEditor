@@ -132,10 +132,15 @@ function joined(folder: string, path: string): string {
   return folder === "" ? path : `${folder}/${path}`;
 }
 
-/** What the export reads of one folder: its files by code point, and the paths given another file's bytes. */
+/**
+ * What the export reads of one folder: its files by code point, the paths
+ * given another file's bytes, and the paths of the tables those replace,
+ * which no block sends, whichever names them too.
+ */
 interface SourceFiles {
   readonly paths: Set<string>;
   readonly held: Map<string, Blob>;
+  readonly replaced: Set<string>;
 }
 
 /**
@@ -264,7 +269,7 @@ export async function exportRequest(
     if (!sources.includes(source)) sources.push(source);
     let reading = read.get(source);
     if (reading === undefined) {
-      reading = { paths: new Set(), held: new Map() };
+      reading = { paths: new Set(), held: new Map(), replaced: new Set() };
       read.set(source, reading);
     }
     manifests.push({ file, text, source: sources.indexOf(source), path });
@@ -301,14 +306,15 @@ export async function exportRequest(
       };
     }
     changedBy.set(key, { label, file: held });
-    for (const each of replaced) reading.paths.delete(each);
+    for (const each of replaced) reading.replaced.add(each);
     reading.held.set(place, held);
   }
   const listing: PackageHeader["sources"][number][] = [];
   for (const source of sources) {
     const reading = read.get(source);
     const entries: [string, number][] = [];
-    const paths = new Set([...(reading?.paths ?? []), ...(reading?.held.keys() ?? [])]);
+    const kept = [...(reading?.paths ?? [])].filter((path) => !reading?.replaced.has(path));
+    const paths = new Set([...kept, ...(reading?.held.keys() ?? [])]);
     for (const path of [...paths].sort(compareCodePoints)) {
       const bytes = reading?.held.get(path) ?? (await source.read(path));
       if (bytes !== null) entries.push([path, part(bytes)]);
