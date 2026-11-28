@@ -326,8 +326,14 @@ describe("matchClaims", () => {
   /** A fresh copy of `bytes` as the body of a 200 answer. */
   const answering = (bytes: Uint8Array) => async () => new Response(bytes.slice(), { status: 200 });
 
-  const call = (token: string | null = "t") =>
-    connect({ url: "api/", token }).matchClaims(manifest, new Blob([parquet]));
+  const call = (token: string | null = "t", table: readonly Blob[] = [new Blob([parquet])]) =>
+    connect({ url: "api/", token }).matchClaims(manifest, table);
+
+  /** The body of the one request `stub` was given. */
+  const sentBody = async (stub: { mock: { calls: unknown[][] } }) => {
+    const [, init] = stub.mock.calls[0] as [string, RequestInit];
+    return Array.from(new Uint8Array(await (init.body as Blob).arrayBuffer()));
+  };
 
   it("posts the manifest's length, the manifest and the file", async () => {
     const stub = stubFetch(answering(recording));
@@ -347,8 +353,51 @@ describe("matchClaims", () => {
       0,
       0,
       ...new TextEncoder().encode(manifest),
+      9,
+      0,
+      0,
+      0,
       ...parquet,
     ]);
+  });
+
+  it("posts each file of a folder behind its own length, in order", async () => {
+    const second = Uint8Array.of(80, 65, 82, 49, 7);
+    const stub = stubFetch(answering(recording));
+    await call("t", [new Blob([parquet]), new Blob([second])]);
+    expect(await sentBody(stub)).toEqual([
+      12,
+      0,
+      0,
+      0,
+      ...new TextEncoder().encode(manifest),
+      9,
+      0,
+      0,
+      0,
+      ...parquet,
+      5,
+      0,
+      0,
+      0,
+      ...second,
+    ]);
+  });
+
+  it("posts the manifest alone for no file", async () => {
+    const stub = stubFetch(answering(recording));
+    await call("t", []);
+    expect(await sentBody(stub)).toEqual([12, 0, 0, 0, ...new TextEncoder().encode(manifest)]);
+  });
+
+  it("reads the answer to a folder of two files as the one file's", async () => {
+    const folder = recorded("match-claims-folder");
+    expect(Array.from(folder)).toEqual(Array.from(recording));
+    stubFetch(answering(folder));
+    const fromFolder = await call();
+    stubFetch(answering(recording));
+    const fromFile = await call();
+    expect(fromFolder).toEqual(fromFile);
   });
 
   it("sends no token header without a token", async () => {

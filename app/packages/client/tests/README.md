@@ -66,13 +66,25 @@ call or the exact result.
    `[1, 1]`, `[1, 1.5]`, `[[1]]`) makes the answer malformed.
 
 5. **MatchClaims.** `matchClaims(manifest, table)` takes a manifest's
-   text and the picked `match_claims.parquet` (a `Blob`) and sends one
+   text and the MatchClaim table's files (a list of `Blob`s: the one
+   `match_claims.parquet`, or the files of a folder) and sends one
    `POST` to the base URL with `match-claims` appended, with
    `Content-Type: application/octet-stream` and the `Authorization` rule
    above. Its body is the request of `decisions/0030-match-claims-answer.md`,
    compared byte for byte: the manifest's UTF-8 length as a little-endian
    32-bit integer (a manifest with a non-ASCII character counts bytes, not
-   characters), the manifest's bytes, then the file's bytes unchanged.
+   characters), the manifest's bytes, then for each file its length in
+   bytes as a little-endian 32-bit integer and its bytes unchanged, in the
+   order given. The cases are one file of nine bytes (`PAR1`, a zero,
+   `PAR1`), two files (those nine bytes, then five: `PAR1` and 7), whose
+   lengths 9 and 5 stand before each, and no file, which sends the
+   manifest's part alone (the server refuses it: its tests README,
+   "MatchClaims").
+
+   The server's recorded answer to the fixture's table posted as two files
+   (its rows 0 to 8 and 9 to 17, `data/match-claims-folder.answer.bin`) is
+   byte for byte its recorded answer to the one file, and resolves to the
+   same columns and beliefs: a folder's files are one table.
 
    The oracle of the answer is TimeToShare's table fixture `tables/0.2.0`,
    eighteen MatchClaims read off by hand (the server's tests README,
@@ -122,7 +134,8 @@ call or the exact result.
    little-endian 32-bit integer, the parameters as JSON (`{"claims":
    [...]}` in the order given; `{"claim", "actor", "belief", "date"}` in
    that order), then exactly the body `matchClaims` sends for the same
-   manifest and file.
+   manifest and files (one file is the case; the parts after the
+   parameters are `matchClaimsRequest`'s, proved in item 5).
 
    The provenance answer's oracle is the server's (its tests README,
    "MatchClaim provenance and beliefs"): the answer to `claim_6`,
@@ -155,7 +168,7 @@ call or the exact result.
    is compared byte for byte: the parameters `{"claims": [...]}` behind
    their length (a little-endian 32-bit integer) as for the provenance
    route, then exactly the body `matchClaims` sends for the same manifest
-   and file, nothing between them.
+   and files, nothing between them.
 
    The answer's oracle is the server's (its tests README, "MatchClaim
    events"): the answer to `claim_1`, `claim_11`, `claim_12` of
@@ -237,6 +250,7 @@ call or the exact result.
    `data/<name>.answer.bin`, the body of the route's answer to one fixed
    request, byte for byte, written by the server's
    `scripts/record_answers.py`: `health`, `measure-maps`, `match-claims`,
+   `match-claims-folder`,
    `match-claims-provenance`, `match-claims-belief`, `match-claims-events`,
    `folders`, `files-get`, `files-put`, `flows`, `flows-findings` and
    `flows-flow-maps`, the requests being the cases of items 2, 4 to 8 and

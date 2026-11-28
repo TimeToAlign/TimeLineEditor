@@ -249,6 +249,18 @@ that fail the test when called.
 | the same column dictionary-encoded: the footer states under 1 MiB, the decoded table holds more | 1 MiB | 413 `table larger than 1 MiB uncompressed`, by the decoded count |
 | one column of 5,000 strings of 100 `a`, dictionary-encoded | 150,000 bytes | 413 `table larger than 150,000 bytes uncompressed` once the second batch is decoded: each batch of 1,024 rows holds 1,024 × 100 bytes of text and 1,025 four-byte offsets, 106,500 bytes, so the sum passes the bound at the second (213,000); the batch reader yields 2 of the file's 5 batches |
 
+**A table of several files** is bounded as a whole: its rows and its
+sizes are summed over its files, the footers first, then every file's
+batches in one count. The fixture split in two files by rows, `F[0:9]` and
+`F[9:18]` (as in "MatchClaims", "A folder"), each file's facts read by
+pyarrow in the test:
+
+| Bounds | Answer |
+| --- | --- |
+| 18 rows, and the larger of the two files' summed footer sizes and summed decoded sizes (for files this small the footers state more than the decoded tables hold) | 200, byte for byte the local answer to the same two files |
+| 17 rows (9 in each file) | 413 `table of more than 17 rows`; not decoded |
+| 1 MiB, the two files being the fixture with the dictionary-encoded `note` column above split so: the footers' sum states under 1 MiB, each file's decoded table holds under 1 MiB, both together more | 413 `table larger than 1 MiB uncompressed`, by the decoded count of both files |
+
 Each of these tables reaches the route on a local app: the fixture's
 answers 200, the fixture with a `note` column answers 200 with the
 fixture's own answer (a column the table type does not declare changes
@@ -640,8 +652,9 @@ control"}}`.
 ## MatchClaims
 
 `POST /api/match-claims` takes a manifest file's text together with the
-package's `match_claims.parquet` (the request's bytes: the manifest's
-length as a little-endian 32-bit integer, the manifest, the Parquet file;
+package's MatchClaim table, its one `match_claims.parquet` or the files of
+a folder (the request's bytes: the manifest, then each Parquet file, every
+part behind its length as a little-endian 32-bit integer;
 `decisions/0030-match-claims-answer.md`) and answers the columns of
 decision 0029 and every row's beliefs as aligned little-endian arrays
 behind a JSON header (decision 0030). What proves the route is the table
@@ -702,11 +715,44 @@ anchor are zero.
 | the fixture's table without its `certainty` column | 422, the one problem `schema_violation` at row `null`, column `["certainty"]`, whose message is the answer's and quotes `'certainty'` |
 | two bytes | 422 `{"detail": {"path": [], "message": "the body does not start with the manifest's length"}}` |
 | a prefix stating 100 bytes before 10 | 422 message `the body states a manifest of 100 bytes and holds 10` |
+| the manifest alone, no part after it | 422 message `the body holds no file of the MatchClaim table` |
+| the manifest, a prefix stating 100 bytes, then 10 bytes | 422 message `the body states file 0 of the MatchClaim table of 100 bytes and holds 10` |
+| the manifest and the fixture's file, then two bytes | 422 message `the body ends inside the length of file 1 of the MatchClaim table` |
+| the manifest and the fixture's file, then a prefix stating 10 bytes and 3 bytes | 422 message `the body states file 1 of the MatchClaim table of 10 bytes and holds 3` |
 | a manifest that is no UTF-8 (`0xff`) | 422 message `the manifest is not UTF-8 text` |
 | a manifest whose first timeline's ID is bare (`clt_1`) | 422 at path `["timelines", 0, "id"]`, timetoshare's words, of which `'clt_1'` and `'#'` are asserted |
 | the fixture with its manifest naming itself `5`, which TimeToShare's checks of the table accept and timetoalign's reading of the manifest refuses through TimeToShare's validator | 422 at path `["name"]`, the validator's words, of which `#/name` and `5` are asserted: the refusal keeps the validator's path; the provenance and the belief routes answer the same |
-| table bytes that are no Parquet file (`not parquet`, or none) | 422 message `the MatchClaim table is no Parquet file` |
+| table bytes that are no Parquet file (`not parquet`, or an empty part) | 422 message `the MatchClaim table is no Parquet file` |
+| the fixture's file, then `not parquet` as a second file | 422 message `file 1 of the MatchClaim table is no Parquet file` |
 | without the bearer token | 401 `{"detail": "missing or invalid token"}` |
+
+**A folder.** Several files are one table, read as TimeToShare reads a
+folder (its README, "Resources"), and the route reads them through
+TimeToShare's own reader, `timetoshare.tables.read_table`, so what these
+cases prove is that the request reaches that reader whole and in order,
+and that its answer and refusals come back unchanged. Each case splits
+the fixture's table by rows, `F[i:j]` the rows `i` to `j - 1` written as a
+Parquet file of the fixture's schema:
+
+| Files posted | Answer |
+| --- | --- |
+| `F[0:9]`, `F[9:18]` | the fixture's bytes: two files holding the fixture's rows in order are the fixture's table |
+| `F[0:1]`, `F[1:2]`, … `F[9:10]`, `F[10:18]` (eleven files) | the fixture's bytes: the eleventh file's rows come last, after the tenth's, as posted |
+| `F[9:18]`, `F[0:9]` | the bytes the route answers for the one file of those rows in that order: `claim_10` … `claim_18`, then `claim_1` … `claim_9` |
+| `F[0:9]` with its `provenance` column all null and the file's metadata `timetoshare:provenance` stating `{"method": "imported", "date": "2026-11-20", "beliefs": [B false]}`, then `F[9:18]` | every array of the fixture's answer but the beliefs; `actors` the fixture's `[B, A]`; `belief_offsets` 0 1 2 3 4 5 6 7 8 9 9 10 10 12 13 13 13 13 13, `belief_actors` 0 nine times then 1 1 1 0 0, `belief_words` 1 nine times then 0 1 0 0: the first file's provenance is each of its own nine rows', the second file's rows keep theirs (`claim_11` A true, `claim_13` A false and B true, `claim_14` B true) |
+| `F[0:9]`, then `F[9:18]` with the same metadata `timetoshare:provenance` | 422 at path `[]` with the one problem `invalid_provenance` at row 9, column `["provenance"]`, the answer's message: `claim_10`, the second file's first row, states its own provenance beside its file's, and its row is counted in the table read, after the first file's nine |
+| `F[0:9]`, then `F[9:18]` without its `certainty` column | 200; the events route answers `claim_1`'s certainty 1.0 and `claim_11`'s `null`, every other member as for the one file: a column a file lacks reads as null |
+| `F[0:9]`, then `F[9:18]` with `certainty` as strings (`"1.0"`) | 422 at path `[]` with the one problem `column_type_mismatch` at row `null`, column `["certainty"]`, the answer's message, quoting `'certainty'`, `'0.parquet'` and `'1.parquet'`: the files are named by their index |
+
+The same split `F[0:9]`, `F[9:18]` answers the events of `claim_1`,
+`claim_11`, `claim_12` and the provenance of `claim_6`, `claim_15`,
+`claim_1` exactly as the one file does; A's belief `false` in `claim_6` on
+2026-11-22 answers one Parquet file, whose table equals the one-file
+answer's column for column and row for row, its schema metadata exactly
+`{"timetoshare:type": "MatchClaim"}`, the type TimeToShare's reader states
+for the table it read. Every temporary folder the reader was given is gone
+once the answer is in: the system's temporary folder, a fresh one for the
+test, is empty again.
 
 **A timetoshare or timetoalign that cannot.** With `timetoshare.tables`
 made unimportable, the app built anew answers `GET /api/health` 200 and
@@ -1139,7 +1185,11 @@ once more with `flow/ossia.minimal.yaml`, `score` and the convention
 `score`; with TimeToShare's table fixture as it
 is, `POST /api/match-claims`, the provenance of `claim_6`, `claim_15`,
 `claim_1`, A's belief `false` in `claim_6` on 2026-11-22, the events of
-`claim_1`, `claim_11`, `claim_12`; and below a root made for the run, the
+`claim_1`, `claim_11`, `claim_12`; `POST /api/match-claims` once more with
+the fixture's table posted as two files, its rows 0 to 8 and 9 to 17 each
+written by pyarrow with the fixture's schema (`match-claims-folder`, a
+folder table, whose answer is the first one's byte for byte, which the
+test asserts too); and below a root made for the run, the
 listing of `sub dir/ä` (a folder `d`, a file `a.yaml`), the file `a.yaml`
 holding `x: 1` and the write of `y: ä` into `sub/new.tle.json`. A route that
 does not answer 200 stops the script. The MusicBrainz routes are the

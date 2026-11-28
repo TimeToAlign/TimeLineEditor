@@ -103,3 +103,10 @@ def test_every_route_the_client_calls_is_recorded(script: ModuleType) -> None:
     }
     recorded = {(method, path) for method, path, _ in script.RECORDINGS.values()}
     assert recorded == routes
+
+
+def test_the_folder_table_answers_as_its_one_file(script: ModuleType) -> None:
+    committed: Path = script.RECORDINGS_FOLDER
+    assert (committed / "match-claims-folder.answer.bin").read_bytes() == (
+        committed / "match-claims.answer.bin"
+    ).read_bytes()

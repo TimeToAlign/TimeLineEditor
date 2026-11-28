@@ -50,7 +50,7 @@ The last option. **`POST /api/match-claims/events`** takes:
 | --- | --- |
 | 0 to 3 | the parameters' length `P` in bytes, an unsigned little-endian 32-bit integer |
 | 4 to 4 + `P` | the parameters `{"claims": [<MatchClaim ID>, …]}`, a JSON object in UTF-8 |
-| the rest | the body of `POST /api/match-claims` unchanged: the manifest's length, the manifest file, the MatchClaim table's Parquet file |
+| the rest | the body of `POST /api/match-claims` unchanged: the manifest file and each Parquet file of the MatchClaim table, each behind its length |
 
 The table is checked against the manifest by TimeToShare's table checks
 (`match_claim_problems`); timetoalign reads it in the package form

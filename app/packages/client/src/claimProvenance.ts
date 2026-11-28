@@ -69,7 +69,11 @@ const PREFIX = 4;
  * (little-endian), the parameters as JSON, then the request of `POST
  * /api/match-claims`.
  */
-export function parametersRequest(parameters: object, manifest: string, table: Blob): Blob {
+export function parametersRequest(
+  parameters: object,
+  manifest: string,
+  table: readonly Blob[],
+): Blob {
   const text = new TextEncoder().encode(JSON.stringify(parameters));
   const prefix = new Uint8Array(PREFIX);
   new DataView(prefix.buffer).setUint32(0, text.length, true);

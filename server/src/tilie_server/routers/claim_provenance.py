@@ -123,9 +123,9 @@ def read_request(
     """
     read, tables, field_class, _ = table_reader(bounds)
     parameters, rest = split_parameters(body, names)
-    manifest_data, table_data = split_body(rest)
+    manifest_data, files = split_body(rest)
     manifest, _ = read_manifest(manifest_data, "the manifest")
-    table = read(table_data)
+    table = read(files)
     checked = checked_table(tables, field_class, table, manifest)
     return parameters, table, manifest, tables, field_class, checked
 
@@ -367,7 +367,9 @@ def match_claim_belief(body: PostedBody, bounds: PostedTableBounds) -> Response:
     The body is the parameters' length in bytes (a little-endian 32-bit
     integer), the parameters ``{"claim", "actor", "belief", "date"}`` as
     JSON, then the body ``POST /api/match-claims`` takes. The answer is the
-    new ``match_claims.parquet``; nothing is written on the server.
+    new ``match_claims.parquet``, one file also for a table posted as
+    several, holding their rows in the order posted; nothing is kept on the
+    server.
     Refusals answer as that route's, the parameters' at their name.
     """
     try:

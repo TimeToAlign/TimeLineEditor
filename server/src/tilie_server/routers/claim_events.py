@@ -68,9 +68,9 @@ def events_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     """
     read, tables, field_class, _ = table_reader(bounds)
     parameters, rest = split_parameters(body, EVENTS_PARAMETERS)
-    manifest_data, table_data = split_body(rest)
+    manifest_data, files = split_body(rest)
     manifest, _ = read_manifest(manifest_data, "the manifest")
-    claimed = checked_table(tables, field_class, read(table_data), manifest)
+    claimed = checked_table(tables, field_class, read(files), manifest)
     claims = parameters["claims"]
     if not isinstance(claims, list):
         raise Refusal(["claims"], "the parameter 'claims' is no list of MatchClaim IDs")

@@ -35,12 +35,26 @@ export const MALFORMED_MATCH_CLAIMS =
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const NUMBER_TYPES: readonly ClaimTimeline["numberType"][] = ["int", "fraction", "float"];
 
-/** The request's body: the manifest's UTF-8 length (little-endian), the manifest, the file. */
-export function matchClaimsRequest(manifest: string, table: Blob): Blob {
-  const text = new TextEncoder().encode(manifest);
+/** A part's length as the request's little-endian 32-bit prefix. */
+function lengthPrefix(length: number): Uint8Array<ArrayBuffer> {
   const prefix = new Uint8Array(PREFIX);
-  new DataView(prefix.buffer).setUint32(0, text.length, true);
-  return new Blob([prefix, text, table]);
+  new DataView(prefix.buffer).setUint32(0, length, true);
+  return prefix;
+}
+
+/**
+ * The request's body: the manifest, then each Parquet file of the
+ * MatchClaim table (its one file, or the files of a folder, which the
+ * server reads as one table), every part behind its length in bytes
+ * (little-endian 32-bit), the manifest's as UTF-8. The files are not read.
+ */
+export function matchClaimsRequest(manifest: string, table: readonly Blob[]): Blob {
+  const text = new TextEncoder().encode(manifest);
+  return new Blob([
+    lengthPrefix(text.length),
+    text,
+    ...table.flatMap((file) => [lengthPrefix(file.size), file]),
+  ]);
 }
 
 type Kind = "u8" | "u32" | "f64" | "i64";

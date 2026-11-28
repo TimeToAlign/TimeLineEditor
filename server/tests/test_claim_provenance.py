@@ -59,9 +59,10 @@ def parquet(table: pa.Table) -> bytes:
 
 
 def table_body(table: bytes, manifest: bytes | None = None) -> bytes:
-    """The body of ``POST /api/match-claims``."""
+    """The body of ``POST /api/match-claims``: the manifest and the table,
+    each behind its length."""
     text = fixture_manifest() if manifest is None else manifest
-    return struct.pack("<I", len(text)) + text + table
+    return struct.pack("<I", len(text)) + text + struct.pack("<I", len(table)) + table
 
 
 def body(parameters: Any, table: pa.Table | None = None, **rest: Any) -> bytes:
@@ -74,6 +75,43 @@ def body(parameters: Any, table: pa.Table | None = None, **rest: Any) -> bytes:
 def post(server: TestClient, route: str, content: bytes) -> Any:
     headers = {**AUTH, "Content-Type": "application/octet-stream"}
     return server.post(route, headers=headers, content=content)
+
+
+def folder_body(parameters: Any, *tables: pa.Table) -> bytes:
+    """A request posting the MatchClaim table as ``tables``, each one file,
+    every part behind its length."""
+    text = json.dumps(parameters).encode("utf-8")
+    parts = [text, fixture_manifest(), *(parquet(table) for table in tables)]
+    return b"".join(struct.pack("<I", len(part)) + part for part in parts)
+
+
+def halves() -> tuple[pa.Table, pa.Table]:
+    """The fixture's table as two files: rows 0 to 8, then 9 to 17."""
+    table = fixture_table()
+    return table.slice(0, 9), table.slice(9)
+
+
+def test_a_folder_table_answers_the_provenance_of_its_one_file(
+    server: TestClient,
+) -> None:
+    asked = {"claims": ["claim_6", "claim_15", "claim_1"]}
+    one = post(server, PROVENANCE, body(asked))
+    two = post(server, PROVENANCE, folder_body(asked, *halves()))
+    assert (one.status_code, two.status_code) == (200, 200)
+    assert two.json() == one.json()
+
+
+def test_a_folder_tables_belief_answers_one_file_of_its_rows(
+    server: TestClient,
+) -> None:
+    stated = {"claim": "claim_6", "actor": A, "belief": "false", "date": DAY}
+    one = post(server, BELIEF, body(stated))
+    two = post(server, BELIEF, folder_body(stated, *halves()))
+    assert (one.status_code, two.status_code) == (200, 200)
+    from_one = pq.read_table(pa.BufferReader(one.content))
+    from_two = pq.read_table(pa.BufferReader(two.content))
+    assert from_two.equals(from_one)
+    assert from_two.schema.metadata == {b"timetoshare:type": b"MatchClaim"}
 
 
 def belief(claim: str, actor: str, word: str, date: str = DAY) -> dict[str, Any]:

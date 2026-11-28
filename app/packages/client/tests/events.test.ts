@@ -33,8 +33,19 @@ async function sent(init: RequestInit): Promise<number[]> {
   return Array.from(new Uint8Array(await (init.body as Blob).arrayBuffer()));
 }
 
-/** The body `matchClaims` sends for `manifest` and `parquet`: "Café\n" is twelve bytes. */
-const TABLE_BODY = [12, 0, 0, 0, ...new TextEncoder().encode(manifest), ...parquet];
+/** The body `matchClaims` sends for `manifest` and the one file `parquet`: "Café\n" is twelve bytes. */
+const TABLE_BODY = [
+  12,
+  0,
+  0,
+  0,
+  ...new TextEncoder().encode(manifest),
+  parquet.length,
+  0,
+  0,
+  0,
+  ...parquet,
+];
 
 /** `parameters` behind their length, then the table's body. */
 function expectedBody(parameters: string): number[] {
@@ -81,7 +92,7 @@ const ASKED = ["claim_1", "claim_11", "claim_12"] as const;
 
 describe("matchClaimEvents", () => {
   const call = (asked: readonly string[] = ASKED) =>
-    connect({ url: "api/", token: "t" }).matchClaimEvents(manifest, new Blob([parquet]), asked);
+    connect({ url: "api/", token: "t" }).matchClaimEvents(manifest, [new Blob([parquet])], asked);
 
   it("posts the claims, then the table's request", async () => {
     const stub = stubFetch(async () => Response.json(ANSWER));

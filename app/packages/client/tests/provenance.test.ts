@@ -37,8 +37,22 @@ async function sent(init: RequestInit): Promise<number[]> {
   return Array.from(new Uint8Array(await (init.body as Blob).arrayBuffer()));
 }
 
-/** The body `matchClaims` sends for `manifest` and `parquet`: "Café\n" is twelve bytes. */
-const TABLE_BODY = [12, 0, 0, 0, ...new TextEncoder().encode(manifest), ...parquet];
+/**
+ * The body `matchClaims` sends for `manifest` and the one file `parquet`:
+ * "Café\n" is twelve bytes, the file `parquet.length`.
+ */
+const TABLE_BODY = [
+  12,
+  0,
+  0,
+  0,
+  ...new TextEncoder().encode(manifest),
+  parquet.length,
+  0,
+  0,
+  0,
+  ...parquet,
+];
 
 /** `parameters` as JSON behind their little-endian length, then the table's body. */
 function expectedBody(parameters: string): number[] {
@@ -70,7 +84,7 @@ const ASKED = ["claim_6", "claim_15", "claim_1"] as const;
 
 describe("matchClaimProvenance", () => {
   const call = (token: string | null = "t", asked: readonly string[] = ASKED) =>
-    connect({ url: "api/", token }).matchClaimProvenance(manifest, new Blob([parquet]), asked);
+    connect({ url: "api/", token }).matchClaimProvenance(manifest, [new Blob([parquet])], asked);
 
   it("posts the claims asked for, then the table's request", async () => {
     const stub = stubFetch(async () => Response.json(ANSWER));
@@ -155,7 +169,7 @@ describe("believeMatchClaim", () => {
   const believed = Uint8Array.of(80, 65, 82, 49, 7, 8, 9, 80, 65, 82, 49);
   const belief = { claim: "claim_6", actor: A, belief: "false", date: "2026-11-22" } as const;
   const call = (token: string | null = "t") =>
-    connect({ url: "api/", token }).believeMatchClaim(manifest, new Blob([parquet]), belief);
+    connect({ url: "api/", token }).believeMatchClaim(manifest, [new Blob([parquet])], belief);
   const answering = (bytes: Uint8Array) => async () => new Response(bytes.slice(), { status: 200 });
 
   it("posts the belief, then the table's request", async () => {

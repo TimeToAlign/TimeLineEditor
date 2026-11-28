@@ -7,8 +7,9 @@ date: 2026-11-21
 
 ## Context
 
-`POST /api/match-claims` takes a package's `match_claims.parquet` together
-with the manifest it belongs to, reads the table with timetoalign, checks
+`POST /api/match-claims` takes a package's MatchClaim table, its one
+`match_claims.parquet` or the Parquet files of a folder the manifest names
+(a resource `url` ending in `/`), together with the manifest it belongs to, reads the table with timetoalign, checks
 it against the manifest with TimeToShare's table checks and answers with
 the columns of decision 0029 (`MatchClaimColumns`) and every row's beliefs,
 from which the editor computes the belief filter's row mask. Decision 0029
@@ -24,7 +25,7 @@ The requirements:
    where `Response.arrayBuffer()` put them. A typed array's offset must be
    a multiple of its element size, eight bytes for a double or an int64.
 3. **No copy of the picked file in the browser**: the request is built from
-   the `File` the user picked without reading it.
+   the `File`s the user picked without reading them.
 4. **Self-describing**: a client refuses an answer it does not understand
    instead of misreading it.
 
@@ -39,22 +40,41 @@ The requirements:
   but reading it in the browser takes the `apache-arrow` package
   (requirement 1), and its buffers are not the arrays of decision 0029.
 - **A length prefix and plain bytes**, both ways: the request is a `Blob`
-  of a four-byte prefix, the manifest's text and the picked `File`; the
-  answer is a four-byte prefix, a JSON header naming the arrays and the
-  arrays themselves, each at a multiple of eight bytes.
+  of parts, each behind a four-byte prefix: the manifest's text, then each
+  picked `File` of the table; the answer is a four-byte prefix, a JSON
+  header naming the arrays and the arrays themselves, each at a multiple
+  of eight bytes.
 
 ## Decision
 
 The last option, both ways little-endian, with media type
 `application/octet-stream`.
 
-**The request** is three parts, back to back:
+**The request** is a sequence of parts, back to back, each its length in
+bytes as an unsigned 32-bit integer followed by that many bytes, until the
+body ends:
 
-| Bytes | Holds |
+| Part | Holds |
 | --- | --- |
-| 0 to 3 | the manifest's length `M` in bytes, an unsigned 32-bit integer |
-| 4 to 4 + `M` | the manifest file's text, UTF-8, in any serialization TimeToShare reads, IDs written `#id` |
-| the rest | the Parquet file, unchanged |
+| the first | the manifest file's text, UTF-8, in any serialization TimeToShare reads, IDs written `#id` |
+| each further one, at least one | a Parquet file of the MatchClaim table, unchanged |
+
+So a table of one file is `[M][manifest][F][file]`, and a folder of `n`
+files adds one `[length][file]` for each. The count is not written: the
+parts end where the body does, and a body ending inside a prefix or before
+a part's stated length is refused. One file is the table as it is. Several
+are one table, read as TimeToShare reads a folder (its README,
+"Resources"): their schemas unified by column name, a column a file lacks
+reading as null, one column of two Arrow types in two files refused, each
+file's provenance for every row (`timetoshare:provenance`) filled into its
+own rows, the rows in the order the files are posted. The server reads them
+through TimeToShare's own reader of a folder, `timetoshare.tables.read_table`,
+which reads a folder on disk: it writes the posted files into a temporary
+folder of the system's, named by their index (`0.parquet`, `1.parquet`, …,
+zero-padded to one width so that the folder's order is the posted one),
+and removes it before it answers. The editor posts a folder's files in the
+folder's order: the names ending in `.parquet` directly inside it, none
+starting with `.` or `_`, sorted by code point.
 
 **The answer** (200) is:
 
@@ -94,15 +114,25 @@ states it, which the checks allow only for a table whose rows state none.
 The arrays are listed in the order above; a client reads them by name.
 
 **Refusals** answer JSON, as the server's other routes: 422
-`{"detail": {"path", "message"}}` for a body that cannot be split, a
+`{"detail": {"path", "message"}}` for a body that cannot be split (`the
+body holds no file of the MatchClaim table`, `the body states file <i> of
+the MatchClaim table of <n> bytes and holds <m>`, `the body ends inside
+the length of file <i> of the MatchClaim table`, a file counted from 0), a
 manifest that cannot be read (`path` timetoshare's) or that timetoalign
 refuses to read as a bundle (its message), or bytes that are no Parquet
-file; a table TimeToShare's checks refuse adds `problems`, every
-problem the checks find as `{code, row, column, message}`, `message` being
-the first one's; 501 for a server whose timetoshare cannot check tables or
-read manifests, or whose timetoalign cannot read the table.
+file (`the MatchClaim table is no Parquet file`, or for one of several
+`file <i> of the MatchClaim table is no Parquet file`); files that
+TimeToShare's reader of a folder refuses add its one problem as
+`problems` (`column_type_mismatch`, naming the column and both files as
+`<i>.parquet`; `invalid_provenance`, `table_type`), and a table
+TimeToShare's checks refuse adds every problem the checks find, each as
+`{code, row, column, message}`, `message` being the first one's; 501 for
+a server whose timetoshare cannot check tables or read manifests, or whose
+timetoalign cannot read the table. A public server's bounds of a posted
+table (decision 0038) count all its files together.
 
-The client (`@timetoalign/tilie-client`, `matchClaims`) refuses an answer
+The client (`@timetoalign/tilie-client`, `matchClaims(manifest, table)`,
+`table` a list of `Blob`s) refuses an answer
 whose header is no such object, whose `format` or `version` differ, whose
 `beliefs` are not those three words, or whose arrays are missing, out of
 bounds, misaligned or of another length than their name requires; it
@@ -112,9 +142,17 @@ platform. The row mask is computed from the beliefs on the client
 (`beliefMask`, the believer expanded under the same `@context` as the
 actors), so the same answer serves every believer and filter.
 
+Amended 2026-11-28: the request was three parts, the manifest's length,
+the manifest and the one Parquet file as the rest of the body, so a table
+could be posted only as one file. A manifest may name a folder of files as
+its MatchClaim table, which TimeToShare reads as one table; the table now
+travels as one or more parts behind their own lengths, and the server reads
+several as TimeToShare reads a folder. One file posted as one part answers
+exactly as before.
+
 ## Maintenance and dependencies
 
-No dependency enters: `struct`, `json` and numpy (which timetoalign
+No dependency enters: `struct`, `json`, `tempfile` and numpy (which timetoalign
 requires) on the server, `Blob`, `DataView`, typed arrays and
 `TextDecoder` in the browser. The server's tests decode the answer to the
 TimeToShare fixture `tables/0.2.0` with their own reader of this layout

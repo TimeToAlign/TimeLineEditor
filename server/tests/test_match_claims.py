@@ -71,8 +71,14 @@ def parquet(table: pa.Table) -> bytes:
     return sink.getvalue().to_pybytes()
 
 
-def body(manifest: bytes, table: bytes) -> bytes:
-    return struct.pack("<I", len(manifest)) + manifest + table
+def prefixed(data: bytes) -> bytes:
+    return struct.pack("<I", len(data)) + data
+
+
+def body(manifest: bytes, *files: bytes) -> bytes:
+    """The route's body: the manifest, then each of the table's files, every
+    part behind its length."""
+    return b"".join(prefixed(part) for part in (manifest, *files))
 
 
 def post(server: TestClient, content: bytes) -> Any:
@@ -468,8 +474,46 @@ def test_a_table_without_a_column_answers_the_schema_problem(
             "the MatchClaim table is no Parquet file",
         ),
         (body(fixture_manifest(), b""), [], "the MatchClaim table is no Parquet file"),
+        (
+            body(fixture_manifest()),
+            [],
+            "the body holds no file of the MatchClaim table",
+        ),
+        (
+            body(fixture_manifest()) + struct.pack("<I", 100) + bytes(10),
+            [],
+            "the body states file 0 of the MatchClaim table of 100 bytes and holds 10",
+        ),
+        (
+            body(fixture_manifest(), parquet(fixture_table())) + b"\x01\x00",
+            [],
+            "the body ends inside the length of file 1 of the MatchClaim table",
+        ),
+        (
+            body(fixture_manifest(), parquet(fixture_table()))
+            + struct.pack("<I", 10)
+            + b"abc",
+            [],
+            "the body states file 1 of the MatchClaim table of 10 bytes and holds 3",
+        ),
+        (
+            body(fixture_manifest(), parquet(fixture_table()), b"not parquet"),
+            [],
+            "file 1 of the MatchClaim table is no Parquet file",
+        ),
     ],
-    ids=["short", "long manifest", "no UTF-8", "no Parquet", "no table"],
+    ids=[
+        "short",
+        "long manifest",
+        "no UTF-8",
+        "no Parquet",
+        "no table",
+        "no file",
+        "long file",
+        "short file prefix",
+        "long second file",
+        "second no Parquet",
+    ],
 )
 def test_a_body_that_cannot_be_read_is_refused(
     server: TestClient, content: bytes, path: list[Any], message: str
@@ -493,6 +537,135 @@ def test_timetoalign_refusing_the_manifest_keeps_the_validators_path(
     manifest = fixture_manifest() + b"name: 5\n"
     response = post(server, body(manifest, parquet(fixture_table())))
     assert_refused_in_timetoshares_words(response, ["name"], ["#/name", "5"])
+
+
+# A folder: several files read as one table.
+
+
+def rows(start: int, stop: int, table: pa.Table | None = None) -> pa.Table:
+    """The rows ``start`` to ``stop - 1`` of the fixture's table, or of ``table``."""
+    whole = fixture_table() if table is None else table
+    return whole.slice(start, stop - start)
+
+
+def folder(server: TestClient, *tables: pa.Table) -> Any:
+    """The answer to the fixture's manifest with ``tables``, each one file."""
+    return post(server, body(fixture_manifest(), *(parquet(t) for t in tables)))
+
+
+def test_two_files_of_the_fixtures_rows_are_the_fixtures_table(
+    server: TestClient,
+) -> None:
+    response = folder(server, rows(0, 9), rows(9, 18))
+    assert response.status_code == 200
+    assert response.content == fixture_answer(server)
+
+
+def test_eleven_files_are_read_in_the_order_posted(server: TestClient) -> None:
+    files = [rows(index, index + 1) for index in range(10)] + [rows(10, 18)]
+    response = folder(server, *files)
+    assert response.status_code == 200
+    assert response.content == fixture_answer(server)
+
+
+def test_the_rows_come_in_the_order_of_the_files(server: TestClient) -> None:
+    response = folder(server, rows(9, 18), rows(0, 9))
+    reordered = pa.concat_tables([rows(9, 18), rows(0, 9)])
+    one = post(server, body(fixture_manifest(), parquet(reordered)))
+    assert (response.status_code, one.status_code) == (200, 200)
+    assert response.content == one.content
+    _, arrays = decoded(response.content)
+    assert arrays["claim_ids"] == "\n".join(
+        f"claim_{n}" for n in [*range(10, 19), *range(1, 10)]
+    )
+
+
+SHARED_B_FALSE = {
+    "method": "imported",
+    "date": "2026-11-20",
+    "beliefs": [{"actor": B, "belief": "false", "date": "2026-11-20"}],
+}
+"""A file's provenance for every row: B believes it false."""
+
+
+def without_row_provenance(table: pa.Table) -> pa.Table:
+    index = table.schema.get_field_index("provenance")
+    field = table.schema.field(index)
+    return table.set_column(index, field, pa.nulls(table.num_rows, field.type))
+
+
+def with_shared(table: pa.Table) -> pa.Table:
+    return table.replace_schema_metadata(
+        {"timetoshare:provenance": json.dumps(SHARED_B_FALSE)}
+    )
+
+
+def test_each_files_provenance_is_its_own_rows(server: TestClient) -> None:
+    first = with_shared(without_row_provenance(rows(0, 9)))
+    response = folder(server, first, rows(9, 18))
+    assert response.status_code == 200
+    header, arrays = decoded(response.content)
+    fixture_header, fixture_arrays = decoded(fixture_answer(server))
+    assert header == fixture_header == FIXTURE_HEADER
+    beliefs = ("belief_offsets", "belief_actors", "belief_words")
+    assert {k: v for k, v in arrays.items() if k not in beliefs} == {
+        k: v for k, v in fixture_arrays.items() if k not in beliefs
+    }
+    assert arrays["belief_offsets"] == [
+        *range(10),
+        *(9, 10, 10, 12, 13, 13, 13, 13, 13),
+    ]
+    assert arrays["belief_actors"] == [0] * 9 + [1, 1, 0, 0]
+    assert arrays["belief_words"] == [1] * 9 + [0, 1, 0, 0]
+
+
+def test_a_row_stating_provenance_beside_its_files_is_counted_in_the_table(
+    server: TestClient,
+) -> None:
+    response = folder(server, rows(0, 9), with_shared(rows(9, 18)))
+    assert_refused_in_timetoshares_words(
+        response,
+        [],
+        [],
+        [{"code": "invalid_provenance", "row": 9, "column": ["provenance"]}],
+    )
+
+
+def test_one_column_of_two_types_in_two_files_is_refused(server: TestClient) -> None:
+    second = rows(9, 18)
+    index = second.schema.get_field_index("certainty")
+    second = second.set_column(index, "certainty", pa.array(["1.0"] * 9))
+    response = folder(server, rows(0, 9), second)
+    assert_refused_in_timetoshares_words(
+        response,
+        [],
+        ["'certainty'", "'0.parquet'", "'1.parquet'"],
+        [{"code": "column_type_mismatch", "row": None, "column": ["certainty"]}],
+    )
+
+
+def test_the_files_are_read_in_a_temporary_folder_then_removed(
+    server: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import tempfile
+
+    import timetoshare.tables
+
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    read = timetoshare.tables.read_table
+    given: list[tuple[Path, list[str]]] = []
+
+    def reading(path: Any, **options: Any) -> Any:
+        given.append((Path(path).parent, sorted(p.name for p in Path(path).iterdir())))
+        return read(path, **options)
+
+    monkeypatch.setattr(timetoshare.tables, "read_table", reading)
+    response = folder(server, rows(0, 9), rows(9, 18))
+    assert response.status_code == 200
+    assert given == [(temporary, ["0.parquet", "1.parquet"])]
+    assert list(temporary.iterdir()) == []
 
 
 def test_the_route_needs_the_token(server: TestClient) -> None:

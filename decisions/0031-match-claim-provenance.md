@@ -21,7 +21,8 @@ events and anchors; only its provenance may change.
 The requirements:
 
 1. **The table is the user's file.** The server is stateless and writes
-   nothing; the editor holds the table for its session only and never in
+   nothing it keeps (a table of several files passes through a temporary
+   folder removed before the answer, decision 0030); the editor holds the table for its session only and never in
    the workspace file. A changed table goes back to the user, who saves it
    in the place of the old one.
 2. **Only what is shown travels.** The paradata of 250,000 MatchClaims
@@ -56,7 +57,7 @@ The last option. Both routes take the body of `POST /api/match-claims`
 | --- | --- |
 | 0 to 3 | the parameters' length `P` in bytes, an unsigned little-endian 32-bit integer |
 | 4 to 4 + `P` | the parameters, a JSON object in UTF-8 |
-| the rest | the body of `POST /api/match-claims` unchanged: the manifest's length, the manifest file, the Parquet file |
+| the rest | the body of `POST /api/match-claims` unchanged: the manifest file and each Parquet file of the table, each behind its length |
 
 The table is checked against the manifest as that route checks it.
 
@@ -83,7 +84,10 @@ posted table takes the provenance column timetoalign wrote: where the file
 states one provenance for every row, every row states it as its own in
 the new file, which no longer does, since one row's differs. Every other
 column and row is kept, columns the table type does not declare and the
-file's other metadata included. The new table passes TimeToShare's table checks against
+file's other metadata included. A table posted as several files (decision
+0030) answers one file holding their rows in the order posted, its metadata
+the type TimeToShare's reader of a folder states for it (`timetoshare:type`),
+each file's provenance for every row stated in its own rows. The new table passes TimeToShare's table checks against
 the manifest and `succession_problems` against the posted table before it
 is written; nothing is stored on the server.
 
@@ -96,7 +100,7 @@ installed timetoalign cannot record provenance.
 
 The editor (`@timetoalign/tilie-client`'s `matchClaimProvenance` and
 `believeMatchClaim`) sends the manifest as its file writes it and the
-`Blob` of the table it holds; after a belief it reads the new file through
+`Blob`s of the table it holds; after a belief it reads the new file through
 `POST /api/match-claims` again, holds it as the block's table, marks it
 changed and offers to save it.
 

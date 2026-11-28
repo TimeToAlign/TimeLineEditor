@@ -208,44 +208,47 @@ export interface Server extends FileServer {
   withFlowMaps(manifest: string, timeline: string, options?: WrittenFlowOptions): Promise<string>;
   /**
    * A package's MatchClaim table, checked by the server against its
-   * manifest: one request for the manifest's text and the table's file,
-   * sent unchanged. Resolves to the anchor index's columns and every row's
+   * manifest: one request for the manifest's text and the table's files,
+   * sent unchanged: its one file, or the Parquet files of the folder the
+   * manifest names, in the folder's order, which the server reads as one
+   * table. Resolves to the anchor index's columns and every row's
    * beliefs, each array a view into the answer; rejects with a
    * `ServerError`, whose `refusal` lists the check's problems where the
    * server refuses the table.
    */
-  matchClaims(manifest: string, table: Blob): Promise<MatchClaimTable>;
+  matchClaims(manifest: string, table: readonly Blob[]): Promise<MatchClaimTable>;
   /**
    * The provenance of the MatchClaims `claims` of a package's table, in
    * that order: one request for them, the manifest's text and the table's
-   * file, the table checked by the server as `matchClaims` has it checked.
+   * files, the table checked by the server as `matchClaims` has it checked.
    * Rejects with a `ServerError`, whose `refusal` says what the server
    * refused (a MatchClaim the table lacks at `["claims", <index>]`).
    */
   matchClaimProvenance(
     manifest: string,
-    table: Blob,
+    table: readonly Blob[],
     claims: readonly string[],
   ): Promise<readonly ClaimProvenance[]>;
   /**
    * The table with `belief` recorded: the new `match_claims.parquet`, a
    * `Blob` of the Parquet media type, as the server wrote it after checking
-   * it against the manifest and against `table` by the succession rule.
-   * Nothing is stored on the server. Rejects with a `ServerError`, whose
-   * `refusal` says what the server refused.
+   * it against the manifest and against `table` by the succession rule;
+   * one file also for a table sent as several, holding their rows in the
+   * order sent. Nothing is stored on the server. Rejects with a
+   * `ServerError`, whose `refusal` says what the server refused.
    */
-  believeMatchClaim(manifest: string, table: Blob, belief: StatedBelief): Promise<Blob>;
+  believeMatchClaim(manifest: string, table: readonly Blob[], belief: StatedBelief): Promise<Blob>;
   /**
    * The events on both sides of the MatchClaims `claims` of a package's
    * table, in that order: one request for them, the manifest's text and the
-   * MatchClaim table's file, the table checked by the server against the
+   * MatchClaim table's files, the table checked by the server against the
    * manifest as `matchClaims` has it checked. Rejects with a `ServerError`,
    * whose `refusal` says what the server refused (a MatchClaim the table
    * lacks at `["claims", <index>]`, the table's problems).
    */
   matchClaimEvents(
     manifest: string,
-    table: Blob,
+    table: readonly Blob[],
     claims: readonly string[],
   ): Promise<readonly ClaimEvents[]>;
 }

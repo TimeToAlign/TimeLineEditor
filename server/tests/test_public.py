@@ -569,10 +569,13 @@ def written(table: pa.Table, **options: Any) -> bytes:
     return sink.getvalue().to_pybytes()
 
 
-def table_body(route: str, table: bytes) -> bytes:
-    """The body of ``route`` posting ``table`` with the fixture's manifest."""
+def table_body(route: str, *files: bytes) -> bytes:
+    """The body of ``route`` posting the table's ``files`` with the fixture's
+    manifest, every part behind its length."""
     manifest = fixture_path("tables.tts.yaml").read_bytes()
-    posted = struct.pack("<I", len(manifest)) + manifest + table
+    posted = b"".join(
+        struct.pack("<I", len(part)) + part for part in (manifest, *files)
+    )
     parameters = TABLE_ROUTES[route]
     if parameters is None:
         return posted
@@ -755,6 +758,58 @@ def test_the_read_stops_at_the_batch_passing_the_size_bound(
     )
     assert answer(response) == too_large("table larger than 150,000 bytes uncompressed")
     assert yielded == [1024, 1024]
+
+
+def halves() -> tuple[bytes, bytes]:
+    """The fixture's table as two files: rows 0 to 8, then 9 to 17."""
+    table = fixture_table()
+    return written(table.slice(0, 9)), written(table.slice(9))
+
+
+def test_a_folder_table_within_the_bounds_answers_as_locally(tmp_path: Path) -> None:
+    files = halves()
+    facts = [footer_facts(data) for data in files]
+    assert [fact[:2] for fact in facts] == [(9, 9), (9, 9)]
+    size = max(
+        sum(fact[2] for fact in facts), sum(decoded_size(data) for data in files)
+    )
+    route = "/api/match-claims"
+    public = bounded_client(tmp_path, rows=18, size=size).post(
+        route, content=table_body(route, *files)
+    )
+    local = local_client(tmp_path).post(
+        route, content=table_body(route, *files), headers=AUTH
+    )
+    assert local.status_code == 200
+    assert (public.status_code, public.content) == (200, local.content)
+
+
+def test_a_folder_table_over_the_row_bound_is_refused_undecoded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = halves()
+    forbid_decoding(monkeypatch)
+    route = "/api/match-claims"
+    response = bounded_client(tmp_path, rows=17).post(
+        route, content=table_body(route, *files)
+    )
+    assert answer(response) == too_large("table of more than 17 rows")
+
+
+def test_a_folder_table_is_bounded_by_the_decoded_bytes_of_all_its_files(
+    tmp_path: Path,
+) -> None:
+    table = with_note(fixture_table())
+    parts = (table.slice(0, 9), table.slice(9))
+    files = [written(part, compression="zstd") for part in parts]
+    sizes = [decoded_size(data) for data in files]
+    assert sum(footer_facts(data)[2] for data in files) <= MIB < sum(sizes)
+    assert max(sizes) <= MIB
+    route = "/api/match-claims"
+    response = bounded_client(tmp_path, size=MIB).post(
+        route, content=table_body(route, *files)
+    )
+    assert answer(response) == too_large("table larger than 1 MiB uncompressed")
 
 
 LOCAL_TABLES = {

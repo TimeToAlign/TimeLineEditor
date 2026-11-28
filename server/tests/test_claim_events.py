@@ -9,6 +9,8 @@ import struct
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 from refusals import assert_refused_in_timetoshares_words
@@ -40,10 +42,11 @@ def prefixed(data: bytes) -> bytes:
 
 
 def table_body(manifest: bytes | None = None) -> bytes:
-    """The table route's body: the manifest behind its length, the table."""
+    """The table route's body: the manifest and the table, each behind its
+    length."""
     table = fixture_path("match_claims.parquet").read_bytes()
     posted = fixture_manifest() if manifest is None else manifest
-    return prefixed(posted) + table
+    return prefixed(posted) + prefixed(table)
 
 
 def body(parameters: Any, manifest: bytes | None = None) -> bytes:
@@ -119,6 +122,39 @@ def test_a_sentinel_side_is_answered_as_its_reserved_string(server: TestClient) 
     response = post(server, body({"claims": asked}))
     assert response.status_code == 200
     assert response.json() == {"claims": [CLAIM_16, CLAIM_11, CLAIM_12, CLAIM_18]}
+
+
+def folder_body(parameters: Any, *tables: pa.Table) -> bytes:
+    """A request posting the MatchClaim table as ``tables``, each one file."""
+    files = []
+    for table in tables:
+        sink = pa.BufferOutputStream()
+        pq.write_table(table, sink)
+        files.append(prefixed(sink.getvalue().to_pybytes()))
+    text = json.dumps(parameters).encode("utf-8")
+    return prefixed(text) + prefixed(fixture_manifest()) + b"".join(files)
+
+
+def fixture_rows(start: int, stop: int) -> pa.Table:
+    """The rows ``start`` to ``stop - 1`` of the fixture's table."""
+    return pq.read_table(fixture_path("match_claims.parquet")).slice(
+        start, stop - start
+    )
+
+
+def test_a_folder_table_answers_as_its_one_file(server: TestClient) -> None:
+    asked = {"claims": ["claim_1", "claim_11", "claim_12"]}
+    response = post(server, folder_body(asked, fixture_rows(0, 9), fixture_rows(9, 18)))
+    assert response.status_code == 200
+    assert response.json() == {"claims": [ANSWERED[0], CLAIM_11, CLAIM_12]}
+
+
+def test_a_column_a_file_lacks_reads_as_null(server: TestClient) -> None:
+    second = fixture_rows(9, 18).drop_columns(["certainty"])
+    asked = {"claims": ["claim_1", "claim_11"]}
+    response = post(server, folder_body(asked, fixture_rows(0, 9), second))
+    assert response.status_code == 200
+    assert response.json() == {"claims": [ANSWERED[0], {**CLAIM_11, "certainty": None}]}
 
 
 def test_no_claims_asked_for_answer_none(server: TestClient) -> None:

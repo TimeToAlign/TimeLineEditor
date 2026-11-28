@@ -1,12 +1,14 @@
 """The MatchClaims route: a package's MatchClaim table as the editor's columns.
 
 The editor has no Parquet reader. It posts the manifest file's text together
-with the picked ``match_claims.parquet``; the route reads the table with
-timetoalign, checks it against the manifest with TimeToShare's table checks
-and answers with the columns the editor's anchor index takes, as raw
-little-endian arrays behind a small header, which the browser views where
-they lie. The repository's ``decisions/0029-match-claim-columns.md`` fixes
-the arrays and their encoding, ``decisions/0030-match-claims-answer.md`` the
+with the MatchClaim table's files: the one ``match_claims.parquet``, or the
+files of a folder the manifest names, which are read as one table as
+TimeToShare reads a folder. The route checks the table against the manifest
+with TimeToShare's table checks, reads it with timetoalign and answers with
+the columns the editor's anchor index takes, as raw little-endian arrays
+behind a small header, which the browser views where they lie. The
+repository's ``decisions/0029-match-claim-columns.md`` fixes the arrays and
+their encoding, ``decisions/0030-match-claims-answer.md`` the
 bytes of the request and of the answer.
 
 Besides the columns the answer holds every row's beliefs, from which the
@@ -27,9 +29,11 @@ from __future__ import annotations
 
 import json
 import struct
-from collections.abc import Callable, Mapping
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib.metadata import version
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
@@ -53,7 +57,8 @@ ALIGNMENT = 8
 """Every array starts at a multiple of eight bytes from the answer's start."""
 
 PREFIX = struct.Struct("<I")
-"""The little-endian 32-bit length opening the request and the answer."""
+"""The little-endian 32-bit length opening the answer and each part of the
+request."""
 
 BATCH_ROWS = 1024
 """The rows of a bounded table decoded at a time, each batch counted before
@@ -110,47 +115,98 @@ PostedTableBounds = Annotated[TableBounds, Depends(table_bounds)]
 """A route's parameter taking the server's bounds of a posted table."""
 
 
-def bounded_table(parquet: Any, pyarrow: Any, data: bytes, bounds: TableBounds) -> Any:
-    """Read Parquet bytes into an Arrow table, within ``bounds``.
+def bounded_tables(
+    parquet: Any, pyarrow: Any, files: Sequence[Any], bounds: TableBounds
+) -> list[Any]:
+    """Read opened Parquet files into Arrow tables, within ``bounds`` counted
+    over all of them together.
 
-    Without bounds the file is read whole. With them, the footer is checked
-    first, before any row is decoded: its rows (the file's count, or the sum
-    of its row groups' where that is larger, since the reader follows the
-    row groups) and its row groups' summed ``total_byte_size``. The footer
-    is the sender's statement and measures encoded pages, so the table is
-    then decoded :data:`BATCH_ROWS` rows at a time and the bytes of the
-    decoded batches are summed; the read stops at the batch that passes the
-    size bound. One batch is thus decoded before it is counted.
+    The footers are checked first, before any row is decoded: their rows
+    (each file's count, or the sum of its row groups' where that is larger,
+    since the reader follows the row groups) and their row groups' summed
+    ``total_byte_size``. A footer is the sender's statement and measures
+    encoded pages, so the files are then decoded :data:`BATCH_ROWS` rows at
+    a time and the bytes of the decoded batches are summed; the read stops
+    at the batch that passes the size bound. One batch is thus decoded
+    before it is counted.
+
+    Args:
+        parquet: The module ``pyarrow.parquet``.
+        pyarrow: The module ``pyarrow``.
+        files: The files, each a ``pyarrow.parquet.ParquetFile``.
+        bounds: The bounds, at least one of them set.
 
     Raises:
         Refusal: 413 as :meth:`TableBounds.check_rows` and
             :meth:`TableBounds.check_size`.
     """
-    source = pyarrow.BufferReader(data)
-    if bounds.rows is None and bounds.size is None:
-        return parquet.read_table(source)
-    file = parquet.ParquetFile(source)
-    footer = file.metadata
-    groups = [footer.row_group(index) for index in range(footer.num_row_groups)]
-    bounds.check_rows(max(footer.num_rows, sum(group.num_rows for group in groups)))
-    bounds.check_size(sum(group.total_byte_size for group in groups))
-    batches = []
+    rows = 0
     size = 0
-    for batch in file.iter_batches(batch_size=BATCH_ROWS):
-        size += batch.get_total_buffer_size()
-        bounds.check_size(size)
-        batches.append(batch)
-    return pyarrow.Table.from_batches(batches, schema=file.schema_arrow)
+    for file in files:
+        footer = file.metadata
+        groups = [footer.row_group(index) for index in range(footer.num_row_groups)]
+        rows += max(footer.num_rows, sum(group.num_rows for group in groups))
+        size += sum(group.total_byte_size for group in groups)
+    bounds.check_rows(rows)
+    bounds.check_size(size)
+    decoded = 0
+    read = []
+    for file in files:
+        batches = []
+        for batch in file.iter_batches(batch_size=BATCH_ROWS):
+            decoded += batch.get_total_buffer_size()
+            bounds.check_size(decoded)
+            batches.append(batch)
+        read.append(pyarrow.Table.from_batches(batches, schema=file.schema_arrow))
+    return read
 
 
-def table_reader(bounds: TableBounds) -> tuple[Callable[[bytes], Any], Any, Any, Any]:
+def folder_table(tables: Any, files: Sequence[bytes]) -> Any:
+    """Read several Parquet files as one MatchClaim table, as TimeToShare
+    reads a folder.
+
+    TimeToShare's ``read_table`` is the reader: the files' schemas unified
+    by column name, a column a file lacks read as null, one column of two
+    Arrow types in two files refused, each file's provenance for every row
+    filled into its own rows. It reads a folder on disk, so the files are
+    written, in the order posted, into a temporary folder that is removed
+    before this returns, each named by its index (``0.parquet``,
+    ``1.parquet``, …, padded with zeros to one width, so that the folder's
+    order is the order posted and a refusal names a file by its index).
+
+    Raises:
+        Refusal: 422 with the reader's problem, if it refuses the files.
+    """
+    width = len(str(len(files) - 1))
+    with tempfile.TemporaryDirectory(prefix="tilie-table-") as folder:
+        for index, data in enumerate(files):
+            (Path(folder) / f"{index:0{width}}.parquet").write_bytes(data)
+        try:
+            return tables.read_table(folder, type="MatchClaim")
+        except tables.TableError as error:
+            problem = error.problem
+            listed = [
+                {
+                    "code": problem.code,
+                    "row": problem.row,
+                    "column": list(problem.column),
+                    "message": problem.message,
+                }
+            ]
+            raise Refusal([], problem.message, problems=listed) from error
+
+
+def table_reader(
+    bounds: TableBounds,
+) -> tuple[Callable[[Sequence[bytes]], Any], Any, Any, Any]:
     """Return what reads, checks and encodes a MatchClaim table.
 
     Args:
         bounds: The server's bounds of a posted table, which the reader keeps.
 
     Returns:
-        A reader of Parquet bytes into an Arrow table (:func:`bounded_table`),
+        A reader of a table's Parquet files, one or more, into one Arrow
+        table (:func:`bounded_tables`, :func:`folder_table`),
         the module ``timetoshare.tables``, timetoalign's ``MatchClaimField``
         and :func:`tilie_server.claim_columns.columns_of`.
 
@@ -179,32 +235,85 @@ def table_reader(bounds: TableBounds) -> tuple[Callable[[bytes], Any], Any, Any,
         )
         raise Refusal([], message, status_code=501) from error
 
-    def read(data: bytes) -> Any:
-        """Read a MatchClaim table from Parquet bytes, within the bounds."""
+    bounded = bounds.rows is not None or bounds.size is not None
+
+    def read(files: Sequence[bytes]) -> Any:
+        """Read a MatchClaim table from its Parquet files, within the bounds.
+
+        One file is the table, read as it is; several are read as one table,
+        as a folder is (:func:`folder_table`).
+        """
+        one = len(files) == 1
+        what = "the MatchClaim table" if one else "a file of the MatchClaim table"
         try:
-            return bounded_table(parquet, pyarrow, data, bounds)
+            if one and not bounded:
+                return parquet.read_table(pyarrow.BufferReader(files[0]))
+            held = []
+            for index, data in enumerate(files):
+                try:
+                    held.append(parquet.ParquetFile(pyarrow.BufferReader(data)))
+                except (pyarrow.ArrowException, OSError, ValueError) as error:
+                    named = what if one else f"file {index} of the MatchClaim table"
+                    raise Refusal([], f"{named} is no Parquet file") from error
+            if bounded:
+                decoded = bounded_tables(parquet, pyarrow, held, bounds)
+                if one:
+                    return decoded[0]
+                del decoded
+            return folder_table(tables, files)
         except (pyarrow.ArrowException, OSError, ValueError) as error:
-            raise Refusal([], "the MatchClaim table is no Parquet file") from error
+            raise Refusal([], f"{what} is no Parquet file") from error
 
     return read, tables, MatchClaimField, columns_of
 
 
-def split_body(body: bytes) -> tuple[bytes, bytes]:
-    """Split a request into the manifest file's bytes and the table's.
+def split_body(body: bytes) -> tuple[bytes, list[bytes]]:
+    """Split a request into the manifest file's bytes and the table's files.
+
+    The body is a sequence of parts, each its length in bytes (a
+    little-endian 32-bit integer) followed by that many bytes: the manifest
+    file first, then each Parquet file of the MatchClaim table, at least
+    one, until the body ends.
 
     Raises:
-        Refusal: 422, if the body is shorter than its prefix or than the
-            manifest's length it states.
+        Refusal: 422, if the body is shorter than the manifest's prefix or
+            than the manifest's length it states, holds no file after the
+            manifest, or ends inside a file's prefix or before a file's
+            length it states (the file named by its index, from 0).
     """
     if len(body) < PREFIX.size:
         raise Refusal([], "the body does not start with the manifest's length")
     (length,) = PREFIX.unpack_from(body)
-    rest = len(body) - PREFIX.size
-    if length > rest:
+    at = PREFIX.size
+    if length > len(body) - at:
         raise Refusal(
-            [], f"the body states a manifest of {length} bytes and holds {rest}"
+            [],
+            f"the body states a manifest of {length} bytes and holds {len(body) - at}",
         )
-    return body[PREFIX.size : PREFIX.size + length], body[PREFIX.size + length :]
+    manifest = body[at : at + length]
+    at += length
+    if at == len(body):
+        raise Refusal([], "the body holds no file of the MatchClaim table")
+    files: list[bytes] = []
+    while at < len(body):
+        index = len(files)
+        if len(body) - at < PREFIX.size:
+            raise Refusal(
+                [],
+                f"the body ends inside the length of file {index} of the "
+                "MatchClaim table",
+            )
+        (length,) = PREFIX.unpack_from(body, at)
+        at += PREFIX.size
+        if length > len(body) - at:
+            raise Refusal(
+                [],
+                f"the body states file {index} of the MatchClaim table of {length} "
+                f"bytes and holds {len(body) - at}",
+            )
+        files.append(body[at : at + length])
+        at += length
+    return manifest, files
 
 
 def checked_table(
@@ -281,9 +390,9 @@ def match_claims_answer(body: bytes, bounds: TableBounds) -> bytes:
             :func:`checked_table`.
     """
     read, tables, field_class, columns_of = table_reader(bounds)
-    manifest_data, table_data = split_body(body)
+    manifest_data, files = split_body(body)
     manifest, bare = read_manifest(manifest_data, "the manifest")
-    table = checked_table(tables, field_class, read(table_data), manifest)
+    table = checked_table(tables, field_class, read(files), manifest)
     return answer_bytes(*columns_of(table, bare))
 
 
@@ -292,9 +401,10 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the columns of the posted MatchClaim table, checked against the
     posted manifest.
 
-    The body is the manifest file's length in bytes (a little-endian 32-bit
-    integer), the manifest file's text in any serialization, then the
-    Parquet file. A body that cannot be split or read, or a table the
+    The body is the manifest file's text in any serialization, then each
+    Parquet file of the MatchClaim table, one or more, each part behind its
+    length in bytes (a little-endian 32-bit integer); several files are read
+    as one table, as a folder is. A body that cannot be split or read, or a table the
     checks refuse, is answered 422 with ``{"detail": {"path", "message"}}``,
     a refused table with ``problems`` besides (each ``{code, row, column,
     message}``, the checks' own); a table beyond the server's bounds 413 in

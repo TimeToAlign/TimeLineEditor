@@ -251,9 +251,10 @@ instead of hanging. No duration is measured."""
 
 
 def parameters(value: dict[str, object]) -> bytes:
-    """Parameters behind their length, then an empty manifest and no table."""
+    """Parameters behind their length, then an empty manifest and an empty
+    table file, each behind its length."""
     text = json.dumps(value).encode()
-    return struct.pack("<I", len(text)) + text + struct.pack("<I", 0)
+    return struct.pack("<I", len(text)) + text + struct.pack("<II", 0, 0)
 
 
 def flow_parameters() -> bytes:
@@ -291,7 +292,7 @@ HELD_ROUTES = [
         "read_manifest",
         "POST",
         "/api/match-claims",
-        struct.pack("<I", 0),
+        struct.pack("<II", 0, 0),
     ),
     (
         tilie_server.routers.claim_provenance,
@@ -396,7 +397,9 @@ assert "pyarrow" in sys.modules
 fixture = data_root() / "fixtures" / "tables" / SCHEMA_VERSION
 manifest = (fixture / "tables.tts.yaml").read_bytes()
 table = (fixture / "match_claims.parquet").read_bytes()
-body = struct.pack("<I", len(manifest)) + manifest + table
+body = (
+    struct.pack("<I", len(manifest)) + manifest + struct.pack("<I", len(table)) + table
+)
 for _ in range(30):
     # Outside a context, a client runs each request on threads that end with it.
     client = TestClient(app, base_url="http://127.0.0.1:8765")

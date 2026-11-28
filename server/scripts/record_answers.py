@@ -25,7 +25,9 @@ The requests:
   ``match_claims.parquet``, both as they are): the columns; the provenance
   of ``claim_6``, ``claim_15``, ``claim_1``; A's belief ``false`` in
   ``claim_6`` on 2026-11-22; the events of ``claim_1``, ``claim_11``,
-  ``claim_12``;
+  ``claim_12``; and the columns once more of the fixture's table posted as
+  two files, a folder table: its rows 0 to 8 and 9 to 17, each written by
+  pyarrow with the fixture's schema;
 - the file routes below a root made for the run: the listing of
   ``sub dir/ä`` (a folder ``d`` and a file ``a.yaml``), the file ``a.yaml``
   holding ``x: 1``, and the write of ``y: ä`` into ``sub/new.tle.json``.
@@ -46,6 +48,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 from fastapi.testclient import TestClient
 from timetoshare.tables import fixture_path
 from timetoshare.validate import SCHEMA_VERSION, data_root
@@ -68,12 +72,29 @@ A = "https://orcid.org/0000-0002-1825-0097"
 """The actor of the recorded belief, one of the table fixture's two."""
 
 
-def table_body() -> bytes:
+def table_body(*files: bytes) -> bytes:
     """The body of ``POST /api/match-claims`` for TimeToShare's table fixture,
-    as the editor builds it."""
+    as the editor builds it: its manifest, then the table's files, the
+    fixture's one file unless others are given, every part behind its
+    length."""
     manifest = fixture_path("tables.tts.yaml").read_bytes()
-    table = fixture_path("match_claims.parquet").read_bytes()
-    return PREFIX.pack(len(manifest)) + manifest + table
+    table = files or (fixture_path("match_claims.parquet").read_bytes(),)
+    return b"".join(PREFIX.pack(len(part)) + part for part in (manifest, *table))
+
+
+FOLDER_SPLIT = 9
+"""The fixture's first row in the second file of the recorded folder table."""
+
+
+def folder_files() -> tuple[bytes, bytes]:
+    """The fixture's table as two Parquet files: rows 0 to 8, then 9 to 17."""
+    table = pq.read_table(fixture_path("match_claims.parquet"))
+    files = []
+    for part in (table.slice(0, FOLDER_SPLIT), table.slice(FOLDER_SPLIT)):
+        sink = pa.BufferOutputStream()
+        pq.write_table(part, sink)
+        files.append(sink.getvalue().to_pybytes())
+    return files[0], files[1]
 
 
 def with_parameters(parameters: dict[str, object]) -> bytes:
@@ -146,6 +167,13 @@ RECORDINGS: dict[str, tuple[str, str, Request]] = {
         "POST",
         "/api/match-claims",
         lambda c: c.post("/api/match-claims", headers=OCTETS, content=table_body()),
+    ),
+    "match-claims-folder": (
+        "POST",
+        "/api/match-claims",
+        lambda c: c.post(
+            "/api/match-claims", headers=OCTETS, content=table_body(*folder_files())
+        ),
     ),
     "match-claims-provenance": (
         "POST",

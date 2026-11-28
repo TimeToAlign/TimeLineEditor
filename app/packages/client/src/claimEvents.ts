@@ -35,7 +35,11 @@ export const MALFORMED_EVENTS = "the events answer is not the events of the Matc
  * A request of the events route: the parameters `{claims}` behind their
  * length, then the table route's body for `manifest` and `table`.
  */
-export function eventsRequest(claims: readonly string[], manifest: string, table: Blob): Blob {
+export function eventsRequest(
+  claims: readonly string[],
+  manifest: string,
+  table: readonly Blob[],
+): Blob {
   return parametersRequest({ claims: [...claims] }, manifest, table);
 }
 
