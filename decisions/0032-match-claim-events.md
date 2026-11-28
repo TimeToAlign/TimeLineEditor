@@ -53,7 +53,8 @@ The last option. **`POST /api/match-claims/events`** takes:
 | the rest | the body of `POST /api/match-claims` unchanged: the manifest file and each Parquet file of the MatchClaim table, each behind its length |
 
 The table is checked against the manifest by TimeToShare's table checks
-(`match_claim_problems`); timetoalign reads it in the package form
+(`match_claim_problems`), of its rows those the manifest reads (decision
+0030, "The manifest's rows"); timetoalign reads it in the package form
 (`MatchClaimField.from_package_table`).
 
 The answer is JSON `{"claims": [...]}`, one entry per MatchClaim asked,

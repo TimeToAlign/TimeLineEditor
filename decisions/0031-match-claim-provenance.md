@@ -59,7 +59,8 @@ The last option. Both routes take the body of `POST /api/match-claims`
 | 4 to 4 + `P` | the parameters, a JSON object in UTF-8 |
 | the rest | the body of `POST /api/match-claims` unchanged: the manifest file and each Parquet file of the table, each behind its length |
 
-The table is checked against the manifest as that route checks it.
+The table is checked against the manifest as that route checks it, of its
+rows those the manifest reads (decision 0030, "The manifest's rows").
 
 **`POST /api/match-claims/provenance`** takes `{"claims": [<MatchClaim
 ID>, …]}` and answers JSON `{"claims": [{"id", "provenance"}]}`, in the
@@ -87,7 +88,13 @@ column and row is kept, columns the table type does not declare and the
 file's other metadata included. A table posted as several files (decision
 0030) answers one file holding their rows in the order posted, its metadata
 the type TimeToShare's reader of a folder states for it (`timetoshare:type`),
-each file's provenance for every row stated in its own rows. The new table passes TimeToShare's table checks against
+each file's provenance for every row stated in its own rows. The rows
+passed over, other manifests' MatchClaims of a table the package's
+manifests share, are written back in their place with every value, so a
+belief saved in one manifest loses no other's MatchClaims; where the file
+states one provenance for every row and rows were passed over, every row
+states its provenance as its own in the new file, so those rows read as
+before. The new table passes TimeToShare's table checks against
 the manifest and `succession_problems` against the posted table before it
 is written; nothing is stored on the server.
 

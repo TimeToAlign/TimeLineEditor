@@ -9,8 +9,8 @@ date: 2026-11-21
 
 `POST /api/match-claims` takes a package's MatchClaim table, its one
 `match_claims.parquet` or the Parquet files of a folder the manifest names
-(a resource `url` ending in `/`), together with the manifest it belongs to, reads the table with timetoalign, checks
-it against the manifest with TimeToShare's table checks and answers with
+(a resource `url` ending in `/`), together with the manifest it belongs to, keeps the manifest's rows of it, checks
+them against the manifest with TimeToShare's table checks, reads them with timetoalign and answers with
 the columns of decision 0029 (`MatchClaimColumns`) and every row's beliefs,
 from which the editor computes the belief filter's row mask. Decision 0029
 fixes the arrays and the encoding of a value; this record fixes the bytes
@@ -75,6 +75,18 @@ zero-padded to one width so that the folder's order is the posted one),
 and removes it before it answers. The editor posts a folder's files in the
 folder's order: the names ending in `.parquet` directly inside it, none
 starting with `.` or `_`, sorted by code point.
+
+**The manifest's rows.** A package's manifests may share one MatchClaim
+table, each manifest's `MatchClaim` resource listing the timelines whose
+rows it reads (TimeToShare's README, "Resources"). Of the table posted the
+server keeps, before the checks, the rows either of whose timelines the
+manifest's first `MatchClaim` resource lists, the one whose table the
+editor loads, and passes over the others, as `read_table` with
+`timelines` does; a manifest naming no such resource keeps the rows of its
+timelines, at any depth, and its virtual timelines. A MatchClaim with one
+timeline listed and the other not is kept, so the checks refuse it. The
+answer holds the rows kept, so `rows` counts the manifest's MatchClaims; a
+refused row is named by its index in the table posted.
 
 **The answer** (200) is:
 
