@@ -17,7 +17,13 @@ import {
   type Real,
   sameAddress,
 } from "@timetoalign/tilie-core";
-import { type AncestorCard, BLOCK_KEY, elementKey, reachOf } from "@timetoalign/tilie-core/drawing";
+import {
+  type AncestorCard,
+  ancestorOffsets,
+  BLOCK_KEY,
+  elementKey,
+  reachOf,
+} from "@timetoalign/tilie-core/drawing";
 import type { DrawnAxis, ElisionExposure } from "../boxes.ts";
 import { placedAt, placedAxis } from "../canvas.ts";
 import type { Style } from "../cascade.ts";
@@ -34,7 +40,7 @@ import {
 } from "../elisions.ts";
 import { layoutMember, layoutScope, type MemberLayout } from "../member.ts";
 import type { TextMeasure } from "../metrics.ts";
-import { add, coordinateValue, lengthValue, negate, proportion } from "../numbers.ts";
+import { add, lengthValue, negate, proportion } from "../numbers.ts";
 import { type Context, type Holder, shown, withAxis } from "../traversal.ts";
 import { axesOf } from "./axes.ts";
 import {
@@ -152,11 +158,7 @@ export function behind(
     const item = items[frameAt];
     const cardAt = item?.cards.findIndex((card) => card.member.timeline.id === M.id) ?? -1;
     if (item === undefined || cardAt === -1) return [];
-    let below: Real | undefined;
-    for (const each of member.ancestors) {
-      const offset = coordinateValue(each.offset, each.timeline.number_type);
-      below = below === undefined ? offset : add(below, offset);
-    }
+    const [below] = ancestorOffsets(member);
     if (below === undefined) return [];
     const ts = negate(below);
     const lambda = lengthValue(M) ?? reachOf(M, manifest);

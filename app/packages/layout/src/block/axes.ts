@@ -5,7 +5,12 @@
  */
 
 import type { Manifest, PlaceKey, Real, TimelineManifest } from "@timetoalign/tilie-core";
-import { type MemberDrawing, orderedChildren, reachOf } from "@timetoalign/tilie-core/drawing";
+import {
+  ancestorOffsets,
+  type MemberDrawing,
+  orderedChildren,
+  reachOf,
+} from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { AxisMap, AxisSegment, AxisTimestamp, DrawnAxis } from "../boxes.ts";
 import type { LineElement } from "../elements.ts";
@@ -248,14 +253,11 @@ export function axesOf(
   const ancestorAxes = (element: LineElement): DrawnAxis[] => {
     const { id } = element.address;
     const index = (id === undefined ? undefined : ancestorIndex.get(id)) ?? member.ancestors.length;
-    const [ancestor, ...lower] = member.ancestors.slice(index);
-    if (ancestor === undefined) return [];
+    const ancestor = member.ancestors[index];
+    // The member's start on the ancestor's axis.
+    const start = ancestorOffsets(member)[index];
+    if (ancestor === undefined || start === undefined) return [];
     const { timeline } = ancestor;
-    // The member's start on the ancestor's axis: the offsets from the ancestor down, summed.
-    let start = coordinateValue(ancestor.offset, timeline.number_type);
-    for (const next of lower) {
-      start = add(start, coordinateValue(next.offset, next.timeline.number_type));
-    }
     const length = lengthValue(timeline);
     // Where it does not run on, its end `te` on the member's axis lies at or short of `λ`.
     const te = element.end === "chevrons" || length === null ? null : add(negate(start), length);

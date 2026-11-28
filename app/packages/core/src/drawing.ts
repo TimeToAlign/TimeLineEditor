@@ -59,6 +59,7 @@ export {
 } from "./manifest/elisions.ts";
 export type { Ancestor, AncestorCard, GroupFrame, MemberDrawing, Named } from "./manifest/files.ts";
 export {
+  ancestorOffsets,
   compareByName,
   memberDrawings,
   ungroupedVirtuals,

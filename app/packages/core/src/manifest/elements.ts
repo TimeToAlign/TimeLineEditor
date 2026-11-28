@@ -32,6 +32,7 @@ import {
 import { ELISION_LABELS, elisionsOn, elisionsUnder, groupElisions } from "./elisions.ts";
 import type { GroupFrame, MemberDrawing } from "./files.ts";
 import {
+  ancestorOffsets,
   isNamed,
   memberDrawings,
   ungroupedVirtuals,
@@ -1679,14 +1680,11 @@ export interface PlacedFlow {
  */
 export function memberFlow(manifest: Manifest, member: MemberDrawing): readonly PlacedFlow[] {
   const [top] = member.ancestors;
-  if (top === undefined) return [];
+  const [memberStart] = ancestorOffsets(member);
+  if (top === undefined || memberStart === undefined) return [];
   const own = member.timeline;
-  // The member's start on the root's axis, summed from the root down.
-  let memberStart: Real = zeroOf(top.timeline);
-  for (const { timeline, offset } of member.ancestors) {
-    memberStart = addReal(memberStart, value(offset, timeline));
-  }
   const lambda = own.length === null ? reachOf(own, manifest) : value(own.length, own);
+  // The root's zero on the member's axis.
   const back =
     typeof memberStart === "number" ? -memberStart : Rational.of(0n).subtract(memberStart);
   const placed: PlacedFlow[] = [];

@@ -5,6 +5,8 @@
  */
 
 import { compareCodePoints } from "../json.ts";
+import { axisCoordinate } from "../number/coordinate.ts";
+import { addReal, type Real, realOf } from "../number/real.ts";
 import { displayOrder } from "./order.ts";
 import type { Located } from "./tree.ts";
 import type {
@@ -87,6 +89,30 @@ export interface Ancestor {
   readonly timeline: TimelineManifest;
   /** A bare value on this ancestor's axis. */
   readonly offset: AxisValue;
+}
+
+const offsetsByMember = new WeakMap<MemberDrawing, readonly Real[]>();
+
+/**
+ * Where `member`'s timeline starts on the axis of each of its ancestors, in
+ * the order of `member.ancestors`: the offsets from that ancestor down to the
+ * member, summed from the ancestor down, each read on the axis it lies on and
+ * combined as section 3.1 of `docs/drawing.md` combines values, so that the
+ * ancestor's zero lies at its negation on the member's axis (sections 6.4 and
+ * 8.3). The one place these sums are taken; empty for a root. One list per
+ * member drawing.
+ */
+export function ancestorOffsets(member: MemberDrawing): readonly Real[] {
+  const known = offsetsByMember.get(member);
+  if (known !== undefined) return known;
+  const steps = member.ancestors.map(({ timeline, offset }) =>
+    realOf(axisCoordinate(offset, timeline)),
+  );
+  const found = steps.map((first, index) =>
+    steps.slice(index + 1).reduce((sum, step) => addReal(sum, step), first),
+  );
+  offsetsByMember.set(member, found);
+  return found;
 }
 
 /** A group's frame: the group and its member drawings in display order. */

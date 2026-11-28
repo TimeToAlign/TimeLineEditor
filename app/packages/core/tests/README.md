@@ -2573,6 +2573,14 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    is `duplicate_id` at `[{block: A, id: "maps:quarters"}, "region",
    "id"]`, and `{id: "cmap_13"}` resolves to nothing: a held map is neither
    drawn nor addressed.
+9. **A member's offsets on its ancestors' axes** (`ancestorOffsets`,
+   drawing.md §6.4 and §8.3: the offsets from an ancestor down to the
+   member, summed). `segment_line.yaml`'s segment `b2` (offset 6 in `b`,
+   which lies at 8 in `form`) as a member below `form` and `b`: exactly 14
+   on `form`'s axis and 6 on `b`'s, in the order of the ancestors; the
+   same list on every call for the same member drawing; none for a root.
+   What would be wrong: the sums taken from the member up (6 on `form`),
+   or a list rebuilt per call.
 
 ## Places, display orders and band orders (`places.test.ts`)
 

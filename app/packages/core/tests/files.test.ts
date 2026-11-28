@@ -4,11 +4,12 @@ import { apply } from "../src/commands/apply.ts";
 import { isLoadError } from "../src/errors.ts";
 import type { ElementAddress, Facet, Part } from "../src/manifest/address.ts";
 import { manifestElements, selectorMatches } from "../src/manifest/elements.ts";
-import { memberDrawings } from "../src/manifest/files.ts";
+import { ancestorOffsets, memberDrawings } from "../src/manifest/files.ts";
 import { loadManifest } from "../src/manifest/io.ts";
 import { removedBy } from "../src/manifest/remove.ts";
 import { findTimeline, timelineAncestry } from "../src/manifest/tree.ts";
 import type { Manifest } from "../src/manifest/types.ts";
+import { Rational } from "../src/number/rational.ts";
 import type { Address } from "../src/workspace/address.ts";
 import { indexOf, manifestIds, resolveElement } from "../src/workspace/address.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
@@ -900,5 +901,29 @@ describe("IDs of new elements", () => {
       path: [key(at("maps:quarters")), "region", "id"],
     });
     expect(resolveElement(file(view), { id: "cmap_13" })).toBeUndefined();
+  });
+});
+
+describe("a member's offsets on its ancestors' axes", () => {
+  it("sum the offsets from each ancestor down to the member, exactly, once per member", () => {
+    const manifest = load("segment_line.yaml");
+    const timeline = (id: string) => {
+      const found = findTimeline(manifest, id);
+      if (found === undefined) throw new Error(`no timeline ${id}`);
+      return found;
+    };
+    const [form, b, b2] = [timeline("form"), timeline("b"), timeline("b2")];
+    if (b.offset === undefined || b2.offset === undefined) throw new Error("no offsets");
+    const member = {
+      timeline: b2,
+      ancestors: [
+        { timeline: form, offset: b.offset },
+        { timeline: b, offset: b2.offset },
+      ],
+    };
+    const offsets = ancestorOffsets(member);
+    expect(offsets).toEqual([Rational.of(14n), Rational.of(6n)]);
+    expect(ancestorOffsets(member)).toBe(offsets);
+    expect(ancestorOffsets({ timeline: form, ancestors: [] })).toEqual([]);
   });
 });

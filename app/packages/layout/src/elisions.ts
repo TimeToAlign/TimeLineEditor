@@ -17,7 +17,7 @@ import {
   partAddress,
   type TimelineManifest,
 } from "@timetoalign/tilie-core";
-import { elementKey, virtualDrawing } from "@timetoalign/tilie-core/drawing";
+import { ancestorOffsets, elementKey, virtualDrawing } from "@timetoalign/tilie-core/drawing";
 import {
   compareReal,
   fromFloat,
@@ -1135,10 +1135,10 @@ function elidedOnCard(
       ? [listed(entry.manifest, start)]
       : [];
   });
-  // Each ancestor's start on the member's axis: the offsets from it down to the member, negated.
-  let below = Rational.of(0n);
-  const ancestors = [...member.ancestors].reverse().flatMap(({ timeline, offset }) => {
-    below = below.add(toRational(coordinateValue(offset, timeline.number_type)));
+  // Each ancestor's start on the member's axis: the member's offset on its axis, negated.
+  const offsets = ancestorOffsets(member);
+  const ancestors = member.ancestors.toReversed().flatMap(({ timeline }, index) => {
+    const below = toRational(nth(offsets, member.ancestors.length - 1 - index));
     const start = Rational.of(0n).subtract(below);
     const own = lengthValue(timeline);
     const end = own === null ? null : start.add(toRational(own));

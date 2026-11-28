@@ -13,7 +13,13 @@ import {
   partAddress,
   type TimelineManifest,
 } from "@timetoalign/tilie-core";
-import { bandKey, cardStamps, type ElementKey, elementKey } from "@timetoalign/tilie-core/drawing";
+import {
+  ancestorOffsets,
+  bandKey,
+  cardStamps,
+  type ElementKey,
+  elementKey,
+} from "@timetoalign/tilie-core/drawing";
 import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
 import {
   bandSides,
@@ -43,7 +49,7 @@ import {
   stampLabels,
 } from "./markers.ts";
 import { centredLabel, type NameItem, nameOf } from "./names.ts";
-import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
+import { add, lengthValue, negate, zero } from "./numbers.ts";
 import { regionsAlone, regionsBand } from "./regions.ts";
 import { wedgeCorners } from "./rotation.ts";
 import { type Carried, carried, cut, gapOf, type Span, tiersOf } from "./stacks.ts";
@@ -160,13 +166,10 @@ export function ancestorLines(scope: Scope): AncestorLine[] {
   const { manifest, member, root, rootEntry, cascade, textOf, measured } = scope;
   // The member's length or reach as written: `λ` of section 8.3 on a carried card too.
   const lambda = rootEntry.written.end;
+  const offsets = ancestorOffsets(member);
   const ancestors = member.ancestors.map((ancestor, index) => {
     const timeline = ancestor.timeline;
-    let below: Real = coordinateValue(ancestor.offset, timeline.number_type);
-    for (const next of member.ancestors.slice(index + 1)) {
-      below = add(below, coordinateValue(next.offset, next.timeline.number_type));
-    }
-    const start = negate(below);
+    const start = negate(nth(offsets, index));
     const length = lengthValue(timeline);
     const end = length === null ? null : add(start, length);
     const key = elementKey("ancestor", idAddress(timeline.id), timeline, rootEntry.key);
