@@ -8,7 +8,14 @@
  * marks: no element of the drawing.
  */
 
-import type { Drawing, TextMeasure } from "@timetoalign/tilie-layout";
+import { addressKey } from "@timetoalign/tilie-core";
+import type {
+  BlockElement,
+  Drawing,
+  DrawnElement,
+  RectElement,
+  TextMeasure,
+} from "@timetoalign/tilie-layout";
 
 /**
  * The flag's box reaches this share of the font size beyond the whole text to the right and
@@ -21,7 +28,8 @@ export interface NameFlag {
   readonly text: string;
   /**
    * The opaque box behind the text: from the name's start, the whole text's width, its line's
-   * height, filled with the cascaded `fill` of the box holding the name.
+   * height, filled with the cascaded `fill` of the innermost box holding the name that is filled
+   * with a colour, else the canvas's background (`holderFillOf`).
    */
   readonly box: {
     readonly x: number;
@@ -66,20 +74,88 @@ export function nameFlagOf(
 }
 
 /**
- * What a text at `(x, y)`, the element at `index`, is drawn on: the
- * cascaded `fill` of the innermost frame, card or ancestor card holding it,
- * the last one drawn before it whose rectangle holds the point, displayed
- * and filled (a box filled `none` shows what holds it); else the block's,
- * the first element of every drawing.
+ * What a flag's box is filled with where no box holding the name is filled: the canvas's
+ * background, which shows behind a block that is not filled (the canvas draws none of its own).
  */
-function holderFillOf(drawing: Drawing, index: number, x: number, y: number): string {
+export const CANVAS_BACKGROUND = "#FFFFFF";
+
+/**
+ * Which drawing of a name the pointer is on, held across redraws: its address's key
+ * (`addressKey`) and the type and address key of the innermost box holding that drawing
+ * (`holdersOf`), which tell apart the drawings of one name (a root's row in its ancestor card
+ * and its ancestor line in a member's card) where an element's index would not survive a
+ * command drawing an element before it.
+ */
+export interface NameDrawing {
+  readonly key: string;
+  readonly holder: DrawnElement["type"];
+  readonly holderKey: string;
+}
+
+/** The drawing of the name at `index` of `drawing` (`NameDrawing`); `null` for anything but a name. */
+export function nameDrawingOf(drawing: Drawing, index: number): NameDrawing | null {
+  const element = drawing.elements[index];
+  if (element?.type !== "name") return null;
+  const [holder] = holdersOf(drawing, index, element.x, element.baseline);
+  if (holder === undefined) throw new Error("a drawing opens with its block");
+  return {
+    key: addressKey(element.address),
+    holder: holder.type,
+    holderKey: addressKey(holder.address),
+  };
+}
+
+/** Whether `a` and `b` are the same drawing of one name. */
+export function sameNameDrawing(a: NameDrawing | null, b: NameDrawing | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.key === b.key && a.holder === b.holder && a.holderKey === b.holderKey;
+}
+
+/** The index of the first name element of `drawing` that is the drawing `named`; `null` where none is. */
+export function nameIndexOf(drawing: Drawing, named: NameDrawing): number | null {
+  for (let index = 0; index < drawing.elements.length; index += 1) {
+    const element = drawing.elements[index];
+    if (element?.type !== "name" || addressKey(element.address) !== named.key) continue;
+    if (sameNameDrawing(nameDrawingOf(drawing, index), named)) return index;
+  }
+  return null;
+}
+
+/**
+ * The boxes a text at `(x, y)`, the element at `index`, lies in, innermost
+ * first: each frame, card or ancestor card drawn before it whose rectangle
+ * holds the point, displayed or not, then the block, the first element of
+ * every drawing.
+ */
+function holdersOf(
+  drawing: Drawing,
+  index: number,
+  x: number,
+  y: number,
+): (BlockElement | RectElement)[] {
+  const holders: (BlockElement | RectElement)[] = [];
   for (let at = index - 1; at >= 0; at -= 1) {
     const box = drawing.elements[at];
     if (box === undefined) continue;
-    if (box.type === "block") return box.style.fill;
+    if (box.type === "block") return [...holders, box];
     if (box.type !== "frame" && box.type !== "card" && box.type !== "ancestor_card") continue;
-    const holds = box.x <= x && x <= box.x + box.width && box.y <= y && y <= box.y + box.height;
-    if (holds && box.style.display !== "none" && box.style.fill !== "none") return box.style.fill;
+    if (box.x <= x && x <= box.x + box.width && box.y <= y && y <= box.y + box.height) {
+      holders.push(box);
+    }
   }
   throw new Error("a drawing opens with its block");
+}
+
+/**
+ * What a text at `(x, y)`, the element at `index`, is drawn on: the cascaded
+ * `fill` of the innermost of its holders (`holdersOf`) that is displayed and
+ * filled with a colour, walking outward past every box hidden or filled
+ * `none` (it shows what holds it), to the block; where none is filled, the
+ * canvas's background (`CANVAS_BACKGROUND`), so the box is never transparent.
+ */
+function holderFillOf(drawing: Drawing, index: number, x: number, y: number): string {
+  const filled = holdersOf(drawing, index, x, y).find(
+    (box) => box.style.display !== "none" && box.style.fill !== "none",
+  );
+  return filled?.style.fill ?? CANVAS_BACKGROUND;
 }

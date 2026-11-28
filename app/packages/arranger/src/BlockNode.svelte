@@ -51,7 +51,13 @@ import { movedItemGesture } from "./gestures/item.ts";
 import { OUT_OF_DATE_MARK } from "./matches.ts";
 import { settle, slide } from "./motion.ts";
 import NameFlag from "./NameFlag.svelte";
-import { nameFlagOf } from "./nameFlag.ts";
+import {
+  type NameDrawing,
+  nameDrawingOf,
+  nameFlagOf,
+  nameIndexOf,
+  sameNameDrawing,
+} from "./nameFlag.ts";
 import type { BlockNode as BlockNodeType } from "./node.ts";
 import { getNodeActions } from "./nodeActions.ts";
 import Ribbons from "./Ribbons.svelte";
@@ -284,10 +290,11 @@ function onpointermove(event: PointerEvent & { currentTarget: SVGSVGElement }) {
   // A band is highlighted in every view, where the press lies inside the edited element.
   const inside = pressSelection(hit, data.editing, data.inside) !== null;
   show(hoverOf(hit, inside ? bandUnder(data.drawing, hit, point, data.editing) : null));
-  named =
+  const nextNamed =
     source !== null && !isAffordance(source) && source.type === "name"
-      ? { key: addressKey(source.address), element: source.element }
+      ? nameDrawingOf(data.drawing, source.element)
       : null;
+  if (!sameNameDrawing(named, nextNamed)) named = nextNamed;
   const chunk =
     source === null || isAffordance(source) ? null : chunkOf(data.block.manifest, source.address);
   hoverChunks(
@@ -304,25 +311,24 @@ function onpointerleave() {
 }
 
 /**
- * The name under the pointer: its address's key (`addressKey`) and the index of the element
- * drawn there, which tells apart the drawings of one name (a root's row in its ancestor card and
- * its ancestor line in a member's card); `null` off every name.
+ * The drawing of the name under the pointer (`nameDrawingOf`): its address and the box holding
+ * it, never its element's index, so a redraw that draws an element before it keeps it, found
+ * again in the new drawing; `null` off every name.
  */
-let named: { readonly key: string; readonly element: number } | null = $state.raw(null);
+let named: NameDrawing | null = $state.raw(null);
 
 /**
  * The flag of the name under the pointer where the drawing cuts it
- * (`nameFlagOf`): its whole text, found through its element, over what lies
- * behind; `null` off a cut name.
+ * (`nameFlagOf`): its whole text, found through its element in the drawing
+ * of the moment, over what lies behind; `null` off a cut name and where
+ * that name is no longer drawn.
  */
 const nameFlag = $derived.by(() => {
   if (named === null) return null;
-  const { key, element } = named;
+  const element = nameIndexOf(data.drawing, named);
+  if (element === null) return null;
   const entry = entries.find(
-    (item) =>
-      item.addressKey === key &&
-      item.descriptor.source.type === "name" &&
-      item.descriptor.source.element === element,
+    (item) => item.descriptor.source.type === "name" && item.descriptor.source.element === element,
   );
   return entry === undefined ? null : nameFlagOf(data.drawing, element, shapeOf(entry), measure);
 });

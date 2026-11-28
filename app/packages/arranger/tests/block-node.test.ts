@@ -36,9 +36,10 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
+import type { Rule } from "@timetoalign/timetoshare";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { isAffordance, keyedBox } from "../src/boxes.ts";
 import { rulesOf } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
@@ -476,28 +477,35 @@ describe("a cut name's flag", () => {
   const LONG =
     "The second half of the piece, its performance, and the recording that the performance was taken from";
 
-  it("shows at the drawing of a name under the pointer, never at the first of its address", () => {
-    const loaded = viewOf({ id: A, fixture: CHILD_MEMBER });
-    const view = changed(loaded, {
+  /** `view` with the workspace's `graphical` rules extended by `rules`. */
+  function ruled(view: View, ...rules: Rule[]): View {
+    return changed(view, {
       type: "set",
       changes: [
         {
           target: WORKSPACE,
           values: {
-            graphical: {
-              ...loaded.graphical,
-              rules: [
-                ...(loaded.graphical.rules ?? []),
-                {
-                  select: { addresses: [part("second-half", "name"), part("piece", "name")] },
-                  set: { content: LONG },
-                },
-              ],
-            },
+            graphical: { ...view.graphical, rules: [...(view.graphical.rules ?? []), ...rules] },
           },
         },
       ],
     });
+  }
+
+  /** `group_child_member` with `second-half`'s and `piece`'s names given the long `content`. */
+  const longNames = (): View =>
+    ruled(viewOf({ id: A, fixture: CHILD_MEMBER }), {
+      select: {
+        addresses: [
+          { id: "second-half", part: ["name"] },
+          { id: "piece", part: ["name"] },
+        ],
+      },
+      set: { content: LONG },
+    });
+
+  it("shows at the drawing of a name under the pointer, never at the first of its address", () => {
+    const view = longNames();
     const { svg } = mountOn(view, A, null);
     const flags = () => Array.from(svg.querySelectorAll('[data-testid="name-flag"]'));
     const names = [
@@ -523,6 +531,62 @@ describe("a cut name's flag", () => {
     const x = names.map((name) => name.getAttribute("x"));
     expect([x[0] === x[1], x[2] === x[3]]).toEqual([false, false]);
     pointer(svg, "pointermove", 0, 0);
+    expect(flags()).toHaveLength(0);
+  });
+
+  it("stays at the name under the pointer when a redraw shifts its element", () => {
+    // The wedge's card moves its drawn elements, which Svelte reads the animations of; jsdom has
+    // no Web Animations, so none are listed.
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      value: () => [],
+      configurable: true,
+      writable: true,
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "getAnimations");
+    });
+    const view = longNames();
+    const { svg, redraw } = mountOn(view, A, null, { reducedMotion: true });
+    const flags = () => Array.from(svg.querySelectorAll('[data-testid="name-flag"]'));
+    /** `second-half`'s row name in its own card, the last drawing of that address. */
+    const rowName = () => addressed(svg, part("second-half", "name")).at(-1);
+    const before = rowName();
+    if (before === undefined) throw new Error("second-half draws no name");
+    const element = (name: Element) => {
+      const source = sourceAt(name);
+      return source !== null && !isAffordance(source) && source.type === "name"
+        ? source.element
+        : null;
+    };
+    const index = element(before);
+    pointer(
+      before,
+      "pointermove",
+      Number(before.getAttribute("x")) + 1,
+      Number(before.getAttribute("y")) - 1,
+    );
+    expect(flags()).toHaveLength(1);
+    const stamped = changed(view, {
+      type: "add",
+      into: inA(idAddress("piece")),
+      timestamp: { name: "Two", coordinate: [2, 1], display: ["wedge"] },
+    });
+    redraw(stamped);
+    const after = rowName();
+    if (after === undefined) throw new Error("second-half draws no name");
+    expect(index !== null && (element(after) ?? 0) > index).toBe(true);
+    const [flag, ...others] = flags();
+    expect(others).toHaveLength(0);
+    expect([
+      flag?.querySelector("rect")?.getAttribute("x") === after.getAttribute("x"),
+      flag?.querySelector("text")?.textContent,
+    ]).toEqual([true, LONG]);
+    redraw(
+      ruled(stamped, {
+        select: { addresses: [{ id: "second-half", part: ["name"] }] },
+        set: { display: "none" },
+      }),
+    );
     expect(flags()).toHaveLength(0);
   });
 });

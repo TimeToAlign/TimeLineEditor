@@ -5573,7 +5573,10 @@ quarter of the font size beyond the whole text to the right, above and
 below, and is filled with the cascaded `fill` of the box holding the name,
 read from the drawing: the innermost frame, card or ancestor card drawn
 before the name whose rectangle holds the name's start and baseline,
-displayed and not filled `none`, else the block. The box has no stroke and
+displayed and not filled `none`, else the block where it is filled, else
+the canvas's background, `#FFFFFF` (the canvas draws no background of its
+own and defines no token for one), so the box is never transparent and the
+cut text never shows under the whole text. The box has no stroke and
 no rounded corners (`NameFlag.svelte` writes no `stroke` and no `rx`, and
 the canvas's stylesheet styles it not at all), so the flag reads as the
 name itself, not as a tooltip.
@@ -5607,6 +5610,16 @@ inside: ancestor}`) `#FFF8E1`. The width at size 11 is `105401 × 11 /
 (at size 11 18.3046875, as above). Hiding the
 member's card (`display: none`) or filling it `none` gives its names the
 frame's `#E3F2FD`, the box the card's place lies in.
+
+**Outward to the first colour.** On the same drawing with the member's
+card filled `none`, a later layer filling the frame `none` as well gives
+the two names in that card the fill of the next box out holding them,
+`piece`'s ancestor card, drawn behind the frame and reaching over it:
+`#E8F5E9`, as the two names in the ancestor card. Filling the ancestor
+card `none` too gives all four the block's fill, the defaults' `#F3F4F6`;
+filling the block `none` as well gives all four the canvas's `#FFFFFF`.
+What would be wrong: `none` on a flag's box (the cut text shows through),
+or a frame's, ancestor card's or block's `none` taken for a colour.
 
 ## Package (`name.test.ts`)
 
@@ -5864,6 +5877,19 @@ screen position chosen for the case or a value derived above.
     flag (`data-testid="name-flag"`), its box's `x` that element's own `x`
     attribute and its text that element's `font-size`; the pointer moved
     off every name shows none.
+12. **A cut name's flag across a redraw.** The hovered name is held by
+    its address and the box holding that drawing of it (the innermost
+    frame, card or ancestor card whose rectangle holds the name's start
+    and baseline, else the block), never by its element's index. On the
+    drawing of item 11 with the pointer on `second-half`'s row name in its
+    own card, a command adding to `piece` a named timestamp at 2 quarters
+    drawing its wedge (drawn before that name, so the name's element
+    index grows) and redrawing the node leaves exactly one flag, at that
+    name's new element: its box's `x` that element's `x`, its text the
+    long `content`. A command hiding `second-half`'s names
+    (`display: none` on `{id: "second-half", part: ["name"]}`) leaves none.
+    What would be wrong: the flag gone or at another element after a
+    redraw that shifts indices while the pointer rests on the name.
 
 ### The canvas in an editor (`canvas-editors.test.ts`)
 

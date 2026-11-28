@@ -136,4 +136,29 @@ describe("every cut name's flag", () => {
       ]);
     }
   });
+
+  it("walks outward past every box filled none to the first colour, else the canvas's", () => {
+    const unfilled = (...elements: ("frame" | "ancestor_card" | "block")[]): Graphical => ({
+      rules: elements.map((element) => ({ select: { element }, set: { fill: "none" } })),
+    });
+    const fills = (...elements: ("frame" | "ancestor_card" | "block")[]) => {
+      const drawing = drawn("groups/group_child_member", [
+        layer({ fill: "none" }),
+        unfilled(...elements),
+      ]);
+      return ["piece", "second-half"].map((id) => flagsOf(drawing, id).map((flag) => flag[4]));
+    };
+    expect(fills("frame")).toEqual([
+      ["#E8F5E9", "#E8F5E9"],
+      ["#E8F5E9", "#E8F5E9"],
+    ]);
+    expect(fills("frame", "ancestor_card")).toEqual([
+      ["#F3F4F6", "#F3F4F6"],
+      ["#F3F4F6", "#F3F4F6"],
+    ]);
+    expect(fills("frame", "ancestor_card", "block")).toEqual([
+      ["#FFFFFF", "#FFFFFF"],
+      ["#FFFFFF", "#FFFFFF"],
+    ]);
+  });
 });
