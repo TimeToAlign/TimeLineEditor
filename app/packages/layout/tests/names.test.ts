@@ -10,11 +10,20 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LAYER,
   DEFAULT_PLACEMENT,
+  type Drawing,
   draw,
   type TextElement,
   TextMeasure,
 } from "../src/index.ts";
-import { at, build, child, drawFixture, loadFile, metrics } from "./support.ts";
+import {
+  at,
+  build,
+  child,
+  drawFixture,
+  drawWithoutAncestorCards,
+  loadFile,
+  metrics,
+} from "./support.ts";
 
 describe("row names", () => {
   it("replaces, cuts and sizes a row from displayed and hidden names", () => {
@@ -96,6 +105,56 @@ describe("row names", () => {
         183.93505859375,
       ]),
     );
+  });
+
+  it("never cuts a group's title, cuts its members' names, and widens the frame to the title", () => {
+    const long =
+      "The second half of the piece, its performance, and the recording that the performance was taken from";
+    const measure = new TextMeasure(metrics);
+    expect([long.length, measure.advances(long).prefixes.at(-1)]).toEqual([100, 105401]);
+    const w = (105401 * 11) / 2048;
+    expect(w).toBe(566.11865234375);
+    const rectsOf = (drawing: Drawing) =>
+      drawing.elements.flatMap((item) =>
+        item.type === "frame" || item.type === "card" ? [[item.type, item.width]] : [],
+      );
+    const plain = drawWithoutAncestorCards("groups/group_child_member");
+    expect(rectsOf(plain)).toEqual([
+      ["frame", 537.61962890625],
+      ["card", 521.61962890625],
+      ["card", 521.61962890625],
+    ]);
+    const withContent = (first: string, ...ids: string[]) =>
+      drawWithoutAncestorCards("groups/group_child_member", [
+        {
+          rules: [
+            {
+              select: { addresses: [at(first, "name"), ...ids.map((id) => at(id, "name"))] },
+              set: { content: long },
+            },
+          ],
+        },
+      ]);
+    const named = (drawing: Drawing, id: string) =>
+      drawing.elements
+        .filter((item): item is TextElement => item.type === "name")
+        .filter((item) => sameAddress(item.address, at(id, "name")))
+        .map((item) => [item.text === long, item.whole]);
+    const both = withContent("group_1", "second-half");
+    expect(named(both, "group_1")).toEqual([[true, undefined]]);
+    expect(named(both, "second-half")).toEqual([[false, long]]);
+    // The title alone: Ri = max(521.61962890625, Q + w); the frame Ri + K + Q wide, its cards Q
+    // to Ri + K.
+    const titled = withContent("group_1");
+    expect(named(titled, "group_1")).toEqual([[true, undefined]]);
+    const Ri = 8 + w;
+    expect(Ri).toBe(574.11865234375);
+    expect(rectsOf(titled)).toEqual([
+      ["frame", Ri + 16],
+      ["card", Ri],
+      ["card", Ri],
+    ]);
+    expect(Ri + 16).toBe(590.11865234375);
   });
 
   it("keeps a hidden card's box when nothing but the block is drawn", () => {

@@ -147,10 +147,19 @@ hides no band (`with_region`, `unknown_length_segments`, `timestamps`,
 `group_child_member`, `bare`): a child's regions are shown, and every
 markers band, so every named timestamp stays visible. It shows
 every ancestor card (section 8.8): no rule of it sets `display`. It cuts
-every name at 160 but the manifest's title, whose rule after the names'
-sets `max-width: none` (a change this package makes ahead of section 4,
-so the comparison with the specification's block fails until section 4
-lists the rule; "Row names and empty blocks"). It hides
+every name at 160 but the manifest's title and a group's: the manifest's
+title by its rule `{addresses: [{part: [name]}]}` after the names', a
+group's title, held by its frame alone (section 8.1), by `{element: name,
+inside: frame}` setting `max-width: none`; the next rule, `{element: name,
+inside: timeline}` at 160, ranks equally and comes later, so every name a
+timeline element holds inside a frame (a member's row name, the name of an
+ancestor line in a member's card) is cut at 160 again. On
+`group_child_member` `group_1`'s title has `max-width` `none`;
+`second-half`'s name 160 in both its drawings (in `piece`'s ancestor card,
+held by the block, through `{element: name}`, and as the member's row name
+in the frame, through the `timeline` rule); `piece`'s name 160 in both (its
+row in its ancestor card, and its ancestor line in the member's card,
+whose holder chain holds `timeline`; "Row names and empty blocks"). It hides
 every wedge and label of a secondary coordinate and turns its wedge −45
 (the last rule, `{coordinates: secondary}`), and keeps at opacity 1 the
 cross-section line and the primary wedge and labels of a timestamp named
@@ -1288,6 +1297,23 @@ layer's `{element: name}` rule stating `max-width: 160` reaches it, a
 later layer outranking the defaults (section 2.5), and cuts it to
 "LayerIt, Clair de lune mm. …", as the manifests of the LayerIt figures
 were cut before.
+
+**A group's title is never cut, its members' names are.** On
+`group_child_member` without ancestor cards, a later layer giving
+`group_1`'s name and `second-half`'s the `content` "The second half of the
+piece, its performance, and the recording that the performance was taken
+from" (100 characters, advance sum 105401, `w = 105401 × 11 / 2048 =
+566.11865234375` wide at size 11) and setting no `max-width`: the frame's
+title is that whole text and carries no `whole`; `second-half`'s row name
+in the frame, under the defaults' `{element: name, inside: timeline}` at
+160, is cut and carries the text as `whole`. The title sets the item's
+right edge (section 8.2); with the `content` on `group_1`'s name alone (so
+the name column `N` stays that of "The block"), its right edge `Q + w = 8 +
+566.11865234375 = 574.11865234375` exceeds the content's `Ri =
+521.61962890625` (`group_child_member`'s `R` less `P` there), so `Ri =
+574.11865234375`; the frame is `Ri + K + Q = 590.11865234375` wide
+(537.61962890625 without the `content`), and both its cards span `Q` to
+`Ri + K`, 574.11865234375 wide (521.61962890625 without).
 
 **A cut name keeps its whole text** (section 6.6: the drawing writes the
 cut text alone, and the name lets an application find the whole). A name

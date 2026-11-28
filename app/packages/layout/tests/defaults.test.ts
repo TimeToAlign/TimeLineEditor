@@ -234,9 +234,15 @@ describe("the default layer resolved", () => {
       ["#00CC00", 3, "none", 1],
       ["#00CC00", 3, "none", 0.35],
     ]);
-    expect(styles(drawing, at("piece", "name"), ["fill", "font-size", "opacity"])).toEqual([
-      ["#000000", 11, 1],
-      ["#6B7280", 9, 1],
+    expect(
+      styles(drawing, at("piece", "name"), ["fill", "font-size", "max-width", "opacity"]),
+    ).toEqual([
+      ["#000000", 11, 160, 1],
+      ["#6B7280", 9, 160, 1],
+    ]);
+    // A group's title, held by its frame alone, is never cut.
+    expect(styles(drawing, at("group_1", "name"), ["fill", "font-size", "max-width"])).toEqual([
+      ["#000000", 11, "none"],
     ]);
     expect(
       styles(drawing, at("second-half", "name"), ["fill", "font-size", "max-width", "opacity"]),
