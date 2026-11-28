@@ -841,7 +841,9 @@ describe("manifests", () => {
     const manifest = hook().store().view.blocks[A]?.manifest;
     if (manifest === undefined) throw new Error("block A is missing");
     // No file wrote the block: it is written minimal, with its styling, in canonical YAML.
-    await vi.waitFor(() => expect(downloads).toEqual([["bundle.yaml", saveManifest(manifest)]]));
+    await vi.waitFor(() =>
+      expect(downloads).toEqual([["bundle.tts.yaml", saveManifest(manifest)]]),
+    );
     expect(downloads[0]?.[1]).toBe(
       saveManifest(manifest, { minimal: true, styling: true, serialization: "yaml" }),
     );
@@ -855,22 +857,22 @@ describe("manifests", () => {
     };
     const texts = [
       [
-        "bundle.yaml",
+        "bundle.tts.yaml",
         fixtureText("bare"),
         { minimal: false, styling: true, serialization: "yaml" },
       ],
       [
-        "bundle.yaml",
+        "bundle.tts.yaml",
         fixtureText("map.minimal"),
         { minimal: true, styling: true, serialization: "yaml" },
       ],
       [
-        "bundle.json",
+        "bundle.tts.json",
         dumps(loads(fixtureText("with_region")), { serialization: "json" }),
         { minimal: false, styling: true, serialization: "json" },
       ],
       [
-        "bundle.json",
+        "bundle.tts.json",
         dumps(plain, { serialization: "jcs" }),
         { minimal: false, styling: false, serialization: "jcs" },
       ],

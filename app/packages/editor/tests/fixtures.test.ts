@@ -49,7 +49,7 @@ describe("the fixture menu", () => {
   it("lists every fixture once, under its path label, in code-unit order", () => {
     expect([manifests.length, warnings.length, workspaces.length]).toEqual([214, 19, 5]);
     expect(names).toEqual(
-      [...manifests, ...warnings, "tables/manifest", ...workspaces].sort((left, right) =>
+      [...manifests, ...warnings, "tables/tables", ...workspaces].sort((left, right) =>
         left < right ? -1 : left > right ? 1 : 0,
       ),
     );
@@ -73,14 +73,14 @@ describe("the fixture menu", () => {
     }
     expect(names.filter((name) => /^(drawings|rejections)\//.test(name))).toEqual([]);
     expect(FIXTURES.filter(({ source }) => source !== undefined).map(({ label }) => label)).toEqual(
-      ["tables/manifest"],
+      ["tables/tables"],
     );
   });
 
   it("serves the table fixture's MatchClaim table alone", async () => {
     const fetched = vi.fn(async () => new Response("fetched"));
     vi.stubGlobal("fetch", fetched);
-    const source = FIXTURES.find(({ label }) => label === "tables/manifest")?.source;
+    const source = FIXTURES.find(({ label }) => label === "tables/tables")?.source;
     expect(await source?.read("registry.parquet")).toBe(null);
     expect(fetched).not.toHaveBeenCalled();
   });

@@ -606,7 +606,7 @@ function rootLine(drawing: Drawing): { xs: number; y: number } {
 
 describe("Op. 106 drawn with the defaults", () => {
   const manifest = loadManifest(
-    readFileSync(path.join(import.meta.dirname, "data", "op106.manifest.json"), "utf8"),
+    readFileSync(path.join(import.meta.dirname, "data", "op106.tts.json"), "utf8"),
   );
   if (isLoadError(manifest)) throw new Error("the Op. 106 manifest is refused");
   const drawing = draw(manifest, DEFAULT_PLACEMENT, [DEFAULT_LAYER], metrics);

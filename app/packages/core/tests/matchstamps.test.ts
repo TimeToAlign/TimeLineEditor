@@ -79,7 +79,7 @@ function tablesManifest() {
   const packageDir = path.dirname(
     createRequire(import.meta.url).resolve("@timetoalign/timetoshare/package.json"),
   );
-  const file = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION, "manifest.yaml");
+  const file = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION, "tables.tts.yaml");
   return loadText(readFileSync(file, "utf8"), "the table fixture's manifest");
 }
 

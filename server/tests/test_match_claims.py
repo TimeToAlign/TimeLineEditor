@@ -58,7 +58,7 @@ def server(tmp_path: Path) -> TestClient:
 
 
 def fixture_manifest() -> bytes:
-    return fixture_path("manifest.yaml").read_bytes()
+    return fixture_path("tables.tts.yaml").read_bytes()
 
 
 def fixture_table() -> pa.Table:

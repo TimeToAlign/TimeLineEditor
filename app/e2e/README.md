@@ -632,13 +632,13 @@ which `a11y-panels.spec.ts` shares. The table route is replayed from the
 client's recording (`match-claims.answer.bin`, `rows` read from its
 header); the health check is stubbed, answered (`{name, version,
 timetoalign}`) with the user's files on the server stubbed too (`story/`
-holding the table fixture's `manifest.yaml` alone, `other/` its
+holding the table fixture's `tables.tts.yaml` alone, `other/` its
 `match_claims.parquet`), refused with 503, or held until the test answers
 or refuses it. Answered: the table fixture opened from the Fixture
 menu, its table served beside it, loads it on the `m` key without a dialog
 and with one table request; the same manifest imported from `story/`
 through the file dialog, Show matches (its toolbar button) opens
-"match_claims.parquet is not beside The manifest, at story/manifest.yaml"
+"match_claims.parquet is not beside The manifest, at story/tables.tts.yaml"
 with one group, "MatchClaim table match_claims.parquet", Load disabled
 until something is entered, and Locate… then `other/match_claims.parquet`
 in the file dialog loads it with one request; a URL entered is fetched
@@ -1154,7 +1154,7 @@ table changed ("…, changed", "Save MatchClaims…" shown, the difference
 `tablesServer.ts`, the health check answered, the table fixture's
 manifest imported from `story/` through the file dialog): the tables
 dialog "match_claims.parquet is not beside The manifest, at
-story/manifest.yaml" that Show matches opens, with "Locate…" and Load
+story/tables.tts.yaml" that Show matches opens, with "Locate…" and Load
 disabled, and again once a URL is entered. On `group_elided_members`
 imported: the Elisions tab with `elision_1` (a group elision of
 `excerpt`) selected, the timeline's block of `piece` expanded by its
@@ -1856,7 +1856,7 @@ The same sequence on a large bundle is `bundle.spec.ts`.
 
 **`bundle.spec.ts`** (Chromium) proves a large bundle side by side
 (TimeToShare's drawing specification, sections 8.1, 8.6 and 8.8, Drawn
-once) on `beethoven/op2_no1/manifest.json` of the musical themes dataset:
+once) on `beethoven/op2_no1.tts.json` of the musical themes dataset:
 28 groups of excerpts of four CD tracks of Brendel's recording, MIDI files
 and scores. The dataset is not part of this repository: the variable
 `MUSICAL_THEMES_DATASET` names its directory, `run.ts` passes it into the
@@ -2618,7 +2618,7 @@ coordinate `4`, Delete enabled), and hovering shows no flag and no marks.
 
 **`matchstamps.spec.ts`** (Chromium, Firefox, WebKit) proves MatchClaim
 tables in the built editor on TimeToShare's table fixture
-(`fixtures/tables/<version>/`: `manifest.yaml`, whose `resources` name
+(`fixtures/tables/<version>/`: `tables.tts.yaml`, whose `resources` name
 `match_claims.parquet`, and that Parquet file). Every `POST
 /api/match-claims` is answered with the client's recording
 (`packages/client/tests/data/match-claims.answer.bin`, the server's answer

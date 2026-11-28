@@ -41,7 +41,7 @@ describe("workspaceFileName", () => {
 });
 
 describe("manifestFileName", () => {
-  it("is the manifest's id, else its name, else bundle, outside [A-Za-z0-9_-] replaced, then the serialization's extension", () => {
+  it("is the manifest's id, else its name, else bundle, outside [A-Za-z0-9_-] replaced, then .tts and the serialization's extension", () => {
     const named = (members: object) => {
       const manifest = loadManifest(
         fileText({
@@ -56,12 +56,12 @@ describe("manifestFileName", () => {
       );
     };
     expect(named({ id: "flow:quarters", name: "Flow" })).toEqual([
-      "flow_quarters.yaml",
-      "flow_quarters.json",
-      "flow_quarters.json",
+      "flow_quarters.tts.yaml",
+      "flow_quarters.tts.json",
+      "flow_quarters.tts.json",
     ]);
-    expect(named({ name: "Eroica: II" })[0]).toBe("Eroica__II.yaml");
-    expect(named({})).toEqual(["bundle.yaml", "bundle.json", "bundle.json"]);
+    expect(named({ name: "Eroica: II" })[0]).toBe("Eroica__II.tts.yaml");
+    expect(named({})).toEqual(["bundle.tts.yaml", "bundle.tts.json", "bundle.tts.json"]);
   });
 });
 

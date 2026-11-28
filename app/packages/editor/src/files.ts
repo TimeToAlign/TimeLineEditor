@@ -405,13 +405,13 @@ export const ANONYMOUS_BUNDLE = "bundle";
 /**
  * The file name a manifest is exported under in `serialization`: its `id`,
  * else its `name`, else `bundle`, each character outside `A–Z a–z 0–9 _ -`
- * written `_`, then the extension of the serialization's file: `.yaml`
- * for YAML, `.json` for both JSON forms.
+ * written `_`, then `.tts` and the extension of the serialization's file:
+ * `.tts.yaml` for YAML, `.tts.json` for both JSON forms.
  */
 export function manifestFileName(manifest: Manifest, serialization: Serialization): string {
   const stem = manifest.id ?? manifest.name ?? ANONYMOUS_BUNDLE;
   const extension = serialization === "yaml" ? YAML_EXTENSION : JSON_EXTENSION;
-  return `${stem.replace(/[^A-Za-z0-9_-]/g, "_")}${extension}`;
+  return `${stem.replace(/[^A-Za-z0-9_-]/g, "_")}.tts${extension}`;
 }
 
 /**

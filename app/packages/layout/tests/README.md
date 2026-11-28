@@ -544,7 +544,7 @@ move by exactly `Wb + S`:
    the inner half of its row that edge and the outer half `p / 2 = 7`, is
    `7 + 23.9765625 = 30.9765625` wide. `verse`'s flow control band, shown
    by the same rule, is never present. The same numbers hold on Op. 106
-   itself (`data/op106.manifest.json`, below), whose root `clt_0is8auvrgrzyd` holds no
+   itself (`data/op106.tts.json`, below), whose root `clt_0is8auvrgrzyd` holds no
    region, map, flow-control element or named timestamp: without a rule its
    flow control band, gathering its movements', lies at −1 from `c = 5.5`,
    holding 11 elements (the break, the eight barlines and the two jumps;
@@ -1122,7 +1122,7 @@ band hides the flow control of its whole tree, the band then absent
 wide, a section break `#4B5563`, dashed `4 2`, 1.5, a barline `#6B7280`,
 solid, 1, and a fork black, 1 wide, its texts at the font size 9.
 
-- **Op. 106** (`data/op106.manifest.json`, a copy of the manifest of
+- **Op. 106** (`data/op106.tts.json`, a copy of the manifest of
   Beethoven's Piano Sonata No. 29 in the public repository
   `TimeToAlign/beethoven_piano_sonatas`, `sonata_29_op106/manifest.json`
   at `58cf425`, its IDs minted, every movement holding a

@@ -21,7 +21,7 @@ The requests:
 - ``POST /api/flows/flow-maps`` with ``flow/da_capo_al_fine.minimal.yaml``
   and its timeline ``score``;
 - the four MatchClaim routes with TimeToShare's table fixture
-  (``fixtures/tables/<version>/``: its ``manifest.yaml`` and
+  (``fixtures/tables/<version>/``: its ``tables.tts.yaml`` and
   ``match_claims.parquet``, both as they are): the columns; the provenance
   of ``claim_6``, ``claim_15``, ``claim_1``; A's belief ``false`` in
   ``claim_6`` on 2026-11-22; the events of ``claim_1``, ``claim_11``,
@@ -71,7 +71,7 @@ A = "https://orcid.org/0000-0002-1825-0097"
 def table_body() -> bytes:
     """The body of ``POST /api/match-claims`` for TimeToShare's table fixture,
     as the editor builds it."""
-    manifest = fixture_path("manifest.yaml").read_bytes()
+    manifest = fixture_path("tables.tts.yaml").read_bytes()
     table = fixture_path("match_claims.parquet").read_bytes()
     return PREFIX.pack(len(manifest)) + manifest + table
 

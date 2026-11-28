@@ -182,7 +182,7 @@ const STEP = manifestFixtureText().replace(
 
 function manifestFixtureText(): string {
   return readFileSync(
-    path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION, "manifest.yaml"),
+    path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION, "tables.tts.yaml"),
     "utf8",
   ).replace(/^timelines:/m, "name: LayerIt\ntimelines:");
 }

@@ -571,7 +571,7 @@ def written(table: pa.Table, **options: Any) -> bytes:
 
 def table_body(route: str, table: bytes) -> bytes:
     """The body of ``route`` posting ``table`` with the fixture's manifest."""
-    manifest = fixture_path("manifest.yaml").read_bytes()
+    manifest = fixture_path("tables.tts.yaml").read_bytes()
     posted = struct.pack("<I", len(manifest)) + manifest + table
     parameters = TABLE_ROUTES[route]
     if parameters is None:

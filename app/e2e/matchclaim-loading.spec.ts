@@ -38,7 +38,7 @@ const ROWS: number = JSON.parse(
 ).rows;
 const URL_OF_TABLE = "https://tables.example.org/package/match_claims.parquet";
 const DIALOG = "Load the MatchClaim table of The manifest";
-const NOT_BESIDE = "match_claims.parquet is not beside The manifest, at story/manifest.yaml";
+const NOT_BESIDE = "match_claims.parquet is not beside The manifest, at story/tables.tts.yaml";
 
 /** The information turning Show matches on gives where no table was loaded. */
 const NO_TABLE = "No MatchClaim table loaded.";
@@ -86,7 +86,7 @@ test("a fixture whose tables are served beside it loads them without a question"
   page,
 }) => {
   const seen = await openPage(page);
-  await page.getByTestId("fixture-select").selectOption("tables/manifest");
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
   await page.getByTestId("fixture-open").click();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   const [block] = await blocks(page);
@@ -174,7 +174,7 @@ test("without a server answering, M asks nothing and informs how to start a serv
   page,
 }) => {
   const seen = await openPage(page, "refused");
-  await page.getByTestId("fixture-select").selectOption("tables/manifest");
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
   await page.getByTestId("fixture-open").click();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   const [block] = await blocks(page);
@@ -197,7 +197,7 @@ test("the information on starting a server shows beside a warning in its own sty
   page,
 }) => {
   await openPage(page, "refused");
-  await page.getByTestId("fixture-select").selectOption("tables/manifest");
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
   await page.getByTestId("fixture-open").click();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   // A warning: an address the hook cannot read.
@@ -249,7 +249,7 @@ test("M before the health check answers says nothing, and the table loads once i
   page,
 }) => {
   const seen = await openPage(page, "held");
-  await page.getByTestId("fixture-select").selectOption("tables/manifest");
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
   await page.getByTestId("fixture-open").click();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   const messages = page.getByTestId("message").locator("p");
@@ -269,7 +269,7 @@ test("M before the health check is refused says nothing until it is, then that m
   page,
 }) => {
   const seen = await openPage(page, "held");
-  await page.getByTestId("fixture-select").selectOption("tables/manifest");
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
   await page.getByTestId("fixture-open").click();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   const [block] = await blocks(page);

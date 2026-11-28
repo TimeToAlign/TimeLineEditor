@@ -5,7 +5,8 @@
  * schema package's font metrics, the drawing placed at `(0, 0)` with the
  * scale. Writes `<stem>.svg` and the standalone TikZ document `<stem>.tex`
  * into the output directory, the stem defaulting to the file's name without
- * its extension, and prints both paths and the drawing's size.
+ * its extension (and without `.tts` before it: `op106.tts.yaml` gives
+ * `op106`), and prints both paths and the drawing's size.
  *
  * Usage, from `app/packages/writers/`:
  * `pnpm draw <manifest> --out <directory> [--name <stem>] [--length <n>] [--scale <s>]`.
@@ -38,11 +39,14 @@ function positive(name: string, text: string | undefined): number | undefined {
   return value;
 }
 
-/** The file's name without its last extension. */
+/** The file's name without its last extension, and without `.tts` before it. */
 function stemOf(file: string): string {
   const base = path.basename(file);
   const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(0, dot) : base;
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return stem.endsWith(".tts") && stem.length > ".tts".length
+    ? stem.slice(0, -".tts".length)
+    : stem;
 }
 
 /** Draw the command line's manifest; return the exit status. */

@@ -29,12 +29,11 @@ import {
 } from "./support.ts";
 
 const DATASET = process.env.MUSICAL_THEMES_DATASET;
-const MANIFEST =
-  DATASET === undefined ? null : path.join(DATASET, "beethoven", "op2_no1", "manifest.json");
+const MANIFEST = DATASET === undefined ? null : path.join(DATASET, "beethoven", "op2_no1.tts.json");
 
 test.skip(
   MANIFEST === null || !existsSync(MANIFEST),
-  "MUSICAL_THEMES_DATASET names no directory holding beethoven/op2_no1/manifest.json",
+  "MUSICAL_THEMES_DATASET names no directory holding beethoven/op2_no1.tts.json",
 );
 
 test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
@@ -151,7 +150,7 @@ test("op. 2 no. 1 side by side: its groups in name order, three tracks on one li
   await withoutPickers(page);
   await page.goto("/");
   await page.waitForFunction(() => window.__tilie !== undefined);
-  await pick(page, "Import manifest…", "manifest.json", text);
+  await pick(page, "Import manifest…", "op2_no1.tts.json", text);
   await expect.poll(() => journalLength(page)).toBe(1);
   const [block] = await page.evaluate(() => Object.keys(window.__tilie.store().view.blocks));
   if (block === undefined) throw new Error("the import added no block");

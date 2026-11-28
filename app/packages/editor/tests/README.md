@@ -226,7 +226,7 @@ each of the four texts `bare`'s complete fixture (canonical YAML), `map`'s
 minimal twin, `with_region` written in pretty JSON and `nested` without its
 `graphical` written in RFC 8785 JSON, imported through the picker into one
 workspace and exported unchanged, the download is exactly the imported
-text, under `bundle.yaml`, `bundle.yaml`, `bundle.json` and `bundle.json`
+text, under `bundle.tts.yaml`, `bundle.tts.yaml`, `bundle.tts.json` and `bundle.tts.json`
 (no manifest has an id or a name). Four manifests, since the workspace
 refuses to import one a block holds already, whatever form its file
 takes ("Open… takes a manifest"); the settings
@@ -282,9 +282,10 @@ and `/ \ : * ? " < > |`) written `_`: `untitled` gives `untitled.tle.json`,
 tab `a_b_c_d_e_f_g_h_i_j_.tle.json`.
 
 A manifest's file name is its id, else its name, else `bundle`, characters
-outside `[A-Za-z0-9_-]` replaced by `_`, then `.yaml` for canonical YAML
-and `.json` for either JSON form (`flow_quarters.yaml`, `Eroica__II.yaml`,
-`bundle.yaml`; `bundle.json` for `"json"` and `"jcs"`); the last-change
+outside `[A-Za-z0-9_-]` replaced by `_`, then `.tts.yaml` for canonical
+YAML and `.tts.json` for either JSON form (`flow_quarters.tts.yaml`,
+`Eroica__II.tts.yaml`, `bundle.tts.yaml`; `bundle.tts.json` for `"json"`
+and `"jcs"`); the last-change
 time is the last entry's local time to the minute (`2026-10-12 09:05` in
 UTC). Import offers manifest files by their media types and extensions,
 `application/yaml` `.yaml` and `.yml`, `application/json` `.json`, the
@@ -617,8 +618,8 @@ and `bundles/`, `corpus_*` and the minimal twins included) labelled by its
 path below that directory without `.yaml` (`bare`, `bare.minimal`,
 `groups/corpus_tilia`, `bundles/corpus_tilia`), every warning case of
 `fixtures/warnings/<SCHEMA_VERSION>/` as `warnings/<name>`, the table
-fixture's manifest (`fixtures/tables/<SCHEMA_VERSION>/manifest.yaml`) as
-`tables/manifest`, the one option carrying a source of the files served
+fixture's manifest (`fixtures/tables/<SCHEMA_VERSION>/tables.tts.yaml`) as
+`tables/tables`, the one option carrying a source of the files served
 beside it, which serves its MatchClaim table alone (reading
 `registry.parquet` from it gives `null`, nothing fetched), and every
 end-to-end workspace as `e2e/<name>`; no label
@@ -3448,7 +3449,7 @@ the editor adds: which index it builds for which filter, the order it puts
 coordinates and anchors in, what it shows and in which words, the commands
 it sends, and how a table reaches a block. The table is built with core's
 `matchClaimColumns` over the manifest of TimeToShare's table fixture
-(`fixtures/tables/<version>/manifest.yaml`: roots `clt_1` (quarters,
+(`fixtures/tables/<version>/tables.tts.yaml`: roots `clt_1` (quarters,
 fraction, child `clt_2`), `cpt_1` (seconds, float), `dpt_1` (samples,
 int), no `graphical`), its timelines numbered by ID (`clt_1` 0, `clt_2` 1,
 `cpt_1` 2, `dpt_1` 3), five instant MatchClaims:
@@ -4009,7 +4010,7 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    where the manifest names none; `{kind: "table", missing: null}`), and
    loads what is chosen the same way; while no server can read a
    table it asks nothing and returns `unavailable` as its failure (9e). The Fixture menu's
-   `tables/manifest` entry carries a source reading the files served
+   `tables/tables` entry carries a source reading the files served
    beside the fixture (`servedSource`): `match_claims.parquet` is served,
    `registry.parquet` and `other.parquet` are not (`null`).
 

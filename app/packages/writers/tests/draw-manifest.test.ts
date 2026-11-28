@@ -77,7 +77,7 @@ describe("pnpm draw", () => {
     "reads the manifest written as JSON, under the stem --name gives",
     () => {
       const out = scratch();
-      const file = path.join(out, "manifest.json");
+      const file = path.join(out, "group_parent_both.tts.json");
       const text = readFileSync(
         path.join(fixturesDirectory, "groups/group_parent_both.yaml"),
         "utf8",
@@ -88,6 +88,27 @@ describe("pnpm draw", () => {
       expect(result.status).toBe(0);
       expect(output(out, "figure.svg")).toBe(fixture("group__group_parent_both", "figure.svg"));
       expect(output(out, "figure.tex")).toBe(fixture("group__group_parent_both", "figure.tex"));
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    "names the drawings of a `.tts.yaml` file after its name without `.tts.yaml`",
+    () => {
+      const directory = scratch();
+      const file = path.join(directory, "group_parent_both.tts.yaml");
+      writeFileSync(
+        file,
+        readFileSync(path.join(fixturesDirectory, "groups/group_parent_both.yaml"), "utf8"),
+      );
+      const out = path.join(directory, "out");
+      const result = run(file, "--out", out);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(readdirSync(out).sort()).toEqual(["group_parent_both.svg", "group_parent_both.tex"]);
+      expect(output(out, "group_parent_both.svg")).toBe(
+        fixture("group__group_parent_both", "figure.svg"),
+      );
     },
     RUN_TIMEOUT,
   );

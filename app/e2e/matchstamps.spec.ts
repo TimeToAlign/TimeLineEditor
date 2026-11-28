@@ -37,7 +37,7 @@ import {
 } from "./support.ts";
 
 const TABLES = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION);
-const MANIFEST = readFileSync(path.join(TABLES, "manifest.yaml"));
+const MANIFEST = readFileSync(path.join(TABLES, "tables.tts.yaml"));
 const PARQUET = readFileSync(path.join(TABLES, "match_claims.parquet"));
 const ANSWER = readFileSync(
   path.join(import.meta.dirname, "../packages/client/tests/data/match-claims.answer.bin"),
@@ -88,7 +88,7 @@ test("a manifest imported with its MatchClaim table loads it through the server"
 }) => {
   const seen = await openPage(page);
   const block = await importFiles(page, [
-    { name: "manifest.yaml", buffer: MANIFEST },
+    { name: "tables.tts.yaml", buffer: MANIFEST },
     { name: "match_claims.parquet", buffer: PARQUET },
   ]);
   await select(page, [{ block }]);
@@ -121,7 +121,7 @@ test("a manifest imported with its MatchClaim table loads it through the server"
 test("a named MatchStamp is shown when selected and removed in one entry", async ({ page }) => {
   await openPage(page);
   const block = await importFiles(page, [
-    { name: "manifest.yaml", buffer: MANIFEST },
+    { name: "tables.tts.yaml", buffer: MANIFEST },
     { name: "match_claims.parquet", buffer: PARQUET },
   ]);
   const refusal = await page.evaluate(
@@ -205,7 +205,7 @@ test("a click on a match timestamp's line selects its MatchStamp in the Matchsta
 }) => {
   await openPage(page);
   const block = await importFiles(page, [
-    { name: "manifest.yaml", buffer: MANIFEST },
+    { name: "tables.tts.yaml", buffer: MANIFEST },
     { name: "match_claims.parquet", buffer: PARQUET },
   ]);
   const refusal = await page.evaluate(
@@ -299,7 +299,7 @@ test("importing a manifest that names a MatchClaim table says nothing of it and 
   page.on("request", (request) => {
     if (request.url().includes("match_claims")) asked.push(request.url());
   });
-  const block = await importFiles(page, [{ name: "manifest.yaml", buffer: MANIFEST }]);
+  const block = await importFiles(page, [{ name: "tables.tts.yaml", buffer: MANIFEST }]);
   await select(page, [{ block }]);
   await showMatchstamps(page);
   await expect(page.getByTestId("matchclaims-status")).toHaveText("No MatchClaim table loaded.");

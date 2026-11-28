@@ -658,7 +658,7 @@ rounded up to eight (the first 0), in the order of decision 0030's table,
 and every byte between the header and an array or between two arrays is
 zero.
 
-**The fixture.** Posted with its `manifest.yaml` as it is (canonical YAML,
+**The fixture.** Posted with its `tables.tts.yaml` as it is (canonical YAML,
 `#` IDs), the answer is 200 `application/octet-stream`, and its header,
 without `arrays`, is exactly `{"format": "tilie-match-claims", "version":
 1, "rows": 18, "timelines": [clt_1 fraction, clt_2 fraction, cpt_1 float,

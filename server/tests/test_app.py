@@ -394,7 +394,7 @@ app = create_app(ServerSettings("127.0.0.1", 8765, "token", Path(sys.argv[1])))
 assert "pyarrow" in sys.modules
 
 fixture = data_root() / "fixtures" / "tables" / SCHEMA_VERSION
-manifest = (fixture / "manifest.yaml").read_bytes()
+manifest = (fixture / "tables.tts.yaml").read_bytes()
 table = (fixture / "match_claims.parquet").read_bytes()
 body = struct.pack("<I", len(manifest)) + manifest + table
 for _ in range(30):

@@ -121,7 +121,7 @@ test.describe("the Timestamp and Journal tabs", () => {
 });
 
 const TABLES = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION);
-const MANIFEST = readFileSync(path.join(TABLES, "manifest.yaml"));
+const MANIFEST = readFileSync(path.join(TABLES, "tables.tts.yaml"));
 const PARQUET = readFileSync(path.join(TABLES, "match_claims.parquet"));
 const ANSWER = readFileSync(
   path.join(import.meta.dirname, "../packages/client/tests/data/match-claims.answer.bin"),
@@ -217,7 +217,7 @@ async function importManifest(page: Page, withTable: boolean): Promise<string> {
   const chooser = page.waitForEvent("filechooser");
   await chooseItem(page, "Import manifest…");
   await (await chooser).setFiles([
-    { name: "manifest.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
+    { name: "tables.tts.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
     ...(withTable
       ? [{ name: "match_claims.parquet", mimeType: "application/octet-stream", buffer: PARQUET }]
       : []),
@@ -314,7 +314,7 @@ test.describe("the Matchstamp tab and the MatchClaim controls", () => {
     await importFromServer(page);
     await page.getByTestId("matches").click();
     const dialog = page.getByRole("dialog", {
-      name: "match_claims.parquet is not beside The manifest, at story/manifest.yaml",
+      name: "match_claims.parquet is not beside The manifest, at story/tables.tts.yaml",
     });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Locate…" })).toBeVisible();

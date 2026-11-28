@@ -288,7 +288,7 @@ describe("the manifest naming the tables", () => {
     const importing = opened.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     pickFiles([
-      new File([TABLE_MANIFEST_TEXT], "manifest.yaml"),
+      new File([TABLE_MANIFEST_TEXT], "tables.tts.yaml"),
       new File([PARQUET], "match_claims.parquet"),
     ]);
     await importing;

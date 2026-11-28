@@ -14,7 +14,7 @@ import { packageDir, SCHEMA_VERSION } from "./schema.ts";
 import { chooseItem, withoutPickers } from "./support.ts";
 
 const TABLES = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION);
-export const MANIFEST = readFileSync(path.join(TABLES, "manifest.yaml"));
+export const MANIFEST = readFileSync(path.join(TABLES, "tables.tts.yaml"));
 export const PARQUET = readFileSync(path.join(TABLES, "match_claims.parquet"));
 export const ANSWER = readFileSync(
   path.join(import.meta.dirname, "../packages/client/tests/data/match-claims.answer.bin"),
@@ -89,7 +89,7 @@ export async function openPage(page: Page, health: Health = "answered"): Promise
     await route.fulfill({ status: 200, contentType: "application/octet-stream", body: ANSWER });
   });
   const files = new Map<string, Buffer>([
-    ["story/manifest.yaml", MANIFEST],
+    ["story/tables.tts.yaml", MANIFEST],
     ["other/match_claims.parquet", PARQUET],
   ]);
   await page.route("**/api/folders?*", (route) => {
@@ -130,7 +130,7 @@ export async function importManifest(page: Page): Promise<string> {
   await chooseItem(page, "Import manifest…");
   const open = page.getByRole("dialog", { name: "Open" });
   await open.getByRole("option", { name: "story/" }).dblclick();
-  await open.getByRole("option", { name: "manifest.yaml" }).dblclick();
+  await open.getByRole("option", { name: "tables.tts.yaml" }).dblclick();
   await expect.poll(() => blocks(page)).toHaveLength(1);
   return (await blocks(page))[0] ?? "";
 }

@@ -31,7 +31,7 @@ import { chooseItem, select, withoutPickers } from "./support.ts";
 import { answerHealth, holdHealth } from "./tablesServer.ts";
 
 const TABLES = path.join(packageDir, "fixtures", "tables", SCHEMA_VERSION);
-const MANIFEST = readFileSync(path.join(TABLES, "manifest.yaml"));
+const MANIFEST = readFileSync(path.join(TABLES, "tables.tts.yaml"));
 const PARQUET = readFileSync(path.join(TABLES, "match_claims.parquet"));
 const ANSWER = readFileSync(
   path.join(import.meta.dirname, "../packages/client/tests/data/match-claims.answer.bin"),
@@ -173,7 +173,7 @@ async function importTable(page: Page): Promise<string> {
   const chooser = page.waitForEvent("filechooser");
   await chooseItem(page, "Import manifest…");
   await (await chooser).setFiles([
-    { name: "manifest.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
+    { name: "tables.tts.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
     { name: "match_claims.parquet", mimeType: "application/octet-stream", buffer: PARQUET },
   ]);
   await expect
@@ -318,7 +318,7 @@ test("an expanded MatchClaim says once why nothing is read while the health chec
   const chooser = page.waitForEvent("filechooser");
   await chooseItem(page, "Import manifest…");
   await (await chooser).setFiles([
-    { name: "manifest.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
+    { name: "tables.tts.yaml", mimeType: "application/octet-stream", buffer: MANIFEST },
     { name: "match_claims.parquet", mimeType: "application/octet-stream", buffer: PARQUET },
   ]);
   await expect.poll(() => blockCount(page)).toBe(1);

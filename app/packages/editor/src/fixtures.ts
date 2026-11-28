@@ -4,7 +4,7 @@
  * one: each manifest fixture of the installed schema package's version, at
  * the top of `fixtures/<version>/` or below it, corpus fixtures and minimal
  * twins included, the manifest of each warning case of that version and
- * the manifest of the table fixture (`tables/<version>/manifest.yaml`), whose
+ * the manifest of the table fixture (`tables/<version>/tables.tts.yaml`), whose
  * MatchClaim table is served beside it, so it can be read from where the
  * manifest came from (the other resources it names are not served: the
  * editor reads none), each imported as one more block; and the
@@ -17,7 +17,7 @@
  * An entry's label is unique: a manifest fixture's path below the
  * version's directory without `.yaml` (`bare`, `bare.minimal`,
  * `groups/corpus_tilia`), `warnings/<name>` for a warning case,
- * `tables/manifest` for the table fixture and `e2e/<name>` for an
+ * `tables/tables` for the table fixture and `e2e/<name>` for an
  * end-to-end workspace.
  */
 
@@ -88,9 +88,9 @@ export function fixtures(workspaces: Files, manifests: Files, tables: Files): Ex
     const below = path.slice(path.indexOf(FIXTURE_ROOT) + FIXTURE_ROOT.length, -".yaml".length);
     if (below.startsWith(version)) {
       entries.push({ label: below.slice(version.length), kind: "manifest", text });
-    } else if (below === `${TABLES}/manifest`) {
+    } else if (below === `${TABLES}/tables.tts`) {
       entries.push({
-        label: "tables/manifest",
+        label: "tables/tables",
         kind: "manifest",
         text,
         source: servedSource(tables),

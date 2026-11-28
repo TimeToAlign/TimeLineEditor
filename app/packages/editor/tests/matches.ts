@@ -37,7 +37,7 @@ const directory = path.join(
 );
 
 /** The text of the table fixture's manifest. */
-export const TABLE_MANIFEST_TEXT = readFileSync(path.join(directory, "manifest.yaml"), "utf8");
+export const TABLE_MANIFEST_TEXT = readFileSync(path.join(directory, "tables.tts.yaml"), "utf8");
 
 /** The table fixture's manifest. */
 export function tableManifest(): Manifest {

@@ -56,7 +56,7 @@ const op106 = (): Manifest =>
     targets: [target("timestamp_1"), target("timestamp_2")],
   });
 
-/** The root of `data/op106.manifest.json`, "Op. 106". */
+/** The root of `data/op106.tts.json`, "Op. 106". */
 const OP106_ROOT = "clt_0is8auvrgrzyd";
 
 const REGIONS_WITHIN_PIECE = showing({ facet: "regions", within: "piece" });
@@ -77,7 +77,7 @@ describe("empty bands", () => {
 
   it("lays out the worked example's numbers on Op. 106 itself", () => {
     const manifest = loadManifest(
-      readFileSync(path.join(import.meta.dirname, "data", "op106.manifest.json"), "utf8"),
+      readFileSync(path.join(import.meta.dirname, "data", "op106.tts.json"), "utf8"),
     );
     if (isLoadError(manifest)) throw new Error("the Op. 106 manifest is refused");
     const root = (drawing: Drawing) =>

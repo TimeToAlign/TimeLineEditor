@@ -672,7 +672,10 @@ a group whose child member draws an ancestor card (`groups/group_parent_both`
 (`bundles/bundle_elisions_stored` → `bundle__bundle_elisions_stored`), the
 length (`nested` with `--length 800` → `nested__length-800`) and the scale
 (`nested` with `--scale 2` → `nested__scale-2`); the stem defaults to the
-file's name without its extension and `--name` replaces it. The same
+file's name without its extension and without a `.tts` before it (the
+fixture copied to `group_parent_both.tts.yaml` writes
+`group_parent_both.svg` and `group_parent_both.tex`, the SVG that fixture's
+`figure.svg`), and `--name` replaces it. The same
 manifest written as pretty JSON (TimeToShare's `dumps`) draws the same two
 files, so the serialization is read, not assumed. A file that is no
 manifest (a manifest without `timelines`) writes nothing, and the command

@@ -3790,7 +3790,7 @@ anchor whose `display` lists `name` is drawn and resolves:
 ["name"]}]}` without `blocks` embeds its rule in block `A`, the one block
 whose drawing has that label. `manifestIds` holds
 `matchstamp_1`, `matchstamp_2`, `anchor_1` and `anchor_2`; of
-TimeToShare's table fixture `tables/<version>/manifest.yaml` it holds
+TimeToShare's table fixture `tables/<version>/tables.tts.yaml` it holds
 `resource_1` and `resource_2`, which resolve to nothing.
 
 **Naming** (`add {into: A, matchstamp: {name, anchors, match_claims},
