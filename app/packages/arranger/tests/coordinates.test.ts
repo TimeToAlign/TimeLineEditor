@@ -1051,7 +1051,17 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
           ],
         ],
       ],
-      first: [exposition, second, ["score", [["coordinate", "9 ♩"]]]],
+      first: [
+        exposition,
+        second,
+        [
+          "score",
+          [
+            ["cmap_1", "4 320 ticks"],
+            ["coordinate", "9 ♩"],
+          ],
+        ],
+      ],
     });
   });
 
@@ -2089,7 +2099,13 @@ describe("a timestamp named on an ancestor line", () => {
           ["coordinate", "44 100 smp"],
         ],
       ],
-      ["recording", [["coordinate", "88 200 smp"]]],
+      [
+        "recording",
+        [
+          ["cmap_5", "2″"],
+          ["coordinate", "88 200 smp"],
+        ],
+      ],
     ]);
     const block = blockIn(view, A);
     const pin = namedPin(
@@ -2103,6 +2119,40 @@ describe("a timestamp named on an ancestor line", () => {
       null,
     );
     expect(pin && parts(pin)).toEqual(flag);
+  });
+
+  it("gives the ancestor line's conversions in a flag read on the member's line", () => {
+    const view = withoutAncestorCards(withFullCards(viewWith(MIXED)));
+    const line = [...lineAxes(drawingIn(view)).values()].find(
+      (each) => each.timeline === "excerpt" && each.ancestor === undefined,
+    );
+    if (line === undefined) throw new Error("excerpt's line is not drawn");
+    const reading = readAt(view, (line.xStart + line.xEnd) / 2, line.y);
+    if (reading === null) throw new Error("excerpt's line is not read");
+    expect([reading.hit.axis.timeline, reading.position]).toEqual(["excerpt", q(44100)]);
+    expect(parts(reading.pin)).toEqual([
+      [
+        "page",
+        [
+          ["cmap_4", "720.0 pt"],
+          ["coordinate", "960 px"],
+        ],
+      ],
+      [
+        "excerpt",
+        [
+          ["cmap_6", "1″"],
+          ["coordinate", "44 100 smp"],
+        ],
+      ],
+      [
+        "recording",
+        [
+          ["cmap_5", "2″"],
+          ["coordinate", "88 200 smp"],
+        ],
+      ],
+    ]);
   });
 });
 

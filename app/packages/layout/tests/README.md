@@ -4514,9 +4514,12 @@ the ID of the timeline it spans (its owner) and its `xs`, `xe` and `yc`:
 in `bundle_mixed`, its frames in name order, `page` `cmap_4`, `excerpt`
 `cmap_6`, `score` `cmap_1` and `cmap_2`, `performance` `cmap_3`, each
 owned by its axis's timeline,
-none for the ancestor `recording`: an ancestor line's axis lists no map,
-though its conversion maps band draws `recording`'s own `cmap_5` there
-(section 8.3, Bands). An axis lists the segments of its timeline when it is a
+and the ancestor `recording` `cmap_5`: an ancestor line's axis lists the
+maps its conversion maps band draws there, its timeline's own (section
+8.3, Bands), so a reading on it can convert as on a line of its own; each
+map's `xs`, `xe` and `yc` are its drawn element's. On a switched card or a
+card of a switched frame (section 8.10), whose maps are drawn once per
+piece, no axis lists maps, a timeline's own line's as an ancestor line's. An axis lists the segments of its timeline when it is a
 segment line, each with its ID, its offset and its length on the line's
 own axis (section 3.4), none otherwise.
 

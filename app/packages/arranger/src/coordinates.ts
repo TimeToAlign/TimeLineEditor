@@ -960,8 +960,8 @@ function namedCoordinate(named: NamedTimestamp, timeline: TimelineManifest): Rat
  * a timestamp read at a timeline rather than at a hovered line, so a
  * timestamp named from a reading is read back as the reading was: the rows
  * depend on the line read (another card orders them by other ordinates; an
- * ancestor line lists no maps), so a reading at any place and the pin made
- * from it read alike.
+ * ancestor line lists only the maps its conversion maps band draws), so a
+ * reading at any place and the pin made from it read alike.
  */
 function timelineSpec(
   manifest: Manifest,

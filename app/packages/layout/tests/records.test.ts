@@ -621,7 +621,7 @@ describe("the axes of the drawn lines", () => {
     ).toEqual([
       // The frames in name order: "Facsimile", then "Performance".
       [at("page"), [["cmap_4", "page"]]],
-      [at("recording"), []],
+      [at("recording"), [["cmap_5", "recording"]]],
       [at("excerpt"), [["cmap_6", "excerpt"]]],
       [
         at("score"),

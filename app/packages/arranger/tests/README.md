@@ -3666,8 +3666,10 @@ line at 564.0390625 each time. "Show matches" draws and hits `middle`
 there too (below, "Where a timeline is seen").
 
 **A reading belongs to the line it was read on.** A timeline's rows
-depend on the line read: an ancestor line draws no maps, and another
-card may cross the timeline's descendants at other ordinates. So
+depend on the line read: an ancestor line draws its timeline's own maps
+in its conversion maps band (drawing specification section 8.3, Bands),
+which its axis lists (layout's record), and another card may cross the
+timeline's descendants at other ordinates. So
 `timelinePin` and `namedPin` take the line the position was read on
 (`preferred`) and read the cross-section there while that line is one of
 the position's places (`placesAt`), else at the first place (a timestamp
@@ -3679,7 +3681,7 @@ without a line the first place's (drawn in the Full view, `withFullCards`,
 
 | Fixture, editor | Value, places (y) | Flag and named pin on the line | First place |
 |---|---|---|---|
-| `bundle_shared_parent`, none | `score` 9; the ancestor line in `exposition`'s card 145.53125, `group_2`'s ancestor card's line `247.984375 + 24.8046875 + (8 + 52.953125) + 37.9765625 = 371.71875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 211.1796875`; `recapitulation`'s card, its line and `score`'s ancestor row below it, as above) | exposition [`cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [`cmap_1` 4 320 ticks, 9 ♩] | exposition […] / exposition_second […] / score 9 ♩ (an ancestor line, no map) |
+| `bundle_shared_parent`, none | `score` 9; the ancestor line in `exposition`'s card 145.53125, `group_2`'s ancestor card's line `247.984375 + 24.8046875 + (8 + 52.953125) + 37.9765625 = 371.71875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 211.1796875`; `recapitulation`'s card, its line and `score`'s ancestor row below it, as above) | exposition [`cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [`cmap_1` 4 320 ticks, 9 ♩] | exposition […] / exposition_second […] / score [`cmap_1` 4 320 ticks, 9 ♩] (the ancestor line draws `cmap_1`) |
 
 The reading hovers the place's own line and reads the value exactly. A
 preferred line that is no place of the position (`theme`'s line for
@@ -4099,25 +4101,33 @@ value; with it known neither is, `middle` reads 4 ♩ (5.0 of 10.0 × 8) and
 **The flag equals the tab on an ancestor line.** A timestamp named from a
 reading on an ancestor line is read back where it was named: its first
 place is that ancestor line, so its Timestamp tab lists what the flag
-listed there, the ancestor's coordinate and what is drawn at the crossed
-lines of the member's card, never the ancestor's own maps, which are not
-drawn there. In `bundles/bundle_mixed` (block A at (40, 80)), drawn in
+listed there: the ancestor's coordinate with the maps its ancestor line
+draws (section 8.3, Bands: the faded parent line shows the parent's
+conversion maps, so the flag gives their conversions), and what is drawn
+at the crossed lines of the member's card. In `bundles/bundle_mixed` (block A at (40, 80)), drawn in
 the Full view (`withFullCards`, "Whole ancestor cards" in the fixture facts: the subject is the
 ancestor line, not the elision), `recording` is drawn as `excerpt`'s ancestor line in `excerpt`'s card (layout's
 record: card `{item: group_2, member: excerpt}`, y 163.5625, below
 `excerpt`'s line at 125.5859375, from
 397.9951171875 to 797.9951171875, start 44100 samples, drawn length
 88200: `excerpt`'s 2 seconds at its offset of 1) and in its ancestor
-card, whose line, which draws `recording`'s map `cmap_5`, the frame
-covers there. The reading at the ancestor line's middle
+card, whose line the frame covers there; the ancestor line draws
+`recording`'s map `cmap_5` (samples to seconds, scalar 1/44100) in its
+conversion maps band. The reading at the ancestor line's middle
 (597.9951171875: 44100 + 200 / 400 × 88200 = 88200 samples) flags
-`excerpt` [`cmap_6` 1″, its coordinate 44 100 smp], then `recording` [its
-coordinate 88 200 smp], top to bottom; a timestamp named there (`add` on `recording` at
+`excerpt` [`cmap_6` 1″, its coordinate 44 100 smp], then `recording`
+[`cmap_5` 2″ (88200 / 44100), its coordinate 88 200 smp], top to bottom; a timestamp named there (`add` on `recording` at
 88200) gives `namedPin` the same `flagParts`, and the same with every
 ancestor card hidden (the ancestor line then from 126.29150390625 to
 526.29150390625, read at 326.29150390625). What would be wrong:
-`recording`'s `cmap_5` listed (the card's line), or `excerpt` missing
-(the tab listing `recording` alone).
+`recording` read in samples alone (no conversion of the drawn map), or
+`excerpt` missing (the tab listing `recording` alone). Read on `excerpt`'s own line in that card at its middle
+(every ancestor card hidden; `excerpt` 44100 samples), the flag lists,
+top to bottom, `page` read across the frame `excerpt` shares with it
+[`cmap_4` 720.0 pt, its coordinate 960 px: half of its 1920 pixels, the
+map's scalar 3/4], then the same two timelines with the same rows: the
+ancestor line's `cmap_5` is drawn in the card, so `recording` is given in
+samples and in seconds wherever the card is read.
 
 **A position's pin on a timeline** (`timelinePin`, the Matchstamp tab's
 coordinates) is read with the one spec a named timestamp's pin is read

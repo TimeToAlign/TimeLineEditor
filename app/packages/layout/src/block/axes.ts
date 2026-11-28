@@ -111,8 +111,10 @@ function spansOf(manifest: Manifest, root: TimelineManifest, lambda: Real): Map<
  * is open. An axis names the card `card` that draws it, lists the segments
  * of its timeline when it is a segment line, each with its offset and its
  * length (section 3.4), and the maps drawn at its line, its own and those of
- * its segments without a line (section 6.4, Segments without a line), in
- * the order they are drawn, each with the timeline it spans.
+ * its segments without a line (section 6.4, Segments without a line), or,
+ * for an ancestor line, the ancestor's own maps that its conversion maps
+ * band draws (section 8.3, Bands), in the order they are drawn, each with
+ * the timeline it spans.
  *
  * On the elided axis `elided` of a card drawing gaps (sections 3.2 and
  * 8.9), or run gaps (section 8.10, Runs), a line is drawn in full runs
@@ -147,7 +149,8 @@ export function axesOf(
   const spans = spansOf(manifest, root, lambda);
   const rootOpen = spans.get(root.id)?.open === true;
   // The timeline each map spans, by the map's ID, and the line each timeline's maps are drawn
-  // at: its own, or its segment line's for a segment without a line.
+  // at: its own, or its segment line's for a segment without a line; an ancestor's at its
+  // ancestor line (section 8.3, Bands).
   const owners = new Map<string, string>();
   const lineOf = new Map<string, string>();
   const visit = (timeline: TimelineManifest, parent: TimelineManifest | undefined) => {
@@ -157,6 +160,10 @@ export function axesOf(
     for (const child of timeline.children) visit(child, timeline);
   };
   visit(root, undefined);
+  for (const { timeline } of member.ancestors) {
+    for (const map of timeline.conversion_maps) owners.set(map.id, timeline.id);
+    lineOf.set(timeline.id, timeline.id);
+  }
   // The maps drawn, each at the line its owner's maps are drawn at: a map's address is `{id}`.
   const drawnMaps = drawn.elements.flatMap((element) => {
     const { id } = element.address;
@@ -165,6 +172,8 @@ export function axesOf(
     const map: AxisMap = { id, owner, xs: element.xs, xe: element.xe, yc: element.yc };
     return [{ line: lineOf.get(owner), map }];
   });
+  const mapsAt = (id: string): AxisMap[] =>
+    drawnMaps.flatMap((item) => (item.line === id ? [item.map] : []));
   const segmentsOf = (timeline: TimelineManifest): AxisSegment[] =>
     !timeline.is_segment_line
       ? []
@@ -201,7 +210,7 @@ export function axesOf(
       end: span.open ? null : drawnEnd,
       drawnEnd,
       segments: segmentsOf(timeline),
-      maps: drawnMaps.flatMap((item) => (item.line === timeline.id ? [item.map] : [])),
+      maps: mapsAt(timeline.id),
       marker: drawn.markers.get(element) ?? null,
       mark: null,
       timestamps: drawn.timestamps.get(element) ?? [],
@@ -262,7 +271,7 @@ export function axesOf(
       end: short ? length : rootOpen ? null : add(start, lambda),
       drawnEnd: short && length !== null ? length : add(start, lambda),
       segments: [],
-      maps: [],
+      maps: mapsAt(timeline.id),
       marker: null,
       mark: drawn.marks.get(element) ?? null,
       timestamps: drawn.timestamps.get(element) ?? [],
