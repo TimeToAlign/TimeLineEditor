@@ -601,30 +601,72 @@ describe("the bundle's reach", () => {
     expect(bundleBox(store, "regions")).toEqual([true, false]);
   });
 
-  it("shows empty bands by their own rules, and hides them with its one rule", () => {
+  it("reads no empty band, a press over none writing its one rule alone", () => {
     const store = storeOf(FREE);
     const rules = rulesOf(store);
-    expect(bundleBox(store, "conversion_maps")).toEqual([false, false]);
+    const maps = () => bundleRows(store).find((row) => row.facet === "conversion_maps")?.control;
+    const hint = "Bundle 'Free IDs' holds no conversion maps.";
+    expect([maps()?.pressed, maps()?.mixed, maps()?.hint]).toEqual([false, false, hint]);
     expect(pressBundle(store, "conversion_maps")).toEqual([
-      style(ownOf(SCORE, "conversion_maps"), "inline"),
-      style(ownOf(TAKE, "conversion_maps"), "inline"),
+      style(bundleOf("conversion_maps"), "inline"),
     ]);
-    const shown = bundleRows(store).find((row) => row.facet === "conversion_maps")?.control;
-    expect([shown?.pressed, shown?.mixed, shown?.hint]).toEqual([
-      true,
-      false,
-      "Bundle 'Free IDs' holds no conversion maps.",
-    ]);
+    expect([maps()?.pressed, maps()?.mixed, maps()?.hint]).toEqual([true, false, hint]);
+    expect(boxesOf(store, SCORE, "conversion_maps").own).toEqual([false, false]);
+    expect(boxesOf(store, TAKE, "conversion_maps").own).toEqual([false, false]);
     expect(pressBundle(store, "conversion_maps")).toEqual([
-      style(ownOf(SCORE, "conversion_maps"), null),
-      style(ownOf(TAKE, "conversion_maps"), null),
-      style(bundleOf("conversion_maps"), "none"),
+      style(bundleOf("conversion_maps"), null),
     ]);
-    expect(bundleBox(store, "conversion_maps")).toEqual([false, false]);
-    expect(rulesOf(store)).toEqual([
-      ...rules,
-      { select: bundleOf("conversion_maps"), set: { display: "none" } },
-    ]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  describe("on bundle_mixed", () => {
+    const MIXED = "bundles/bundle_mixed";
+
+    it("switches the regions of the one band holding some, never an empty band's rule", () => {
+      const store = storeOf(MIXED);
+      expect(bundleBox(store, "regions")).toEqual([true, false]);
+      const empty = style(ownOf("score", "regions"), "none");
+      expect(store.dispatch(empty)).toBeNull();
+      const rules = rulesOf(store);
+      expect(bundleBox(store, "regions")).toEqual([true, false]);
+      expect(pressBundle(store, "regions")).toEqual([style(bundleOf("regions"), "none")]);
+      expect(bundleBox(store, "regions")).toEqual([false, false]);
+      expect(pressBundle(store, "regions")).toEqual([style(bundleOf("regions"), null)]);
+      expect(bundleBox(store, "regions")).toEqual([true, false]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+
+    it("reads no band of a timeline drawn only in an ancestor card", () => {
+      const store = storeOf(MIXED);
+      const rules = rulesOf(store);
+      expect(bundleBox(store, "conversion_maps")).toEqual([true, false]);
+      expect(pressBundle(store, "conversion_maps")).toEqual([
+        style(bundleOf("conversion_maps"), "none"),
+      ]);
+      expect(bundleBox(store, "conversion_maps")).toEqual([false, false]);
+      expect(pressBundle(store, "conversion_maps")).toEqual([
+        style(bundleOf("conversion_maps"), null),
+      ]);
+      expect(bundleBox(store, "conversion_maps")).toEqual([true, false]);
+      expect(store.dispatch(style(ownOf("score", "conversion_maps"), "none"))).toBeNull();
+      expect(bundleBox(store, "conversion_maps")).toEqual([false, true]);
+      expect(pressBundle(store, "conversion_maps")).toEqual([
+        style(ownOf("score", "conversion_maps"), null),
+      ]);
+      expect(bundleBox(store, "conversion_maps")).toEqual([true, false]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+
+    it("offers children held only in an ancestor card with its hint, a press its one rule", () => {
+      const store = storeOf(MIXED);
+      const children = () => bundleRows(store).find((row) => row.facet === "children")?.control;
+      expect([children()?.pressed, children()?.mixed, children()?.hint]).toEqual([
+        false,
+        false,
+        "Only timelines drawn in ancestor cards alone hold children.",
+      ]);
+      expect(pressBundle(store, "children")).toEqual([style(bundleOf("children"), "inline")]);
+    });
   });
 
   it("shows every atomic section with the regions' rule, and hides them with the bands'", () => {

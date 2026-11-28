@@ -1577,7 +1577,9 @@ are the fixtures' own speaking ones.
    its line (`{id: "score"}`), one of its bands (`{id: "score", facet:
    "regions"}`) and the card with the line together each list `score`'s
    bands; the line of the child `b` lists `b`'s; the block alone lists the
-   bundle's facets (item 10). Nothing, the block with the line of `score`,
+   bundle's facets, every one of the five, each box reading only the bands
+   that hold something and that a card lays out (item 10). Nothing, the
+   block with the line of `score`,
    a band of `score` with its region `intro`, the region alone, and the
    lines of `score` and `b` together list none (`null`). On
    `flow/virtual_cards`, the virtual timeline `allegro_by_hand` by its
@@ -1805,24 +1807,35 @@ are the fixtures' own speaking ones.
    every timeline visible", whose rule is `{element: "band", facet: F}`,
    naming neither `addresses` nor `within`: every timeline's own rule and
    every tree's rule outrank it (section 2.5), so where one of them states
-   otherwise the box is mixed. It reads every band of `F` of every
-   timeline the block draws (every card, ancestor card and member drawing,
-   children included: those layout's `presentBands` draws with a line),
-   never a chunk's window, as the timeline boxes read theirs: checked while
-   every one shows what it holds, mixed while some do. A press sends what
-   the tree's box sends, read the same way: the band rules outranking it
-   that state the other value removed where a band lacks the value asked,
-   its own rule stated or removed where that leaves fewer bands lacking,
-   each band still lacking given its own rule, and, for regions and
-   conversion maps, `{element: type}` (no `within`) stated where none of
-   them is displayed. A rule naming neither `addresses` nor `within` shows
-   no band explicitly (section 6.4, Empty bands), so an empty band is
-   shown by its own rule. What proves the reach is the cascade read back
-   after each press and every command journaled exactly. On
-   `bundles/bundle_free_ids` (the group `group_1` of the roots
-   `https://example.org/piece/score`, "Score", holding the region
-   "Exposition", and `perf/take 2`, "Take 2", holding "Intro", each two
-   named timestamps, no map, no child, no flow-control element):
+   otherwise the box is mixed. It switches one container's bands, never a
+   list of timelines' own rules standing in for it, so it reads and
+   writes by two rules:
+   - **Only bands that hold something count.** It reads the bands of `F`
+     that hold at least one element directly, displayed or not (section
+     2.1; a root's flow control band also its tree's flow-control
+     elements), never an empty band, which is shown
+     through its own timeline's box: checked while every band it reads
+     shows what it holds, mixed while some do. A press writes or removes
+     its one rule (the band rules outranking it that hide a band it reads,
+     or for a hiding press that display one, removed first; its own rule
+     stated or removed where that leaves fewer of its bands lacking), and
+     for regions and conversion maps `{element: type}` (no `within`)
+     stated where none of them is displayed; it never writes a timeline's
+     own rule or a tree's rule. Where no band of `F` holds anything, the
+     row is still offered with its hint, not checked while the manifest
+     does not state its rule `display: inline` (checked while it does), a
+     press stating that rule `inline` or removing it, alone.
+   - **Only bands a card lays out count.** It reads the bands of every
+     timeline the block draws with a line of its own (every card, member
+     drawing and child line: those layout's `presentBands` draws) except a
+     timeline drawn only in ancestor cards, whose drawing lays out none of
+     its bands (section 8.8), and never a chunk's window.
+   What proves the reach is the cascade read back after each press and
+   every command journaled exactly. On `bundles/bundle_free_ids` (the
+   group `group_1` of the roots `https://example.org/piece/score`,
+   "Score", holding the region "Exposition", and `perf/take 2`, "Take 2",
+   holding "Intro", each two named timestamps, no map, no child, no
+   flow-control element):
    - the rows Children, Conversion maps, Markers, Regions, Flow control,
      checked false, false, true, true, false, none mixed; hints "Bundle
      'Free IDs' holds no children.", "… no conversion maps.", none, none,
@@ -1842,13 +1855,41 @@ are the fixtures' own speaking ones.
      within: "perf/take 2"}` `{display: "none"}`: mixed; pressed → that
      rule `{display: null}` alone (it outranks the bundle's by its
      `within`);
-   - Conversion maps (no timeline holds a map) pressed → in order the own
-     rules of the score's and the take's band `{display: "inline"}`: the
-     bundle's rule would show neither empty band explicitly, so it is not
-     written; then checked, its hint unchanged; pressed again → those two
-     own rules `{display: null}` and then `{element: "band", facet:
-     "conversion_maps"}` `{display: "none"}`; then unchecked, the rules the
-     fixture's followed by that one rule.
+   - Conversion maps (no timeline holds a map, so no band counts):
+     unchecked, not mixed, its hint as above; pressed → the one command
+     `{element: "band", facet: "conversion_maps"}` `{display: "inline"}`,
+     no own rule; then checked, not mixed, its hint unchanged, and neither
+     timeline's own box checked (a rule naming neither `addresses` nor
+     `within` shows no band explicitly, section 6.4, Empty bands); pressed
+     again → that selector `{display: null}`, the rules again the
+     fixture's.
+   On `bundles/bundle_mixed` (the roots `annotations`, holding the regions
+   "Verse" and "Chorus" and no map; `page`, `performance` and `score`,
+   each holding maps and no region; `recording`, holding the map `cmap_5`
+   and the child `excerpt`, which is a member of `group_2` beside `page`,
+   so that `recording` is drawn only in the ancestor card behind
+   `group_2`'s frame; `excerpt` holding `cmap_6`; only `score` holding a
+   flow-control element):
+   - Regions reads `annotations`' band alone (the five others are empty):
+     checked, not mixed; after `score`'s own rule `{element: "band",
+     addresses: [{id: "score", facet: "regions"}]}` `{display: "none"}`
+     (an empty band) still checked, not mixed; pressed → the one command
+     `{element: "band", facet: "regions"}` `{display: "none"}`, then
+     unchecked; pressed again → that selector `{display: null}` alone,
+     then checked, `score`'s own rule left as it was;
+   - Conversion maps reads the bands of `page`, `performance`, `excerpt`
+     and `score` (`annotations`' is empty, `recording`'s laid out by no
+     card): checked, not mixed; pressed → `{element: "band", facet:
+     "conversion_maps"}` `{display: "none"}` alone, then unchecked, not
+     mixed; pressed again → that selector `{display: null}` alone, then
+     checked; after `score`'s own rule `{element: "band", addresses:
+     [{id: "score", facet: "conversion_maps"}]}` `{display: "none"}`:
+     unchecked, mixed; one press → that own rule `{display: null}` alone,
+     then checked, not mixed, the rules again the fixture's;
+   - Children reads no band (only `recording`'s children band holds a
+     child, and no card lays it out): unchecked, not mixed, hint "Only
+     timelines drawn in ancestor cards alone hold children."; pressed →
+     `{element: "band", facet: "children"}` `{display: "inline"}` alone.
    On `flow/sonata_exposition` (the root `score` holding three atomic
    sections, which the defaults hide; its virtual timeline not placed, so
    not drawn): Regions unchecked, not mixed, no hint; pressed → the one

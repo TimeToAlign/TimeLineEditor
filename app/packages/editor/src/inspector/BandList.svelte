@@ -7,7 +7,8 @@
  * own box, and where the timeline has descendants the tree's box beside it,
  * the same display `within` the timeline, mixed while its bands differ. A
  * bundle's rows are one per facet, each one box reaching every band of the
- * facet its block draws, mixed while they differ.
+ * facet holding something whose bands its block lays out, mixed while they
+ * differ.
  * A virtual timeline's list has the column "From the sources": per band
  * one box showing that band of every chunk's window (`BandRow.sources`),
  * a press sending its one `style` (`controlCommand`).
