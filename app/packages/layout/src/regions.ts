@@ -109,15 +109,20 @@ export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegi
   };
 
   /**
-   * A region drawn at the place `place` of its row, with its label: its key now says whether the
-   * selector member `alternate` matches it (section 2.3), and its brace and its label are cascaded
-   * again with it. A rule naming `alternate` paints and never lays out (`Cascade`), so the
-   * display and font size found before the fit stand.
+   * A region drawn at the place `place` of its row, with its label where `labelled`: its key now
+   * says whether the selector member `alternate` matches it (section 2.3), and its brace and a
+   * drawn label are cascaded again with it; a label not drawn is not resolved again. A rule
+   * naming `alternate` paints and never lays out (`Cascade`), so the display and font size found
+   * before the fit stand.
    */
-  function toned<Region extends Owned & Holder>(region: Region, place: number): Region {
+  function toned<Region extends Owned & Holder>(
+    region: Region,
+    place: number,
+    labelled: boolean,
+  ): Region {
     const key = { ...region.key, alternate: place % 2 === 0 };
     const own = { key, style: cascade.resolve(key, region.entry.bands.regions.style) };
-    return { ...region, ...own, label: textOf(own, "label") };
+    return labelled ? { ...region, ...own, label: textOf(own, "label") } : { ...region, ...own };
   }
 
   function fittedBand(fit: Tiered, size: number): PreparedBand {
@@ -153,7 +158,7 @@ export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegi
             : [
                 {
                   ...item,
-                  region: toned(item.region, nth(fit.place, index)),
+                  region: toned(item.region, nth(fit.place, index), item.label !== undefined),
                   out: arms(start, nth(fit.row, index)),
                   tier: fit.tier[index],
                 },

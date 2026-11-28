@@ -220,8 +220,13 @@ inside: child}` and is outranked by `{within: c}`), and so does
 `{coordinates: primary}` outranks `{element: wedge, inside: band}` and is
 outranked by `{within: c}`; of it and `{class: …}`, both of rank 4, the
 one naming `element` too wins wherever it stands; `{coordinates:
-secondary}` sets nothing on that wedge), and so does `alternate` ("Braces
-alternating in tone" 6). A missing named style
+secondary}` sets nothing on that wedge), and so does `alternate` (on a
+region of `c` in its regions band, its key carrying `alternate: true`,
+`{alternate: true}` outranks `{element: region, inside: band}` and is
+outranked by `{within: c}`; of it with `element` and `{class: …}`, both of
+rank 4, the one naming `element` too wins wherever it stands; `{alternate:
+false}` sets nothing on that region; "Braces alternating in tone" 6 shows
+the rank in a drawing). A missing named style
 sets nothing, a `within` outside the manifest matches nothing, and the
 block is never matched by domain, class, facet, an element's address or
 `within`. Recording which rules the cascade tests proves that it tests
@@ -2680,7 +2685,10 @@ own; a manifest rule is the manifest's `graphical.rules`. What would be
 wrong: a place counted in canonical order rather than by row, a row counted
 per line in a row of one band order, a label or leader not carrying its
 region's place, a rule naming `alternate` that lays out or that loses to a
-rule of lower rank.
+rule of lower rank, a place counted among the drawn regions alone, so that
+a region an elision leaves out shifts the tones after it, and a region
+drawn more than once counted once, by its region rather than by each
+drawing.
 
 1. **Three adjacent regions** `a` 0–4, `b` 4–8, `c` 8–12, each labelled
    with its ID: their extents touch and never conflict (section 6.3), so all
@@ -2722,6 +2730,28 @@ rule of lower rank.
 8. **No other element matches.** `{alternate: false}` setting `stroke`
    `#0050EF` strokes `a` and `c` and no line: `score`'s line keeps the
    logical domain's `#00CC00`.
+9. **A region an elision leaves out is counted.** Case 1 with the stored
+   elision `gap_1` from 5 to 7 (drawn 8 wide) on `score`: its gap holds
+   `b`'s midpoint 6, so `b`'s brace and label are not drawn (section 6.6,
+   Elisions), while `a` (0 to 4) and `c` (8 to 12) reach into no gap and
+   are drawn. The first fit placed all three in row 1, so `c` is still the
+   third of its row: `a` and `c` are stroked `#000000` and their labels
+   filled `#000000`; counted among the drawn braces alone, `c` would be
+   second and `#595959`.
+10. **A region drawn more than once is counted at each drawing.**
+    `flow/switched_card` with the FlowMap `abca` of `allegro` (the FlowMap
+    `by_hand` with that ID, no name, and the chunks `section_a`,
+    `section_b`, `section_c`, `section_a`), the manifest's rule switching
+    `allegro`'s card to it, and a manifest rule `{element: region}`
+    setting `display` `inline` (the three regions are atomic sections,
+    hidden by default): the card draws the regions A [0, 953/2), B [953/2,
+    500), C [500, 1644) and A again, played one after the other, each
+    touching the next, so all four drawings lie in row 1 (one `yb`), in
+    the order of the lower ends of their extents A, B, C, A. Their braces
+    are stroked `#000000`, `#595959`, `#000000`, `#595959` and their labels
+    `A`, `B`, `C`, `A` filled the same: `section_a` black at its first
+    drawing and dark grey at its second. Counted once per region, A would
+    take one tone at both drawings.
 
 ## Virtual cards (`virtual.test.ts`)
 
@@ -2957,7 +2987,7 @@ the manifest's own layer or with another selector switches nothing.
 
 1. **The cascade.** `flow` is no style a drawing takes: which card is
    switched is read by core from the manifest's own layer (`cardFlow`,
-   `switchOf`, core's README, "Elements and selectors", 16), and layout
+   `switchOf`, core's README, "Elements and selectors", 17), and layout
    draws by it. The rule `{flow: "default"}` on `{addresses: [{id:
    "allegro", part: ["card"]}]}` leaves the card's cascaded style without
    a `flow` member.
@@ -4430,7 +4460,8 @@ the wedge and the cross-section line of a position no named timestamp
 holds, and each of the 39 leaders of the region labels beyond their first
 tier, which no key lists, once, and each of the 60 regions and its label
 once more, when the region's place in its row is known (section 2.3,
-`alternate`). The children have one band order, so the
+`alternate`; a region whose label is not drawn would resolve its brace
+alone again, but every one of the 60 labels is drawn). The children have one band order, so the
 root's children band is aligned and places each child by its line alone:
 child `i` at `2i` with the reach 1 and an open end, drawn without the
 default layer (stroke width 1), has the extent `[4i, 4i + 2 + 9.5] = [4i,

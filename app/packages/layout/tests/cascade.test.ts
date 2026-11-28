@@ -129,6 +129,32 @@ describe("rank", () => {
     expect(strokeOf([{ rules: [rule({ coordinates: "secondary" }, "#111111")] }])).toBe("none");
   });
 
+  it("4. alternate ranks where class does: it outranks element and inside, not within", () => {
+    // A region of `c` in its regions band, the second of its row.
+    const region: ElementKey = {
+      ...key,
+      type: "region",
+      address: at("region_1"),
+      inside: [...key.inside, "child", "band"],
+      alternate: true,
+    };
+    const strokeOf = (layers: Graphical[]) =>
+      new Cascade(layers, ancestry).resolve(region, undefined).stroke;
+    expect(strokeOf(winnerFirst({ alternate: true }, { element: "region", inside: "band" }))).toBe(
+      "#111111",
+    );
+    expect(strokeOf(winnerFirst({ within: "c" }, { alternate: true, element: "region" }))).toBe(
+      "#111111",
+    );
+    // Of two rules of rank 4, the one naming `element` too wins; `false` matches nothing here.
+    expect(
+      strokeOf(
+        winnerFirst({ alternate: true, element: "region" }, { class: "ContinuousLogicalTimeline" }),
+      ),
+    ).toBe("#111111");
+    expect(strokeOf([{ rules: [rule({ alternate: false }, "#111111")] }])).toBe("none");
+  });
+
   it("5. element outranks inside, domain and modality", () => {
     expect(
       stroke(

@@ -13,7 +13,7 @@ import {
   type RegionElement,
   type TextElement,
 } from "../src/index.ts";
-import { at, build, child, metrics, quarters, target } from "./support.ts";
+import { at, build, child, loadFile, metrics, quarters, target } from "./support.ts";
 
 const [BLACK, GREY] = ["#000000", "#595959"];
 
@@ -165,6 +165,65 @@ describe("adjacent braces alternate in tone", () => {
         return [x1, x2, xm, yb, ya, x, baseline];
       });
     expect(placed(drawing)).toEqual(placed(plain));
+  });
+
+  it("counts a region an elision leaves out", () => {
+    const elision = {
+      type: "add",
+      into: target("score"),
+      elision: { start: quarters(5), end: quarters(7), width: { canvas: 8 } },
+      ids: ["gap_1"],
+    };
+    const drawing = drawn(
+      build(
+        "score",
+        16,
+        region("score", "a", 0, 4),
+        region("score", "b", 4, 8),
+        region("score", "c", 8, 12),
+        elision,
+      ),
+    );
+    const regions = drawing.elements.filter((item) => item.type === "region");
+    expect(regions.map((item) => item.address.id)).toEqual(["a", "c"]);
+    expect(strokes(drawing, ["a", "c"])).toEqual([BLACK, BLACK]);
+    expect(fills(drawing, ["a", "c"])).toEqual([BLACK, BLACK]);
+  });
+
+  it("counts a region drawn more than once at each of its drawings", () => {
+    const source = loadFile("flow/switched_card");
+    const byHand = source.flow_maps?.find((flowMap) => flowMap.id === "by_hand");
+    if (byHand === undefined) throw new Error("switched_card has the FlowMap by_hand");
+    const abca = {
+      ...byHand,
+      id: "abca",
+      name: null,
+      chunks: ["section_a", "section_b", "section_c", "section_a"],
+    };
+    const manifest = ruled(
+      { ...source, flow_maps: [...(source.flow_maps ?? []), abca] },
+      { select: { addresses: [{ id: "allegro", part: ["card"] }] }, set: { flow: "abca" } },
+      { select: { element: "region" }, set: { display: "inline" } },
+    );
+    const drawing = drawn(manifest);
+    const braces = drawing.elements.filter((item): item is RegionElement => item.type === "region");
+    const labels = drawing.elements.filter(
+      (item): item is TextElement =>
+        item.type === "label" && item.address.id?.startsWith("section_") === true,
+    );
+    expect(new Set(braces.map((item) => item.yb)).size).toBe(1);
+    expect(braces.map((item) => [item.address.id, item.style.stroke])).toEqual([
+      ["section_a", BLACK],
+      ["section_b", GREY],
+      ["section_c", BLACK],
+      ["section_a", GREY],
+    ]);
+    expect(labels.map((item) => [item.text, item.style.fill])).toEqual([
+      ["A", BLACK],
+      ["B", GREY],
+      ["C", BLACK],
+      ["A", GREY],
+    ]);
   });
 
   it("matches no element that is no region's", () => {
