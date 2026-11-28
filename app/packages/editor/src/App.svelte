@@ -3,16 +3,17 @@
  * The standalone page `tilie` serves: one editor filling the window. The
  * page owns what belongs to the document: its title, the `html` and `body`
  * styles, its one heading (the editor's header shows it), the token taken
- * from the fragment and kept for the tab across a reload (`takeToken`), the
- * window-wide shortcuts, the Examples menu and the test hook of test builds.
+ * from the fragment and kept for the tab across a reload, and what `tilie
+ * PATH` asks it to open (`takeFragment`), the window-wide shortcuts, the
+ * Examples menu and the test hook of test builds.
  */
 import { NOTICES_FILE } from "./attributions.ts";
 import Editor from "./Editor.svelte";
 import { UNTITLED } from "./files.ts";
 import type { Status } from "./options.ts";
-import { takeToken } from "./page.ts";
+import { takeFragment } from "./page.ts";
 
-const token = takeToken();
+const { token, opening } = takeFragment();
 let status: Status = $state.raw({ fileName: UNTITLED, dirty: false });
 </script>
 
@@ -28,6 +29,7 @@ let status: Status = $state.raw({ fileName: UNTITLED, dirty: false });
     userKey: "tilie.user",
     profilesKey: "tilie.profiles",
   }}
+  {opening}
   shortcuts="window"
   autofocus
   testHook

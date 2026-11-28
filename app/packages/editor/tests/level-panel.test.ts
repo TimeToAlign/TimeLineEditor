@@ -78,7 +78,7 @@ describe("the Arranger tab", () => {
   it("holds the canvas's arrangement and stores each choice", () => {
     const store = storeOf("bare", "bundles/bundle_arranged_roots");
     show(store);
-    expect(contents()).toEqual(["level-title", "level-arrangement"]);
+    expect(contents()).toEqual(["level-title", "level-arrangement", "level-blocks"]);
     expect(document.querySelector('[role="toolbar"]')?.getAttribute("aria-label")).toBe(
       "Arrange the blocks",
     );
@@ -119,6 +119,54 @@ describe("the Arranger tab", () => {
     expect(store.journal.length).toBe(before);
     press("arrange-free");
     expect(store.view.arrangement).toBeUndefined();
+  });
+});
+
+/** The Blocks area's rows as [name, shown, the checkbox's accessible name]. */
+function blockRows(): [string | null | undefined, boolean, string | null][] {
+  return [...document.querySelectorAll('[data-testid="block-row"]')].map((row) => {
+    const box = row.querySelector<HTMLInputElement>("input[type=checkbox]");
+    return [
+      row.querySelector(".name")?.textContent,
+      box?.checked ?? false,
+      box?.getAttribute("aria-label") ?? null,
+    ];
+  });
+}
+
+describe("the Arranger tab's blocks", () => {
+  it("lists every block with its Shown checkbox, which hides and shows it", () => {
+    const store = storeOf("bare", "bundles/bundle_arranged_roots");
+    const B = blockId(1);
+    show(store);
+    expect(blockRows()).toEqual([
+      [A, true, `${A} shown`],
+      ["Arranged", true, "Arranged shown"],
+    ]);
+    const journal = store.journal.length;
+    const first = document.querySelector<HTMLInputElement>('[data-testid="block-row"] input');
+    if (first === null) throw new Error("no checkbox");
+    first.click();
+    flushSync();
+    expect([
+      store.view.blocks[A]?.hidden,
+      store.view.blocks[B]?.hidden,
+      store.journal.length,
+    ]).toEqual([true, undefined, journal + 1]);
+    expect(blockRows()[0]?.[1]).toBe(false);
+    store.undo();
+    flushSync();
+    expect([store.view.blocks[A]?.hidden, blockRows()[0]?.[1]]).toEqual([undefined, true]);
+    store.redo();
+    flushSync();
+    expect(blockRows()[0]?.[1]).toBe(false);
+    first.click();
+    flushSync();
+    expect([store.view.blocks[A]?.hidden, blockRows()[0]?.[1], store.journal.length]).toEqual([
+      undefined,
+      true,
+      journal + 2,
+    ]);
   });
 });
 

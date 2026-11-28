@@ -267,6 +267,7 @@ describe("Open… with a manifest", () => {
     await vi.waitFor(() => expect(openDialog()).toEqual(QUESTION));
     answer("New workspace");
     await vi.waitFor(() => expect(hook().store()).not.toBe(saved));
+    await vi.waitFor(() => expect(blocks()).toBe(1));
     expect([downloads, blocks(), hook().store().journal.length]).toEqual([[], 1, 1]);
 
     vi.stubGlobal(

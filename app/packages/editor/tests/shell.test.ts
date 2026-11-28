@@ -197,6 +197,7 @@ describe("the File menu", () => {
     ).toEqual([
       ["New workspace", null],
       ["Open…", "Ctrl+O"],
+      ["Open folder…", null],
       ["Save", "Ctrl+S"],
       ["Save as…", "Ctrl+Shift+S"],
       ["Import manifest…", null],

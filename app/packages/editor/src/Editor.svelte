@@ -37,6 +37,7 @@ import FileMenu from "./FileMenu.svelte";
 import type { Opened } from "./files.ts";
 import { isMatchClaimTable, isWorkspaceFile, OPENABLE_FILE, openFiles, UNTITLED } from "./files.ts";
 import { flowServerOf } from "./flowServer.ts";
+import ImportDialog, { withoutOpen } from "./ImportDialog.svelte";
 import InspectorDrawer from "./InspectorDrawer.svelte";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
@@ -46,10 +47,12 @@ import MessageBar from "./MessageBar.svelte";
 import { measureMapsOf } from "./measureMaps.ts";
 import { type MessageLevel, Messages, messageOf, providePost } from "./messages.svelte.ts";
 import type { TimeLineEditorOptions } from "./options.ts";
+import type { Opening } from "./page.ts";
 import { providePane } from "./pane.ts";
 import { Picking, providePicking } from "./pick.svelte.ts";
 import ProfilesDialog from "./profiles/ProfilesDialog.svelte";
 import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
+import { fromDroppedEntries } from "./sources.ts";
 import TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
 import { bandsOf, boxesOf, installTestHook, TEST_HOOK } from "./testHook.ts";
@@ -57,7 +60,7 @@ import { provideTransient } from "./transient.ts";
 import UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
-import type { SessionFiles } from "./workspaceSession.svelte.ts";
+import type { ImportChoice, SessionFiles } from "./workspaceSession.svelte.ts";
 import { WorkspaceRefusedError, WorkspaceSession } from "./workspaceSession.svelte.ts";
 
 type Props = TimeLineEditorOptions & {
@@ -71,6 +74,11 @@ type Props = TimeLineEditorOptions & {
    * keeps its own headings.
    */
   readonly title?: Snippet;
+  /**
+   * What the page was asked to open in the server's folder (`tilie PATH`),
+   * opened once the server answered its health check offering its files.
+   */
+  readonly opening?: Opening | null;
 };
 
 let {
@@ -86,6 +94,7 @@ let {
   testHook = false,
   examples = false,
   title,
+  opening = null,
 }: Props = $props();
 
 /** How long a change waits for a later one before the autosave writes it. */
@@ -96,6 +105,7 @@ let arranger: HTMLElement | undefined = $state();
 let canvas: ReturnType<typeof Canvas> | undefined = $state();
 let confirm: ReturnType<typeof ConfirmDialog> | undefined = $state();
 let tablesDialog: ReturnType<typeof TablesDialog> | undefined = $state();
+let importDialog: ReturnType<typeof ImportDialog> | undefined = $state();
 let about: ReturnType<typeof AboutDialog> | undefined = $state();
 let drawer: ReturnType<typeof InspectorDrawer> | undefined = $state();
 let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
@@ -301,50 +311,184 @@ async function openExample(example: Example): Promise<void> {
   }
 }
 
-/**
- * Open the files the viewer picks: a workspace file replaces the open
- * workspace (`openWorkspace`), manifest files are imported (`openManifests`),
- * each with the MatchClaim tables picked beside it.
- */
+/** Open the files the viewer picks (`openPicked`). */
 async function openFromFile(): Promise<void> {
   try {
-    const picked = await openFiles(OPENABLE_FILE, true);
-    if (picked.length === 0) return;
-    if (picked.some(({ name }) => isWorkspaceFile(name))) await openWorkspace(picked);
-    else if (picked.some(({ name }) => !isMatchClaimTable(name))) await openManifests(picked);
-    else
-      post(
-        "warning",
-        "No workspace or manifest was picked: a MatchClaim table opens with one of them.",
-      );
+    await openPicked(await openFiles(OPENABLE_FILE, true));
   } catch (error) {
     post("error", `The file could not be opened: ${messageOf(error)}`);
   }
 }
 
-/** Replace the open workspace (`mayReplace`) by the workspace file among `picked`. */
+/**
+ * Open the files `picked` (or dropped): a workspace file replaces the open
+ * workspace (`openWorkspace`), manifest files are imported
+ * (`openManifests`), each with the MatchClaim tables picked beside it.
+ */
+async function openPicked(picked: readonly Opened[]): Promise<void> {
+  if (picked.length === 0) return;
+  if (picked.some(({ name }) => isWorkspaceFile(name))) await openWorkspace(picked);
+  else if (picked.some(({ name }) => !isMatchClaimTable(name))) await openManifests(picked);
+  else
+    post(
+      "warning",
+      "No workspace or manifest was picked: a MatchClaim table opens with one of them.",
+    );
+}
+
+/**
+ * Replace the open workspace (`mayReplace`) by the workspace file among
+ * `picked`, then ask for the folders its blocks name (`askMissingFolders`).
+ */
 async function openWorkspace(picked: readonly Opened[]): Promise<void> {
   if (!(await mayReplace())) return;
   const refusal = await session.openPicked(picked);
   if (refusal !== null) {
     const name = picked.find((opened) => isWorkspaceFile(opened.name))?.name ?? "The file";
     post("error", `${name} is not a workspace file TimeLineEditor can open.`, refusal.problems);
+    return;
+  }
+  await askMissingFolders();
+}
+
+/**
+ * Import the manifest files among `picked`, each a file given alone
+ * (`scan`), so a manifest the workspace holds already is refused as in a
+ * folder: into an empty workspace at once; otherwise the viewer is asked
+ * whether to add them to the open workspace or to open them in a new,
+ * empty one, before which the open workspace, if unsaved, is saved (the
+ * save dialog, then each changed MatchClaim table's); a save not made keeps
+ * it open and imports nothing. The MatchClaim tables picked beside them are
+ * read as the new blocks' (`readTables`).
+ */
+async function openManifests(picked: readonly Opened[]): Promise<void> {
+  if (canvas === undefined) return;
+  const manifests = picked.filter(({ name }) => !isMatchClaimTable(name));
+  if (!(await mayAdd(manifests.map(({ name }) => name)))) return;
+  const choice = await session.scan(
+    [],
+    manifests.map(({ file }) => file),
+  );
+  const blocks = await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+  await session.readTables(picked, blocks);
+}
+
+/**
+ * Let the viewer choose what to import of `choice` in the import dialog
+ * and import it (`importChosen`), passing over what the workspace holds
+ * already, as the dialog shows; `where` names what was scanned where it
+ * holds no manifest. The new blocks.
+ */
+async function importFrom(choice: ImportChoice, where: string): Promise<readonly string[]> {
+  if (canvas === undefined) return [];
+  if (choice.packages.length === 0 && choice.loose.length === 0 && choice.problems.length === 0) {
+    post("warning", `No manifest was found in ${where}.`);
+    return [];
+  }
+  const checked = (await importDialog?.ask(choice)) ?? null;
+  if (checked === null || canvas === undefined) return [];
+  return session.importChosen(withoutOpen(choice), checked, canvas, fontMetrics);
+}
+
+/** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
+async function openFolder(): Promise<void> {
+  try {
+    const source = await session.chooseFolder();
+    if (source !== null) await importFrom(await session.scan([source], []), source.name);
+  } catch (error) {
+    post("error", `The folder could not be opened: ${messageOf(error)}`);
   }
 }
 
 /**
- * Import the manifest files among `picked`, as Import manifest… does: into
- * an empty workspace at once; otherwise the viewer is asked whether to add
- * them to the open workspace or to open them in a new, empty one, before
- * which the open workspace, if unsaved, is saved (the save dialog, then
- * each changed MatchClaim table's); a save not made keeps it open and
- * imports nothing.
+ * Open what was dropped on the editor (`fromDroppedEntries`): a workspace
+ * file among the files as Open… opens it (`openPicked`); otherwise the
+ * folders, the zip files and the manifest files, all in one scan, in one
+ * import dialog (`importFrom`), the MatchClaim tables dropped with them
+ * read as the new blocks' (`readTables`).
  */
-async function openManifests(picked: readonly Opened[]): Promise<void> {
-  if (canvas === undefined) return;
-  const names = picked.filter(({ name }) => !isMatchClaimTable(name)).map(({ name }) => name);
-  if (!(await mayAdd(names))) return;
-  await session.importPicked(picked, canvas, fontMetrics);
+async function openDropped(items: DataTransferItemList): Promise<void> {
+  try {
+    const { sources, files } = await fromDroppedEntries(items);
+    const picked = files.map((file) => ({ name: file.name, file, handle: null }));
+    const manifests = files.filter(({ name }) => !isMatchClaimTable(name));
+    if (
+      picked.some(({ name }) => isWorkspaceFile(name)) ||
+      sources.length + manifests.length === 0
+    ) {
+      await openPicked(picked);
+      return;
+    }
+    const where = [...sources.map(({ name }) => name), ...manifests.map(({ name }) => name)];
+    const blocks = await importFrom(await session.scan(sources, manifests), where.join(", "));
+    await session.readTables(picked, blocks);
+  } catch (error) {
+    post("error", `What was dropped could not be opened: ${messageOf(error)}`);
+  }
+}
+
+/**
+ * Ask, folder after folder, for every folder the open workspace's blocks
+ * name that is not granted (`missingFolders`), once: chosen in the
+ * system's folder dialog, it is granted under the name asked for, whatever
+ * its own; "Not now" asks no more.
+ */
+async function askMissingFolders(): Promise<void> {
+  for (const name of session.missingFolders()) {
+    const question =
+      name === ""
+        ? "Choose the folder this workspace was saved in."
+        : `The manifests of this workspace lie in the folder ${name}. Choose it.`;
+    const answer = await confirm?.ask(question, ["Choose folder…", "Not now"], "Choose folder…");
+    if (answer !== "Choose folder…") return;
+    try {
+      const source = await session.chooseFolder();
+      if (source === null) return;
+      session.grant(source, name);
+    } catch (error) {
+      post("error", `The folder could not be opened: ${messageOf(error)}`);
+      return;
+    }
+  }
+}
+
+/**
+ * Open what `tilie PATH` asked for in the server's folder, named `folder`
+ * (`openServerPath`, which grants that folder): a workspace file replaces
+ * the open workspace (`mayReplace`), saved back there, then the folders
+ * its blocks name beyond the server's are asked for; a manifest is
+ * imported at once; the folder itself or a `package.yaml` goes to the
+ * import dialog (`importFrom`).
+ */
+async function openAtStart({ folder, open }: Opening): Promise<void> {
+  const path = open ?? "";
+  try {
+    if (isWorkspaceFile(path)) {
+      if (!(await mayReplace())) return;
+      const opened = await session.openServerPath(path, folder);
+      if (opened.kind !== "workspace") return;
+      if (opened.refusal === null) await askMissingFolders();
+      else
+        post(
+          "error",
+          `${path} is not a workspace file TimeLineEditor can open.`,
+          opened.refusal.problems,
+        );
+      return;
+    }
+    const opened = await session.openServerPath(path, folder);
+    if (opened.kind !== "folder" || canvas === undefined) return;
+    const { choice } = opened;
+    if (path === "" || path.split("/").at(-1) === "package.yaml") {
+      await importFrom(choice, path === "" ? folder : path);
+    } else if (choice.loose.length === 0) {
+      post("warning", `No manifest was found at ${path}.`);
+    } else {
+      await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+    }
+  } catch (error) {
+    post("error", `${path === "" ? folder : path} could not be opened: ${messageOf(error)}`);
+  }
 }
 
 /**
@@ -451,6 +595,52 @@ function listenKeys(element: HTMLElement): () => void {
     : on(element, "keydown", onkeydown);
 }
 
+/** Whether files are dragged over the editor: the drop target shows while they are. */
+let dragging = $state(false);
+/** How many of the editor's elements the drag entered and has not left; not state. */
+let entered = 0;
+
+/** Whether `event` drags files (the system's files, folders and zips), the only drag the editor takes. */
+function carriesFiles(event: DragEvent): boolean {
+  return event.dataTransfer?.types.includes("Files") ?? false;
+}
+
+/**
+ * Take files dropped anywhere on the editor (`openDropped`), showing the
+ * drop target while they are dragged over it; every other drag is left to
+ * the page.
+ */
+function listenDrops(element: HTMLElement): () => void {
+  const stops = [
+    on(element, "dragenter", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      entered += 1;
+      dragging = true;
+    }),
+    on(element, "dragover", (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = "copy";
+    }),
+    on(element, "dragleave", (event) => {
+      if (!carriesFiles(event)) return;
+      entered = Math.max(0, entered - 1);
+      if (entered === 0) dragging = false;
+    }),
+    on(element, "drop", (event) => {
+      if (!carriesFiles(event) || event.dataTransfer === null) return;
+      event.preventDefault();
+      entered = 0;
+      dragging = false;
+      void openDropped(event.dataTransfer.items);
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
 /**
  * A click outside the canvas's area goes to the drawer, which clears a
  * pinned timestamp unless the click lies in the inspector's tabs or the
@@ -465,6 +655,7 @@ function listenClicks(element: HTMLElement): () => void {
 const fileItems: readonly MenuItem[] = $derived([
   { label: "New workspace", run: newWorkspace },
   { label: "Open…", shortcut: SHORTCUTS.open.label, keys: SHORTCUTS.open.keys, run: openFromFile },
+  { label: "Open folder…", run: () => void openFolder() },
   {
     label: "Save",
     shortcut: SHORTCUTS.save.label,
@@ -542,6 +733,8 @@ async function checkHealth(calls: Server): Promise<void> {
     offline = `The server did not answer the health check (${messageOf(error)}).`;
   }
   if (matchesShown) void session.loadNamedTables();
+  const asked = untrack(() => opening);
+  if (asked !== null && serverFiles !== null) void openAtStart(asked);
 }
 
 let autosaving: Autosaving | null = null;
@@ -651,7 +844,13 @@ if (withTestHook) {
 }
 </script>
 
-<div class="editor" bind:this={root} {@attach listenKeys} {@attach listenClicks}>
+<div
+  class="editor"
+  bind:this={root}
+  {@attach listenKeys}
+  {@attach listenClicks}
+  {@attach listenDrops}
+>
   <header>
     {#if title}{@render title()}{:else}<span class="title">TimeLineEditor</span>{/if}
     <FileMenu label="File" items={fileItems} />
@@ -720,9 +919,16 @@ if (withTestHook) {
 
   <ConfirmDialog bind:this={confirm} />
   <TablesDialog bind:this={tablesDialog} />
+  <ImportDialog bind:this={importDialog} />
   <UserDialog bind:this={userDialog} />
   <ProfilesDialog bind:this={profilesDialog} />
   <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
+
+  {#if dragging}
+    <div class="drop-target" data-testid="drop-target">
+      <p>Drop folders, zip files, manifests or a workspace file to open them.</p>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -735,6 +941,7 @@ if (withTestHook) {
     --tilie-flag-background: #fff;
     --tilie-flag-border: #c8c8c8;
     --tilie-selection: #0a84ff;
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
@@ -799,6 +1006,27 @@ if (withTestHook) {
   .about-button:focus-visible {
     outline: 2px solid #0a84ff;
     outline-offset: 1px;
+  }
+
+  /* Over the whole editor while files are dragged over it; the drag's events pass through it. */
+  .drop-target {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px dashed #0a84ff;
+    background: rgba(10, 132, 255, 0.08);
+    pointer-events: none;
+  }
+
+  .drop-target p {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 0.95rem;
   }
 
   /* The drawer's closed tab is placed against this box's right edge. */

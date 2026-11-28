@@ -2,7 +2,9 @@
 /**
  * The level tab's panel: the title line (the level's word and the name of
  * what it shows), then the settings of the level. The Arranger tab holds
- * the arrangement of the canvas's blocks, the Bundle tab the arrangement
+ * the arrangement of the canvas's blocks and every block with a Shown
+ * checkbox (`set` of the block's `hidden`; a hidden block is kept in the
+ * workspace and drawn nowhere), the Bundle tab the arrangement
  * of the edited block's items and how its manifest is written to a file;
  * the Group and Timeline tabs hold the title line alone. The Children tab
  * of a children editor lists the timeline's children (`children.ts`), each
@@ -19,7 +21,7 @@
  * refusals.
  */
 import type { LiveStore, Selection } from "@timetoalign/tilie-arranger";
-import { ArrangeMenu, arrangeMenuOf } from "@timetoalign/tilie-arranger";
+import { ArrangeMenu, arrangeMenuOf, blocksInOrder } from "@timetoalign/tilie-arranger";
 import type { Address, Command } from "@timetoalign/tilie-core";
 import { addressKey } from "@timetoalign/tilie-core";
 import { postOf } from "../messages.svelte.ts";
@@ -76,6 +78,22 @@ function send(command: Command): void {
 /** The Arrange menu of the level: the canvas's blocks, a bundle editor's items, or none. */
 const arrange = $derived(arrangeMenuOf(view, innermost ?? null, locked, send));
 
+/** The Arranger tab's blocks, in the canvas's order, each named by its manifest's name, else its ID; none at other levels. */
+const blocks = $derived(
+  innermost === undefined
+    ? blocksInOrder(view).map((block) => ({
+        id: block.id,
+        name: block.manifest.name ?? block.id,
+        shown: block.hidden !== true,
+      }))
+    : [],
+);
+
+/** Show or hide block `block` (`set` of its `hidden`, undoable). */
+function setShown(block: string, shown: boolean): void {
+  send({ type: "set", changes: [{ target: { block }, values: { hidden: !shown } }] });
+}
+
 /** The block a bundle editor edits, whose manifest file the Bundle tab states; `null` at other levels. */
 const bundle = $derived(
   innermost?.kind === "bundle" && innermost.target.block !== undefined
@@ -94,6 +112,28 @@ const bundle = $derived(
   <section class="area" aria-labelledby="{uid}-arrangement" data-testid="level-arrangement">
     <h3 id="{uid}-arrangement">Arrangement</h3>
     <ArrangeMenu {...arrange} />
+  </section>
+{/if}
+
+{#if blocks.length > 0}
+  <section class="area" aria-labelledby="{uid}-blocks" data-testid="level-blocks">
+    <h3 id="{uid}-blocks">Blocks</h3>
+    <ul class="rows">
+      {#each blocks as block (block.id)}
+        <li class="block-row" data-testid="block-row">
+          <span class="name">{block.name}</span>
+          <label class="shown">
+            <input
+              type="checkbox"
+              checked={block.shown}
+              aria-label="{block.name} shown"
+              onchange={(event) => setShown(block.id, event.currentTarget.checked)}
+            />
+            Shown
+          </label>
+        </li>
+      {/each}
+    </ul>
   </section>
 {/if}
 
@@ -244,6 +284,24 @@ const bundle = $derived(
     font: inherit;
     text-align: start;
     cursor: pointer;
+  }
+
+  /* One block: its name, then whether it is shown. */
+  .block-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+  }
+
+  .shown {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
   }
 
   .select[aria-pressed="true"] .name {

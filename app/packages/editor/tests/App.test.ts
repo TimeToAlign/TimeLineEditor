@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
+import { takeFragment } from "../src/page.ts";
 import { stubEditor } from "./dom.ts";
 import { hook } from "./support.ts";
 
@@ -58,6 +59,7 @@ describe("App", () => {
     expect(text("h2")).toEqual([
       "Inspector",
       "Load the MatchClaim table of ",
+      "Import manifests",
       "Your name",
       "Type profiles",
       "About TimeLineEditor",
@@ -83,6 +85,23 @@ describe("App", () => {
     expect(addresses).toEqual(["/?view=a"]);
     expect(location.hash).toBe("");
     expect(history.length).toBe(entries);
+  });
+
+  it("takes the folder and the path to open beside the token, and keeps neither", () => {
+    window.history.replaceState({}, "", "/#token=abc&folder=sub%20dir&open=a%20b/%C3%A4.tts.yaml");
+    expect(takeFragment()).toEqual({
+      token: "abc",
+      opening: { folder: "sub dir", open: "a b/ä.tts.yaml" },
+    });
+    expect(address()).toBe("/");
+    window.history.replaceState({}, "", "/#token=abc&folder=s");
+    expect(takeFragment()).toEqual({ token: "abc", opening: { folder: "s", open: null } });
+    window.history.replaceState({}, "", "/#token=abc");
+    expect(takeFragment()).toEqual({ token: "abc", opening: null });
+    // A reload without fragment: the token kept, nothing to open.
+    expect(takeFragment()).toEqual({ token: "abc", opening: null });
+    stubFetch(Response.json(health));
+    app = mount(App, { target: document.body });
   });
 
   it("sends no token and leaves the URL alone without a fragment token", async () => {

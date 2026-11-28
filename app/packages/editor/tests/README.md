@@ -52,14 +52,18 @@ the drawing's record, read in the test itself.
 The page is one caller of the editor: the page's one level-1 heading
 "TimeLineEditor", given to the editor's header as its title, the
 level-2 headings of the drawer, the tables dialog (closed, so naming no
-manifest: "Load the MatchClaim table of "), the
-"Your name" dialog, the "Type profiles" dialog and About, no
+manifest: "Load the MatchClaim table of "), the import dialog
+("Import manifests"), the "Your name" dialog, the "Type profiles" dialog and About, no
 footer, and the focused canvas (`application`
 "Arranger"). With `#token=abc` in the address, the one health request is
 `api/health` with `Authorization: Bearer abc`, the fragment is gone from
 the address before that request and the history gains no entry; without a
 fragment token (a `?token=` query is none) the request carries `Bearer `
-and the address is untouched. The token taken from the fragment is kept in
+and the address is untouched. Beside the token, `folder` and `open` are
+taken percent-decoded and removed with it, never kept: `#token=abc&folder=
+sub%20dir&open=a%20b/%C3%A4.tts.yaml` leaves the address `/` and gives the
+opening `{folder: "sub dir", open: "a b/ä.tts.yaml"}`, `#token=abc&folder=s`
+`{folder: "s", open: null}`, `#token=abc` none. The token taken from the fragment is kept in
 the tab's session storage under `tilie.token`, never in local storage: a
 reload (the page mounted afresh at `/?view=a`, no fragment) sends `Bearer
 abc` again with the address untouched, and a reload at `/#token=def` sends
@@ -160,7 +164,7 @@ name; with `score`'s editor open inside `group_1`'s, a rename keeps
 ## Files (`shell.test.ts`, `files.test.ts`)
 
 The File menu follows the WAI-ARIA menu button pattern: its items and
-shortcut labels (New workspace, Open… Ctrl+O, Save Ctrl+S, Save as…
+shortcut labels (New workspace, Open… Ctrl+O, Open folder…, Save Ctrl+S, Save as…
 Ctrl+Shift+S, Import manifest…, Export manifest…, Your name…, Type
 profiles…), the export disabled
 without a selected block, and every key
@@ -544,6 +548,79 @@ test builds. Digests are computed in the test by Node's
    one), and posts "Loaded the MatchClaims of tables/MatchClaim/." twice. A folder chosen in
    answer to the question (`{folder}`) is granted under the name asked
    for (`missingFolders()` `[]` afterwards) and the table read in it.
+
+## Folders on the page (`folders.test.ts`)
+
+The page is mounted (`App`) over a stubbed `fetch` answering the health
+check (with files) and the server's two file routes for a root named
+`LayerIt` holding `story/step1.tts.yaml` (the table fixture's manifest named
+"LayerIt"), and the package `pkg/package.yaml` (named "Pack") listing
+`one.tts.yaml` (`bare`'s text) and `two.tts.yaml` (`with_region`'s) and no tables;
+nothing else is stubbed. State is read through the test hook's store, the
+dialogs through their DOM. What proves the wiring is that each way in
+reaches the session's import with exactly the candidates and checks the
+user saw, and each block records the folder it came from.
+
+1. **`tilie PATH`.** At `/#token=t&folder=LayerIt` the import dialog opens
+   once the server answered, listing the package "Pack" (`one.tts.yaml`,
+   `two.tts.yaml`) and the loose group "LayerIt" (`LayerIt`); unchecking
+   `two.tts.yaml` and pressing Import adds three blocks, the one of
+   `two.tts.yaml` `hidden: true`, the files recording folder `LayerIt` and
+   their paths. At `open=story/step1.tts.yaml` no dialog opens and one block is
+   added with `{folder: "LayerIt", path: "story/step1.tts.yaml"}`; at
+   `open=pkg/package.yaml` the dialog lists the package alone. At
+   `open=layerit.tle.json` (a workspace of that root written by the
+   session) the workspace opens as saved under that file name, asking
+   nothing.
+2. **Open folder….** The File menu holds "Open folder…" right after
+   "Open…"; it opens a file input with `webkitdirectory`, answered with the
+   files `LayerIt/story/step1.yaml` and `LayerIt/notes.txt` (relative
+   paths): the dialog lists the loose group "LayerIt" with "LayerIt"
+   alone; Import adds one block recording `{folder: "LayerIt", path:
+   "story/step1.yaml"}`. The same folder again: the candidate shows checked,
+   disabled and "already open", Import is disabled, Cancel imports
+   nothing; the journal keeps its length. Open… with `bare.yaml` picked
+   twice in a row: the second is refused, warning "bare.yaml is already
+   open as "Anonymous bundle", which is now selected." (a file given alone,
+   the same bytes).
+3. **Dropping.** A `dragenter` carrying files (`types` `["Files"]`) shows
+   the drop target "Drop folders, zip files, manifests or a workspace file
+   to open them." over the whole editor, its `dragover` default prevented;
+   the matching `dragleave` hides it; a drag carrying text only shows
+   nothing and is left alone (not prevented). A `drop` of the files
+   `bare.yaml` and `notes.yaml` (`with_region`'s text) opens one dialog
+   with the group "Files" holding both; Import adds two blocks. A dropped
+   workspace file opens as Open… opens it.
+4. **The missing folder.** Open… with a workspace whose block's manifest
+   file names the folder `shared`, not granted, asks once "The manifests
+   of this workspace lie in the folder shared. Choose it." with "Choose
+   folder…" and "Not now"; "Choose folder…" opens a folder input; answered
+   with a folder named `other`, it is granted as `shared`: opening the
+   same workspace again asks nothing. A block whose file states a `path`
+   and no `folder` asks "Choose the folder this workspace was saved in.".
+   "Not now" asks nothing more.
+
+## The import dialog (`import-dialog.test.ts`)
+
+The dialog is mounted alone and asked with choices built in the test
+(candidates as plain objects over a folder source named `F`), so what it
+shows and answers follows from the choice alone.
+
+1. A choice of one package "P" (`a`, `b`, `c` with `b` held already,
+   `openAs` set), loose `x` and `y` in `F` and loose `z` of a file given
+   alone, and the problem "p is broken.": the problem first, then the
+   fieldsets "P" (note "Unchecked manifests are imported hidden."),
+   "F" and "Files" (note "Unchecked manifests are not imported."), in
+   that order; every checkbox checked, `b`'s disabled with "already open";
+   the focus on the package's own checkbox, the first that can change.
+2. Unchecking `a` makes the package's checkbox mixed (indeterminate,
+   unchecked); pressing it checks `a` and `c` again (not mixed); pressing
+   it once more unchecks both, `b` staying checked and disabled.
+3. Import answers exactly the checked candidates (`c`, `x`, `z` after
+   unchecking `a` and `y`; `b` is never in the answer); Enter on a
+   checkbox answers as Import does; Cancel and Escape answer `null`.
+4. A choice whose candidates are all open: Import is disabled, the focus
+   on Cancel. `withoutOpen` of choice 1 drops `b` alone.
 
 ## The workspace's title (`workspace-title.test.ts`)
 
@@ -2987,8 +3064,8 @@ closing and reopening, nothing journalled.
    in an editor the editor's word and the edited element's name as
    "Words" gives it ("Group Performance", "Timeline Score", "Bundle
    Mixed"). The Group and Timeline panels hold the title line and nothing
-   else; the Arranger panel holds it and the Arrangement area (two
-   elements), the Bundle panel it, the Arrangement area and the Manifest
+   else; the Arranger panel holds it, the Arrangement area and the Blocks
+   area (three elements), the Bundle panel it, the Arrangement area and the Manifest
    file area (three), as "The level tab's settings" derives.
 3. **Following the editing path while shown.** With Properties shown,
    opening a group editor keeps Properties and relabels the level tab
@@ -3083,6 +3160,14 @@ real store (`storeOf`), its editors opened through the store.
    columns stores 3 and shows "Columns 3"; the store's undo shows "Columns
    2" again, Matrix still pressed; a press of the pressed Matrix stores
    nothing (the journal keeps its length); Free deletes the arrangement.
+   After the arrangement, the area "Blocks" (`level-blocks`) lists every
+   block in the canvas's order (`blocksInOrder`), each row its manifest's
+   name, else its block's ID, and one checkbox "Shown" named "<name>
+   shown": `[A, true]`, `["Arranged", true]` (`bare` is unnamed).
+   Unchecking `A`'s stores one journalled `set` of `{block: A}` giving it
+   `hidden: true` and shows it unchecked; the store's undo deletes
+   `hidden` and shows it checked again; checking it after a redo deletes
+   `hidden` in one more entry. The area is absent at every other level.
 2. **Bundle** (the bundle editor of `bundles/bundle_arranged_conflict`, its
    items' stretches overlapping): the title line, the area "Arrangement"
    holding the toolbar "Arrange the items" of Free, Vertical and Horizontal,

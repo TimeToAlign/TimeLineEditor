@@ -155,7 +155,7 @@ function titleLine(name: string): unknown[] {
 
 /** How many elements a level's panel holds: the title line, then its settings' areas. */
 const CONTENTS: { readonly [word: string]: number } = {
-  Arranger: 2,
+  Arranger: 3,
   Bundle: 3,
   Group: 1,
   Timeline: 1,
