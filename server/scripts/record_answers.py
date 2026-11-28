@@ -34,7 +34,9 @@ The requests:
 - ``POST /api/packages`` with TimeToShare's package fixture
   (``fixtures/packages/<version>/shared/``): both its manifests exported
   unchanged under their own names from the one source, which posts
-  ``package.yaml`` and every file of its tables (:data:`PACKAGE_FILES`).
+  ``package.yaml``, every file of its tables and the source file its parse
+  names (:data:`PACKAGE_FILES`), as the editor sends it once the server
+  named that file.
 
 The routes of the MusicBrainz lookup are not the client's: the editor's
 lookup tests replay the server's own MusicBrainz recordings.
@@ -120,6 +122,7 @@ def flow_body(name: str, **parameters: str) -> bytes:
 
 
 PACKAGE_FILES = (
+    "bach/alignment.csv",
     "package.yaml",
     "registry.parquet",
     "tables/MatchClaim/part_a.parquet",
@@ -127,7 +130,8 @@ PACKAGE_FILES = (
     "tables/Note/part_b.parquet",
     "tables/parses.parquet",
 )
-"""The files of the package fixture the recorded export posts."""
+"""The files of the package fixture the recorded export posts, by code point,
+as the editor lists them."""
 
 PACKAGE_MANIFESTS = ("bach.tts.yaml", "handel.tts.yaml")
 """The package fixture's manifests."""

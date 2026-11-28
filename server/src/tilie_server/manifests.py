@@ -27,7 +27,8 @@ from fastapi.responses import JSONResponse
 
 class Refusal(Exception):
     """A request a route cannot answer, with the path of what it refuses and,
-    for a refused table, every problem found in it."""
+    for a refused table, every problem found in it; for an export lacking
+    files it needs, those files."""
 
     def __init__(
         self,
@@ -35,19 +36,23 @@ class Refusal(Exception):
         message: str,
         status_code: int = 422,
         problems: list[dict[str, Any]] | None = None,
+        needed: list[dict[str, Any]] | None = None,
     ) -> None:
         super().__init__(message)
         self.path = path
         self.message = message
         self.status_code = status_code
         self.problems = problems
+        self.needed = needed
 
     def response(self) -> JSONResponse:
         """The answer ``{"detail": {"path", "message"}}``, with ``problems``
-        besides where they are given."""
+        and ``needed`` besides where they are given."""
         detail: dict[str, Any] = {"path": self.path, "message": self.message}
         if self.problems is not None:
             detail["problems"] = self.problems
+        if self.needed is not None:
+            detail["needed"] = self.needed
         return JSONResponse({"detail": detail}, status_code=self.status_code)
 
 

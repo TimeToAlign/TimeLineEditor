@@ -34,9 +34,16 @@ TABLE_FILES = (
     "tables/Note/part_b.parquet",
     "tables/parses.parquet",
 )
-SOURCE_FILES = ("package.yaml", *TABLE_FILES)
-"""The files the editor reads from the fixture: its listing and every file of
-its table entries."""
+PARSE_SOURCE = "bach/alignment.csv"
+"""The source file the fixture's ``parse_1`` names, no table."""
+SOURCE_FILES = ("package.yaml", *TABLE_FILES, PARSE_SOURCE)
+"""The files the editor reads from the fixture: its listing, every file of
+its table entries, and the source file of its parse, once the server named
+it."""
+COPIED = (PARSE_SOURCE, *TABLE_FILES)
+"""The fixture's files a whole package copies after its manifests, by path."""
+TAKE = b"fLaC take"
+"""The bytes of the recording ``take.flac``."""
 
 links = pytest.mark.skipif(
     sys.platform == "win32", reason="symbolic links need a privilege on Windows"
@@ -60,9 +67,11 @@ def body(
     manifests: list[Manifest],
     sources: list[dict[str, bytes]],
     name: str | None = None,
+    absent: dict[int, list[str]] | None = None,
 ) -> bytes:
     """The request as the editor builds it: the header, then each manifest's
-    text, then each source's files, every part behind its length."""
+    text, then each source's files, every part behind its length; a source
+    of ``absent`` states those paths absent."""
     parts: list[bytes] = []
 
     def part(data: bytes) -> int:
@@ -76,8 +85,11 @@ def body(
             for file, text, source, path in manifests
         ],
         "sources": [
-            {"files": {path: part(data) for path, data in files.items()}}
-            for files in sources
+            {
+                "files": {path: part(data) for path, data in files.items()},
+                **({"absent": absent[index]} if absent and index in absent else {}),
+            }
+            for index, files in enumerate(sources)
         ],
     }
     return raw_body(header, parts)
@@ -153,12 +165,7 @@ def refused(response: Any, path: list[Any], message: str) -> None:
 def test_an_unchanged_package_comes_out_byte_for_byte(client: TestClient) -> None:
     content = body(both(), [shared_files()])
     archive = exported(client, content)
-    names = [
-        "package.yaml",
-        "bach.tts.yaml",
-        "handel.tts.yaml",
-        *TABLE_FILES,
-    ]
+    names = ["package.yaml", "bach.tts.yaml", "handel.tts.yaml", *COPIED]
     assert archive.namelist() == names
     assert digests(archive) == {name: source_digest(name) for name in names}
     for info in archive.infolist():
@@ -179,7 +186,7 @@ def test_an_edited_manifest_is_the_one_file_that_differs(client: TestClient) -> 
         if name != "bach.tts.yaml"
     } == {
         name: source_digest(name)
-        for name in ["package.yaml", "handel.tts.yaml", *TABLE_FILES]
+        for name in ["package.yaml", "handel.tts.yaml", *COPIED]
     }
 
 
@@ -266,14 +273,18 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         client, body([("bach.tts.yaml", text, 0, "bach.tts.yaml")], [shared_files()])
     )
     names = archive.namelist()
-    assert names[:3] == ["package.yaml", "bach.tts.yaml", "registry.parquet"]
-    assert names[3] == "tables/MatchClaim/" + names[3].removeprefix(
-        "tables/MatchClaim/"
-    )
-    assert PART_NAME.fullmatch(names[3].removeprefix("tables/MatchClaim/"))
-    assert names[4].startswith("tables/Note/")
-    assert PART_NAME.fullmatch(names[4].removeprefix("tables/Note/"))
-    assert names[5:] == ["tables/parses.parquet"]
+    assert names[:4] == [
+        "package.yaml",
+        "bach.tts.yaml",
+        PARSE_SOURCE,
+        "registry.parquet",
+    ]
+    assert names[4].startswith("tables/MatchClaim/")
+    assert PART_NAME.fullmatch(names[4].removeprefix("tables/MatchClaim/"))
+    assert names[5].startswith("tables/Note/")
+    assert PART_NAME.fullmatch(names[5].removeprefix("tables/Note/"))
+    assert names[6:] == ["tables/parses.parquet"]
+    assert archive.read(PARSE_SOURCE) == fixture(PARSE_SOURCE)
     assert archive.read("bach.tts.yaml") == text
     assert archive.read("package.yaml").decode() == (
         "manifests:\n"
@@ -355,6 +366,8 @@ def test_two_sources_are_merged_into_one_table_of_each_type(
         source = {row["id"]: row for row in rows(SHARED / table)}
         assert {row["id"]: row for row in written} == source, table
     assert b'name: "Two sources"' in archive.read("package.yaml")
+    assert archive.namelist().count(PARSE_SOURCE) == 1
+    assert archive.read(PARSE_SOURCE) == fixture(PARSE_SOURCE)
 
 
 def test_a_package_failing_the_check_is_refused_with_its_problems(
@@ -377,6 +390,266 @@ def test_a_package_failing_the_check_is_refused_with_its_problems(
     assert set(first) == {"code", "file", "row", "column", "message"}
     assert (first["code"], first["file"]) == ("duplicate_id", "registry.parquet")
     assert detail["message"] == f"registry.parquet: {first['message']}"
+
+
+# ------------------------------------------------------------- carried files
+
+RECORDING = (
+    b"  -\n"
+    b'    id: "#resource_3"\n'
+    b"    media_type: audio/flac\n"
+    b'    timelines: ["#dpt_1"]\n'
+    b"    type: Audio\n"
+    b"    url: take.flac\n"
+)
+"""The resource of the recording ``take.flac``, in canonical YAML."""
+
+
+def with_recording(
+    text: bytes, url: str = "take.flac", timeline: str = "dpt_1"
+) -> bytes:
+    """``text`` with the recording after its last resource, its URL ``url``,
+    of the timeline ``timeline``."""
+    resource = RECORDING.replace(b"take.flac", url.encode()).replace(
+        b"dpt_1", timeline.encode()
+    )
+    return text.replace(b"\ntimelines:\n", b"\n" + resource + b"timelines:\n", 1)
+
+
+def without_source() -> dict[str, bytes]:
+    files = shared_files()
+    del files[PARSE_SOURCE]
+    return files
+
+
+NEEDED = {
+    "detail": {
+        "path": ["sources"],
+        "message": "the parses name source files the request does not carry: "
+        "'bach/alignment.csv' of source 0",
+        "needed": [{"source": 0, "path": PARSE_SOURCE}],
+    }
+}
+
+
+def alone() -> list[Manifest]:
+    return [("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")]
+
+
+@pytest.mark.parametrize("manifests", [both, alone])
+def test_a_parses_source_file_not_posted_is_needed(
+    client: TestClient, manifests: Any
+) -> None:
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests(), [without_source()])
+    )
+    assert (response.status_code, response.json()) == (422, NEEDED)
+
+
+def test_a_parses_source_file_stated_absent_is_left_out_of_a_whole_package(
+    client: TestClient,
+) -> None:
+    content = body(both(), [without_source()], absent={0: [PARSE_SOURCE]})
+    archive = exported(client, content)
+    names = ["package.yaml", "bach.tts.yaml", "handel.tts.yaml", *TABLE_FILES]
+    assert archive.namelist() == names
+    assert digests(archive) == {name: source_digest(name) for name in names}
+
+
+def test_a_parses_source_file_stated_absent_is_left_out_of_a_composed_package(
+    client: TestClient, tmp_path: Path
+) -> None:
+    content = body(alone(), [without_source()], absent={0: [PARSE_SOURCE]})
+    archive = exported(client, content)
+    names = archive.namelist()
+    assert PARSE_SOURCE not in names
+    assert names[:3] == ["package.yaml", "bach.tts.yaml", "registry.parquet"]
+    folder = unpacked(archive, tmp_path / "out")
+    written = {row["id"]: row for row in rows(folder / "tables/parses.parquet")}
+    assert written["parse_1"]["source"] == PARSE_SOURCE
+
+
+def test_a_recording_a_manifest_names_is_carried_byte_for_byte(
+    client: TestClient,
+) -> None:
+    text = with_recording(fixture("bach.tts.yaml"))
+    archive = exported(
+        client, body(both(bach=text), [{**shared_files(), "take.flac": TAKE}])
+    )
+    assert archive.namelist() == [
+        "package.yaml",
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+        *COPIED,
+        "take.flac",
+    ]
+    assert archive.read("bach.tts.yaml") == text
+    assert archive.read("take.flac") == TAKE
+
+
+def test_a_remote_recording_is_carried_by_no_package(client: TestClient) -> None:
+    text = with_recording(fixture("bach.tts.yaml"), "https://example.org/take.flac")
+    archive = exported(client, body(both(bach=text), [shared_files()]))
+    assert archive.namelist() == [
+        "package.yaml",
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+        *COPIED,
+    ]
+    assert archive.read("bach.tts.yaml") == text
+
+
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("take.flac", "but source 0 holds not the file 'take.flac'"),
+        ("../take.flac", "which leads outside its package"),
+    ],
+)
+def test_a_recording_the_request_does_not_carry_is_refused(
+    client: TestClient, url: str, message: str
+) -> None:
+    text = with_recording(fixture("bach.tts.yaml"), url)
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(both(bach=text), [shared_files()])
+    )
+    refused(
+        response,
+        [],
+        f"the resource '#resource_3' of 'bach.tts.yaml' names '{url}', {message}",
+    )
+
+
+def in_pieces(file: str) -> dict[str, bytes]:
+    """The fixture's files with ``file`` listed in ``pieces/`` and the
+    recording at ``pieces/take.flac``."""
+    files = shared_files()
+    files["package.yaml"] = fixture("package.yaml").replace(
+        b"url: bach.tts.yaml\n", f"url: pieces/{file}\n".encode()
+    )
+    files["pieces/take.flac"] = TAKE
+    return files
+
+
+def from_pieces(text: bytes) -> bytes:
+    """``text``'s table resources as a manifest in ``pieces/`` names them."""
+    return text.replace(
+        b"url: tables/MatchClaim/", b"url: ../tables/MatchClaim/"
+    ).replace(b"url: registry.parquet", b"url: ../registry.parquet")
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_a_recording_of_a_moved_manifest_keeps_its_path_and_is_named_anew(
+    client: TestClient, whole: bool
+) -> None:
+    text = from_pieces(with_recording(fixture("bach.tts.yaml")))
+    manifests = both() if whole else alone()
+    manifests[0] = ("bach.tts.yaml", text, 0, "pieces/bach.tts.yaml")
+    archive = exported(client, body(manifests, [in_pieces("bach.tts.yaml")]))
+    assert archive.read("bach.tts.yaml") == with_recording(
+        fixture("bach.tts.yaml"), "pieces/take.flac"
+    )
+    assert archive.read("pieces/take.flac") == TAKE
+
+
+def test_a_rewritten_manifest_stays_in_the_serialization_of_its_text(
+    client: TestClient,
+) -> None:
+    from timetoshare import dumps, loads, serialization_of
+
+    value = loads(from_pieces(with_recording(fixture("bach.tts.yaml"))).decode())
+    text = dumps(value, "jcs").encode()
+    manifests: list[Manifest] = [("bach.tts.json", text, 0, "pieces/bach.tts.json")]
+    archive = exported(client, body(manifests, [in_pieces("bach.tts.json")]))
+    written = archive.read("bach.tts.json").decode()
+    assert serialization_of(written) == "jcs"
+    assert loads(written) == loads(
+        with_recording(fixture("bach.tts.yaml"), "pieces/take.flac").decode()
+    )
+
+
+def two_with_recordings(other: bytes) -> bytes:
+    manifests: list[Manifest] = [
+        ("bach.tts.yaml", with_recording(fixture("bach.tts.yaml")), 0, "bach.tts.yaml"),
+        (
+            "handel.tts.yaml",
+            with_recording(fixture("handel.tts.yaml"), timeline="dpt_2"),
+            1,
+            "handel.tts.yaml",
+        ),
+    ]
+    sources = [
+        {**shared_files(), "take.flac": TAKE},
+        {**shared_files(), "take.flac": other},
+    ]
+    return body(manifests, sources)
+
+
+def test_a_file_two_sources_carry_alike_lies_in_the_package_once(
+    client: TestClient,
+) -> None:
+    archive = exported(client, two_with_recordings(TAKE))
+    assert archive.namelist().count("take.flac") == 1
+    assert archive.read("take.flac") == TAKE
+
+
+def test_two_files_at_one_path_are_refused(client: TestClient) -> None:
+    response = client.post(
+        "/api/packages", headers=AUTH, content=two_with_recordings(b"fLaC other")
+    )
+    refused(
+        response,
+        [],
+        "the file 'take.flac' of source 1 would lie at 'take.flac', "
+        "where a file lies already",
+    )
+
+
+def test_a_recording_of_a_manifest_of_no_source_is_refused(client: TestClient) -> None:
+    text = (
+        b"name: Solo\nresources:\n"
+        + RECORDING
+        + b'timelines:\n  -\n    id: "#dpt_1"\n    length: 352800\n'
+        + b'    unit: samples\ntimetoshare: "0.2.0"\n'
+    )
+    response = client.post(
+        "/api/packages",
+        headers=AUTH,
+        content=body([("solo.tts.yaml", text, None, None)], []),
+    )
+    refused(
+        response,
+        [],
+        "the resource '#resource_3' of 'solo.tts.yaml' names 'take.flac', "
+        "but the manifest has no source",
+    )
+
+
+@pytest.mark.parametrize(
+    ("absent", "path", "message"),
+    [
+        (PARSE_SOURCE, ["sources", 0, "absent"], "'absent' is a list of paths"),
+        (
+            ["D:x"],
+            ["sources", 0, "absent", 0],
+            "'D:x' is no path relative to the source's root",
+        ),
+    ],
+)
+def test_an_absent_member_that_is_no_list_of_paths_is_refused(
+    client: TestClient, absent: Any, path: list[Any], message: str
+) -> None:
+    header = {
+        "name": None,
+        "manifests": [
+            {"file": "bach.tts.yaml", "text": 1, "source": 0, "path": "bach.tts.yaml"}
+        ],
+        "sources": [{"files": {"package.yaml": 2}, "absent": absent}],
+    }
+    response = client.post(
+        "/api/packages", headers=AUTH, content=raw_body(header, four_parts())
+    )
+    refused(response, path, message)
 
 
 # ------------------------------------------------------------------- refusals
@@ -752,7 +1025,9 @@ def test_a_percent_encoded_table_url_names_the_file_it_decodes_to(
 # ---------------------------------------------------------------- public mode
 
 
-def public_client(tmp_path: Path, rows: int) -> TestClient:
+def public_client(
+    tmp_path: Path, rows: int | None, body_limit: int | None = None
+) -> TestClient:
     settings = ServerSettings(
         "0.0.0.0",
         8000,
@@ -762,7 +1037,9 @@ def public_client(tmp_path: Path, rows: int) -> TestClient:
         public_hosts=("tilie.example.org",),
         files=False,
     )
-    settings = replace(settings, body_limit=None, table_rows=rows, table_bytes=None)
+    settings = replace(
+        settings, body_limit=body_limit, table_rows=rows, table_bytes=None
+    )
     return TestClient(create_app(settings), base_url="http://tilie.example.org")
 
 
@@ -811,6 +1088,27 @@ def test_a_public_server_bounds_a_table_file_of_any_name(
         assert (public.status_code, public.json()) == (
             413,
             {"detail": {"path": [], "message": "table of more than 47 rows"}},
+        )
+        return
+    local = client.post("/api/packages", headers=AUTH, content=content)
+    assert local.status_code == 200, local.text
+    assert (public.status_code, public.content) == (200, local.content)
+
+
+@pytest.mark.parametrize("over", [0, 1])
+def test_a_public_servers_body_bound_covers_the_carried_files(
+    client: TestClient, tmp_path: Path, over: int
+) -> None:
+    from tilie_server.security import body_limit_message
+
+    text = with_recording(fixture("bach.tts.yaml"))
+    content = body(both(bach=text), [{**shared_files(), "take.flac": TAKE}])
+    limit = len(content) - over
+    public = public_client(tmp_path, None, limit).post("/api/packages", content=content)
+    if over:
+        assert (public.status_code, public.json()) == (
+            413,
+            {"detail": body_limit_message(limit)},
         )
         return
     local = client.post("/api/packages", headers=AUTH, content=content)

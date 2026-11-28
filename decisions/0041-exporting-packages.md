@@ -19,7 +19,12 @@ Parquet, so it cannot join or filter a table.
 A person checks an export by unpacking the zip into a git clone of the
 source package and reading `git diff`. A file whose content did not change
 must therefore come out byte for byte as it went in: a table copied, never
-rewritten, and a manifest the editor did not change in its own text.
+rewritten, and a manifest the editor did not change in its own text; a
+manifest the editor changed must differ from its file only where the
+change lies. And the package must stand alone: every local file its
+manifests and its tables name (a recording, an image, a score file, the
+source file of a parse) lies in the zip, so that it never points at
+nothing.
 
 ## Considered options
 
@@ -56,20 +61,62 @@ TimeToShare's readers and writers and answers it as a zip.
 - **Request.** The parts of the MatchClaim routes, each behind its u32
   little-endian length, read by the one part reader: part 0 a JSON header
   `{name, manifests: [{file, text, source, path}], sources: [{files:
-  {<path>: <part>}}]}`, every other part a file. `text` is the part of the
-  editor's text of the manifest; `source` and `path` where it came from
-  (both `null` for a manifest of no source); each source lists, by their
-  paths in it, the files the editor read: `package.yaml` and every file of
-  every local table entry the export reads. `file` is one segment,
+  {<path>: <part>}, absent?: [<path>]}]}`, every other part a file.
+  `text` is the part of the editor's text of the manifest; `source` and
+  `path` where it came from (both `null` for a manifest of no source); each
+  source lists, by their paths in it, the files the editor read:
+  `package.yaml`, every file of every local table entry the export reads,
+  every local file no table that an exported manifest's resources name,
+  and the source files of parses the server named, with, in `absent`, the
+  paths of those the source does not hold. `file` is one segment,
   `<name>.tts.yaml`, `.tts.yml` or `.tts.json`.
+- **The editor's text** of a manifest whose content equals its file's
+  (the file read again from its folder, its digest the one recorded at
+  import) is the file's bytes. An edited manifest is written in the form
+  its file came in: the block's file form (serialization, the minimal or
+  the complete form, styling), with the `@context` its file states, kept
+  as stated, the format's terms and the prefixes an edit's statements
+  newly use added to it where it lacks them; a file stating none gets none,
+  unless the edited manifest then breaks the statement rules (statements
+  or provenance need the context, a compact IRI its prefix), when it gets
+  the smallest context the rules demand: the format's terms and the
+  prefixes used (core's `saveManifest` given the file's text). The file
+  name's extension follows the serialization (`.tts.json` for pretty and
+  RFC 8785 JSON). A manifest of no folder, or whose file changed on disk,
+  is written as Export manifest… writes it, with the format's whole
+  context.
 - **Manifests** are written at the root under `file`, from the editor's
   text. Only `resources` are rewritten: every relative URL to name the same
   file from the root (the folder a manifest lay in may differ), and in a
   composed package the registry and the MatchClaim table to name the new
   package's (`registry.parquet`, `tables/MatchClaim/`, without `size` and
   `integrity`). A manifest whose resources need no change is the posted
-  text byte for byte; one that changed is written in canonical YAML (or
-  pretty JSON for `.tts.json`) by TimeToShare's writer.
+  text byte for byte; one that changed is written by TimeToShare's writer
+  in the serialization the posted text is in, every other member as it
+  states it.
+- **Carried files.** Every local file no table that an exported manifest's
+  resources name (by the format's one rule, a resource of no table type,
+  no Parquet media type and a URL naming no folder and no Parquet file, so
+  never a folder), and every source file a parse of the package names
+  relative to the package root, lies in the zip byte for byte, at its path
+  relative to the root of the source package it came from; where a
+  manifest moved to the root, its resources' URLs are rewritten to name
+  the same file, through the one path checker, and a parse's `source`,
+  relative to the package root, names its file unchanged. A resource
+  naming a file the request does not carry, a file outside its package,
+  or a local file of a manifest of no source, is refused, naming the
+  resource and the path, and the editor refuses it first, naming the
+  files the folder lacks. A resource whose URL is absolute names a file of
+  no package and stays as it is. The editor reads no Parquet, so it cannot
+  know a parse's source file before the server read the Parse table: a
+  request lacking one it neither carries nor states `absent` is refused
+  422 at `["sources"]` with `needed`, `[{source, path}]`, and the editor
+  sends the request once more, carrying each needed file its folder holds
+  and stating the others `absent`. A source file stated absent is left out
+  and the parse keeps naming it, since the format lets a package leave its
+  source files out; so is one leading outside its package or absolute. Two
+  sources carrying one path with equal bytes give one file; with different
+  bytes the export is refused.
 - **One whole source package.** When every manifest comes from one source
   package and that package's manifests are exactly those exported, the
   package is copied: every posted file of it at its own path, byte for
@@ -127,7 +174,7 @@ TimeToShare's readers and writers and answers it as a zip.
   source does not hold, or that leads outside its package, is refused
   naming the resource and the path.
 - **Answer.** `application/zip`: `package.yaml`, the manifests in the
-  header's order, then the tables by path; every entry stored, not
+  header's order, then every other file by path; every entry stored, not
   deflated, and dated 1980-01-01, so that one package gives one zip on
   every machine.
 - **Public mode** bounds the posted Parquet files as a posted MatchClaim
@@ -135,22 +182,24 @@ TimeToShare's readers and writers and answers it as a zip.
   over all files together, every posted file the Parquet reader opens
   counted whatever its name, since a manifest may name a table file
   anything; the route is a computing route behind the
-  server's limit of computations at once.
+  server's limit of computations at once. The body bound covers every
+  posted file, the carried ones too.
 - **Client.** `exportPackage(header, parts)` sends the request, `parts[k]`
   being part `k + 1`, and resolves to the zip as a `Blob`; a refusal's
-  problems carry their `file`.
+  problems carry their `file`, and its `needed` the files to send again.
 
 ## Consequences
 
 - An unchanged package, exported whole, unpacks over its clone with no
   difference; an edited manifest differs alone, and the registry only where
-  its non-event rows had to follow. The editor sends an edited manifest as
-  its canonical YAML of it, with the format's whole `@context`, so such a
-  file differs from its original in more lines than the edit.
-- The editor sends `package.yaml` and table files only. A file a manifest
-  names that is no table (a recording, a score, a parse's source) is not in
-  the zip: the package stands alone only where it is unpacked over its
-  source.
+  its non-event rows had to follow. An edited manifest read from a file in
+  canonical form differs from it in the lines of the edit alone; one read
+  from a file in another spelling (comments, another key order) is
+  written canonically and differs more.
+- A package exported from a selection, or composed of several sources,
+  stands alone: it carries every local file its manifests and its parses
+  name. An export of a package holding parse source files takes two
+  requests, the first answered with the files needed.
 - A composed package rewrites its tables: their rows equal the sources'
   rows, but their files are new, and `git diff` shows them changed.
 - ID clashes between merged packages are not resolved: the package check

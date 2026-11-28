@@ -15,12 +15,14 @@ names by its index::
     {"name": "Bach" | null,
      "manifests": [{"file": "bach.tts.yaml", "text": 1, "source": 0,
                     "path": "bach.tts.yaml" | null}],
-     "sources": [{"files": {"package.yaml": 2, "registry.parquet": 3}}]}
+     "sources": [{"files": {"package.yaml": 2, "registry.parquet": 3},
+                  "absent": ["bach/alignment.csv"]}]}
 
 ``text`` is the part holding the editor's current manifest text; ``source``
 and ``path`` where the manifest came from, ``null`` for a manifest of no
 source; each source lists the files the editor read from it, by their path
-in the source.
+in the source, and, optionally, the paths it looked for there and did not
+find (``absent``).
 
 What the answer holds:
 
@@ -40,6 +42,18 @@ What the answer holds:
    tables laid out as timetoalign's ``Package`` lays out a package
    (``registry.parquet``, ``tables/parses.parquet``, ``tables/<Type>/``),
    the registry's non-event rows built from the manifests.
+
+Both carry the package's other local files byte for byte: every file no
+table that a manifest's resources name, and every source file a parse of
+the package's Parse table names relative to the package root, each at its
+path relative to its source package's root (where a manifest moved, its
+URLs are rewritten to name the same file). A resource naming a file the
+request does not carry is refused. A parse's source file the request
+neither carries nor states absent is refused with the files ``needed``,
+which the editor, which reads no Parquet, cannot know before the server
+read the Parse table; it then sends the request again carrying them, or
+stating them absent where its source does not hold them, since the format
+lets a package leave its source files out.
 
 The package is checked by TimeToShare's package check before it is
 answered; a failing check is answered 422 with its problems, never with a
@@ -134,10 +148,12 @@ class Source:
 
     Attributes:
         files: Each file's bytes by its path in the source.
+        absent: The paths the editor looked for in the source and did not find.
         folder: Where the files are written for the readers of tables.
     """
 
     files: dict[str, bytes]
+    absent: set[str] = field(default_factory=set)
     folder: Path | None = None
 
     def listing(self, root: str) -> dict[str, Any] | None:
@@ -274,11 +290,6 @@ def media_type_of(file: str) -> str:
     return "application/json" if file.endswith(".json") else "application/yaml"
 
 
-def serialization_of(file: str) -> str:
-    """The serialization a manifest file of this name is written in."""
-    return "json" if file.endswith(".json") else "yaml"
-
-
 # --------------------------------------------------------------- the request
 
 
@@ -358,7 +369,7 @@ def read_sources(value: Any, parts: Sequence[bytes]) -> list[Source]:
         where: Path_ = ["sources", index]
         if not isinstance(source, dict):
             raise Refusal(where, "a source is an object of its 'files'")
-        checked_members(source, ("files",), ("files",), where)
+        checked_members(source, ("files", "absent"), ("files",), where)
         files = source["files"]
         if not isinstance(files, dict):
             raise Refusal([*where, "files"], "'files' maps paths to parts")
@@ -377,7 +388,18 @@ def read_sources(value: Any, parts: Sequence[bytes]) -> list[Source]:
                     [*where, "files", name],
                     f"'{name}' is a file and the folder of '{folders[name]}'",
                 )
-        sources.append(Source(read))
+        absent = source.get("absent", [])
+        if not isinstance(absent, list):
+            raise Refusal([*where, "absent"], "'absent' is a list of paths")
+        sources.append(
+            Source(
+                read,
+                {
+                    checked_path(path, [*where, "absent", at])
+                    for at, path in enumerate(absent)
+                },
+            )
+        )
     return sources
 
 
@@ -465,21 +487,32 @@ class Composed:
             )
         self.files[path] = data
 
+    def carry(self, path: str, data: bytes, what: str) -> None:
+        """Hold ``data`` at ``path``, where no other file lies: a file two
+        sources carry at one path, byte for byte equal, lies there once.
+
+        Raises:
+            Refusal: 422, if another file lies at ``path`` already.
+        """
+        if self.files.get(path) != data:
+            self.add(path, data, what)
+
 
 def with_resources(entry: Exported, resources: list[dict[str, Any]] | None) -> bytes:
     """The manifest's file: the editor's text where its resources stay as
-    they are, else the manifest with ``resources`` in the serialization its
-    file name names."""
+    they are, else the manifest with ``resources`` in the serialization the
+    editor's text is in, every other member as the text states it."""
     if resources == entry.manifest.get("resources"):
         return entry.text
-    from timetoshare import dumps
+    from timetoshare import dumps, serialization_of
 
     manifest = dict(entry.manifest)
     if resources is None:
         manifest.pop("resources", None)
     else:
         manifest["resources"] = resources
-    return dumps(manifest, serialization_of(entry.file)).encode("utf-8")
+    serialization = serialization_of(entry.text.decode("utf-8"))
+    return dumps(manifest, serialization).encode("utf-8")
 
 
 def whole_package(
@@ -512,7 +545,18 @@ def copied_package(
     listing: dict[str, Any],
     name: str | None,
 ) -> Composed:
-    """Rule 2: the source package with its manifests as the editor has them."""
+    """Rule 2: the source package with its manifests as the editor has them,
+    every posted file below its root copied, the local files its manifests
+    name and its parses' source files among them.
+
+    Raises:
+        Refusal: As :func:`carried_resources` and :func:`whole_sources`.
+    """
+    import timetoshare.tables as tables
+
+    for entry in exported:
+        carried_resources(entry, [source], tables)
+    whole_sources(tables, source, root, listing)
     composed = Composed()
     by_path = {entry.path: entry for entry in exported}
     texts: dict[str, bytes] = {}
@@ -600,6 +644,53 @@ class Reads:
 def bare(value: Any) -> str:
     """An ID as the tables hold it: without the ``#`` of the file form."""
     return value[1:] if isinstance(value, str) and value.startswith("#") else str(value)
+
+
+def carried_resources(
+    entry: Exported, sources: Sequence[Source], tables: Any
+) -> list[tuple[str, str]]:
+    """The local files other than tables that the manifest's resources name,
+    each by its path in the manifest's source and its path in the package,
+    relative to the root of the source package the manifest lies in. A
+    resource whose URL is absolute names a file outside every package and
+    is carried by none.
+
+    Raises:
+        Refusal: 422, if a resource names a local file and the manifest has
+            no source, the file lies outside its package, or the source
+            does not hold it.
+    """
+    resources = entry.manifest.get("resources")
+    if not isinstance(resources, list):
+        return []
+    source = None if entry.source is None else sources[entry.source]
+    old = posixpath.dirname(entry.path or "")
+    root = "" if source is None else source.root_of(entry.path or "")
+    carried = []
+    for resource in resources:
+        if (
+            not isinstance(resource, dict)
+            or not isinstance(resource.get("url"), str)
+            or tables.is_table_resource(resource)
+        ):
+            continue
+        url = resource["url"]
+        parts = urlsplit(url)
+        if parts.scheme or parts.netloc:
+            continue
+        named = f"the resource '{resource.get('id')}' of '{entry.file}' names '{url}'"
+        if source is None:
+            raise Refusal([], f"{named}, but the manifest has no source")
+        target = resolved(old, url)
+        path = None if target is None else inside(root, target)
+        if target is None or path is None:
+            raise Refusal([], f"{named}, which leads outside its package")
+        if target not in source.files:
+            raise Refusal(
+                [], f"{named}, but source {entry.source} holds not the file '{target}'"
+            )
+        carried.append((target, path))
+    return carried
 
 
 def composed_resources(
@@ -768,12 +859,14 @@ def event_rows(
 def composed_package(
     exported: Sequence[Exported], sources: Sequence[Source], name: str | None
 ) -> Composed:
-    """Rule 3: one local table of each type, of the rows the manifests read.
+    """Rule 3: one local table of each type, of the rows the manifests read,
+    and the local files the manifests and those rows' parses name.
 
     Raises:
-        Refusal: As :func:`composed_resources` and :func:`joined_tables`, and
-            422 where an event's content or parse lies in a table its source
-            does not hold.
+        Refusal: As :func:`composed_resources`, :func:`carried_resources`,
+            :func:`joined_tables` and :func:`refuse_missing`, and 422 where
+            an event's content or parse lies in a table its source does not
+            hold, or two files would lie at one path.
     """
     import pyarrow
     import pyarrow.compute as compute
@@ -788,6 +881,13 @@ def composed_package(
         )
         for entry in exported
     }
+    rest = Composed()
+    for entry in exported:
+        for target, path in carried_resources(entry, sources, tables):
+            assert entry.source is not None
+            data = sources[entry.source].files[target]
+            rest.carry(path, data, f"the file '{target}' of source {entry.source}")
+    missing: list[dict[str, Any]] = []
     registry_parts = []
     contents: dict[str, list[Any]] = {}
     parses = []
@@ -831,7 +931,14 @@ def composed_package(
         registry_parts.append(rows)
         named = strings(rows, "parse_id") + strings(rows, "vanished_in")
         if named:
-            parses.append(parse_rows(tables, index, source, target, root, named))
+            found = parse_rows(tables, index, source, target, root, named)
+            parses.append(found)
+            for place, path in carried_sources(
+                strings(found, "source"), source, index, root, missing
+            ):
+                data = source.files[place]
+                rest.carry(path, data, f"the file '{place}' of source {index}")
+    refuse_missing(missing)
     composed = Composed()
     package_tables: list[dict[str, Any]] = [
         {"media_type": PARQUET_MEDIA_TYPE, "type": "Registry", "url": REGISTRY_URL}
@@ -897,9 +1004,11 @@ def composed_package(
     composed.add(PACKAGE_FILE, dumps(listing).encode("utf-8"), "package.yaml")
     for entry in exported:
         composed.add(entry.file, texts[entry.file], f"the manifest '{entry.file}'")
-    composed.add(REGISTRY_URL, registry_file(tables, registry), "the registry")
-    for path in sorted(files):
-        composed.add(path, files[path], f"the table '{path}'")
+    rest.add(REGISTRY_URL, registry_file(tables, registry), "the registry")
+    for path, data in files.items():
+        rest.add(path, data, f"the table '{path}'")
+    for path in sorted(rest.files):
+        composed.add(path, rest.files[path], f"the file '{path}'")
     return composed
 
 
@@ -921,38 +1030,58 @@ def registry_file(tables: Any, rows: Any) -> bytes:
         return path.read_bytes()
 
 
-def parse_rows(
-    tables: Any, index: int, source: Source, registry: str, root: str, named: list[str]
-) -> Any:
-    """The rows of the parses ``named``, read where the source registry's
-    non-event rows locate them, and in the Parse table its ``package.yaml``
-    lists.
-
-    Raises:
-        Refusal: 422, if a parse is found in none of them.
-    """
-    import pyarrow
-
-    located = read(tables, source, index, registry, ids=named, type="Registry")
+def parse_places(
+    tables: Any,
+    source: Source,
+    index: int,
+    registry: str | None,
+    root: str,
+    ids: list[str] | None,
+) -> list[str]:
+    """Where the source package at ``root`` holds its parses: the tables the
+    Parse rows of its registry at ``registry`` locate (the rows of ``ids``,
+    every one for None), then the Parse table its ``package.yaml`` lists,
+    each one the source holds, once."""
     places = []
-    for kind, location in zip(
-        located.column("kind").to_pylist(),
-        located.column("location").to_pylist(),
-        strict=True,
-    ):
-        if kind == "Parse" and isinstance(location, str):
-            place = resolved(root, location)
-            if place is not None and place not in places and source.holds_table(place):
-                places.append(place)
+    if registry is not None and source.holds_table(registry):
+        located = read(tables, source, index, registry, ids=ids, type="Registry")
+        for kind, location in zip(
+            located.column("kind").to_pylist(),
+            located.column("location").to_pylist(),
+            strict=True,
+        ):
+            if kind == "Parse" and isinstance(location, str):
+                place = resolved(root, location)
+                if (
+                    place is not None
+                    and place not in places
+                    and source.holds_table(place)
+                ):
+                    places.append(place)
     for table in entries(source.listing(root) or {}, "tables"):
         if table.get("type") == "Parse":
             url = table.get("url")
             place = resolved(root, url) if isinstance(url, str) else None
             if place is not None and place not in places and source.holds_table(place):
                 places.append(place)
+    return places
+
+
+def parse_rows(
+    tables: Any, index: int, source: Source, registry: str, root: str, named: list[str]
+) -> Any:
+    """The rows of the parses ``named``, read where the source registry's
+    non-event rows locate them, and in the Parse table its ``package.yaml``
+    lists (:func:`parse_places`).
+
+    Raises:
+        Refusal: 422, if a parse is found in none of them.
+    """
+    import pyarrow
+
     found = []
     held: set[str] = set()
-    for place in places:
+    for place in parse_places(tables, source, index, registry, root, named):
         rows = read(tables, source, index, place, ids=named, type="Parse")
         keep = [row not in held for row in rows.column("id").to_pylist()]
         rows = rows.filter(pyarrow.array(keep))
@@ -966,6 +1095,86 @@ def parse_rows(
             "no Parse table of the source holds",
         )
     return pyarrow.concat_tables(found, promote_options="default")
+
+
+def carried_sources(
+    named: Iterable[str],
+    source: Source,
+    index: int,
+    root: str,
+    missing: list[dict[str, Any]],
+) -> list[tuple[str, str]]:
+    """The parses' source files the package carries, of the ``source``
+    values ``named``: each relative one lying in the source package at
+    ``root`` that the request posts, by its path in the source and in the
+    package. One the request neither posts nor states absent is added to
+    ``missing``, once. An absolute one, one leading outside the package and
+    one stated absent are carried by no package, and the parse keeps naming
+    it as stated: the format lets a package leave its source files out."""
+    carried = []
+    for value in named:
+        parts = urlsplit(value)
+        if parts.scheme or parts.netloc:
+            continue
+        target = resolved(root, value)
+        path = None if target is None else inside(root, target)
+        if target is None or path is None or target.endswith("/"):
+            continue
+        if target in source.files:
+            carried.append((target, path))
+        elif target not in source.absent:
+            needed = {"source": index, "path": target}
+            if needed not in missing:
+                missing.append(needed)
+    return carried
+
+
+def refuse_missing(missing: list[dict[str, Any]]) -> None:
+    """Refuse a request lacking the parses' source files ``missing``.
+
+    Raises:
+        Refusal: 422 at ``["sources"]``, with the files ``needed``, if any is
+            missing.
+    """
+    if not missing:
+        return
+    listed = ", ".join(
+        f"'{file['path']}' of source {file['source']}" for file in missing
+    )
+    raise Refusal(
+        ["sources"],
+        f"the parses name source files the request does not carry: {listed}",
+        needed=missing,
+    )
+
+
+def whole_sources(
+    tables: Any, source: Source, root: str, listing: Mapping[str, Any]
+) -> None:
+    """Refuse a whole source package lacking the source files its parses name
+    (:func:`carried_sources`); the files it carries lie below ``root`` among
+    the posted files, which the package copies.
+
+    Raises:
+        Refusal: As :func:`refuse_missing`, and as :func:`read` for a table
+            that cannot be read.
+    """
+    registry = next(
+        (
+            resolved(root, table["url"])
+            for table in entries(listing, "tables")
+            if table.get("type") == "Registry" and isinstance(table.get("url"), str)
+        ),
+        None,
+    )
+    named = [
+        value
+        for place in parse_places(tables, source, 0, registry, root, None)
+        for value in strings(read(tables, source, 0, place, type="Parse"), "source")
+    ]
+    missing: list[dict[str, Any]] = []
+    carried_sources(named, source, 0, root, missing)
+    refuse_missing(missing)
 
 
 # ---------------------------------------------------------------- the answer
