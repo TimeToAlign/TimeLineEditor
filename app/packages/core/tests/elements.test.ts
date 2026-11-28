@@ -1405,6 +1405,40 @@ describe("virtual cards", () => {
     expect(of("band").length).toBe(40);
   });
 
+  it("lists in a window the maps a source's child inherits from the source", () => {
+    // As above, allegro also given the LinearMap tempo: listed in each window's band, and
+    // inherited by each drawing of theme, which lies within allegro and reaches every piece.
+    const [bare] = load("bare.yaml").timelines;
+    const into = { block: A, id: "allegro" };
+    const theme = { ...bare, id: "theme", name: null, offset: [400, 1], length: [200, 1] };
+    const tempo = {
+      type: "LinearMap",
+      id: "tempo",
+      name: null,
+      source_unit: "quarters",
+      target_unit: "seconds",
+      scalar: [1, 2],
+    };
+    const view = [
+      { type: "add", into, child: { ...theme, locked: true } },
+      { type: "add", into, map: tempo },
+    ].reduce((each, command) => changed(each, command), viewOf([A, "groups/virtual_member.yaml"]));
+    const maps = manifestElements(block(view).manifest).flatMap((key) =>
+      key.window === "allegro_default" && key.type === "map"
+        ? [[key.address.id, key.timeline, key.inside.join(" ")]]
+        : [],
+    );
+    // Window by window (A, B, A, C), its bands in band order: the children band, holding
+    // theme's drawing in that piece, comes before the conversion maps band.
+    const window = "block frame timeline chunk band";
+    expect(maps).toEqual(
+      [0, 1, 2, 3].flatMap(() => [
+        ["tempo", "theme", `${window} child band`],
+        ["tempo", "allegro", window],
+      ]),
+    );
+  });
+
   it("lists no entry for a virtual timeline applying a conversion map", () => {
     const view = changed(viewOf([A, "bundles/bundle_mixed.yaml"]), {
       type: "add",

@@ -661,6 +661,13 @@ function memberElements(
       const position = positions.get(timestamp);
       return position === undefined ? 1 : atPoint(position);
     },
+    inherited: (timeline) =>
+      inheritedSpans(
+        timeline,
+        extents.get(timeline),
+        (at) => parents.get(at),
+        (at) => extents.get(at) ?? ancestorSpans.get(at),
+      ),
     windowed: false,
   };
   // The wedge and the labels its `display` lists of a coordinate of `timestamp` on `timeline`,
@@ -707,28 +714,6 @@ function memberElements(
   member.ancestors.forEach(({ timeline }, index) => {
     parents.set(member.ancestors[index + 1]?.timeline ?? root, timeline);
   });
-  // The ancestors whose maps `timeline` inherits (section 6.4, Conversion maps), its parent
-  // first, each with the part of the timeline's span its span holds: `[max(s, sA), min(e,
-  // eA)]`, unbounded above where its length is not known; none for a segment without a line of
-  // its own, whose segment line inherits them, and none where that part is empty.
-  const inheritedSpans = (timeline: TimelineManifest) => {
-    const own = extents.get(timeline);
-    const parent = parents.get(timeline);
-    if (own === undefined || own.end === null) return [];
-    if (parent?.is_segment_line === true && !timeline.is_segment_line) return [];
-    const { start, end } = own;
-    const found: { ancestor: TimelineManifest; low: Real; high: Real }[] = [];
-    for (let at = parent; at !== undefined; at = parents.get(at)) {
-      const span = extents.get(at) ?? ancestorSpans.get(at);
-      if (span === undefined) continue;
-      const low = compareReal(span.start, start) > 0 ? span.start : start;
-      const high = span.end !== null && compareReal(span.end, end) < 0 ? span.end : end;
-      const order = compareReal(low, high);
-      if (order > 0 || (order === 0 && compareReal(start, end) !== 0)) continue;
-      found.push({ ancestor: at, low, high });
-    }
-    return found;
-  };
   for (const { timeline } of member.ancestors) {
     const ancestor = elementKey("ancestor", idAddress(timeline.id), timeline, line);
     // An ancestor line is drawn over the member's span up to its own end, once in every piece
@@ -862,9 +847,8 @@ function memberElements(
           times(count, elementKey("map", idAddress(map.id), timeline, band, map));
         }
         // Then the maps it inherits, its parent's first, each over the part of its span the
-        // ancestor's spans, once in every piece reaching that part; none in a window.
-        if (counter.windowed) return;
-        for (const { ancestor, low, high } of inheritedSpans(timeline)) {
+        // ancestor's spans, once in every piece reaching that part.
+        for (const { ancestor, low, high } of counter.inherited(timeline)) {
           const count = overSpan(low, high);
           for (const map of ancestor.conversion_maps) {
             times(count, elementKey("map", idAddress(map.id), timeline, band, map));
@@ -996,7 +980,53 @@ interface Counter {
   readonly overSpan: (start: Real, end: Real) => number;
   readonly extentTimes: (timeline: TimelineManifest) => number;
   readonly stampTimes: (timestamp: NamedTimestamp, timeline: TimelineManifest) => number;
+  /** The ancestors whose maps a timeline inherits, with their parts of its span (`inheritedSpans`). */
+  readonly inherited: (timeline: TimelineManifest) => readonly InheritedSpan[];
   readonly windowed: boolean;
+}
+
+/** An ancestor whose maps a timeline inherits, and the part `[low, high]` of its span it spans. */
+interface InheritedSpan {
+  readonly ancestor: TimelineManifest;
+  readonly low: Real;
+  readonly high: Real;
+}
+
+/** A timeline's span on the axis a counter reads positions on; no end where it is unbounded. */
+interface Span {
+  readonly start: Real;
+  readonly end: Real | null;
+}
+
+/**
+ * The ancestors whose maps `timeline`, spanning `own`, inherits (section 6.4,
+ * Conversion maps), its parent first, up the chain `parentOf` gives, each
+ * with the part of the timeline's span its span (`spanOf`) holds: `[max(s,
+ * sA), min(e, eA)]`, unbounded above where its length is not known; none
+ * for a segment without a line of its own, whose segment line inherits
+ * them, none where that part is empty, and none where `own` has no end.
+ */
+function inheritedSpans(
+  timeline: TimelineManifest,
+  own: Span | undefined,
+  parentOf: (timeline: TimelineManifest) => TimelineManifest | undefined,
+  spanOf: (timeline: TimelineManifest) => Span | undefined,
+): InheritedSpan[] {
+  const parent = parentOf(timeline);
+  if (own === undefined || own.end === null) return [];
+  if (parent?.is_segment_line === true && !timeline.is_segment_line) return [];
+  const { start, end } = own;
+  const found: InheritedSpan[] = [];
+  for (let at = parent; at !== undefined; at = parentOf(at)) {
+    const span = spanOf(at);
+    if (span === undefined) continue;
+    const low = compareReal(span.start, start) > 0 ? span.start : start;
+    const high = span.end !== null && compareReal(span.end, end) < 0 ? span.end : end;
+    const order = compareReal(low, high);
+    if (order > 0 || (order === 0 && compareReal(start, end) !== 0)) continue;
+    found.push({ ancestor: at, low, high });
+  }
+  return found;
 }
 
 /**
@@ -1006,7 +1036,9 @@ interface Counter {
  * `t` where `a ≤ t < b`, or `t = b` in a closed piece; an extent where
  * `max(s, a) < min(e, b)`), never what lies outside it; each descendant of
  * the source starting at its parent's start plus its offset and ending at
- * its start plus its length, or its reach where that is not known.
+ * its start plus its length, or its reach where that is not known; each
+ * inheriting the maps of its ancestors up to the source and no further, the
+ * source none (section 6.4, Conversion maps).
  */
 function windowCounter(
   manifest: Manifest,
@@ -1021,12 +1053,16 @@ function windowCounter(
     uncarry: (value) => value,
   };
   const spans = new Map<string, { readonly start: Real; readonly end: Real }>();
+  // Each descendant's parent in the source's tree: the source has none in its window.
+  const parents = new Map<string, TimelineManifest>();
   const reaches = new WeakMap<TimelineManifest, Real>();
   const walk = (timeline: TimelineManifest, start: Real) => {
     const end = addReal(start, lengthOf(timeline) ?? reachOf(timeline, manifest, reaches));
     spans.set(timeline.id, { start, end });
-    for (const child of timeline.children)
+    for (const child of timeline.children) {
+      parents.set(child.id, timeline);
       walk(child, addReal(start, value(child.offset, timeline)));
+    }
   };
   walk(source, origin);
   const startOf = (timeline: TimelineManifest) => spans.get(timeline.id)?.start ?? origin;
@@ -1042,6 +1078,13 @@ function windowCounter(
     },
     stampTimes: (timestamp, timeline) =>
       atPoint(addReal(startOf(timeline), value(timestamp.coordinate, timeline))),
+    inherited: (timeline) =>
+      inheritedSpans(
+        timeline,
+        spans.get(timeline.id),
+        (at) => parents.get(at.id),
+        (at) => spans.get(at.id),
+      ),
     windowed: true,
   };
 }

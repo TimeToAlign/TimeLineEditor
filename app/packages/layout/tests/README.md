@@ -3255,6 +3255,22 @@ span, and no element of V's card carries a facet but the bands' records.
       coordinate); `repeat_end`'s symbol and `volta_break`'s line at
       `x(500)` (the end of B, which the next chunk does not continue
       from) and `x(1953/2)` (the start of C).
+    - **Inherited maps** (section 6.4, Conversion maps, and Sources: a
+      line a window draws inherits from the source and the source's
+      descendants alone). The rules for `children` and `conversion_maps`
+      draw `theme`'s line in each of its four pieces as above, and on it
+      `allegro`'s `tempo`, inherited from the window's source over
+      `theme`'s whole span (`allegro` spans `[0, 1644]` from its origin,
+      `theme` `[400, 600]` within it), so once per piece over the piece's
+      drawing of `theme`: `[x(400), x(953/2)]`, `[x(953/2), x(500)]`,
+      `[x(900), x(1953/2)]`, `[x(1953/2), x(2153/2)]`, each 5.5 beyond
+      `theme`'s line on its band's side (one key, the four extents
+      disjoint: slot 1); the window bands still draw `tempo` once per
+      piece as above. With `children` shown alone, `theme`'s conversion
+      maps band keeps the defaults' `display: none` (`{element: band,
+      inside: chunk}`), so it draws no map (the "Children" case lists
+      none). What would be wrong: `theme` in a window drawing no map (the
+      chain cut below the source), or drawing it over the whole piece.
     - **Hiding.** V's own regions band hidden by an addressed rule hides
       what the windows join to it: no `motto`. Chunk 2 hidden (`{id: V,
       part: [2]}` → `display: none`) hides its window alone: `motto` is

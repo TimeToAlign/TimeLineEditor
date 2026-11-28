@@ -11,13 +11,13 @@ import {
   type Real,
   type TimelineManifest,
 } from "@timetoalign/tilie-core";
-import type { MemberDrawing } from "@timetoalign/tilie-core/drawing";
+import { ancestorOffsets } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { LineElements, LinePosition, PreparedBand, Side } from "./bands.ts";
 import { MAP_GAP, MAP_SPACING } from "./constants.ts";
 import type { MapElement } from "./elements.ts";
 import { type Extent, Rows } from "./fit.ts";
-import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
+import { add, lengthValue, negate, zero } from "./numbers.ts";
 import { type Entry, type Holder, nth, type Scope, type Styled, shown } from "./traversal.ts";
 
 /** One displayed map of a conversion maps band, before any slot or distance is known. */
@@ -100,67 +100,60 @@ export function mapMembers(scope: Scope, sources: readonly Entry[]): MapMember[]
   return [...own, ...shownIn.flatMap((source) => inheritedMembers(scope, source))];
 }
 
-/** An ancestor of a timeline of a member drawing, and where its zero lies on the root's axis. */
+/** An ancestor whose maps a drawing inherits, and where its zero lies on the axis of the drawing's start. */
 interface Ancestry {
   readonly timeline: TimelineManifest;
   readonly zero: Real;
 }
 
-const ancestries = new WeakMap<MemberDrawing, ReadonlyMap<string, readonly Ancestry[]>>();
-
 /**
- * The ancestors of every timeline of the tree of `member`'s root, by its
- * ID, its parent first, up to the outermost of the member's own ancestors,
- * each with where its zero lies on the axis of the member's root as
- * written: a child's zero lies its offset beyond its parent's, so an
- * ancestor of the root lies the offsets from it down to the root, summed,
- * before the root's zero. Once per member drawing.
+ * The ancestors whose maps the drawing `source` inherits, its parent first,
+ * each with where its zero lies on the axis `source.written` reads: up the
+ * traversal through each parent's drawing, at its own start as written, to
+ * the member's root, and on through the member's own ancestors, each at the
+ * negated offset of the member's root on its axis (core's
+ * `ancestorOffsets`). A drawing in a chunk's window inherits from the
+ * window's source and the source's descendants alone (section 8.10,
+ * Sources): its chain ends at the window, which draws the source and
+ * inherits nothing. A switched card's root (section 8.10) holds nothing, so
+ * the chain passes over it.
  */
-function ancestriesOf(member: MemberDrawing): ReadonlyMap<string, readonly Ancestry[]> {
-  const known = ancestries.get(member);
-  if (known !== undefined) return known;
-  const found = new Map<string, readonly Ancestry[]>();
-  const root = member.timeline;
-  let below: Real | null = null;
-  const above: Ancestry[] = [];
-  for (const { timeline, offset } of member.ancestors.toReversed()) {
-    const step = coordinateValue(offset, timeline.number_type);
-    below = below === null ? step : add(below, step);
-    above.push({ timeline, zero: negate(below) });
+function ancestriesOf(scope: Scope, source: Entry): Ancestry[] {
+  const found: Ancestry[] = [];
+  for (let at = source.parent; at !== undefined; at = at.parent) {
+    if (source.window !== null && at.window === null) return found;
+    if (scope.unfolding !== null && at.piece === null) break;
+    found.push({ timeline: at.manifest, zero: at.written.start });
   }
-  const visit = (timeline: TimelineManifest, at: Real, chain: readonly Ancestry[]) => {
-    found.set(timeline.id, chain);
-    const own = [{ timeline, zero: at }, ...chain];
-    for (const child of timeline.children) {
-      visit(child, add(at, coordinateValue(child.offset, timeline.number_type)), own);
-    }
-  };
-  visit(root, zero(root.number_type), above);
-  ancestries.set(member, found);
-  return found;
+  const { ancestors } = scope.member;
+  const offsets = ancestorOffsets(scope.member);
+  const above = ancestors.map(({ timeline }, index) => ({
+    timeline,
+    zero: negate(nth(offsets, index)),
+  }));
+  return [...found, ...above.toReversed()];
 }
 
 /**
  * The maps the drawing `source` inherits (section 6.4, Conversion maps): a
  * child lies on its parent's axis at an exact offset, so every map of every
- * ancestor converts it. For each ancestor, the parent first, up to the root
- * and on to the outermost ancestor of a member that is a child timeline, each
- * ancestor's displayed maps in canonical order, each drawn as a map of the
- * source's own over the part of the source's span that the ancestor's spans,
+ * ancestor converts it. For each ancestor (`ancestriesOf`), the parent
+ * first, up to the root and on to the outermost ancestor of a member that is
+ * a child timeline, or in a window up to its source, each ancestor's
+ * displayed maps in canonical order, each drawn as a map of the source's
+ * own over the part of the source's span that the ancestor's spans,
  * `[max(0, −o), min(λ, λA − o)]` on the source's own axis, `o` the source's
  * zero on the ancestor's axis, `λ` its length or reach and `λA` the
  * ancestor's length (unbounded where not known); none where that part is
  * empty. None for a segment without a line, whose segment line inherits
- * them, for a window (section 8.10, Windows), and for the root of a switched
- * card, which holds nothing of its own.
+ * them, and for the root of a switched card, which holds nothing of its own.
  */
 function inheritedMembers(scope: Scope, source: Entry): MapMember[] {
   const { mapped, relativeX, relativeEnd } = scope;
   if (source.segment && !source.line) return [];
-  if (source.window !== null || (scope.unfolding !== null && source.piece === null)) return [];
-  const ancestors = ancestriesOf(scope.member).get(source.manifest.id) ?? [];
+  if (scope.unfolding !== null && source.piece === null) return [];
   const { start: own, end: ownEnd } = source.written;
-  return ancestors.flatMap(({ timeline, zero: at }) => {
+  return ancestriesOf(scope, source).flatMap(({ timeline, zero: at }) => {
     const length = lengthValue(timeline);
     const from = compareReal(at, own) > 0 ? at : own;
     const end = length === null ? null : add(at, length);

@@ -666,6 +666,29 @@ describe("the windows of a virtual card", () => {
     ]);
   });
 
+  it("draw on a source's child the maps it inherits from the source", () => {
+    const drawing = drawnWith(fromSources("children"), fromSources("conversion_maps"));
+    const x = xOf(drawing);
+    const theme = inCard(drawing).find((item) => item.type === "child");
+    if (theme?.type !== "child") throw new Error("theme is not drawn");
+    const maps = inCard(drawing).flatMap((item) => (item.type === "map" ? [item] : []));
+    const onTheme = maps.filter((map) => map.yc === theme.y - 5.5);
+    expect(onTheme.map((map) => [map.address.id, map.xs, map.xe])).toEqual([
+      ["tempo", x(400), x(953 / 2)],
+      ["tempo", x(953 / 2), x(500)],
+      ["tempo", x(900), x(1953 / 2)],
+      ["tempo", x(1953 / 2), x(2153 / 2)],
+    ]);
+    expect(
+      maps.filter((map) => !onTheme.includes(map)).map((map) => [map.address.id, map.xs, map.xe]),
+    ).toEqual([
+      ["tempo", x(0), x(953 / 2)],
+      ["tempo", x(953 / 2), x(500)],
+      ["tempo", x(500), x(1953 / 2)],
+      ["tempo", x(1953 / 2), x(4241 / 2)],
+    ]);
+  });
+
   it("are hidden with the virtual timeline's band of their facet", () => {
     const hidden: Rule = {
       select: { addresses: [{ id: V, facet: "regions" }] },

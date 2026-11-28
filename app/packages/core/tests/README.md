@@ -992,7 +992,19 @@ check of who holds what.
       outside every other chunk's stretch, and the chunk's own is left
       out); `theme` four times (it reaches into all four pieces), named
       once; forty bands carry the window, the twenty window bands and the
-      five bands of each of `theme`'s four drawings.
+      five bands of each of `theme`'s four drawings. With `allegro` also
+      given the LinearMap `tempo`, `tempo` is listed eight times: once in
+      each of the four windows' conversion maps bands (`block frame
+      timeline chunk band`, `allegro` reaching every piece) and, inherited
+      from the window's source (drawing.md §6.4, Conversion maps, and
+      §8.10, Sources), once under each of `theme`'s four drawings'
+      conversion maps bands (`block frame timeline chunk band child band`,
+      `theme` lying within `allegro`), each keyed with `theme` as its
+      timeline, as layout draws them; window by window (A, B, A, C),
+      `theme`'s before the window band's, the children band coming first
+      in the default band order. What would be wrong: `theme`'s bands
+      holding no map (a window inheriting nothing), which layout would
+      then draw without core listing them.
     A virtual timeline that does not resolve to a FlowMap's entries (one
     applying a conversion map, one stating `through`) lists its card,
     line, name, bands and timestamps and no entry: on
