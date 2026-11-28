@@ -798,8 +798,8 @@ not displayed is absent); checking it again journals the same selector
 with `{display: null}` and the band is recorded again.
 
 **`controls.spec.ts`** (Chromium, Firefox, WebKit) proves the band list's
-Visible control reaching one timeline or its tree (the editor's README,
-"The band list"), every box enabled, on fixtures of Beethoven's Op. 106's
+Visible control reaching one timeline, its tree or the bundle (the
+editor's README, "The band list"), every box enabled, on fixtures of Beethoven's Op. 106's
 shape: a root holding no regions and no conversion maps whose children
 hold them, the children's regions atomic sections, which the defaults
 hide. (Op. 106's own manifest lies in a dataset repository outside the
@@ -875,6 +875,17 @@ and the inspector opened on Properties.
   0)` on `.editor`, the element both the canvas and the inspector are
   mounted in, the halo's stroke and the selected line's are `rgb(200, 0,
   0)`: both read the token, neither a colour of its own.
+- On `bundles/bundle_free_ids` (two roots of one group, each holding one
+  region), the block selected through the hook: "Regions of every
+  timeline visible" is enabled, checked and not indeterminate, and the
+  hook records the regions band of both roots. One click journals one
+  entry, `{type: "style", select: {element: "band", facet: "regions"},
+  set: {display: "none"}, blocks: [block]}`, after which the box is
+  unchecked, not indeterminate, and neither root's regions band is
+  recorded; a second click journals one more, the same selector with
+  `{display: null}` (without it the defaults display both bands), the box
+  checked again, both bands recorded and the manifest's rules again the
+  fixture's.
 
 **`empty-band.spec.ts`** (Chromium) proves that a band shown explicitly
 that draws nothing, an empty band (TimeToShare's `docs/drawing.md`, section

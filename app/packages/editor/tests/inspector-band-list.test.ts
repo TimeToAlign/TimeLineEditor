@@ -1,10 +1,10 @@
 /**
- * The band list of a selected timeline: which selection lists bands, its
- * rows in the band order, the `style`s a press of a row's own box or of its
- * tree's box journals, the mixed tree, the hint of a box showing nothing
- * now, which never disables it, and a virtual timeline's switch "From the
- * sources"; the expected values are derived in `README.md` ("The band
- * list").
+ * The band list of a selected timeline or bundle: which selection lists
+ * bands, its rows in the band order, the `style`s a press of a row's own
+ * box, of its tree's box or of the bundle's box journals, the mixed tree
+ * and bundle, the hint of a box showing nothing now, which never disables
+ * it, and a virtual timeline's switch "From the sources"; the expected
+ * values are derived in `README.md` ("The band list").
  */
 
 import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
@@ -156,7 +156,12 @@ describe("the selections listing bands", () => {
     expect(
       bandList(
         store.view,
-        resolveSelection(store.view, selectionOf([{ block: A }]), null, fontMetrics),
+        resolveSelection(
+          store.view,
+          selectionOf([{ block: A }, { block: A, id: "score" }]),
+          null,
+          fontMetrics,
+        ),
       ),
     ).toBeNull();
     expect(rowsOf(store, { id: "score", facet: "regions" }, { id: "intro" })).toBeNull();
@@ -480,6 +485,162 @@ describe("presence", () => {
   });
 });
 
+describe("the bundle's reach", () => {
+  const SCORE = "https://example.org/piece/score";
+  const TAKE = "perf/take 2";
+  const FREE = "bundles/bundle_free_ids";
+
+  /** The rows of the selected bundle. */
+  const bundleRows = (store: Store): BandRow[] =>
+    bandList(
+      store.view,
+      resolveSelection(store.view, selectionOf([{ block: A }]), null, fontMetrics),
+    ) ?? [];
+
+  /** The bundle's box of `facet` as `[pressed, mixed]`. */
+  function bundleBox(store: Store, facet: string) {
+    const row = bundleRows(store).find((item) => item.facet === facet);
+    if (row === undefined) throw new Error(`no bundle row ${facet}`);
+    return [row.control.pressed, row.control.mixed];
+  }
+
+  /** Press the bundle's box of `facet`: the commands it sends, each of which the store must accept. */
+  function pressBundle(store: Store, facet: string) {
+    const row = bundleRows(store).find((item) => item.facet === facet);
+    const block = store.view.blocks[A];
+    if (row === undefined || block === undefined) throw new Error(`no bundle row ${facet}`);
+    const commands = bandCommands(store.view, block, row.control);
+    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    return commands;
+  }
+
+  const rulesOf = (store: Store) => store.view.blocks[A]?.manifest.graphical?.rules ?? [];
+  const bundleOf = (facet: string) => ({ element: "band", facet });
+  const ownOf = (id: string, facet: string) => ({ element: "band", addresses: [{ id, facet }] });
+
+  it("lists every facet in the default band order, each box over every band the block draws", () => {
+    const store = storeOf(FREE);
+    expect(
+      bundleRows(store).map((row) => [
+        row.control.label,
+        row.reach,
+        row.timeline,
+        row.control.pressed,
+        row.control.mixed,
+        row.control.hint,
+        row.tree,
+        row.sources,
+      ]),
+    ).toEqual([
+      [
+        "Children",
+        "bundle",
+        null,
+        false,
+        false,
+        "Bundle 'Free IDs' holds no children.",
+        null,
+        null,
+      ],
+      [
+        "Conversion maps",
+        "bundle",
+        null,
+        false,
+        false,
+        "Bundle 'Free IDs' holds no conversion maps.",
+        null,
+        null,
+      ],
+      ["Markers", "bundle", null, true, false, null, null, null],
+      ["Regions", "bundle", null, true, false, null, null, null],
+      [
+        "Flow control",
+        "bundle",
+        null,
+        false,
+        false,
+        "Bundle 'Free IDs' holds no flow-control elements.",
+        null,
+        null,
+      ],
+    ]);
+    expect(bundleRows(store).map((row) => row.control.select)).toEqual(
+      ["children", "conversion_maps", "markers", "regions", "flow_control"].map(bundleOf),
+    );
+  });
+
+  it("hides every timeline's regions with one rule, and removes it again", () => {
+    const store = storeOf(FREE);
+    const rules = rulesOf(store);
+    expect(pressBundle(store, "regions")).toEqual([style(bundleOf("regions"), "none")]);
+    expect(bundleBox(store, "regions")).toEqual([false, false]);
+    expect(boxesOf(store, SCORE, "regions").own).toEqual([false, false]);
+    expect(boxesOf(store, TAKE, "regions").own).toEqual([false, false]);
+    expect(pressBundle(store, "regions")).toEqual([style(bundleOf("regions"), null)]);
+    expect(bundleBox(store, "regions")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  it("is mixed while a timeline's own rule outranks it, a press removing that rule", () => {
+    const store = storeOf(FREE);
+    const rules = rulesOf(store);
+    expect(store.dispatch(style(ownOf(TAKE, "regions"), "none"))).toBeNull();
+    expect(bundleBox(store, "regions")).toEqual([false, true]);
+    expect(pressBundle(store, "regions")).toEqual([style(ownOf(TAKE, "regions"), null)]);
+    expect(bundleBox(store, "regions")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
+  });
+
+  it("is mixed while a tree's rule outranks it, a press removing that rule", () => {
+    const store = storeOf(FREE);
+    const tree = { element: "band", facet: "regions", within: TAKE };
+    expect(store.dispatch(style(tree, "none"))).toBeNull();
+    expect(bundleBox(store, "regions")).toEqual([false, true]);
+    expect(pressBundle(store, "regions")).toEqual([style(tree, null)]);
+    expect(bundleBox(store, "regions")).toEqual([true, false]);
+  });
+
+  it("shows empty bands by their own rules, and hides them with its one rule", () => {
+    const store = storeOf(FREE);
+    const rules = rulesOf(store);
+    expect(bundleBox(store, "conversion_maps")).toEqual([false, false]);
+    expect(pressBundle(store, "conversion_maps")).toEqual([
+      style(ownOf(SCORE, "conversion_maps"), "inline"),
+      style(ownOf(TAKE, "conversion_maps"), "inline"),
+    ]);
+    const shown = bundleRows(store).find((row) => row.facet === "conversion_maps")?.control;
+    expect([shown?.pressed, shown?.mixed, shown?.hint]).toEqual([
+      true,
+      false,
+      "Bundle 'Free IDs' holds no conversion maps.",
+    ]);
+    expect(pressBundle(store, "conversion_maps")).toEqual([
+      style(ownOf(SCORE, "conversion_maps"), null),
+      style(ownOf(TAKE, "conversion_maps"), null),
+      style(bundleOf("conversion_maps"), "none"),
+    ]);
+    expect(bundleBox(store, "conversion_maps")).toEqual([false, false]);
+    expect(rulesOf(store)).toEqual([
+      ...rules,
+      { select: bundleOf("conversion_maps"), set: { display: "none" } },
+    ]);
+  });
+
+  it("shows every atomic section with the regions' rule, and hides them with the bands'", () => {
+    const store = storeOf("flow/sonata_exposition");
+    const regions = bundleRows(store).find((row) => row.facet === "regions")?.control;
+    expect([regions?.pressed, regions?.mixed, regions?.hint]).toEqual([false, false, null]);
+    expect(pressBundle(store, "regions")).toEqual([style({ element: "region" }, "inline")]);
+    expect(bundleBox(store, "regions")).toEqual([true, false]);
+    expect(pressBundle(store, "regions")).toEqual([
+      style(bundleOf("regions"), "none"),
+      style({ element: "region" }, null),
+    ]);
+    expect(rulesOf(store)).toEqual([{ select: bundleOf("regions"), set: { display: "none" } }]);
+  });
+});
+
 describe("the band list in the Properties tab", () => {
   let app: ReturnType<typeof mount> | undefined;
   let informed: string[] = [];
@@ -699,6 +860,33 @@ describe("the band list in the Properties tab", () => {
       command: style(SOURCES("regions"), "inline"),
     });
     expect(sources()[3]?.checked).toBe(true);
+    expect(informed).toEqual([]);
+  });
+
+  it("shows a bundle's facets, one box each, a change journaling the bundle's rule", () => {
+    const store = storeOf("bundles/bundle_free_ids");
+    show(store, {});
+    expect([...(table()?.tHead?.querySelectorAll("th") ?? [])].map((th) => th.textContent)).toEqual(
+      ["Band", "Visible"],
+    );
+    expect(trees()).toEqual([]);
+    expect(
+      boxes().map((box) => [box.getAttribute("aria-label"), box.checked, box.disabled]),
+    ).toEqual([
+      ["Children of every timeline visible", false, false],
+      ["Conversion maps of every timeline visible", false, false],
+      ["Markers of every timeline visible", true, false],
+      ["Regions of every timeline visible", true, false],
+      ["Flow control of every timeline visible", false, false],
+    ]);
+    const entries = store.listed.length;
+    boxes()[3]?.click();
+    flushSync();
+    expect(store.listed.length).toBe(entries + 1);
+    expect(store.listed.at(-1)?.entry).toMatchObject({
+      command: style({ element: "band", facet: "regions" }, "none"),
+    });
+    expect(boxes()[3]?.checked).toBe(false);
     expect(informed).toEqual([]);
   });
 

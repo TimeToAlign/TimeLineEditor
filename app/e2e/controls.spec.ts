@@ -1,6 +1,7 @@
 /**
- * The band list's Visible control reaching one timeline or its tree, in a
- * browser: the root's tree box showing its child's atomic sections with
+ * The band list's Visible control reaching one timeline, its tree or the
+ * bundle, in a browser: the bundle's Regions box hiding and showing every
+ * timeline's regions band, the root's tree box showing its child's atomic sections with
  * one press (the shape of Beethoven's Op. 106, whose movements hold atomic
  * sections and whose root holds none), its conversion maps hidden and
  * shown again on every child, the root's own empty Regions band shown
@@ -331,4 +332,37 @@ test("draws the selected line's halo in the editor's selection colour", async ({
   });
   expect(await paint(halos)).toEqual(["rgb(200, 0, 0)", "0.35"]);
   expect((await paint(strokes))[0]).toBe("rgb(200, 0, 0)");
+});
+
+test("the bundle's Regions box hides and shows every timeline's regions", async ({ page }) => {
+  const block = await importFixture(page, "bundles/bundle_free_ids");
+  const timelines = ["https://example.org/piece/score", "perf/take 2"];
+  const shown = async () =>
+    Promise.all(timelines.map(async (id) => (await facetsOf(page, block, id)).includes("regions")));
+  const rules = await rulesOf(page, block);
+  await select(page, [{ block }]);
+  await page.getByRole("button", { name: "Open inspector" }).click();
+  const list = (await panel(page, "Properties")).getByRole("table", { name: "Bands" });
+  const name = "Regions of every timeline visible";
+  const box = list.getByRole("checkbox", { name, exact: true });
+  await expect(box).toBeEnabled();
+  await expect(box).toBeChecked();
+  expect(await mixed(list, name)).toBe(false);
+  expect(await shown()).toEqual([true, true]);
+
+  const bands = { element: "band", facet: "regions" };
+  const entries = await journalLength(page);
+  await box.click();
+  await expect.poll(() => journalLength(page)).toBe(entries + 1);
+  expect(await newestCommand(page)).toEqual(style(block, bands, "none"));
+  await expect(box).not.toBeChecked();
+  expect(await mixed(list, name)).toBe(false);
+  await expect.poll(shown).toEqual([false, false]);
+
+  await box.click();
+  await expect.poll(() => journalLength(page)).toBe(entries + 2);
+  expect(await newestCommand(page)).toEqual(style(block, bands, null));
+  await expect(box).toBeChecked();
+  await expect.poll(shown).toEqual([true, true]);
+  expect(await rulesOf(page, block)).toEqual(rules);
 });

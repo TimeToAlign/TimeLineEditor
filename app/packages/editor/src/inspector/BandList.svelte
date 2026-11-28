@@ -1,11 +1,13 @@
 <script lang="ts">
 /**
- * The band list of a selected timeline in the Properties tab (`display.ts`
- * `bandList`), every timeline alike (a root's, a child's, a virtual
- * timeline's): a table "Bands", one row per band in the timeline's band
- * order, its word and its Visible control (`ReachToggle`): the band's own
- * box, and where the timeline has descendants the tree's box beside it,
- * the same display `within` the timeline, mixed while its bands differ.
+ * The band list of a selected timeline or bundle in the Properties tab
+ * (`display.ts` `bandList`), every timeline alike (a root's, a child's, a
+ * virtual timeline's): a table "Bands", one row per band in the timeline's
+ * band order, its word and its Visible control (`ReachToggle`): the band's
+ * own box, and where the timeline has descendants the tree's box beside it,
+ * the same display `within` the timeline, mixed while its bands differ. A
+ * bundle's rows are one per facet, each one box reaching every band of the
+ * facet its block draws, mixed while they differ.
  * A virtual timeline's list has the column "From the sources": per band
  * one box showing that band of every chunk's window (`BandRow.sources`),
  * a press sending its one `style` (`controlCommand`).
@@ -14,7 +16,8 @@
  * (`bandCommands`, read on the block drawn at the canvas's pane, or
  * `controlCommand`) the one way, as one step, atomic (`Store.edit`): in
  * the innermost open editor, else in the timeline's editor, a virtual
- * timeline's included; a refusal is posted as information.
+ * timeline's included, else, for a bundle's row, in the bundle's; a
+ * refusal is posted as information.
  */
 import type { Address, Block, Store, StyleCommand, View } from "@timetoalign/tilie-core";
 import { editorKindOf, isCommandError } from "@timetoalign/tilie-core";
@@ -48,16 +51,18 @@ const pane = paneOf();
  */
 function send(row: BandRow, commands: readonly StyleCommand[]): void {
   const open = store.editing.at(-1);
-  const timeline: Address = { block: block.id, id: row.timeline };
+  const bundle: Address = { block: block.id };
+  const timeline: Address | null = row.timeline === null ? null : { ...bundle, id: row.timeline };
   const target =
-    open?.target ?? (isCommandError(editorKindOf(view, timeline)) ? { block: block.id } : timeline);
+    open?.target ??
+    (timeline === null || isCommandError(editorKindOf(view, timeline)) ? bundle : timeline);
   const refusal = store.edit(target, commands, open?.kind);
   if (refusal !== null) post("info", refusal.message);
 }
 
-/** Send the press of `row`'s box of `reach`. */
-function press(row: BandRow, reach: Reach): void {
-  const control = reach === "own" ? row.control : row.tree;
+/** Send the press of `row`'s first box (its own or the bundle's), or of its tree's. */
+function press(row: BandRow, box: Reach): void {
+  const control = box === "tree" ? row.tree : row.control;
   if (control !== null) send(row, bandCommands(view, block, control, pane));
 }
 
@@ -84,16 +89,22 @@ function sourcesBox(row: BandRow, control: Control) {
   };
 }
 
+/** The accessible name of a box reaching as `reach` over bands of the word `word`. */
+const LABELS: { readonly [reach in Reach]: (word: string) => string } = {
+  own: (word) => `${word} visible`,
+  tree: (word) => `${word} with its descendants visible`,
+  bundle: (word) => `${word} of every timeline visible`,
+};
+
 /** A box of `row` as `ReachToggle` takes it. */
 function box(row: BandRow, control: Control, reach: Reach) {
-  const label =
-    reach === "own" ? `${control.label} visible` : `${control.label} with its descendants visible`;
+  const label = LABELS[reach](control.label);
   return {
     pressed: control.pressed,
     mixed: control.mixed,
     label,
     describedby: control.hint === null ? undefined : hintId(row, reach),
-    title: control.hint ?? (reach === "tree" ? label : undefined),
+    title: control.hint ?? (reach === "own" ? undefined : label),
   };
 }
 </script>
@@ -119,7 +130,7 @@ function box(row: BandRow, control: Control, reach: Reach) {
           <th scope="row">
             {own.label}
             {#if own.hint !== null}
-              <span class="reason" id={hintId(row, "own")}>{own.hint}</span>
+              <span class="reason" id={hintId(row, row.reach)}>{own.hint}</span>
             {/if}
             {#if tree !== null && tree.hint !== null}
               <span class="reason" id={hintId(row, "tree")}>With its descendants: {tree.hint}</span>
@@ -132,7 +143,7 @@ function box(row: BandRow, control: Control, reach: Reach) {
             <ReachToggle
               name="band-visible"
               value={row.facet}
-              own={box(row, own, "own")}
+              own={box(row, own, row.reach)}
               tree={tree === null ? null : box(row, tree, "tree")}
               onpress={(reach) => press(row, reach)}
             />
