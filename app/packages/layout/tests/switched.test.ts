@@ -7,7 +7,15 @@
  */
 
 import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
-import { BLOCK_KEY, elementKey } from "@timetoalign/tilie-core/drawing";
+import {
+  BLOCK_KEY,
+  elementKey,
+  type MemberDrawing,
+  memberDrawings,
+  switchOf,
+  timelineAncestry,
+  unfoldingOf,
+} from "@timetoalign/tilie-core/drawing";
 import type { Address, Graphical, Rule } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { Cascade } from "../src/cascade.ts";
@@ -19,7 +27,13 @@ import {
   draw,
   lineAxes,
   manifestLayer,
+  TextMeasure,
 } from "../src/index.ts";
+import { drawMaps } from "../src/maps.ts";
+import { mapRow } from "../src/member.ts";
+import { slotsOf } from "../src/slots.ts";
+import { linePosition, prepareTimeline } from "../src/timeline.ts";
+import { nth, traverse } from "../src/traversal.ts";
 import {
   ARCS_ALONE,
   boxesOf,
@@ -402,6 +416,42 @@ describe("a switched card's bands", () => {
       [x(500), x(1953 / 2), first.yc],
       [x(1953 / 2), x(4241 / 2), first.yc],
     ]);
+  });
+
+  it("pair each drawing of a map with its own piece for the rows a gap crosses", () => {
+    const manifest = edit("flow/switched_card", linearMap("allegro", "tempo"));
+    const cascade = new Cascade(
+      [DEFAULT_LAYER, manifestLayer(manifest)],
+      timelineAncestry(manifest),
+    );
+    const block = { key: BLOCK_KEY, style: cascade.resolve(BLOCK_KEY, undefined) };
+    const own = switchOf(manifest, "allegro");
+    if (own === null) throw new Error("allegro's card is not switched");
+    const member = memberDrawings(manifest).ungrouped[0] as MemberDrawing;
+    const context = {
+      manifest,
+      placement: DEFAULT_PLACEMENT,
+      cascade,
+      measure: new TextMeasure(metrics),
+      reading: null,
+    };
+    const scope = traverse(context, member, block, 4, 0, null, null, {
+      unfolding: unfoldingOf(manifest, own.flowMap),
+      name: null,
+    });
+    const prepared = prepareTimeline(scope, scope.rootEntry);
+    const slots = slotsOf([prepared]);
+    const place = { x0: 0, y: 0, size: 9, top: 0, Hc: 100, bottom: 100 };
+    const at = linePosition(scope, scope.rootEntry.start, place);
+    const { maps } = drawMaps(prepared.maps, slots, 0, slots.side, at);
+    expect(maps.map(mapRow).map((row) => [row.y, String(row.start), String(row.end)])).toEqual(
+      [
+        ["0", "953/2"],
+        ["953/2", "500"],
+        ["500", "1953/2"],
+        ["1953/2", "4241/2"],
+      ].map(([start, end]) => [nth(maps, 0).yc, start, end]),
+    );
   });
 
   it("draw a segment's boundary at every played position of its start", () => {

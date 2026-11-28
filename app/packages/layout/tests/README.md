@@ -3256,6 +3256,19 @@ the manifest's own layer or with another selector switches nothing.
     drawing's played midpoint: `x(953/4)`, `x(1953/4)`, `x(2953/4)`
     and `x(6194/4)` (the midpoints of `[0, 953/2]`, `[953/2, 500]`, `[500,
     1953/2]` and `[1953/2, 4241/2]`).
+16. **The rows a gap crosses, piece by piece.** A gap crosses a card's
+    rows by the span each row's line or map is drawn over (section 6.6),
+    and an unfolded map is drawn once per piece, so each drawing gives the
+    span of its own piece, never the first piece's of the same map. On the
+    card of point 14, traversed switched and its root's line laid out
+    alone, the four drawings of `tempo` give, on their one ordinate, the
+    spans `[0, 953/2]`, `[953/2, 500]`, `[500, 1953/2]` and `[1953/2,
+    4241/2]` of the virtual axis, exact, the last closed (the root's line
+    as written ends there). An ancestor line's maps on a carried card, one
+    drawing per piece (`Ancestor lines`), give their rows by the same
+    pairing. No card both unfolded and elided is drawn today (a switched
+    frame and a switched card draw no elision), so the pairing is proven on
+    the laid-out line, not through a gap's drawing.
 
 ## Named timestamps (`timestamps.test.ts`)
 

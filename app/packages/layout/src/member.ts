@@ -27,9 +27,10 @@ import {
 import type { Centred, LineElements, SegmentElement } from "./bands.ts";
 import type { AxisMarker, AxisTimestamp, AxisWedge, DrawnBox, ElementRange } from "./boxes.ts";
 import { type Fitted, prepareTimelines } from "./children.ts";
-import type { DrawnElement } from "./elements.ts";
+import type { DrawnElement, MapElement } from "./elements.ts";
 import { type CrossingRow, crossingRows, gapElements, type StackLabel } from "./elisions.ts";
 import { heights } from "./heights.ts";
+import { drawnMember } from "./maps.ts";
 import { lineNames, nameElement, type RowName, rowName } from "./names.ts";
 import { layoutRow, type PlacedLine, placeLines, type Row, rowsBelow, rowsOf } from "./rows.ts";
 import { rowSlots } from "./slots.ts";
@@ -255,17 +256,9 @@ export function layoutScope(
         ...ancestors.flatMap((ancestor, index) => {
           const line = ancestorDrawings[index]?.[0]?.element;
           if (line === undefined) return [];
-          const mapRows = nth(ancestorDrawn, index).maps.flatMap((map): CrossingRow[] => {
-            const member = ancestor.bands.maps.find(
-              (each) => each.map.address.id === map.address.id,
-            );
-            if (member === undefined) return [];
-            const { entry: spanned } = member;
-            return [{ y: map.yc, start: spanned.start, end: spanned.rootEnd ? null : spanned.end }];
-          });
           return [
             { y: line.y, start: ancestor.start, end: ancestor.right ? null : ancestor.te },
-            ...mapRows,
+            ...nth(ancestorDrawn, index).maps.map(mapRow),
           ];
         }),
         ...placed.flatMap((line, index) => {
@@ -275,15 +268,7 @@ export function layoutScope(
             own.line.length === 0
               ? []
               : [{ y: line.place.y, start: entry.start, end: entry.rootEnd ? null : entry.end }];
-          const mapRows = own.maps.flatMap((map): CrossingRow[] => {
-            const member = line.drawing.prepared.maps.find(
-              (each) => each.map.address.id === map.address.id,
-            );
-            if (member === undefined) return [];
-            const { entry: spanned } = member;
-            return [{ y: map.yc, start: spanned.start, end: spanned.rootEnd ? null : spanned.end }];
-          });
-          return [...lineRows, ...mapRows];
+          return [...lineRows, ...own.maps.map(mapRow)];
         }),
       ];
       const labelsOf = new Map(each("gapLabels"));
@@ -337,6 +322,17 @@ export function layoutScope(
     contentCount: 1 + root.bands.length + bands.count,
     drawAt,
   };
+}
+
+/**
+ * The row of a card that a drawn map gives a gap to cross (section 6.6):
+ * its ordinate, and the span of the drawing of the timeline it spans that it
+ * is drawn over, on an unfolded card (section 8.10) that drawing's in the
+ * map's own stretch piece.
+ */
+export function mapRow(map: MapElement): CrossingRow {
+  const { entry } = drawnMember(map);
+  return { y: map.yc, start: entry.start, end: entry.rootEnd ? null : entry.end };
 }
 
 /**

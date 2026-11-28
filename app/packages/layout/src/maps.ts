@@ -145,6 +145,19 @@ export function conversionMapsBand(members: readonly MapMember[]): PreparedBand 
   };
 }
 
+/** The member each drawn map draws (`drawMaps`), by its element. */
+const drawnMembers = new WeakMap<MapElement, MapMember>();
+
+/**
+ * The member a map element `drawMaps` drew draws: on an unfolded card, the
+ * drawing in its own stretch piece, never another piece's of the same map.
+ */
+export function drawnMember(map: MapElement): MapMember {
+  const member = drawnMembers.get(map);
+  if (member === undefined) throw new Error("a map element that no conversion maps band drew");
+  return member;
+}
+
 /**
  * The maps of a conversion maps band starting at `start` outwards on `side`
  * of the line placed at `at`, in the order they are taken (section 6.4,
@@ -173,18 +186,18 @@ export function drawMaps(
       const xs = first === undefined ? at.x(entry.start) : first[1];
       const xe = last === undefined ? at.xEnd(entry) : last[0];
       if ((first !== undefined || last !== undefined) && xs >= xe) return [];
-      return [
-        {
-          type: "map",
-          address: member.map.address,
-          style: member.map.style,
-          xs,
-          xe,
-          yc: at.yAt(side, start + w / 2 + j * (MAP_GAP + MAP_SPACING) - MAP_SPACING / 2),
-          spacing: MAP_SPACING,
-          cuts: at.cuts(entry.start, entry.rootEnd ? null : entry.end),
-        },
-      ];
+      const element: MapElement = {
+        type: "map",
+        address: member.map.address,
+        style: member.map.style,
+        xs,
+        xe,
+        yc: at.yAt(side, start + w / 2 + j * (MAP_GAP + MAP_SPACING) - MAP_SPACING / 2),
+        spacing: MAP_SPACING,
+        cuts: at.cuts(entry.start, entry.rootEnd ? null : entry.end),
+      };
+      drawnMembers.set(element, member);
+      return [element];
     }),
   };
 }
