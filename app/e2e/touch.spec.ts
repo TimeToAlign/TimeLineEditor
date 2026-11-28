@@ -185,7 +185,13 @@ test("the marquee toggle turns a one-finger drag into a marquee", async ({ page 
 });
 
 test("a double tap on a card opens its timeline editor", async ({ page }) => {
-  const point = await cardPoint(page, SMALL.map, FINGER);
+  // A free spot of the card can lie in its children band, which opens the children
+  // editor; any band but that and flow control opens the card's timeline. The markers
+  // band, 26.97 px high at zoom 1, is focused at zoom 2 so that a point lies FINGER px
+  // inside its edges, clear of its markers.
+  const markers = bandAddress("melody", "markers");
+  await focusBand(page, SMALL.map, markers, 2);
+  const point = await bandPoint(page, SMALL.map, markers, FINGER);
   await tap(page, point);
   await tap(page, point);
   await expect

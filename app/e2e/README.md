@@ -504,7 +504,11 @@ counts its delta from there. It proves that a tap selects a card or an
 element, a one-finger drag moves a block by the drag in canvas units on the
 grid and pans the empty canvas, a pinch zooms, the mode buttons and the
 marquee toggle answer taps, a double tap on a card opens its timeline
-editor and a double tap on the faded surroundings closes the innermost one,
+editor (`map0000000`'s `melody`, tapped in its markers band, focused at
+zoom 2 so that a point lies 14 px inside its edges: a double tap in any
+band but a children or a flow control band opens the card's timeline,
+while the children band, which holds `phrase`'s line, opens the children
+editor) and a double tap on the faded surroundings closes the innermost one,
 and a band dragged with one finger moves across its line without panning
 the view (`bmixed0000`'s `score`, its `flow_control` band, which holds
 its jump's symbol row alone and is `h(12) = 13.96875` high, focused at
