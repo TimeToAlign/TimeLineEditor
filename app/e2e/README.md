@@ -623,14 +623,15 @@ the empty token's header as the browser trims it)
 and shows the "offline" mark: the token belongs to the tab it was handed
 to.
 
-**`folders.spec.ts`** (Chromium) proves Open folder…, the import dialog,
+**`folders.spec.ts`** (Chromium, Firefox, WebKit) proves Open folder…, the import dialog,
 hidden blocks and the drop of a zip. The test writes the folder `Three`
 into its output folder: `package.yaml` named "Three manifests" (no
 tables) listing `a.tts.yaml` (`bare`'s text), `b.tts.yaml`
 (`flow/virtual_cards`, "Virtual cards") and `c.tts.yaml`
 (`statements/op106_work`, "Beethoven, Piano Sonata No. 29, Op. 106").
 Open folder…, its file chooser answered with that folder (a
-`webkitdirectory` input), opens "Import manifests" with one group, "Three
+`webkitdirectory` input, which Playwright fills with the folder's files in
+all three engines), opens "Import manifests" with one group, "Three
 manifests", the note "Unchecked manifests are imported hidden." and the
 rows `a.tts.yaml`, "Virtual cards" and the Op. 106 name, the focus on the
 package's own checkbox "All manifests of Three manifests"; "Virtual
@@ -649,8 +650,9 @@ to open them.", `drop` removes it and opens the same dialog, every row
 already open; Cancel leaves the journal as it was. State is read through
 the hook, the canvas's nodes by their `data-id`, never pixels.
 
-**`export.spec.ts`** (Chromium) proves that a package exported unchanged
-is its own files. The page's server is stubbed (`tablesServer.ts`
+**`export.spec.ts`** (Chromium, Firefox; skipped in WebKit, which hands a
+route no body of a request posted as a Blob, so the posted request reads
+empty there) proves that a package exported unchanged is its own files. The page's server is stubbed (`tablesServer.ts`
 `openPage`: health answered) and its package route records the request
 and answers the client's recording `packages.answer.bin`, which the
 server's recording script made from one fixed request: TimeToShare's

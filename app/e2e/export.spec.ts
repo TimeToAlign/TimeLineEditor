@@ -70,7 +70,12 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 
 test("a package exported unchanged posts its own files and downloads them byte for byte", async ({
   page,
+  browserName,
 }, testInfo) => {
+  test.skip(
+    browserName === "webkit",
+    "WebKit hands a route no body of a request posted as a Blob, so the request cannot be compared",
+  );
   const posted: Buffer[] = [];
   await openPage(page);
   await page.route("**/api/packages", async (route) => {
