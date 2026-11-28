@@ -274,6 +274,8 @@ class Reading {
   #drawn: Drawing | undefined;
   /** The present bands of the block's drawing, read when first asked for. */
   #present: PresentBands | undefined;
+  /** The timelines whose bands the block's drawing lays out (`laysOut`), read when first asked for. */
+  #laidOut: ReadonlySet<string> | undefined;
   /** Whether each band read is shown explicitly, by key. */
   readonly #explicit = new Map<ElementKey, boolean>();
 
@@ -350,9 +352,12 @@ class Reading {
    * whose drawing lays out no band (`presentBands` records none of theirs).
    */
   laysOut(timeline: string): boolean {
-    return this.#drawing().axes.some(
-      (axis) => axis.address.id === timeline && axis.marker !== null && axis.ancestor === undefined,
+    this.#laidOut ??= new Set(
+      this.#drawing().axes.flatMap(({ address, marker, ancestor }) =>
+        address.id !== undefined && marker !== null && ancestor === undefined ? [address.id] : [],
+      ),
     );
+    return this.#laidOut.has(timeline);
   }
 
   /** The block's drawing at the pane, drawn when first asked for. */
@@ -600,7 +605,7 @@ function bundleHint(reading: Reading, facet: Facet, bands: readonly ElementKey[]
     );
   });
   if (bands.length === 0 && ancestral) {
-    return `Only timelines drawn in ancestor cards alone hold ${things}.`;
+    return `Only timelines drawn in ancestor cards hold ${things}.`;
   }
   return `${reading.words({})} holds no ${things}.`;
 }
@@ -1229,7 +1234,10 @@ function filled(reading: Reading, band: ElementKey): boolean {
  *    band rules the manifest states that outrank it there (section 2.5) and
  *    state another value than the one asked, removed: the band's own rule,
  *    and the rules `within` a timeline of the band's ancestry deeper than
- *    `T` (for the bundle's, any), as a tree's control writes them;
+ *    `T` (for the bundle's, any), as a tree's control writes them; read
+ *    again while a pass removes a rule, since a removal can bring forth a
+ *    band (a descendant's line drawn again) that lacks in turn, so that one
+ *    press settles its control (each pass removes a rule or ends it);
  * 2. its rule: removed where the manifest states it and the cascade without
  *    it leaves no more bands lacking than with the value asked; else stated
  *    `inline` or `none` where that leaves fewer bands lacking (a stated
@@ -1269,11 +1277,12 @@ export function bandCommands(
     const next = viewed.blocks[block.id];
     return next === undefined ? null : new Reading(viewed, next, pane);
   };
-  const send = (command: StyleCommand): void => {
+  const send = (command: StyleCommand): boolean => {
     const next = read(command);
-    if (next === null) return;
+    if (next === null) return false;
     commands.push(command);
     reading = next;
+    return true;
   };
   const asked = show ? "inline" : "none";
   // Showing, a band lacks presence (an empty band displayed by the initial value alone is
@@ -1293,16 +1302,22 @@ export function bandCommands(
   // The depth of the control's `within`: a rule `within` a deeper timeline outranks it.
   const depth = reaching.reach === "tree" ? reading.ancestry(reaching.timeline).length : 0;
   const ownOf = (id: string): Selector => bandSelect(facet, { reach: "own", timeline: id });
-  for (const band of many ? lacking(reading) : []) {
-    const { id } = band.address;
-    if (id === undefined) continue;
-    const deeper = reading
-      .ancestry(id)
-      .slice(depth)
-      .map((timeline) => bandSelect(facet, { reach: "tree", timeline }));
-    for (const outranking of [...deeper, ownOf(id)]) {
-      const value = stated(reading.manifest, outranking, "display");
-      if (value !== undefined && value !== asked) send(displayCommand(block, outranking, null));
+  let removing = many;
+  while (removing) {
+    removing = false;
+    for (const band of lacking(reading)) {
+      const { id } = band.address;
+      if (id === undefined) continue;
+      const deeper = reading
+        .ancestry(id)
+        .slice(depth)
+        .map((timeline) => bandSelect(facet, { reach: "tree", timeline }));
+      for (const outranking of [...deeper, ownOf(id)]) {
+        const value = stated(reading.manifest, outranking, "display");
+        if (value !== undefined && value !== asked) {
+          removing = send(displayCommand(block, outranking, null)) || removing;
+        }
+      }
     }
   }
   const written = stated(reading.manifest, select, "display");

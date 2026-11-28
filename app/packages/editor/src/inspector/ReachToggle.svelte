@@ -86,7 +86,7 @@ function change(event: Event & { currentTarget: HTMLInputElement }, box: Box, re
   /*
    * The two boxes joined in one outline, the tree's after a divider: an opaque
    * face and its edge, in the editor's flag colours (`--tilie-flag-background`,
-   * `--tilie-flag-border`), the ones the canvas's name flags are drawn in.
+   * `--tilie-flag-border`).
    */
   .reach {
     display: inline-flex;

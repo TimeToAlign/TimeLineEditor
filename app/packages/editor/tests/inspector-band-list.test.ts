@@ -221,6 +221,40 @@ describe("a change", () => {
     expect(change(store, "regions")).toEqual(bandStyle("regions", null));
     expect(rowsOf(store, card("score"))?.at(-1)).toEqual(["Regions", false]);
   });
+
+  describe("over the band's own rule already stating the value asked", () => {
+    const SONATA = "flow/sonata_exposition";
+    const unshown = [false, false, "None of the regions it holds is displayed."];
+    const regions = (store: Store) => {
+      const { control } = rowOf(store, "score", "regions");
+      return [control.pressed, control.mixed, control.hint];
+    };
+    const shown = style({ element: "region", within: "score" }, "inline");
+
+    it("keeps it where without it the band would lack", () => {
+      const store = storeOf(SONATA);
+      const hidden = style({ facet: "regions" }, "none");
+      expect(store.dispatch(hidden)).toBeNull();
+      expect(store.dispatch(bandStyle("regions", "inline"))).toBeNull();
+      expect(regions(store)).toEqual(unshown);
+      expect(press(store, "score", "regions")).toEqual([shown]);
+      expect(regions(store)).toEqual([true, false, null]);
+      expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual(
+        [hidden, bandStyle("regions", "inline"), shown].map(({ select, set }) => ({ select, set })),
+      );
+    });
+
+    it("removes it where the band lacks nothing either way", () => {
+      const store = storeOf(SONATA);
+      expect(store.dispatch(bandStyle("regions", "inline"))).toBeNull();
+      expect(regions(store)).toEqual(unshown);
+      expect(press(store, "score", "regions")).toEqual([bandStyle("regions", null), shown]);
+      expect(regions(store)).toEqual([true, false, null]);
+      expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual([
+        { select: shown.select, set: shown.set },
+      ]);
+    });
+  });
 });
 
 describe("showing a band", () => {
@@ -324,6 +358,26 @@ describe("the tree's box", () => {
       style(regions, null),
     ]);
     expect(boxesOf(store, "score", "regions").tree).toEqual([false, false]);
+  });
+
+  it("removes a deeper rule within a descendant before stating its own", () => {
+    const store = storeOf("unknown_length_child");
+    const deeper = { element: "band", facet: "regions", within: "movement" };
+    expect(store.dispatch(style(deeper, "none"))).toBeNull();
+    expect(boxesOf(store, "score", "regions")).toEqual({
+      own: [false, false],
+      tree: [false, false],
+    });
+    expect(boxesOf(store, "movement", "regions").own).toEqual([false, false]);
+    expect(press(store, "score", "regions", "tree")).toEqual([
+      style(deeper, null),
+      style(TREE, "inline"),
+    ]);
+    expect(boxesOf(store, "score", "regions")).toEqual({ own: [true, false], tree: [true, false] });
+    expect(boxesOf(store, "movement", "regions").own).toEqual([true, false]);
+    expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual([
+      { select: TREE, set: { display: "inline" } },
+    ]);
   });
 
   it("leaves a child's own box showing its own regions alone", () => {
@@ -663,10 +717,25 @@ describe("the bundle's reach", () => {
       expect([children()?.pressed, children()?.mixed, children()?.hint]).toEqual([
         false,
         false,
-        "Only timelines drawn in ancestor cards alone hold children.",
+        "Only timelines drawn in ancestor cards hold children.",
       ]);
       expect(pressBundle(store, "children")).toEqual([style(bundleOf("children"), "inline")]);
     });
+  });
+
+  it("settles in one press where a removed rule brings forth a band that lacks in turn", () => {
+    const store = storeOf("nested");
+    const rules = rulesOf(store);
+    expect(bundleBox(store, "children")).toEqual([true, false]);
+    expect(store.dispatch(style(ownOf("clt_1", "children"), "none"))).toBeNull();
+    expect(store.dispatch(style(ownOf("clt_3", "children"), "none"))).toBeNull();
+    expect(bundleBox(store, "children")).toEqual([false, false]);
+    expect(pressBundle(store, "children")).toEqual([
+      style(ownOf("clt_1", "children"), null),
+      style(ownOf("clt_3", "children"), null),
+    ]);
+    expect(bundleBox(store, "children")).toEqual([true, false]);
+    expect(rulesOf(store)).toEqual(rules);
   });
 
   it("shows every atomic section with the regions' rule, and hides them with the bands'", () => {

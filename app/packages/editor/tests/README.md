@@ -1619,6 +1619,26 @@ are the fixtures' own speaking ones.
      `{display: "none"}`, one `style`): Regions unchecked; checking it →
      the band's own rule `{display: "inline"}`; unchecking it →
      `{display: null}` (the rule of every regions band hides it then).
+   The own box's rule is decided by counting bands that lack what the
+   press asks for (`bandCommands`, step 2): it is removed where the
+   cascade without it leaves no more lacking than with the value asked,
+   else stated, a rule already stating that value kept. On
+   `flow/sonata_exposition` (`score`'s three atomic sections, which the
+   defaults hide; item 4), `score`'s own Regions unchecked in each case,
+   hint "None of the regions it holds is displayed.":
+   - **Kept.** After `{facet: "regions"}` `{display: "none"}` and the
+     band's own rule `{display: "inline"}` (two `style`s), a press sends
+     the one command `{select: {element: "region", within: "score"}, set:
+     {display: "inline"}}`: without its own rule the band would be hidden
+     (one band lacking, against none with it), so the own rule, already
+     stating `inline`, is kept and not written again. Then checked, the
+     rules those two followed by the region rule.
+   - **Removed.** After the band's own rule `{display: "inline"}` alone, a
+     press sends, in order, that rule `{display: null}` and the region
+     rule `{display: "inline"}`: the band is displayed with the rule or
+     without it, and, displayed and holding regions the region rule
+     displays, lacks nothing either way, so the count removes it. Then
+     checked, the rules the region rule alone.
 4. **Showing a band shows its regions.** On `flow/sonata_exposition`
    (three atomic sections on the root `score`, which has no descendant),
    `score`'s Regions is unchecked, enabled, its hint "None of the regions
@@ -1686,6 +1706,27 @@ are the fixtures' own speaking ones.
    "Timeline 'score' holds no flow-control elements." on its own box and
    "Neither timeline 'score' nor its descendants hold flow-control
    elements." on the tree's.
+   - **A press over a deeper rule.** The tree's rule `within` `score` is
+     outranked at a band by the band's own rule and by a rule `within` a
+     timeline of its ancestry deeper than `score` (section 2.5); a press
+     first removes those of a band lacking what it asks for that state
+     another value (`bandCommands`, step 1), then decides its own rule by
+     the count of step 2. On a fresh store of `unknown_length_child`, after
+     `{element: "band", facet: "regions", within: "movement"}` `{display:
+     "none"}` (one `style`): `score`'s own Regions unchecked (displayed,
+     empty, absent), `movement`'s unchecked (hidden), the tree's box
+     unchecked, not mixed. Pressing the tree's box sends, in order:
+     `{select: {element: "band", facet: "regions", within: "movement"},
+     set: {display: null}}` (`movement`'s band lacks, and that rule, deeper
+     than `score` in its ancestry `[score, movement]`, states `none`;
+     neither band has an own rule), then `{select: {element: "band",
+     facet: "regions", within: "score"}, set: {display: "inline"}}` (with
+     it no band lacks, `score`'s empty band shown explicitly and
+     `movement`'s drawing `region_1`; without it `score`'s stays absent).
+     No own rule is written (no band lacks after step 2) and no region
+     rule (`region_1` is displayed). Then the own boxes of `score` and
+     `movement` and the tree's box are checked, not mixed, the manifest's
+     rules that tree rule alone.
 6. **A hint states what a box shows of nothing now**, never disabling it.
    - A hidden line: on `styled_score_flow_inner`, the child `a`'s rows
      (Children, Markers, Conversion maps, Flow control, Regions, the
@@ -1817,7 +1858,9 @@ are the fixtures' own speaking ones.
      through its own timeline's box: checked while every band it reads
      shows what it holds, mixed while some do. A press writes or removes
      its one rule (the band rules outranking it that hide a band it reads,
-     or for a hiding press that display one, removed first; its own rule
+     or for a hiding press that display one, removed first, pass after
+     pass while a pass removes one, since a removal can bring forth a band
+     it then reads, so that one press settles the box; its own rule
      stated or removed where that leaves fewer of its bands lacking), and
      for regions and conversion maps `{element: type}` (no `within`)
      stated where none of them is displayed; it never writes a timeline's
@@ -1888,8 +1931,21 @@ are the fixtures' own speaking ones.
      then checked, not mixed, the rules again the fixture's;
    - Children reads no band (only `recording`'s children band holds a
      child, and no card lays it out): unchecked, not mixed, hint "Only
-     timelines drawn in ancestor cards alone hold children."; pressed →
+     timelines drawn in ancestor cards hold children."; pressed →
      `{element: "band", facet: "children"}` `{display: "inline"}` alone.
+   On `nested` (the root `clt_1` holding the child `clt_3`, which holds
+   the child `clt_2`; no rule), Children reads the children bands of
+   `clt_1` and `clt_3` (`clt_2`'s is empty): checked, not mixed. After
+   the own rules `{element: "band", addresses: [{id: "clt_1", facet:
+   "children"}]}` and `{element: "band", addresses: [{id: "clt_3", facet:
+   "children"}]}`, each `{display: "none"}` (two `style`s): unchecked, not
+   mixed (`clt_1`'s band hidden, and with it the line of `clt_3`, whose
+   band no card then lays out). One press sends, in order, `clt_1`'s own
+   rule `{display: null}` (the first pass: `clt_1`'s band lacks) and
+   `clt_3`'s own rule `{display: null}` (the second pass: `clt_3`'s line
+   drawn again, its band lacks), and no bundle rule (the defaults display
+   both bands); then checked, not mixed, the rules again the fixture's. A
+   single pass would leave `clt_3`'s rule standing and the box mixed.
    On `flow/sonata_exposition` (the root `score` holding three atomic
    sections, which the defaults hide; its virtual timeline not placed, so
    not drawn): Regions unchecked, not mixed, no hint; pressed → the one

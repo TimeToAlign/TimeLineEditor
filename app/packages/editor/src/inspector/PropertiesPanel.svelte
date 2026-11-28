@@ -25,8 +25,8 @@
  * alike (a root, a child, a virtual timeline; its card, its line, or one
  * of its bands alone), lists its bands with a Visible checkbox each
  * (`BandList`). A selected bundle lists its bands, one row per facet, each
- * box showing or hiding that band of every timeline its block draws
- * (`BandList`), and its cards (`TimelineList`), a virtual timeline's with a
+ * box showing or hiding the bands of that facet that hold something and
+ * that a card lays out (`BandList`), and its cards (`TimelineList`), a virtual timeline's with a
  * Visible checkbox, so a hidden card can be shown again. One selected virtual timeline, or its card, offers "Delete
  * virtual timeline", which removes it (Delete on the canvas only hides its
  * card); where other virtual timelines are made from it, the editor's
