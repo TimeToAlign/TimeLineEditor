@@ -20,6 +20,7 @@ const UNITS: readonly (readonly [TimeUnit, string])[] = [
   ["floating_measures", "floating_measures"],
   ["whole_notes", "𝅝"],
   ["quarters", "♩"],
+  ["ordinals", "ordinals"],
   ["ticks", "ticks"],
   ["milliseconds", "ms"],
   ["seconds", "s"],

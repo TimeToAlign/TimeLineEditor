@@ -270,13 +270,13 @@ child at `[…, "children", <index>]`; saving a manifest that fails it throws
     exactly that respect is refused with exactly one problem: that code at
     the exact path. **The number types a unit admits** are TimeToShare's
     unit table (`UNITS`), which its schema enforces, and core holds no copy:
-    for each of the 18 units with each of `int`, `float` and `fraction`, the
+    for each of the 19 units with each of `int`, `float` and `fraction`, the
     root of `with_region.yaml` alone (no children, no regions, no
     `graphical` object, its length null, so that no value on the axis is
     read) loads exactly when `UNITS` lists the number type for the unit,
     and is otherwise refused with exactly one problem, `schema_violation`
-    at `["timelines", 0, "number_type"]`; 33 of the 54 pairs load (the four
-    discrete units `int` only, `number` all three, the thirteen other units
+    at `["timelines", 0, "number_type"]`; 35 of the 57 pairs load (the four
+    discrete units `int` only, `number` all three, the fourteen other units
     `float` and `fraction`). `invalid_coordinate` is reached through
     commands only (a value the schema's representation check would refuse
     at load). A command meets the same invariants: in a block of
@@ -657,7 +657,8 @@ check of who holds what.
    each unit belongs to exactly one class, and the units are exactly the
    schema's (the `const` of every entry of `TimeUnit`'s `oneOf`);
    `css_pixels` and `user_units` are `ContinuousGraphicalTimeline`, beside
-   `points`. A map takes its `target_unit`'s domain and modality, `number`
+   `points`, and `ordinals` is `ContinuousLogicalTimeline`, beside
+   `quarters`. A map takes its `target_unit`'s domain and modality, `number`
    included.
 3. **Regions, breaks and jumps** of `with_region.yaml` and
    `flow_control.yaml` are addressed by their IDs, a region with a label
@@ -5718,22 +5719,22 @@ float from the decimal digits of its spelling, never from float arithmetic
    1e+16 → `1.0e+16`); an int its plain digits (`514041`).
 2. **Raw text** is the copy text, a space and the unit's schema name, for
    every unit: 219/16 → `219/16 number`, `219/16 floating_measures`,
-   `219/16 whole_notes`, `219/16 quarters`, `219/16 ticks`, `219/16
-   milliseconds`, `219/16 seconds`, `219/16 minutes`, `219/16 samples`,
-   `219/16 frames`, `219/16 pixels`, `219/16 meters`, `219/16
+   `219/16 whole_notes`, `219/16 quarters`, `219/16 ordinals`, `219/16
+   ticks`, `219/16 milliseconds`, `219/16 seconds`, `219/16 minutes`,
+   `219/16 samples`, `219/16 frames`, `219/16 pixels`, `219/16 meters`, `219/16
    centimeters`, `219/16 millimeters`, `219/16 inches`, `219/16 points`,
    `219/16 css_pixels`, `219/16 user_units`; and 0.1 on seconds → `0.1
    seconds`, 3 on whole notes → `3 whole_notes`, 514041 on samples →
    `514041 samples`.
 3. **Pretty units** are the table the editor and the drawing share:
    `number` → `number`, `floating_measures` → `floating_measures`,
-   `whole_notes` → `𝅝` (U+1D15D), `quarters` → `♩` (U+2669), `ticks` →
-   `ticks`, `milliseconds` → `ms`, `seconds` → `s`, `minutes` → `min`,
+   `whole_notes` → `𝅝` (U+1D15D), `quarters` → `♩` (U+2669), `ordinals` →
+   `ordinals`, `ticks` → `ticks`, `milliseconds` → `ms`, `seconds` → `s`, `minutes` → `min`,
    `samples` → `smp`, `frames` → `frames`, `pixels` → `px`, `meters` →
    `m`, `centimeters` → `cm`, `millimeters` → `mm`, `inches` → `in`,
    `points` → `pt`, `css_pixels` → `css_pixels`, `user_units` → `uu`
    (`css_pixels` has no abbreviation, so it is shown by its name; `px` is
-   the discrete `pixels`). The **pretty text** of 219/16 in every
+   the discrete `pixels`; `ordinals` has none either). The **pretty text** of 219/16 in every
    unit but seconds is `13 11/16`, a space and that unit (`13 11/16 ♩`, `13 11/16
    𝅝`, `13 11/16 ms`, …); in seconds it is `13 11/16″`; a value without a
    unit (`null`) is its number alone (`13 11/16`).

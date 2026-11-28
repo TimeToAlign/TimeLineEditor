@@ -438,7 +438,7 @@ describe("invariants", () => {
       ),
     );
     expect(axes.filter(([unit, type]) => UNITS[unit].numberTypes.includes(type)).length).toBe(
-      4 + 3 + 2 * 13,
+      4 + 3 + 2 * 14,
     );
   });
 

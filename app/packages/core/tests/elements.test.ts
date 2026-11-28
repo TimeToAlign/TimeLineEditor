@@ -353,7 +353,13 @@ const BLOCK_NAME = {
 describe("timeline classes", () => {
   it("derive from the unit, each unit belonging to exactly one class", () => {
     const classes = {
-      ContinuousLogicalTimeline: ["number", "floating_measures", "whole_notes", "quarters"],
+      ContinuousLogicalTimeline: [
+        "number",
+        "floating_measures",
+        "whole_notes",
+        "quarters",
+        "ordinals",
+      ],
       DiscreteLogicalTimeline: ["ticks"],
       ContinuousPhysicalTimeline: ["milliseconds", "seconds", "minutes"],
       DiscretePhysicalTimeline: ["samples", "frames"],

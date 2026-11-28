@@ -156,6 +156,7 @@ const UNIT_DOMAINS: Readonly<Record<TimeUnit, readonly [Domain, Modality]>> = {
   floating_measures: ["logical", "continuous"],
   whole_notes: ["logical", "continuous"],
   quarters: ["logical", "continuous"],
+  ordinals: ["logical", "continuous"],
   ticks: ["logical", "discrete"],
   milliseconds: ["physical", "continuous"],
   seconds: ["physical", "continuous"],
