@@ -554,7 +554,7 @@ describe("a JSON manifest", () => {
     expect(await textOf(asked[0]?.parts[0])).toBe(text);
   });
 
-  it("is sent edited as JSON with the @context its file states", async () => {
+  it("is sent edited as JSON with the @context its file states, less the unused prefix", async () => {
     const asked: Asked[] = [];
     const session = sessionOf([], asked);
     const { folder, text } = sharedInJson();
@@ -568,8 +568,9 @@ describe("a JSON manifest", () => {
     const sent = (await textOf(asked[0]?.parts[0])) ?? "";
     expect(sent.startsWith("{")).toBe(true);
     const stated: unknown = JSON.parse(text);
-    if (!isJsonObject(stated)) throw new Error("no object");
-    expect(JSON.parse(sent)).toEqual({ ...stated, name: "Bach edited" });
+    if (!isJsonObject(stated) || !isJsonObject(stated["@context"])) throw new Error("no context");
+    const { ex: _, ...used } = stated["@context"];
+    expect(JSON.parse(sent)).toEqual({ ...stated, "@context": used, name: "Bach edited" });
   });
 });
 

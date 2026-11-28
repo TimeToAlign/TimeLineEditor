@@ -197,7 +197,7 @@ function fullContext(manifest: JsonObject): JsonObject {
   const own = manifest["@context"];
   const catalogued = defaultCatalogue().prefixes;
   const context: { [key: string]: Json } = { ...FORMAT_CONTEXT };
-  for (const prefix of usedPrefixes(describedOnly(manifest))) {
+  for (const prefix of usedPrefixSet(manifest)) {
     const declared =
       isJsonObject(own) && !Object.hasOwn(FORMAT_CONTEXT, prefix) ? own[prefix] : undefined;
     const namespace = typeof declared === "string" ? declared : catalogued[prefix];
@@ -221,9 +221,31 @@ export function withFullContext<T extends object>(manifest: T): T {
   return jsonEqual(own, context) ? manifest : { ...manifest, "@context": context };
 }
 
+/** The prefixes the statements and provenance of `manifest` use, the one rule of every context core writes or holds. */
+function usedPrefixSet(manifest: JsonObject): ReadonlySet<string> {
+  return new Set(usedPrefixes(describedOnly(manifest)));
+}
+
+/** Whether a member of a `@context` is a prefix: no format term, no keyword. */
+function isPrefix(member: string): boolean {
+  return !Object.hasOwn(FORMAT_CONTEXT, member) && !member.startsWith("@");
+}
+
+/**
+ * `context`, a `@context` a file states for `manifest`, without the prefixes
+ * the statements and provenance of `manifest` do not use (`usedPrefixSet`),
+ * every other member kept in its order: the format's terms, keywords and the
+ * prefixes used. `context` itself where it names no unused prefix.
+ */
+export function withoutUnusedPrefixes(context: JsonObject, manifest: JsonObject): JsonObject {
+  const used = usedPrefixSet(manifest);
+  const kept = Object.entries(context).filter(([member]) => !isPrefix(member) || used.has(member));
+  return kept.length === Object.keys(context).length ? context : Object.fromEntries(kept);
+}
+
 /** Whether a member of a `@context` is a prefix of the manifest's own: no format term, no catalogued prefix with its namespace. */
 function isOwnPrefix(prefix: string, namespace: Json): boolean {
-  if (Object.hasOwn(FORMAT_CONTEXT, prefix) || prefix.startsWith("@")) return false;
+  if (!isPrefix(prefix)) return false;
   const catalogued = defaultCatalogue().prefixes;
   return !(Object.hasOwn(catalogued, prefix) && catalogued[prefix] === namespace);
 }
@@ -240,7 +262,7 @@ export function withStatementContext<T extends object>(manifest: T): T {
   if (!isJsonObject(manifest) || !Object.hasOwn(manifest, "@context")) return manifest;
   const context = manifest["@context"];
   if (!isJsonObject(context)) return manifest;
-  const used = new Set(usedPrefixes(describedOnly(manifest)));
+  const used = usedPrefixSet(manifest);
   const own: { [key: string]: Json } = {};
   for (const [prefix, namespace] of Object.entries(context)) {
     if (used.has(prefix) && isOwnPrefix(prefix, namespace)) own[prefix] = namespace;

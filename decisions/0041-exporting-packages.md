@@ -75,8 +75,10 @@ TimeToShare's readers and writers and answers it as a zip.
   import) is the file's bytes. An edited manifest is written in the form
   its file came in: the block's file form (serialization, the minimal or
   the complete form, styling), with the `@context` its file states, kept
-  as stated, the format's terms and the prefixes an edit's statements
-  newly use added to it where it lacks them; a file stating none gets none,
+  as stated but for the prefixes nothing in the manifest uses, which are
+  dropped (a written context names the prefixes used and no others), the
+  format's terms and the prefixes an edit's statements newly use added to
+  it where it lacks them; a file stating none gets none,
   unless the edited manifest then breaks the statement rules (statements
   or provenance need the context, a compact IRI its prefix), when it gets
   the smallest context the rules demand: the format's terms and the

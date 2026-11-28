@@ -882,7 +882,8 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    `{file: "bach.tts.json", text: 1, source: 0, path: "bach.tts.json"}` and
    part 1 is the file's bytes; Bach renamed "Bach edited", part 1 is JSON
    (its first character `{`) whose value is the file's with `name` "Bach
-   edited", its `@context` the file's as stated, the unused prefix kept.
+   edited", its `@context` the file's as stated less the unused prefix
+   `ex`, which a written context never names.
 2. **A selection from two folders.** Beside `shared`, a folder `story`
    holding the table fixture's manifest `tables.tts.yaml` (no name, no
    ID), its `match_claims.parquet` and its `registry.parquet`, imported

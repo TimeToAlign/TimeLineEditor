@@ -60,7 +60,12 @@ import type { EntryKind, EntryTypes } from "./files.ts";
 import { ENTRY_LISTS } from "./files.ts";
 import { checkOrdered } from "./invariants.ts";
 import { withSegmentsUnlocked } from "./locks.ts";
-import { withContextOf, withFullContext, withStatementContext } from "./statements.ts";
+import {
+  withContextOf,
+  withFullContext,
+  withoutUnusedPrefixes,
+  withStatementContext,
+} from "./statements.ts";
 import type { Located } from "./tree.ts";
 import { findTimeline } from "./tree.ts";
 import type { Manifest, MeasureMap } from "./types.ts";
@@ -583,7 +588,9 @@ export function readManifestFile(text: string): ReadManifestFile | LoadError {
 /**
  * The file value `value` (`manifestFileValue`, its full context) with the
  * `@context` the file `original` states, as `saveManifest` writes it: that
- * context kept as stated, each member of the full context it lacks added;
+ * context kept as stated but for the prefixes nothing in the manifest uses,
+ * which are dropped (`withoutUnusedPrefixes`), each member of the full
+ * context it lacks added;
  * where `original` states none, none, unless the statement rules then
  * refuse the value (statements or provenance need the context, a compact
  * IRI its prefix), when the full context, the smallest one they accept;
@@ -603,8 +610,9 @@ function withStatedContext<T>(value: T, original: string): T {
   const { "@context": full, ...rest } = value;
   if (stated === undefined) return statementProblems(rest).length === 0 ? (rest as T) : value;
   if (!isJsonObject(stated) || !isJsonObject(full)) return value;
-  const lacking = Object.entries(full).filter(([key]) => !Object.hasOwn(stated, key));
-  return { ...value, "@context": { ...stated, ...Object.fromEntries(lacking) } };
+  const kept = withoutUnusedPrefixes(stated, value);
+  const lacking = Object.entries(full).filter(([key]) => !Object.hasOwn(kept, key));
+  return { ...value, "@context": { ...kept, ...Object.fromEntries(lacking) } };
 }
 
 /**
@@ -613,9 +621,10 @@ function withStatedContext<T>(value: T, original: string): T {
  * written `#id` (`withFileIds`) and the full context a file writes
  * (`withFullContext`): the format's terms and every prefix the statements
  * use. Given `original`, the text of the file the manifest was read from,
- * the text states the `@context` that file states instead
- * (`withStatedContext`), so that a manifest edited in canonical form is
- * written back differing from its file only where it was edited.
+ * the text states the `@context` that file states instead, without the
+ * prefixes nothing uses (`withStatedContext`), so that a manifest edited in
+ * canonical form is written back differing from its file only where it was
+ * edited and where its file names a prefix nothing uses.
  *
  * @throws {InvalidManifestError} for a manifest the schema or the invariants refuse.
  */

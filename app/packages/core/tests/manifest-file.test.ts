@@ -161,12 +161,28 @@ describe("a manifest file written back as it came", () => {
         statements,
       }),
     );
+    const U = dumps({
+      ...withoutContext,
+      "@context": { ...ownContext, wd },
+      statements: { "ex:about": [{ id: "wd:Q42" }] },
+    });
 
-    it("writes each file back byte for byte with its own text", () => {
-      for (const text of [B, N, E]) {
+    it("writes each file stating no unused prefix back byte for byte with its own text", () => {
+      for (const text of [B, N, U]) {
         const { manifest, file } = read(text);
         expect(saveManifest(manifest, file, text)).toBe(text);
       }
+    });
+
+    it("drops exactly the line of a prefix nothing uses from the context a file states", () => {
+      const { manifest, file } = read(E);
+      const line = '  ex: "https://example.org/"';
+      expect(E.split("\n").filter((each) => each === line)).toHaveLength(1);
+      expect(saveManifest(manifest, file, E)).toBe(
+        E.split("\n")
+          .filter((each) => each !== line)
+          .join("\n"),
+      );
     });
 
     it("writes the full context, used prefixes only, without the file's text", () => {
@@ -183,10 +199,10 @@ describe("a manifest file written back as it came", () => {
       expect((loads(full) as Value)["@context"]).toEqual({ ...FORMAT_CONTEXT, schema, wd });
     });
 
-    it("adds the prefixes the statements use to the context a file states", () => {
+    it("adds the prefixes the statements use to the context a file states, dropping the unused", () => {
       const { manifest, file } = described;
       expect(saveManifest(manifest, file, E)).toBe(
-        dumps({ ...withoutContext, "@context": { ...ownContext, schema, wd }, statements }),
+        dumps({ ...withoutContext, "@context": { ...FORMAT_CONTEXT, schema, wd }, statements }),
       );
     });
 

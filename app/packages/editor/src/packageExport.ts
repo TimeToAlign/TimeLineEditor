@@ -11,8 +11,9 @@
  * equals its file's (the bytes read again from its folder, their digest the
  * one recorded at import) is sent as those bytes, so an unchanged package
  * is exported byte for byte; an edited one in the form its file came in,
- * with the `@context` that file states (core's `saveManifest` given the
- * file's text), so it differs from its file where it was edited; one of no
+ * with the `@context` that file states less the prefixes nothing uses
+ * (core's `saveManifest` given the file's text), so it differs from its
+ * file where it was edited and where the file names an unused prefix; one of no
  * folder as Export manifest… writes it. Per folder the files sent are, by
  * code point of their paths: the `package.yaml` of the package a manifest
  * belongs to (the nearest folder above the manifest whose `package.yaml`
