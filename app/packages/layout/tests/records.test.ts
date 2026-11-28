@@ -634,7 +634,7 @@ describe("the axes of the drawn lines", () => {
     ).toEqual([
       // The frames in name order: "Facsimile", then "Performance".
       [at("page"), [["cmap_4", "page", "page", "0"]]],
-      [at("recording"), [["cmap_5", "recording", "recording", "0"]]],
+      [at("recording"), []],
       [
         at("excerpt"),
         [
@@ -652,14 +652,9 @@ describe("the axes of the drawn lines", () => {
       [at("performance"), [["cmap_3", "performance", "performance", "0"]]],
       [at("annotations"), []],
     ]);
-    // Each map's place is that of its drawn element; an ancestor line, which draws none, lists
-    // its timeline's maps at its line.
+    // Each map's place is that of its drawn element.
     for (const axis of drawing.axes) {
       for (const map of axis.maps) {
-        if (axis.marker === null) {
-          expect(map).toMatchObject({ xs: axis.xStart, xe: axis.xEnd, yc: axis.line });
-          continue;
-        }
         const drawnMap = drawing.elements.find(
           (item) => item.type === "map" && item.address.id === map.id,
         );

@@ -3868,11 +3868,10 @@ of the flag, or a timeline the card does not draw listed.
   `tempo` under both, never under one alone.
 - **An ancestor line lists no map.** It draws none (section 8.3, Bands):
   its ancestor's maps are drawn on the member's line and its
-  descendants' as inherited maps, and listed there. Layout's axis of an
-  ancestor line still names the ancestor's own maps (so a reading on it
-  could convert), at the line's own ordinate; the spec leaves them out,
-  so the ancestor's part in a flag is its coordinate alone and a part's
-  rows never tie with an undrawn map. What would be wrong: `recording`'s
+  descendants' as inherited maps, and listed there; layout's axis of an
+  ancestor line lists no map, so the ancestor's part in a flag is its
+  coordinate alone, a part's rows never tie with an undrawn map, and a
+  hover over the line never lands on one. What would be wrong: `recording`'s
   `cmap_5` listed under its ancestor line beside `excerpt`'s inherited
   one, after the coordinate by the tie. A child that is a group's member, in
   its own card: `bundle_mixed`'s `excerpt` (at 44100 in `recording`, 88200

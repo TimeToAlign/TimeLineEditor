@@ -4703,11 +4703,11 @@ the owner's own) and its `xs`, `xe` and `yc`, its drawn element's: in
 `cmap_6` then `cmap_5` (held by `recording`, offset 44100: `excerpt`
 lies at 1 second of `recording`'s 44100 samples per second), `score`
 `cmap_1` and `cmap_2`, `performance` `cmap_3`, each owned by its axis's
-timeline; and the ancestor `recording` `cmap_5`, owned and held by
-`recording`, offset 0: an ancestor line draws no map (section 8.3,
-Bands), but its axis lists its timeline's own maps at its line, from its
-`xStart` to its `xEnd` at its `y`, so a reading on it converts as on a
-line of its own. On a switched card or a card of a switched frame
+timeline; and the ancestor `recording` none: an ancestor line draws no
+map (section 8.3, Bands; its ancestor's maps are drawn on the member's
+lines, which inherit them), so its axis lists none. What would be wrong:
+`cmap_5` listed on `recording`'s ancestor line, where no map is drawn, so
+that a hover or a reading lands on an undrawn map. On a switched card or a card of a switched frame
 (section 8.10), whose maps are drawn once per piece, no axis lists maps,
 a timeline's own line's as an ancestor line's. An axis lists the segments of its timeline when it is a
 segment line, each with its ID, its offset and its length on the line's

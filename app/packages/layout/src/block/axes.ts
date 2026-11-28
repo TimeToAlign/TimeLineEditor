@@ -276,11 +276,8 @@ export function axesOf(
       end: short ? length : rootOpen ? null : add(start, lambda),
       drawnEnd: short && length !== null ? length : add(start, lambda),
       segments: [],
-      maps: timeline.conversion_maps.map((map): AxisMap => {
-        const offset = zero(timeline.number_type);
-        const owned = { id: map.id, owner: timeline.id, holder: timeline.id, offset };
-        return { ...owned, xs: x0, xe: xEnd, yc: element.y };
-      }),
+      // It draws no map: its maps are drawn by the member's lines, which inherit them.
+      maps: [],
       marker: null,
       mark: drawn.marks.get(element) ?? null,
       timestamps: drawn.timestamps.get(element) ?? [],
@@ -301,7 +298,6 @@ export function axesOf(
         start: opening ? whole.start : add(start, from),
         end: closing ? whole.end : add(start, to),
         drawnEnd: closing ? whole.drawnEnd : add(start, to),
-        maps: whole.maps.map((map) => ({ ...map, xs: xStart, xe: xEnd })),
         timestamps: whole.timestamps.filter(({ x }) => xStart <= x && x <= xEnd),
         ...(run === 0 ? {} : { run }),
       };

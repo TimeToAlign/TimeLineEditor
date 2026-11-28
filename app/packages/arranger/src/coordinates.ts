@@ -368,8 +368,8 @@ const cardTimelinesByDrawing = new WeakMap<Drawing, Map<string, readonly CardTim
  * the card's lines whose owner it is, an inherited one read at its offset
  * on its holder's axis (layout's `AxisMap`), every line listing what it
  * draws, so a map drawn on a root's line and inherited on its child's is
- * listed under both; an ancestor line draws no map (section 8.3, Bands), so
- * the ancestor's own maps its axis lists count nowhere. These are what a
+ * listed under both; an ancestor line draws no map (section 8.3, Bands) and
+ * its axis lists none. These are what a
  * cross-section line at any abscissa of the card crosses (drawing.md
  * section 2: a timestamp's coordinates in a card), wherever it spans that
  * abscissa. An ancestor card (section 8.8) is a card of its own: its lines
@@ -391,13 +391,11 @@ function cardTimelines(
   const line = all.get(lineKey);
   if (line === undefined) throw new Error(`the drawing draws no line ${lineKey}`);
   const card = placeKeyText(line.card);
-  const entries = [...all].filter(
-    ([, each]) =>
+  const lines = [...all.values()].filter(
+    (each) =>
       placeKeyText(each.card) === card &&
       (each.ancestor === undefined) === (line.ancestor === undefined),
   );
-  const lines = entries.map(([, each]) => each);
-  const ancestorLines = ancestorLinesOf(drawing);
   const ordinates = new Map<string, number>();
   const ends = new Map<string, Real>();
   for (const each of lines) {
@@ -414,8 +412,7 @@ function cardTimelines(
   const maps = new Map<string, ConversionMap[]>();
   const mapOrdinates = new Map<string, Map<string, number>>();
   const mapOffsets = new Map<string, Map<string, Real>>();
-  for (const [key, { maps: drawn }] of entries) {
-    if (ancestorLines.has(key)) continue;
+  for (const { maps: drawn } of lines) {
     for (const { id, owner, holder, offset, yc } of drawn) {
       const owned = mapOrdinates.get(owner) ?? new Map<string, number>();
       if (owned.has(id)) continue;

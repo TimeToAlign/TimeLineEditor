@@ -184,8 +184,6 @@ describe("a group member that is a child", () => {
       ["cmap_5", line.xStart, line.xStart + 400, line.line - 10.5],
     ]);
     const recording = drawing.axes.find((axis) => sameAddress(axis.address, at("recording")));
-    expect(recording?.maps.map((map) => [map.id, map.owner, map.holder])).toEqual([
-      ["cmap_5", "recording", "recording"],
-    ]);
+    expect(recording?.maps).toEqual([]);
   });
 });
