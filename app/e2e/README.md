@@ -1897,11 +1897,25 @@ Vertical chosen.
 - `bshared000` (`bundle_shared_parent`: `group_1` and `group_2` hang on one
   root): Vertical draws both frames at one `x`; Horizontal stores
   `{direction: horizontal, order: [group_1, group_2, page]}` and draws
-  `group_1` at (167.4136, 35.8125) and `group_2` at (782.8037, 28.8047), as
-  the writer prints them: side by side, the values the arranger's drawing
-  code gives this block at the canvas's pane with the drawer open (its
-  ancestor card's automatic proportion reads the pane, section 8.9), as
-  `arrangement.spec.ts` reads its own.
+  `group_1` at (167.4136, 34.3125) and `group_2` at (782.8037, 28.8047), as
+  the writer prints them: side by side, the `x` values the arranger's
+  drawing code gives this block at the canvas's pane with the drawer open
+  (its ancestor card's automatic proportion reads the pane, section 8.9),
+  as `arrangement.spec.ts` reads its own. The `y` values follow section
+  8.8, Vertically, step 4 (Tops): each group's top is `yR − yM`, `yM`
+  `score`'s ancestor line in its member's card, so the frames' tops differ
+  by the difference of the two `yM`. Both frames place their one member's
+  card alike, and below each member's line its markers band and the
+  ancestor band are alike; what differs is the room above the line, `Ea`
+  (the derivation of the block above: 28.9765625 for `exposition`, its
+  three maps, and 56.453125 for `recapitulation`, its children band), and
+  `exposition`'s flow control band below its line, `4 + 17.96875 =
+  21.96875`, before the ancestor band (the default band order, section 4).
+  So `group_2` lies `56.453125 − 28.9765625 − 21.96875 = 5.5078125` lower
+  in its frame, its top is the row's highest and moves to the first item's
+  default top 28.8046875, and `group_1` lies at `28.8046875 + 5.5078125 =
+  34.3125`. (Without the inherited `cmap_1`, `Ea` is 23.9765625 and
+  52.953125, and `group_1` lay at 35.8125.)
 - The arranger's level: on `bundles` with Matrix chosen and `bungroup00`
   selected, the arranger's Horizontal stores `{direction: horizontal}` on
   the workspace and nothing on the block: the four nodes stand at one top,

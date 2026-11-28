@@ -159,7 +159,7 @@ test("the bundle editor's Horizontal stands groups on a shared root side by side
   await expect
     .poll(() => rectanglesAt(frames))
     .toEqual([
-      ["167.4136", "35.8125"],
+      ["167.4136", "34.3125"],
       ["782.8037", "28.8047"],
     ]);
 });
