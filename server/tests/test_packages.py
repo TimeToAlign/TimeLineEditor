@@ -7,17 +7,21 @@ import io
 import json
 import re
 import struct
+import sys
 import zipfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 from timetoshare.tables import package_fixture_path, read_table
 
 from tilie_server.app import create_app
+from tilie_server.manifests import Refusal
+from tilie_server.paths import placed
 from tilie_server.settings import ServerSettings
 
 TOKEN = "test-token"
@@ -33,6 +37,10 @@ TABLE_FILES = (
 SOURCE_FILES = ("package.yaml", *TABLE_FILES)
 """The files the editor reads from the fixture: its listing and every file of
 its table entries."""
+
+links = pytest.mark.skipif(
+    sys.platform == "win32", reason="symbolic links need a privilege on Windows"
+)
 
 PART_NAME = re.compile(r"part_[0-9a-z]{13}\.parquet")
 
@@ -221,12 +229,19 @@ def test_a_manifest_exported_under_another_name_moves_its_entry(
     assert keyed(rows(folder / "registry.parquet")) == expected
 
 
+@pytest.mark.parametrize(
+    ("folder", "url"),
+    [
+        ("pieces", "pieces/bach.tts.yaml"),
+        ("stücke mit raum", '"st%C3%BCcke%20mit%20raum/bach.tts.yaml"'),
+    ],
+)
 def test_a_manifest_from_a_subfolder_names_the_tables_from_the_root(
-    client: TestClient,
+    client: TestClient, folder: str, url: str
 ) -> None:
     files = shared_files()
     files["package.yaml"] = fixture("package.yaml").replace(
-        b"url: bach.tts.yaml\n", b"url: pieces/bach.tts.yaml\n"
+        b"url: bach.tts.yaml\n", f"url: {url}\n".encode()
     )
     text = (
         fixture("bach.tts.yaml")
@@ -234,7 +249,7 @@ def test_a_manifest_from_a_subfolder_names_the_tables_from_the_root(
         .replace(b"url: registry.parquet", b"url: ../registry.parquet")
     )
     manifests = both()
-    manifests[0] = ("bach.tts.yaml", text, 0, "pieces/bach.tts.yaml")
+    manifests[0] = ("bach.tts.yaml", text, 0, f"{folder}/bach.tts.yaml")
     archive = exported(client, body(manifests, [files]))
     assert archive.read("bach.tts.yaml") == fixture("bach.tts.yaml")
     assert archive.read("package.yaml") == fixture("package.yaml")
@@ -487,6 +502,253 @@ def test_a_body_without_a_header_is_refused(
     refused(response, [], message)
 
 
+@pytest.mark.parametrize("path", ["D:x", "C:\\x", "\\\\host\\x", "a\\b"])
+def test_a_windows_path_of_a_source_is_refused(client: TestClient, path: str) -> None:
+    files = {**shared_files(), path: b"x"}
+    response = client.post("/api/packages", headers=AUTH, content=body(both(), [files]))
+    refused(
+        response,
+        ["sources", 0, "files", path],
+        f"{path!r} is no path relative to the source's root",
+    )
+
+
+def test_a_windows_path_of_a_manifest_is_refused(client: TestClient) -> None:
+    manifests: list[Manifest] = [
+        ("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "D:bach.tts.yaml")
+    ]
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [shared_files()])
+    )
+    refused(
+        response,
+        ["manifests", 0, "path"],
+        "'D:bach.tts.yaml' is no path relative to the source's root",
+    )
+
+
+def test_a_file_name_with_a_drive_is_refused(client: TestClient) -> None:
+    manifests: list[Manifest] = [
+        ("D:evil.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")
+    ]
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [shared_files()])
+    )
+    refused(
+        response,
+        ["manifests", 0, "file"],
+        "a manifest lies at the package's root as <name>.tts.yaml, "
+        "<name>.tts.yml or <name>.tts.json, not 'D:evil.tts.yaml'",
+    )
+
+
+def test_a_file_that_is_also_a_folder_is_refused(client: TestClient) -> None:
+    files = {**shared_files(), "tables/MatchClaim": b"x"}
+    response = client.post("/api/packages", headers=AUTH, content=body(both(), [files]))
+    refused(
+        response,
+        ["sources", 0, "files", "tables/MatchClaim"],
+        "'tables/MatchClaim' is a file and the folder of "
+        "'tables/MatchClaim/part_a.parquet'",
+    )
+
+
+# ----------------------------------------------------- where the server writes
+
+
+@pytest.mark.parametrize("path", ["../x", "a/../../x", "/x", "D:x", "a\\b", ""])
+def test_no_path_of_a_request_is_placed_outside_its_folder(
+    tmp_path: Path, path: str
+) -> None:
+    with pytest.raises(Refusal) as refusal:
+        placed(tmp_path, path)
+    assert (refusal.value.status_code, refusal.value.path, refusal.value.message) == (
+        422,
+        [],
+        f"{path!r} names no place in the folder of the request",
+    )
+
+
+@links
+def test_a_path_through_a_link_leading_out_is_not_placed(tmp_path: Path) -> None:
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "folder" / "l").symlink_to(tmp_path / "outside")
+    with pytest.raises(Refusal) as refusal:
+        placed(tmp_path / "folder", "l/x")
+    assert refusal.value.message == "'l/x' names no place in the folder of the request"
+    assert placed(tmp_path / "folder", "a/b") == tmp_path / "folder" / "a" / "b"
+
+
+def parquet_bytes(table: pa.Table) -> bytes:
+    sink = pa.BufferOutputStream()
+    pq.write_table(table, sink)
+    return sink.getvalue().to_pybytes()
+
+
+def column_set(table: pa.Table, name: str, values: list[Any]) -> pa.Table:
+    index = table.column_names.index(name)
+    field = table.schema.field(index)
+    return table.set_column(index, field, pa.array(values, field.type))
+
+
+def with_kind(kind: str) -> dict[str, bytes]:
+    """The fixture's files as a request posts them that tries to write
+    outside: the registry's rows of the kind ``Note`` of ``kind`` and located
+    at ``tables/Evil/``, and there the fixture's notes in one file without
+    type metadata, which the reader takes as a table of any type."""
+    registry = pq.read_table(SHARED / "registry.parquet")
+    notes = [value == "Note" for value in registry.column("kind").to_pylist()]
+    registry = column_set(
+        registry,
+        "kind",
+        [
+            kind if note else value
+            for note, value in zip(
+                notes, registry.column("kind").to_pylist(), strict=True
+            )
+        ],
+    )
+    registry = column_set(
+        registry,
+        "location",
+        [
+            "tables/Evil/" if note else value
+            for note, value in zip(
+                notes, registry.column("location").to_pylist(), strict=True
+            )
+        ],
+    )
+    content = pa.concat_tables(
+        pq.read_table(SHARED / "tables" / "Note" / name)
+        for name in ("part_a.parquet", "part_b.parquet")
+    )
+    files = shared_files()
+    files["registry.parquet"] = parquet_bytes(registry)
+    files["tables/Evil/a.parquet"] = parquet_bytes(content.replace_schema_metadata())
+    return files
+
+
+def fresh_temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A fresh folder as the system's temporary folder."""
+    import tempfile
+
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    return temporary
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["<outside>", "../x", "a/b", "a\\b", "..", ".", "", "D:x", ".hidden"],
+)
+def test_a_kind_naming_no_plain_folder_is_refused_and_nothing_written(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    temporary = fresh_temporary(tmp_path, monkeypatch)
+    outside = tmp_path / "pwn"
+    if kind == "<outside>":
+        kind = "../" * 20 + str(outside).lstrip("/")
+    files = with_kind(kind)
+    manifests: list[Manifest] = [
+        ("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")
+    ]
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [files])
+    )
+    refused(
+        response,
+        [],
+        f"the event 'note_1' of source 0 is of the kind {kind!r}, which names "
+        "no folder of the package's tables",
+    )
+    assert not outside.exists()
+    assert list(temporary.iterdir()) == []
+
+
+# ------------------------------------------------------------ readers' errors
+
+
+def pyarrows_reason(data: bytes) -> str:
+    """pyarrow's own message for ``data`` read as a Parquet file."""
+    try:
+        pq.ParquetFile(pa.BufferReader(data))
+    except pa.ArrowException as error:
+        return str(error)
+    raise AssertionError("the bytes are a Parquet file")
+
+
+@pytest.mark.parametrize(
+    ("path", "table"),
+    [
+        ("tables/Note/part_a.parquet", "tables/Note/"),
+        ("registry.parquet", "registry.parquet"),
+    ],
+)
+def test_a_corrupt_table_is_refused_without_the_servers_folder(
+    client: TestClient, path: str, table: str
+) -> None:
+    files = {**shared_files(), path: b"garbage"}
+    manifests: list[Manifest] = [
+        ("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")
+    ]
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [files])
+    )
+    refused(
+        response,
+        [],
+        f"the table '{table}' of source 0 cannot be read: "
+        f"{pyarrows_reason(b'garbage')}",
+    )
+
+
+def test_an_unknown_digest_algorithm_is_refused(client: TestClient) -> None:
+    files = shared_files()
+    files["package.yaml"] = fixture("package.yaml").replace(
+        b"    url: bach.tts.yaml\n",
+        b"    url: bach.tts.yaml\n    integrity:\n      algorithm: md6\n"
+        b'      digest: "00"\n',
+    )
+    response = client.post("/api/packages", headers=AUTH, content=body(both(), [files]))
+    refused(
+        response,
+        [],
+        "package.yaml states the integrity of 'bach.tts.yaml' by the algorithm "
+        "'md6', which the server cannot compute",
+    )
+
+
+# ------------------------------------------------------------ encoded paths
+
+
+def test_a_percent_encoded_table_url_names_the_file_it_decodes_to(
+    client: TestClient,
+) -> None:
+    encoded = b'"%C3%84%20dir/registry.parquet"'
+    files = shared_files()
+    files["Ä dir/registry.parquet"] = files.pop("registry.parquet")
+    files["package.yaml"] = fixture("package.yaml").replace(
+        b"url: registry.parquet", b"url: " + encoded
+    )
+    text = fixture("bach.tts.yaml").replace(
+        b"url: registry.parquet", b"url: " + encoded
+    )
+    manifests: list[Manifest] = [("bach.tts.yaml", text, 0, "bach.tts.yaml")]
+    plain: list[Manifest] = [
+        ("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")
+    ]
+    answer = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [files])
+    )
+    expected = client.post(
+        "/api/packages", headers=AUTH, content=body(plain, [shared_files()])
+    )
+    assert (answer.status_code, expected.status_code) == (200, 200), answer.text
+    assert answer.content == expected.content
+
+
 # ---------------------------------------------------------------- public mode
 
 
@@ -529,3 +791,28 @@ def test_a_public_server_refuses_tables_over_its_bound_undecoded(
         413,
         {"detail": {"path": [], "message": "table of more than 47 rows"}},
     )
+
+
+@pytest.mark.parametrize(("rows", "status"), [(48, 200), (47, 413)])
+def test_a_public_server_bounds_a_table_file_of_any_name(
+    client: TestClient, tmp_path: Path, rows: int, status: int
+) -> None:
+    files = shared_files()
+    files["registry.bin"] = files.pop("registry.parquet")
+    files["package.yaml"] = fixture("package.yaml").replace(
+        b"url: registry.parquet", b"url: registry.bin"
+    )
+    text = fixture("bach.tts.yaml").replace(
+        b"url: registry.parquet", b"url: registry.bin"
+    )
+    content = body([("bach.tts.yaml", text, 0, "bach.tts.yaml")], [files])
+    public = public_client(tmp_path, rows).post("/api/packages", content=content)
+    if status == 413:
+        assert (public.status_code, public.json()) == (
+            413,
+            {"detail": {"path": [], "message": "table of more than 47 rows"}},
+        )
+        return
+    local = client.post("/api/packages", headers=AUTH, content=content)
+    assert local.status_code == 200, local.text
+    assert (public.status_code, public.content) == (200, local.content)

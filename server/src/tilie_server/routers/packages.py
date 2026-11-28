@@ -64,6 +64,13 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.paths import (
+    is_relative_path,
+    is_segment,
+    placed,
+    without_folder,
+    write_placed,
+)
 from tilie_server.routers.match_claims import (
     PostedTableBounds,
     TableBounds,
@@ -166,9 +173,9 @@ class Source:
         return any(path.startswith(target) for path in self.files)
 
     def disk(self, target: str) -> Path:
-        """Where the table at ``target`` lies on disk."""
+        """Where the table at ``target`` lies on disk (:func:`placed`)."""
         assert self.folder is not None
-        return self.folder / target
+        return placed(self.folder, target.rstrip("/"))
 
 
 def joined(folder: str, path: str) -> str:
@@ -202,12 +209,21 @@ def inside(root: str, path: str) -> str | None:
     return None
 
 
+def entries(listing: Mapping[str, Any], member: str) -> list[Mapping[str, Any]]:
+    """The entries of a ``package.yaml``'s list ``member`` that are objects;
+    none where the member is no list."""
+    listed = listing.get(member)
+    if not isinstance(listed, list):
+        return []
+    return [entry for entry in listed if isinstance(entry, Mapping)]
+
+
 def listed_manifests(root: str, listing: Mapping[str, Any]) -> list[str]:
     """The paths, relative to the source's root, of the manifests the
     ``package.yaml`` lying at ``root`` lists."""
     paths = []
-    for entry in listing.get("manifests") or ():
-        url = entry.get("url") if isinstance(entry, Mapping) else None
+    for entry in entries(listing, "manifests"):
+        url = entry.get("url")
         if isinstance(url, str):
             path = resolved(root, url)
             if path is not None:
@@ -243,17 +259,12 @@ def moved(url: str, old: str, new: str) -> str:
 
 
 def is_manifest_name(file: Any) -> bool:
-    """Whether ``file`` names a manifest at a package's root: one segment, not
-    hidden, ``<name>`` before one of :data:`MANIFEST_SUFFIXES`."""
-    return (
-        isinstance(file, str)
-        and "/" not in file
-        and "\\" not in file
-        and not file.startswith(".")
-        and any(
-            file.endswith(suffix) and len(file) > len(suffix)
-            for suffix in MANIFEST_SUFFIXES
-        )
+    """Whether ``file`` names a manifest at a package's root: one plain
+    segment (:func:`~tilie_server.paths.is_segment`), ``<name>`` before one
+    of :data:`MANIFEST_SUFFIXES`."""
+    return is_segment(file) and any(
+        file.endswith(suffix) and len(file) > len(suffix)
+        for suffix in MANIFEST_SUFFIXES
     )
 
 
@@ -291,18 +302,13 @@ def part_at(value: Any, parts: Sequence[bytes], path: Path_) -> bytes:
 
 def checked_path(value: Any, path: Path_) -> str:
     """A file's path in a source: relative, ``/``-separated, without an empty,
-    ``.`` or ``..`` segment.
+    ``.`` or ``..`` segment, a backslash, a colon or a NUL character
+    (:func:`~tilie_server.paths.is_relative_path`).
 
     Raises:
         Refusal: 422 at ``path`` otherwise.
     """
-    if (
-        not isinstance(value, str)
-        or not value
-        or "\\" in value
-        or "\x00" in value
-        or any(segment in ("", ".", "..") for segment in value.split("/"))
-    ):
+    if not is_relative_path(value):
         raise Refusal(path, f"{value!r} is no path relative to the source's root")
     return value
 
@@ -359,6 +365,17 @@ def read_sources(value: Any, parts: Sequence[bytes]) -> list[Source]:
         for name, part in files.items():
             at: Path_ = [*where, "files", name]
             read[checked_path(name, at)] = part_at(part, parts, at)
+        folders = {
+            path.rsplit("/", depth)[0]: path
+            for path in read
+            for depth in range(1, path.count("/") + 1)
+        }
+        for name in read:
+            if name in folders:
+                raise Refusal(
+                    [*where, "files", name],
+                    f"'{name}' is a file and the folder of '{folders[name]}'",
+                )
         sources.append(Source(read))
     return sources
 
@@ -510,14 +527,15 @@ def copied_package(
                 for resource in resources
             ]
         texts[entry.path] = with_resources(entry, resources)
-    entries = []
+    rewritten_entries = []
     changed = name is not None and name != listing.get("name")
-    for manifest in listing.get("manifests") or ():
+    listed = listing.get("manifests")
+    for manifest in listed if isinstance(listed, list) else []:
         url = manifest.get("url") if isinstance(manifest, Mapping) else None
         path = resolved(root, url) if isinstance(url, str) else None
         entry = by_path.get(path)
         if entry is None:
-            entries.append(manifest)
+            rewritten_entries.append(manifest)
             continue
         rewritten = dict(manifest)
         if path is None or inside(root, path) != entry.file:
@@ -529,19 +547,23 @@ def copied_package(
         integrity = rewritten.get("integrity")
         if isinstance(integrity, Mapping) and "algorithm" in integrity:
             algorithm = str(integrity["algorithm"])
-            rewritten["integrity"] = {
-                **integrity,
-                "digest": new_digest(
-                    algorithm.replace("-", "").lower(), text
-                ).hexdigest(),
-            }
+            try:
+                digest = new_digest(algorithm.replace("-", "").lower(), text)
+                hexdigest = digest.hexdigest()
+            except (TypeError, ValueError) as error:
+                raise Refusal(
+                    [],
+                    f"package.yaml states the integrity of '{url}' by the "
+                    f"algorithm '{algorithm}', which the server cannot compute",
+                ) from error
+            rewritten["integrity"] = {**integrity, "digest": hexdigest}
         changed = changed or rewritten != manifest
-        entries.append(rewritten)
+        rewritten_entries.append(rewritten)
     listing_bytes = source.files[joined(root, PACKAGE_FILE)]
     if changed:
         from timetoshare import dumps
 
-        written = {**listing, "manifests": entries}
+        written = {**listing, "manifests": rewritten_entries}
         if name is not None:
             written["name"] = name
         listing_bytes = dumps(written).encode("utf-8")
@@ -609,10 +631,9 @@ def composed_resources(
         if urlsplit(url).scheme:
             if source is not None:
                 listing = source.listing(root) or {}
-                for table in listing.get("tables") or ():
+                for table in entries(listing, "tables"):
                     if (
-                        isinstance(table, dict)
-                        and table.get("url") == url
+                        table.get("url") == url
                         and table.get("type") == resource.get("type")
                         and table not in reads.external
                     ):
@@ -704,14 +725,19 @@ def strings(table: Any, column: str) -> list[str]:
     return list(seen)
 
 
-def read(tables: Any, path: Path, **options: Any) -> Any:
-    """``read_table`` of a source's table.
+def read(tables: Any, source: Source, index: int, target: str, **options: Any) -> Any:
+    """``read_table`` of the table at ``target`` in source ``index``.
 
     Raises:
-        Refusal: 422 with the reader's problem.
+        Refusal: 422 with the reader's problem, or, for a file the reader
+            cannot read (no Parquet file, a corrupt one), naming the table
+            in its source and the reader's reason, never the server's
+            temporary folder.
     """
+    import pyarrow
+
     try:
-        return tables.read_table(path, **options)
+        return tables.read_table(source.disk(target), **options)
     except tables.TableError as error:
         problem = error.problem
         raise Refusal(
@@ -726,13 +752,25 @@ def read(tables: Any, path: Path, **options: Any) -> Any:
                 }
             ],
         ) from error
+    except (pyarrow.ArrowException, OSError, ValueError) as error:
+        assert source.folder is not None
+        reason = without_folder(str(error), source.folder)
+        raise Refusal(
+            [], f"the table '{target}' of source {index} cannot be read: {reason}"
+        ) from error
 
 
 def event_rows(
-    pyarrow: Any, compute: Any, tables: Any, source: Source, target: str, kept: set[str]
+    pyarrow: Any,
+    compute: Any,
+    tables: Any,
+    source: Source,
+    index: int,
+    target: str,
+    kept: set[str],
 ) -> Any:
     """The event rows of the registry at ``target`` on the timelines ``kept``."""
-    rows = read(tables, source.disk(target), timelines=sorted(kept), type="Registry")
+    rows = read(tables, source, index, target, timelines=sorted(kept), type="Registry")
     non_events = pyarrow.array(list(tables.NON_EVENT_KINDS))
     events = compute.invert(compute.is_in(rows.column("kind"), value_set=non_events))
     return rows.filter(compute.fill_null(events, True))
@@ -767,7 +805,7 @@ def composed_package(
     for (index, target), kept in reads.registries.items():
         source = sources[index]
         root = reads.roots[(index, target)]
-        rows = event_rows(pyarrow, compute, tables, source, target, kept)
+        rows = event_rows(pyarrow, compute, tables, source, index, target, kept)
         locations = rows.column("location").to_pylist()
         kinds = rows.column("kind").to_pylist()
         ids = rows.column("id").to_pylist()
@@ -777,6 +815,12 @@ def composed_package(
             if location is None or urlsplit(location).scheme:
                 written_locations.append(location)
                 continue
+            if not is_segment(kind):
+                raise Refusal(
+                    [],
+                    f"the event '{event}' of source {index} is of the kind "
+                    f"{kind!r}, which names no folder of the package's tables",
+                )
             place = resolved(root, location)
             if place is None or not source.holds_table(place):
                 raise Refusal(
@@ -788,7 +832,7 @@ def composed_package(
             written_locations.append(f"{TABLES_FOLDER}/{quote(kind)}/")
         for (kind, place), events in wanted.items():
             contents.setdefault(kind, []).append(
-                read(tables, source.disk(place), ids=events, type=kind)
+                read(tables, source, index, place, ids=events, type=kind)
             )
         rows = rows.set_column(
             rows.column_names.index("location"),
@@ -814,7 +858,9 @@ def composed_package(
         claims = [
             read(
                 tables,
-                sources[index].disk(target),
+                sources[index],
+                index,
+                target,
                 timelines=sorted(kept),
                 type="MatchClaim",
             )
@@ -833,12 +879,15 @@ def composed_package(
         )
     for kind in sorted(contents):
         table = joined_tables(pyarrow, contents[kind], kind)
-        folder = f"{TABLES_FOLDER}/{quote(kind)}/"
-        files[folder + part_name(kind, table)] = table_bytes(
+        files[f"{TABLES_FOLDER}/{kind}/{part_name(kind, table)}"] = table_bytes(
             parquet, tables, table, kind
         )
         package_tables.append(
-            {"media_type": PARQUET_MEDIA_TYPE, "type": kind, "url": folder}
+            {
+                "media_type": PARQUET_MEDIA_TYPE,
+                "type": kind,
+                "url": f"{TABLES_FOLDER}/{quote(kind)}/",
+            }
         )
     package_tables.extend(reads.external)
     registry = (
@@ -867,10 +916,19 @@ def composed_package(
 
 def registry_file(tables: Any, rows: Any) -> bytes:
     """The registry file of ``rows``, written by TimeToShare's writer, in the
-    order of the format."""
+    order of the format.
+
+    Raises:
+        Refusal: 422, if the writer refuses the rows.
+    """
+    import pyarrow
+
     with tempfile.TemporaryDirectory(prefix="tilie-registry-") as folder:
-        path = Path(folder) / REGISTRY_URL
-        tables.write_registry(rows, path)
+        path = placed(Path(folder), REGISTRY_URL)
+        try:
+            tables.write_registry(rows, path)
+        except (pyarrow.ArrowException, OSError, ValueError) as error:
+            raise Refusal([], f"the registry cannot be written: {error}") from error
         return path.read_bytes()
 
 
@@ -886,7 +944,7 @@ def parse_rows(
     """
     import pyarrow
 
-    located = read(tables, source.disk(registry), ids=named, type="Registry")
+    located = read(tables, source, index, registry, ids=named, type="Registry")
     places = []
     for kind, location in zip(
         located.column("kind").to_pylist(),
@@ -897,8 +955,8 @@ def parse_rows(
             place = resolved(root, location)
             if place is not None and place not in places and source.holds_table(place):
                 places.append(place)
-    for table in (source.listing(root) or {}).get("tables") or ():
-        if isinstance(table, dict) and table.get("type") == "Parse":
+    for table in entries(source.listing(root) or {}, "tables"):
+        if table.get("type") == "Parse":
             url = table.get("url")
             place = resolved(root, url) if isinstance(url, str) else None
             if place is not None and place not in places and source.holds_table(place):
@@ -906,7 +964,7 @@ def parse_rows(
     found = []
     held: set[str] = set()
     for place in places:
-        rows = read(tables, source.disk(place), ids=named, type="Parse")
+        rows = read(tables, source, index, place, ids=named, type="Parse")
         keep = [row not in held for row in rows.column("id").to_pylist()]
         rows = rows.filter(pyarrow.array(keep))
         held.update(rows.column("id").to_pylist())
@@ -929,14 +987,15 @@ def checked(composed: Composed, folder: Path) -> Composed:
     rebuilt where the manifests no longer give them, and checked whole.
 
     Raises:
-        Refusal: 422 with every problem of TimeToShare's package check.
+        Refusal: 422 with every problem of TimeToShare's package check; as
+            :func:`~tilie_server.paths.write_placed` for a file that cannot
+            be written.
     """
+    import pyarrow
     import timetoshare.tables as tables
 
     for path, data in composed.files.items():
-        target = folder / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        write_placed(folder, path, data)
     try:
         if tables.stale_non_event_rows(folder):
             registry = tables.write_non_event_rows(folder)
@@ -944,8 +1003,9 @@ def checked(composed: Composed, folder: Path) -> Composed:
                 registry.read_bytes()
             )
         problems = tables.package_problems(folder / PACKAGE_FILE)
-    except (OSError, ValueError) as error:
-        raise Refusal([], f"the package cannot be checked: {error}") from error
+    except (pyarrow.ArrowException, OSError, ValueError) as error:
+        reason = without_folder(str(error), folder)
+        raise Refusal([], f"the package cannot be checked: {reason}") from error
     if problems:
         listed = [
             {
@@ -962,12 +1022,19 @@ def checked(composed: Composed, folder: Path) -> Composed:
     return composed
 
 
-def zipped(composed: Composed) -> bytes:
+def zipped(composed: Composed, folder: Path) -> bytes:
     """The package as a zip, its files stored in the order composed, every
-    entry dated :data:`ZIP_TIME`."""
+    entry dated :data:`ZIP_TIME`, each entry's name one that lies in
+    ``folder``, where the package was checked (:func:`placed`), so that no
+    entry unpacks outside the folder it is unpacked into.
+
+    Raises:
+        Refusal: As :func:`~tilie_server.paths.placed`.
+    """
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_STORED) as archive:
         for path, data in composed.files.items():
+            placed(folder, path)
             info = zipfile.ZipInfo(path, date_time=ZIP_TIME)
             info.external_attr = 0o644 << 16
             archive.writestr(info, data)
@@ -977,6 +1044,10 @@ def zipped(composed: Composed) -> bytes:
 def bounded(sources: Sequence[Source], bounds: TableBounds) -> None:
     """Refuse the posted Parquet files beyond the server's bounds, counted
     over all of them together, as a posted table is bounded.
+
+    Every posted file the Parquet reader opens is counted, whatever its name,
+    since a manifest may name a table file anything and every table is read
+    from the posted files.
 
     Raises:
         Refusal: 413 as :func:`bounded_tables`; 422 for a file named
@@ -990,11 +1061,11 @@ def bounded(sources: Sequence[Source], bounds: TableBounds) -> None:
     opened = []
     for index, source in enumerate(sources):
         for path, data in source.files.items():
-            if not path.endswith(".parquet"):
-                continue
             try:
                 opened.append(parquet.ParquetFile(pyarrow.BufferReader(data)))
             except (pyarrow.ArrowException, OSError, ValueError) as error:
+                if not path.endswith(".parquet"):
+                    continue
                 raise Refusal(
                     [], f"the file '{path}' of source {index} is no Parquet file"
                 ) from error
@@ -1037,9 +1108,7 @@ def package_answer(body: bytes, bounds: TableBounds) -> bytes:
         for index, source in enumerate(sources):
             source.folder = Path(work) / "sources" / str(index)
             for path, data in source.files.items():
-                target = source.folder / path
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+                write_placed(source.folder, path, data)
         whole = whole_package(exported, sources)
         if whole is not None:
             composed = copied_package(exported, sources[0], *whole, name)
@@ -1047,7 +1116,7 @@ def package_answer(body: bytes, bounds: TableBounds) -> bytes:
             composed = composed_package(exported, sources, name)
         out = Path(work) / "package"
         out.mkdir()
-        return zipped(checked(composed, out))
+        return zipped(checked(composed, out), out)
 
 
 @router.post(f"{API_PREFIX}packages")

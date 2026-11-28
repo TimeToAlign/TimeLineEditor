@@ -1203,6 +1203,57 @@ the server's own output.
 | a manifest's `source` 1 with one source | 422 at `["manifests", 0, "source"]`, `source 1 is out of range: the header lists the sources 0 to 0` |
 | `bach.tts.yaml` alone, `registry.parquet` not posted | 422 at `[]`, `the resource '#resource_2' of 'bach.tts.yaml' names 'registry.parquet', but source 0 holds not the file 'registry.parquet'` |
 | an empty body; a header that is no JSON | 422 at `[]`, `the body holds no header`; `the header is no JSON text` |
+| a source's file posted at `D:x`, `C:\x`, `\\host\x` or `a\b` (beside the fixture's files) | 422 at `["sources", 0, "files", <path>]`, `<path> is no path relative to the source's root`, the path quoted as Python quotes it: a backslash and a colon are refused in every posted path, since Windows reads them as a separator and a drive |
+| a manifest's `path` `D:bach.tts.yaml` | 422 at `["manifests", 0, "path"]`, `'D:bach.tts.yaml' is no path relative to the source's root` |
+| the file name `D:evil.tts.yaml` | 422 at `["manifests", 0, "file"]`, the message of a file name no manifest's at the root, `not 'D:evil.tts.yaml'` |
+| the fixture's files and a file at `tables/MatchClaim` | 422 at `["sources", 0, "files", "tables/MatchClaim"]`, `'tables/MatchClaim' is a file and the folder of 'tables/MatchClaim/part_a.parquet'` |
+
+**Where the server writes.** The server reads the posted files with
+TimeToShare's readers, which read files on disk, so it writes them into a
+temporary folder it makes for the request, and the package it composes into
+another one there. Every file it writes and every entry of the zip passes
+one function, which refuses a path that, resolved with every link
+followed, lies outside the folder it is written to, and refuses every form
+a request may not name (`../x`, `a/../../x`, `/x`, `D:x`, `a\b`, an empty
+path), 422 at `[]` with `<path> names no place in the folder of the
+request`; tested on its own on those paths and on `l/x`, `l` a link in the
+folder to a folder outside it (skipped where links need a privilege), and
+answering `<folder>/a/b` for `a/b`. Through the route, what proves it is a
+request that tried, the one that wrote outside the folder before:
+`bach.tts.yaml` alone from the fixture whose registry's rows of the kind
+`Note` name another kind K and lie at `tables/Evil/`, the registry
+otherwise the fixture's (written by pyarrow with its schema), and a file
+`tables/Evil/a.parquet` holding the fixture's notes without type
+metadata, which the reader takes as a table of any type. For K the path of a folder outside the temporary folder,
+reached by twenty `../` and the test's own folder `pwn`, and for `../x`,
+`a/b`, `a\b`, `..`, `.`, the empty name, `D:x` and `.hidden`, the answer
+is 422 at `[]`, `the event 'note_1' of source 0 is of the kind <K>, which
+names no folder of the package's tables` (K quoted as Python quotes it):
+a kind names a folder of the composed package, `tables/<kind>/`, so it is
+one plain segment of a path. Afterwards nothing lies at `pwn`, and the
+system's temporary folder, a fresh one for the test, is empty again.
+
+**Readers' errors.** A posted file a reader cannot read is refused 422,
+never answered 500, and the answer never names the server's temporary
+folder: `bach.tts.yaml` alone with `tables/Note/part_a.parquet` (or
+`registry.parquet`) the seven bytes `garbage` answers at `[]` `the table
+'tables/Note/' of source 0 cannot be read: <reason>` (`'registry.parquet'`
+for the registry), the reason pyarrow's own message for those bytes read
+as a Parquet file (its words, not the server's). Both manifests with the
+fixture's `package.yaml` stating `integrity: {algorithm: md6, digest:
+"00"}` for `bach.tts.yaml` answer 422 at `[]` `package.yaml states the
+integrity of 'bach.tts.yaml' by the algorithm 'md6', which the server
+cannot compute`.
+
+**Encoded paths.** A URL in a manifest or `package.yaml` names its file
+percent-encoded, as the format reads URLs, and the server finds the file
+it decodes to. The subfolder case above passes as well with the folder
+`stücke mit raum/`, listed as `st%C3%BCcke%20mit%20raum/bach.tts.yaml`,
+`bach.tts.yaml` and `package.yaml` again the fixture's files byte for byte.
+`bach.tts.yaml` alone, from the fixture with its registry posted at
+`Ä dir/registry.parquet` and named `%C3%84%20dir/registry.parquet` by
+`bach.tts.yaml`'s resource and by `package.yaml`'s Registry entry, answers
+byte for byte the zip of `bach.tts.yaml` alone from the fixture as it is.
 
 **Public mode.** A public server bounds the posted Parquet files as a
 posted MatchClaim table, counted over all files of all sources together:
@@ -1210,7 +1261,10 @@ with a row bound of 48 (the fixture's 33 registry rows, 3 parses, 5
 MatchClaims and 4 plus 3 notes) the whole fixture answers as a local
 server does, byte for byte; with 47 it is refused 413 `table of more than 47
 rows`, without a file decoded (pyarrow's batch and table readers replaced by
-ones failing the test). The route takes its body as the other computing
+ones failing the test). Every posted file Parquet's reader opens is counted,
+whatever its name: `bach.tts.yaml` alone with the fixture's registry posted
+as `registry.bin`, which its resource and `package.yaml` name, answers with
+a bound of 48 as a local server does and is refused 413 with 47. The route takes its body as the other computing
 routes do, so a held export leaves health answering (`test_app.py`).
 
 ## Recorded answers

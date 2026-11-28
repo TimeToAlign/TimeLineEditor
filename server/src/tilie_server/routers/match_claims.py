@@ -40,6 +40,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.paths import write_placed
 from tilie_server.settings import API_PREFIX, size_named
 
 router = APIRouter()
@@ -172,7 +173,9 @@ def folder_table(tables: Any, files: Sequence[bytes]) -> Any:
     written, in the order posted, into a temporary folder that is removed
     before this returns, each named by its index (``0.parquet``,
     ``1.parquet``, …, padded with zeros to one width, so that the folder's
-    order is the order posted and a refusal names a file by its index).
+    order is the order posted and a refusal names a file by its index),
+    each through :func:`~tilie_server.paths.write_placed`, as every file
+    the server writes for a request.
 
     Raises:
         Refusal: 422 with the reader's problem, if it refuses the files.
@@ -180,7 +183,7 @@ def folder_table(tables: Any, files: Sequence[bytes]) -> Any:
     width = len(str(len(files) - 1))
     with tempfile.TemporaryDirectory(prefix="tilie-table-") as folder:
         for index, data in enumerate(files):
-            (Path(folder) / f"{index:0{width}}.parquet").write_bytes(data)
+            write_placed(Path(folder), f"{index:0{width}}.parquet", data)
         try:
             return tables.read_table(folder, type="MatchClaim")
         except tables.TableError as error:

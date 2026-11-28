@@ -94,6 +94,27 @@ TimeToShare's readers and writers and answers it as a zip.
   are listed as the source lists them. A table resource of another type
   than the registry and the MatchClaim table is refused, since nothing
   composes it.
+- **Paths.** Every path a request names (a source's file, a manifest's
+  `path`) is relative, `/`-separated, with no empty, `.` or `..` segment and
+  no backslash, colon or NUL character, so that it names one place on every
+  system (Windows reads `D:x`, `C:\x` and `\\host\x` as other drives and
+  hosts); a manifest's `file` is one such segment, not hidden. A source's
+  file that is also the folder of another is refused. The server writes the
+  posted files into a temporary folder it makes for the request, and the
+  package into another one there, every file through one function that
+  refuses a path lying outside its folder once resolved with every link
+  followed, which every entry name of the zip passes too; the MatchClaim
+  routes write a folder table's files through the same function. A
+  registry row's `kind` names a folder of a composed package,
+  `tables/<kind>/`, so a kind that is not one plain segment (a `/`, a
+  backslash, a colon, `.`, `..`, empty, a leading `.`) is refused before
+  anything is written; a kind is written into a URL percent-encoded and
+  into a path as it is.
+- **Errors.** A posted file a reader cannot read (no Parquet file, a
+  corrupt one), a file the server cannot write, and a `package.yaml`
+  stating an integrity by an algorithm the server cannot compute are
+  refused 422 naming the file in its source, never the server's temporary
+  folder, as every refusal of the route is.
 - **Check.** The package is written into a temporary folder and checked by
   `package_problems` before it is answered; any problem is a 422 at `[]`
   whose message is `<file>: <message>` of the first problem and whose
@@ -111,7 +132,9 @@ TimeToShare's readers and writers and answers it as a zip.
   every machine.
 - **Public mode** bounds the posted Parquet files as a posted MatchClaim
   table is bounded (decision 0038), their rows and decoded bytes counted
-  over all files together; the route is a computing route behind the
+  over all files together, every posted file the Parquet reader opens
+  counted whatever its name, since a manifest may name a table file
+  anything; the route is a computing route behind the
   server's limit of computations at once.
 - **Client.** `exportPackage(header, parts)` sends the request, `parts[k]`
   being part `k + 1`, and resolves to the zip as a `Blob`; a refusal's
