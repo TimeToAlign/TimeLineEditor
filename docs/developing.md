@@ -277,6 +277,12 @@ through the element holding it, by one `set` of that element's whole
   shared look. The section reads what its tab hands it and builds its
   commands with the tab's readers (`timestamp.ts`, `matchstamps.ts`,
   `matchstampLines.ts`); what both tabs show is one section, never two.
+- **A new section of the selection tab** (the inspector's first tab): a
+  section in `SelectionPanel.svelte`, or a component of its own as Export
+  is (`inspector/export/`), shown for the effective selection it applies
+  to, which `inspector/selection.ts` decides (`effectiveSelection` and the
+  readers beside it, such as `arrangementOf` and `shownBlock`), and
+  unit-tested there without the component.
 - **A new schema rule**: the rule in both validators (`js/src/validate/*`,
   `python/src/timetoshare/validation/*`, the same module and the same
   order), a stable code in both `diagnostics` modules' `ValidationCode`, a shared rejection fixture that pins the path and

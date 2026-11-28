@@ -90,6 +90,15 @@ build hold only stored and deflated entries. The exit cost is small: the
 library is called in one function, which keeps its signature if its body
 is replaced by the own code above.
 
+Amended 2026-11-29: the scope now includes writing one zip. The graphic
+export of the inspector's first tab writes a standalone TikZ document as a
+zip holding the `.tex`, the two font files and their licences, in the
+browser, through `fflate`'s `zipSync`, which
+`editor/src/inspector/export/output.ts` imports statically. Reading stays
+in `fromZip` as decided above, so two modules now import `fflate`, where
+the decision said one. No dependency is added and the version range is
+unchanged; the exit cost grows by that one call.
+
 ## Review date
 
 2027-05-28.
