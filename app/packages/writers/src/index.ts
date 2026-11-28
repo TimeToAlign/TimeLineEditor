@@ -34,4 +34,4 @@ export type { DescriptorSource } from "./source.ts";
 export type { EmbeddedFonts, SvgOptions } from "./svg.ts";
 export { attributeText, descriptorSvg, writeSvg } from "./svg.ts";
 export type { TikzOptions } from "./tikz.ts";
-export { writeTikz } from "./tikz.ts";
+export { fontDirectoryRefusal, writeTikz } from "./tikz.ts";

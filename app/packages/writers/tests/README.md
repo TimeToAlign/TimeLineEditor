@@ -208,7 +208,11 @@ throws an `Error` whose message is exactly `the font directory "/a<c>b"
 holds '<c>', which a TikZ document cannot carry`, the directory written as
 a JSON string (`"/a\\b"` for the backslash, `"/a\"b"` for the quote). It
 is refused whether or not the document is standalone, since the option is
-the same. Directories without them are written as given: `/fonts`, `.`
+the same. The refusal can be asked for before writing:
+`fontDirectoryRefusal(directory)` is exactly that message for each of the
+seven directories, and `null` for each directory below, so a caller tells
+the refusal apart from any other error without reading a message.
+Directories without them are written as given: `/fonts`, `.`
 and `../fonts-2.37 (copy)` give `Path=/fonts/`, `Path=./` and
 `Path=../fonts-2.37 (copy)/`.
 

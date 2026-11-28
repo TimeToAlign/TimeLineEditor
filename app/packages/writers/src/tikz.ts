@@ -29,6 +29,18 @@ export interface TikzOptions {
  */
 const UNWRITABLE_DIRECTORY = ["~", "\\", '"', "%", "#", "{", "}"] as const;
 
+/**
+ * Why `writeTikz` refuses the font directory `fontDirectory`: the words of
+ * its error, naming the first character of `UNWRITABLE_DIRECTORY` the
+ * directory holds; `null` where the directory can be written.
+ */
+export function fontDirectoryRefusal(fontDirectory: string): string | null {
+  const unwritable = UNWRITABLE_DIRECTORY.find((character) => fontDirectory.includes(character));
+  return unwritable === undefined
+    ? null
+    : `the font directory ${JSON.stringify(fontDirectory)} holds '${unwritable}', which a TikZ document cannot carry`;
+}
+
 /** The text font, DejaVu Sans, and the music font, Noto Music, its luaotfload fallback. */
 const [TEXT_FONT, MUSIC_FONT] = FONT_FILES;
 
@@ -168,12 +180,8 @@ function command(descriptor: Descriptor, height: number): string {
  */
 export function writeTikz(placed: readonly Placed[], options_: TikzOptions = {}): string {
   const { standalone = true, fontDirectory = ".", cut } = options_;
-  const unwritable = UNWRITABLE_DIRECTORY.find((character) => fontDirectory.includes(character));
-  if (unwritable !== undefined) {
-    throw new Error(
-      `the font directory ${JSON.stringify(fontDirectory)} holds '${unwritable}', which a TikZ document cannot carry`,
-    );
-  }
+  const refusal = fontDirectoryRefusal(fontDirectory);
+  if (refusal !== null) throw new Error(refusal);
   const sheet = page(placed, cut);
   const scopes = sheet.drawings.map((item) => ({ item, descriptors: toDescriptors(item.drawing) }));
   const colours = new Set<string>();

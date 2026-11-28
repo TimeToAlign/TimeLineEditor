@@ -1,7 +1,7 @@
 /** The font directory of the TikZ profile; the expectations are derived in tests/README.md. */
 
 import { describe, expect, it } from "vitest";
-import { writeTikz } from "../src/index.ts";
+import { fontDirectoryRefusal, writeTikz } from "../src/index.ts";
 import { bare } from "./support.ts";
 
 const placed = [{ drawing: bare(), x: 0, y: 0, scale: 1 }];
@@ -27,6 +27,7 @@ describe("the font directory", () => {
       expect(() => writeTikz(placed, { standalone: false, fontDirectory })).toThrow(
         new Error(message),
       );
+      expect(fontDirectoryRefusal(fontDirectory)).toBe(message);
     },
   );
 
@@ -36,10 +37,8 @@ describe("the font directory", () => {
         .split("\n")
         .find((line) => line.startsWith("\\setsansfont"))
         ?.match(/Path=([^,]*),/)?.[1];
-    expect(["/fonts", ".", "../fonts-2.37 (copy)"].map(pathOf)).toEqual([
-      "/fonts/",
-      "./",
-      "../fonts-2.37 (copy)/",
-    ]);
+    const writable = ["/fonts", ".", "../fonts-2.37 (copy)"];
+    expect(writable.map(fontDirectoryRefusal)).toEqual([null, null, null]);
+    expect(writable.map(pathOf)).toEqual(["/fonts/", "./", "../fonts-2.37 (copy)/"]);
   });
 });
