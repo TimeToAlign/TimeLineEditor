@@ -104,10 +104,10 @@ afterEach(() => {
 });
 
 interface Calls {
-  readonly events: [string, Blob, string[]][];
-  readonly provenance: [string, Blob, string[]][];
-  readonly beliefs: [string, Blob, StatedBelief][];
-  readonly tables: [string, Blob][];
+  readonly events: [string, readonly Blob[], string[]][];
+  readonly provenance: [string, readonly Blob[], string[]][];
+  readonly beliefs: [string, readonly Blob[], StatedBelief][];
+  readonly tables: [string, readonly Blob[]][];
 }
 
 /** A server stub recording every call; `provenance` and `believe` answer as given. */
@@ -121,21 +121,21 @@ function serving(
 ) {
   const calls: Calls = { events: [], provenance: [], beliefs: [], tables: [] };
   const server: MatchClaimServer = {
-    matchClaims: async (manifest, file) => {
-      calls.tables.push([manifest, file]);
+    matchClaims: async (manifest, files) => {
+      calls.tables.push([manifest, files]);
       return options.table ?? believedTable();
     },
-    matchClaimProvenance: async (manifest, file, claims) => {
-      calls.provenance.push([manifest, file, [...claims]]);
+    matchClaimProvenance: async (manifest, files, claims) => {
+      calls.provenance.push([manifest, files, [...claims]]);
       if (options.provenance !== undefined) return options.provenance(claims);
       return claims.map((id) => ({ id, provenance: PROVENANCE[id] ?? null }));
     },
-    believeMatchClaim: async (manifest, file, belief) => {
-      calls.beliefs.push([manifest, file, belief]);
+    believeMatchClaim: async (manifest, files, belief) => {
+      calls.beliefs.push([manifest, files, belief]);
       return options.believe === undefined ? ANSWERED : options.believe();
     },
-    matchClaimEvents: async (manifest, file, claims) => {
-      calls.events.push([manifest, file, [...claims]]);
+    matchClaimEvents: async (manifest, files, claims) => {
+      calls.events.push([manifest, files, [...claims]]);
       if (options.events !== undefined) return options.events(claims);
       return claims.flatMap((id) => {
         const found = EVENTS[id];
@@ -157,7 +157,7 @@ function tablesOf(
   ask: AskTables | null = null,
 ): MatchClaimTables {
   const tables = new MatchClaimTables(server, { ask, computes: () => true });
-  tables.hold(A, { name: NAME, table, file: PICKED, changed: false });
+  tables.hold(A, { name: NAME, table, files: [PICKED], changed: false });
   return tables;
 }
 
@@ -283,7 +283,7 @@ describe("provenance on demand", () => {
     show(store, potential(shownOf(matchTable()), "clt_1", q(0)), tables);
 
     expect(calls.provenance).toEqual([
-      [saveManifest(tableManifest()), PICKED, ["claim_1", "claim_2"]],
+      [saveManifest(tableManifest()), [PICKED], ["claim_1", "claim_2"]],
     ]);
     expect(claimItem("claim_1").querySelectorAll("[role=status]").length).toBe(0);
     expect(text(status())).toBe("");
@@ -389,7 +389,9 @@ describe("events on demand", () => {
     expect(calls.events).toEqual([]);
 
     expand("claim_1");
-    expect(calls.events).toEqual([[saveManifest(tableManifest()), PICKED, ["claim_1", "claim_2"]]]);
+    expect(calls.events).toEqual([
+      [saveManifest(tableManifest()), [PICKED], ["claim_1", "claim_2"]],
+    ]);
     expect(text(status())).toBe("Reading the events…");
     answer([EVENTS.claim_1, EVENTS.claim_2].filter((item) => item !== undefined));
     await settled();
@@ -456,11 +458,11 @@ describe("a belief", () => {
 
     const manifest = saveManifest(tableManifest());
     expect(calls.beliefs).toEqual([
-      [manifest, PICKED, { claim: "claim_2", actor: ME, belief: "false", date: "2026-11-22" }],
+      [manifest, [PICKED], { claim: "claim_2", actor: ME, belief: "false", date: "2026-11-22" }],
     ]);
-    expect(calls.tables).toEqual([[manifest, ANSWERED]]);
+    expect(calls.tables).toEqual([[manifest, [ANSWERED]]]);
     const held = tables.of(A);
-    expect([held?.name, held?.file, held?.changed]).toEqual([NAME, ANSWERED, true]);
+    expect([held?.name, held?.files, held?.changed]).toEqual([NAME, [ANSWERED], true]);
     expect(store.journal.length).toBe(journal);
     expect(document.querySelector("[data-testid=matchclaims-status]")?.textContent).toBe(
       "match_claims.parquet: 5 MatchClaims, changed",
@@ -523,7 +525,7 @@ describe("a belief", () => {
     const tables = tablesOf(server);
     const held = tables.of(A);
     if (held === null) throw new Error("no table");
-    tables.hold(A, { ...held, file: ANSWERED, changed: true });
+    tables.hold(A, { ...held, files: [ANSWERED], changed: true });
     const downloads: [string, Blob][] = [];
     const blobs = new Map<string, Blob>();
     URL.createObjectURL = (blob: Blob) => {
@@ -572,9 +574,9 @@ describe("an unsaved table", () => {
       matchClaims: serving().server,
     });
     expect(session.open(workspaceOf(tableManifest()))).toBe(null);
-    session.tables.hold(A, { name: NAME, table: matchTable(), file: PICKED, changed: false });
+    session.tables.hold(A, { name: NAME, table: matchTable(), files: [PICKED], changed: false });
     if (changed)
-      session.tables.hold(A, { name: NAME, table: matchTable(), file: ANSWERED, changed });
+      session.tables.hold(A, { name: NAME, table: matchTable(), files: [ANSWERED], changed });
     return session;
   }
 
@@ -608,8 +610,8 @@ describe("an unsaved table", () => {
     );
 
     const two = sessionOf(false);
-    two.tables.hold(B, { name: "b.parquet", table: matchTable(), file: PICKED, changed: true });
-    two.tables.hold(A, { name: "a.parquet", table: matchTable(), file: PICKED, changed: true });
+    two.tables.hold(B, { name: "b.parquet", table: matchTable(), files: [PICKED], changed: true });
+    two.tables.hold(A, { name: "a.parquet", table: matchTable(), files: [PICKED], changed: true });
     expect(two.unsaved()).toBe(
       "The MatchClaim tables b.parquet and a.parquet have unsaved changes. Save them?",
     );
@@ -665,7 +667,7 @@ describe("an unsaved table", () => {
     const ask = vi.fn<AskTables>(async () => null);
     const store = storeOf(tableManifest());
     const tables = tablesOf(serving().server, matchTable(), ask);
-    tables.hold(A, { name: NAME, table: matchTable(), file: ANSWERED, changed: true });
+    tables.hold(A, { name: NAME, table: matchTable(), files: [ANSWERED], changed: true });
     show(store, null, tables);
 
     button("Load MatchClaims…")?.click();
@@ -684,7 +686,7 @@ describe("an unsaved table", () => {
     await vi.waitFor(() => expect(openDialog()).not.toBe(null));
     answer("Discard");
     await vi.waitFor(() => expect(ask.mock.calls.length).toBe(1));
-    expect(tables.of(A)?.file).toBe(ANSWERED);
+    expect(tables.of(A)?.files[0]).toBe(ANSWERED);
   });
 
   it("is not asked about when unchanged", async () => {
@@ -735,7 +737,7 @@ describe("an unsaved table", () => {
       [],
       [],
     ]);
-    expect(calls.tables.map(([, file]) => file)).toEqual([chosen]);
+    expect(calls.tables.map(([, [file]]) => file)).toEqual([chosen]);
     expect(picker.mock.calls.length).toBe(0);
   });
 });

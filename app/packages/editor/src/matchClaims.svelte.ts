@@ -44,13 +44,20 @@ import { messageOf } from "./messages.svelte.ts";
 import type { FolderSource } from "./sources.ts";
 import { baseName, folderOf, resolveIn } from "./sources.ts";
 
-/** What a block's table is read from: its file's name, the server's answer and the file. */
+/**
+ * What a block's table is read from: its name (its file's, or a folder
+ * table's location), the server's answer and the files.
+ */
 export interface LoadedTable {
   readonly name: string;
   readonly table: MatchClaimTable;
-  /** The Parquet file the table was read from: the picked one, or the server's after a belief. */
-  readonly file: Blob;
-  /** Whether `file` holds beliefs the user has not saved yet. */
+  /**
+   * The Parquet files the table was read from, in the order they are sent:
+   * the one picked, a folder table's files, or the one file the server
+   * answers after a belief.
+   */
+  readonly files: readonly Blob[];
+  /** Whether `files` hold beliefs the user has not saved yet. */
   readonly changed: boolean;
 }
 
@@ -135,10 +142,10 @@ export function namedTable(manifest: Manifest): string | null {
   return manifest.resources?.find((resource) => resource.type === "MatchClaim")?.url ?? null;
 }
 
-/** A table the user chose or the manifest's source gave: its file's name and the file. */
+/** A table the user chose or the manifest's source gave: its name and its files. */
 interface TableFile {
   readonly name: string;
-  readonly file: Blob;
+  readonly files: readonly Blob[];
 }
 
 /** The last part of a location: the file name a picker gives for it. */
@@ -195,7 +202,7 @@ async function fetched(text: string): Promise<TableFile> {
       `${url.href} could not be read: ${response.status} ${response.statusText}`.trim(),
     );
   }
-  return { name: fileNameOf(url.pathname), file: await response.blob() };
+  return { name: fileNameOf(url.pathname), files: [await response.blob()] };
 }
 
 /** The first sentence of `HOW_TO_START_A_SERVER`: why matches cannot be shown. */
@@ -522,9 +529,9 @@ export class MatchClaimTables {
   /**
    * The table at `url`, relative to the file `from` of `source`; `null`
    * where the folder holds none, or (said in `failed`) where it cannot be
-   * read. A `url` ending in `/` names a folder table: the Parquet files
-   * directly in that folder (`isTablePart`), of which the table route
-   * reads one; a folder of several is said in `failed`.
+   * read. A `url` ending in `/` names a folder table, called by its `url`:
+   * the Parquet files directly in that folder (`isTablePart`), by code
+   * point of their paths (as the source lists them), all sent as one table.
    */
   async #read(
     source: FolderSource,
@@ -537,20 +544,18 @@ export class MatchClaimTables {
     try {
       if (!url.endsWith("/")) {
         const file = await source.read(path);
-        return file === null ? null : { name: fileNameOf(url), file };
+        return file === null ? null : { name: fileNameOf(url), files: [file] };
       }
       const parts = (await source.files()).filter(
         (file) => folderOf(file) === path && isTablePart(baseName(file)),
       );
-      const [only] = parts;
-      if (parts.length > 1) {
-        failed.push(
-          `${url} holds ${parts.length} Parquet files: the server reads a MatchClaim table from one file.`,
-        );
-        return null;
+      const files: Blob[] = [];
+      for (const part of parts) {
+        const file = await source.read(part);
+        if (file === null) return null;
+        files.push(file);
       }
-      const file = only === undefined ? null : await source.read(only);
-      return only === undefined || file === null ? null : { name: baseName(only), file };
+      return files.length === 0 ? null : { name: url, files };
     } catch (error) {
       failed.push(`${url} could not be read from the manifest's folder: ${messageOf(error)}`);
       return null;
@@ -576,7 +581,7 @@ export class MatchClaimTables {
     const request = { manifest: manifestTitle(manifest), table: { url }, question };
     const choice = this.#ask === null ? null : await this.#ask(request);
     if (choice === null) return null;
-    if ("file" in choice) return { name: choice.file.name, file: choice.file };
+    if ("file" in choice) return { name: choice.file.name, files: [choice.file] };
     if ("folder" in choice) {
       if (question.kind !== "folder") {
         throw new Error(`a folder was chosen where the question asked for a ${question.kind}`);
@@ -605,24 +610,30 @@ export class MatchClaimTables {
     failed: readonly string[],
   ): Promise<TableMessages> {
     if (taken === null) return { informed: [], failed };
-    const failure = await this.load(block, manifest, taken.file, taken.name);
+    const failure = await this.load(block, manifest, taken.files, taken.name);
     return failure === null
       ? { informed: [`Loaded the MatchClaims of ${taken.name}.`], failed }
       : { informed: [], failed: [...failed, failure] };
   }
 
   /**
-   * Read the MatchClaim table `file`, called `name`, through the server,
+   * Read the MatchClaim table of the Parquet files `files` (one, or a
+   * folder table's), called `name`, through the server,
    * checked against `manifest` (written as its file writes it), as the
    * table of block `block`: `null` once it is held, else why not
    * (`HOW_TO_START_A_SERVER` without a server, `loadFailure` when the
    * server refuses it or fails).
    */
-  async load(block: string, manifest: Manifest, file: Blob, name: string): Promise<string | null> {
+  async load(
+    block: string,
+    manifest: Manifest,
+    files: readonly Blob[],
+    name: string,
+  ): Promise<string | null> {
     if (this.#server === null) return HOW_TO_START_A_SERVER;
     try {
-      const table = await this.#server.matchClaims(saveManifest(manifest), file);
-      this.hold(block, { name, table, file, changed: false });
+      const table = await this.#server.matchClaims(saveManifest(manifest), files);
+      this.hold(block, { name, table, files, changed: false });
       return null;
     } catch (error) {
       return loadFailure(name, error);
@@ -654,7 +665,7 @@ export class MatchClaimTables {
     const known = asked.get(key);
     if (known !== undefined) return known;
     const held = asked;
-    const read = server.matchClaimProvenance(saveManifest(manifest), loaded.file, claims);
+    const read = server.matchClaimProvenance(saveManifest(manifest), loaded.files, claims);
     held.set(key, read);
     read.catch(() => {
       if (held.get(key) === read) held.delete(key);
@@ -689,7 +700,7 @@ export class MatchClaimTables {
     const known = asked.get(key);
     if (known !== undefined) return known;
     const held = asked;
-    const read = server.matchClaimEvents(saveManifest(manifest), loaded.file, claims);
+    const read = server.matchClaimEvents(saveManifest(manifest), loaded.files, claims);
     held.set(key, read);
     read.catch(() => {
       if (held.get(key) === read) held.delete(key);
@@ -712,9 +723,9 @@ export class MatchClaimTables {
       return `Your belief in ${belief.claim} was not recorded: no table is loaded.`;
     const text = saveManifest(manifest);
     try {
-      const file = await server.believeMatchClaim(text, loaded.file, belief);
-      const table = await server.matchClaims(text, file);
-      this.#tables.set(block, { name: loaded.name, table, file, changed: true });
+      const files = [await server.believeMatchClaim(text, loaded.files, belief)];
+      const table = await server.matchClaims(text, files);
+      this.#tables.set(block, { name: loaded.name, table, files, changed: true });
       return null;
     } catch (error) {
       return beliefFailure(belief.claim, error);
@@ -722,15 +733,22 @@ export class MatchClaimTables {
   }
 
   /**
-   * Save block `block`'s changed table, offered under its file's name: the
-   * name it was saved under, after which it is no longer changed (if still
-   * held); `null` when it is not changed or the viewer cancelled. A failure
-   * to write throws.
+   * Save block `block`'s changed table, the one file the server answered
+   * the belief with, offered under its file's name (a folder table's under
+   * its folder's name with `.parquet`): the name it was saved under, after
+   * which it is no longer changed (if still held); `null` when it is not
+   * changed or the viewer cancelled. A failure to write throws.
    */
   async save(block: string): Promise<string | null> {
     const loaded = this.of(block);
-    if (loaded === null || !loaded.changed) return null;
-    const saved = await saveFile(loaded.file, MATCH_CLAIM_TABLE, loaded.name);
+    const [file, ...more] = loaded?.files ?? [];
+    if (loaded === null || !loaded.changed || file === undefined) return null;
+    if (more.length > 0)
+      throw new Error(`the changed table ${loaded.name} is held in several files`);
+    const offered = loaded.name.endsWith("/")
+      ? `${baseName(loaded.name.slice(0, -1))}.parquet`
+      : loaded.name;
+    const saved = await saveFile(file, MATCH_CLAIM_TABLE, offered);
     if (saved === null) return null;
     this.#saved(block, loaded);
     return saved.name;

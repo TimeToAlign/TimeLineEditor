@@ -63,7 +63,7 @@ afterEach(() => {
 function tablesWith(table: MatchClaimTable | null): MatchClaimTables {
   const tables = new MatchClaimTables(null);
   if (table !== null) {
-    tables.hold(A, { name: "match_claims.parquet", table, file: new Blob([]), changed: false });
+    tables.hold(A, { name: "match_claims.parquet", table, files: [new Blob([])], changed: false });
   }
   return tables;
 }
@@ -1457,7 +1457,12 @@ describe("the MatchClaim filter", () => {
       };
       const table = matchTable();
       const tables = new MatchClaimTables(server, { failure: () => failure });
-      tables.hold(A, { name: "match_claims.parquet", table, file: new Blob([]), changed: false });
+      tables.hold(A, {
+        name: "match_claims.parquet",
+        table,
+        files: [new Blob([])],
+        changed: false,
+      });
       const { shown } = indexesUnder(table);
       show(storeOf(tableManifest()), potential(shown, "cpt_1", 8), tables);
 

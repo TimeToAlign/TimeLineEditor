@@ -64,7 +64,7 @@ type Posted = [MessageLevel, string][];
 function sessionOf(
   posted: Posted,
   options: {
-    server?: { files: Blob[]; table: MatchClaimTable } | null;
+    server?: { files: (readonly Blob[])[]; table: MatchClaimTable } | null;
     ask?: (request: TableRequest) => Promise<TableChoice | null>;
   } = {},
 ): WorkspaceSession {
@@ -76,8 +76,8 @@ function sessionOf(
       server === null
         ? null
         : {
-            matchClaims: async (_manifest, file) => {
-              server.files.push(file);
+            matchClaims: async (_manifest, files) => {
+              server.files.push(files);
               return server.table;
             },
             matchClaimProvenance: async () => [],
@@ -312,7 +312,7 @@ describe("folders a workspace names", () => {
 
   it("hold the tables back until they are granted, then read them silently", async () => {
     const posted: Posted = [];
-    const files: Blob[] = [];
+    const files: (readonly Blob[])[] = [];
     const questions: TableRequest[] = [];
     const session = sessionOf(posted, {
       server: { files, table: matchTable() },
@@ -332,17 +332,21 @@ describe("folders a workspace names", () => {
     const part = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
     await expect.poll(() => posted.length).toBe(2);
     expect(posted).toEqual([
-      ["info", "Loaded the MatchClaims of part_a.parquet."],
-      ["info", "Loaded the MatchClaims of part_a.parquet."],
+      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
+      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
     ]);
     expect(
-      await Promise.all(files.map(async (file) => Buffer.from(await file.arrayBuffer()))),
-    ).toEqual([part, part]);
+      await Promise.all(
+        files.map((sent) =>
+          Promise.all(sent.map(async (file) => Buffer.from(await file.arrayBuffer()))),
+        ),
+      ),
+    ).toEqual([[part], [part]]);
   });
 
   it("are granted when chosen in answer to the question", async () => {
     const posted: Posted = [];
-    const files: Blob[] = [];
+    const files: (readonly Blob[])[] = [];
     const folder = sharedFolder();
     const session = sessionOf(posted, {
       server: { files, table: matchTable() },
@@ -353,8 +357,8 @@ describe("folders a workspace names", () => {
     await expect.poll(() => posted.length).toBe(2);
     expect(session.missingFolders()).toEqual([]);
     expect(posted).toEqual([
-      ["info", "Loaded the MatchClaims of part_a.parquet."],
-      ["info", "Loaded the MatchClaims of part_a.parquet."],
+      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
+      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
     ]);
     expect(files).toHaveLength(2);
   });

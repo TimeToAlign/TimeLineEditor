@@ -833,7 +833,7 @@ export class WorkspaceSession {
         );
         continue;
       }
-      const failure = await this.tables.load(block, manifest, opened.file, opened.name);
+      const failure = await this.tables.load(block, manifest, [opened.file], opened.name);
       if (failure !== null) this.#options.post("error", failure);
     }
   }

@@ -540,8 +540,8 @@ test builds. Digests are computed in the test by Node's
    this round); cancelled, nothing is read, both wait, and the round ends
    with the information "No MatchClaim table loaded.". `grant(shared)`
    then reads both tables silently, each the folder table's one file
-   `part_a.parquet` (the bytes of the fixture's file), and posts
-   "Loaded the MatchClaims of part_a.parquet." twice. A folder chosen in
+   `part_a.parquet` (the bytes of the fixture's file, sent as a list of
+   one), and posts "Loaded the MatchClaims of tables/MatchClaim/." twice. A folder chosen in
    answer to the question (`{folder}`) is granted under the name asked
    for (`missingFolders()` `[]` afterwards) and the table read in it.
 
@@ -4518,11 +4518,16 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      each read in the folder; a folder of another name loads nothing.
    - **A folder table** (`url` ending `/`, `tables/MatchClaim/`): the
      Parquet files directly in that folder are its parts, a name starting
-     with `.` or `_` or a file in a folder below excluded. With one part,
-     `part_a.parquet`, beside `_meta.parquet` and `sub/z.parquet`, the
-     table is that file, loaded as `part_a.parquet`; with two parts it is
-     not loaded and the failure is "tables/MatchClaim/ holds 2 Parquet
-     files: the server reads a MatchClaim table from one file.".
+     with `.` or `_` or a file in a folder below excluded, all sent in one
+     request in code-point order of their paths, and the table is called
+     by its location. With one part, `part_a.parquet`, beside
+     `_meta.parquet`, `.hidden.parquet` and `sub/z.parquet`, the request
+     holds exactly that file and the information is "Loaded the MatchClaims
+     of tables/MatchClaim/."; with the parts `part_b.parquet` and
+     `part_a.parquet` (given in that order) the request holds exactly
+     `[part_a, part_b]`, and the held table's `files` are those two. A
+     belief on that table holds the one file the server answers; saving
+     it offers `MatchClaim.parquet` (the folder's name).
    - A manifest naming its MatchClaim table by an absolute URL
      (`https://example.org/p/step1.match_claims.parquet`, and the same
      with `http://`): the URL is fetched (`fetch` stubbed, called once with
