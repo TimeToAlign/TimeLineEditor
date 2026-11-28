@@ -225,13 +225,31 @@ describe("a segment line turned off", () => {
     expect([form.locked, form.is_segment_line]).toEqual([true, false]);
   });
 
-  it("is refused for one segment beside segment lines", () => {
-    expect(
-      rejected(viewOf([A, "segment_line.yaml"]), set(at("b"), { is_segment_line: false })),
-    ).toEqual({
-      code: "schema_violation",
-      path: [A, "manifest", "timelines", 0, "children", 1, "is_segment_line"],
-    });
+  it("is accepted for one segment beside segment lines", () => {
+    const view = viewOf([A, "segment_line.yaml"]);
+    const before = timeline(view, "form");
+    const after = changed(view, set(at("b"), { is_segment_line: false }));
+    const form = timeline(after, "form");
+    const b = timeline(after, "b");
+    expect(form.children.map((child) => [child.id, child.is_segment_line])).toEqual([
+      ["a", true],
+      ["b", false],
+      ["c", true],
+    ]);
+    expect(form.children[0]).toEqual(before.children[0]);
+    expect(form.children[2]).toEqual(before.children[2]);
+    expect([b.offset, b.length, b.locked]).toEqual([
+      before.children[1]?.offset,
+      before.children[1]?.length,
+      false,
+    ]);
+    expect(b.children.map((child) => [child.id, child.locked, child.is_segment_line])).toEqual([
+      ["b1", false, false],
+      ["b2", false, false],
+    ]);
+    expect(b.children.map((child) => [child.offset, child.length])).toEqual(
+      before.children[1]?.children.map((child) => [child.offset, child.length]),
+    );
   });
 
   it("refuses the value held and anything but a boolean", () => {

@@ -5470,8 +5470,12 @@ makes, never what a minter draws:
    `c` exactly as they were (offsets, lengths, their own segments): each
    is still a segment line, now a child, and so still locked; their
    segments stay unlocked. Turning off `b` alone, a segment beside the
-   segment lines `a` and `c`, is refused by the schema: `schema_violation`
-   at `[A, "manifest", "timelines", 0, "children", 1, "is_segment_line"]`.
+   segment lines `a` and `c`, is accepted, since each segment of a line may
+   be a segment line or not: `b` stays the segment of `form` at 8 of length
+   12, now a plain timeline whose lock its place as a segment lifted
+   (`locked: false`), holding `b1` and `b2` (6 each, at 0 and 6) as plain
+   children, unlocked; `a` and `c` are untouched, and the result
+   verifies.
    Setting the flag to the value held is refused as changing nothing at
    `[{block: A, id: "form"}, "is_segment_line"]`; `"yes"` is `invalid_value` there.
    Turning the flag off lifts the lock the place rule gave the line for
