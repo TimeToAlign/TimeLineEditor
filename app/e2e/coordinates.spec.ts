@@ -62,8 +62,11 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { axesOf } from "../packages/arranger/src/coordinates.ts";
 import { drawingOf, nodePosition } from "../packages/arranger/src/drawing.ts";
 import { idAddress, isLoadError, partAddress, readWorkspace } from "../packages/core/src/index.ts";
+import { Rational } from "../packages/core/src/numbers.ts";
+import { abscissaOf } from "../packages/layout/src/axes.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {
   arranger,
@@ -72,14 +75,17 @@ import {
   element,
   emptyPoint,
   fixtureText,
+  importFixture,
   journalLength,
   newestMinted,
   OPENED_JOURNAL,
   open,
   panel,
+  paneOf,
   part,
   SMALL,
   selection,
+  settledDrawing,
   setViewport,
   storeText,
   tabs,
@@ -220,6 +226,51 @@ test("a child's flag lists what its line crosses in the card, the child's coordi
   const primary = flag(page).locator('.tilie-coordinates-row[data-primary="true"]');
   await expect(primary).toHaveCount(1);
   await expect(primary).toHaveText("coordinate 2 ♩");
+});
+
+test("a skeleton's flag heads each part by its level and counts pages", async ({ page }) => {
+  const block = await importFixture(page, "skeleton_ordinals");
+  const levels = { skeleton: ["page", "accolade", "measure"] };
+  expect(
+    await dispatch(page, {
+      type: "set",
+      changes: [{ target: { block, id: "skeleton" }, values: { meta: levels } }],
+    }),
+  ).toBeNull();
+  await setViewport(page, VIEW);
+  await settledDrawing(page, block);
+  const workspace = readWorkspace(await page.evaluate(() => window.__tilie.text()));
+  if (isLoadError(workspace)) throw new Error("the workspace is refused");
+  const found = workspace.view.blocks[block];
+  if (found === undefined) throw new Error(`block ${block} is missing`);
+  const pane = await paneOf(page);
+  const drawing = drawingOf(found, workspace.view.graphical, FONT_METRICS, undefined, pane);
+  const origin = nodePosition(found, drawing);
+  const [, line] = [...axesOf(drawing)].find(([, axis]) => axis.timeline === "page_1") ?? [];
+  if (line === undefined) throw new Error("page 1 has no line");
+  const x = abscissaOf(line, Rational.fromParts(5n, 8n));
+  const at = await toScreen(page, origin.x + x, origin.y + line.y);
+  await setViewport(page, { ...VIEW, x: VIEW.x + Math.ceil(at.x) - at.x });
+  const point = await toScreen(page, origin.x + x, origin.y + line.y);
+  await page.getByRole("button", { name: "Show coordinates" }).click();
+  await page.mouse.move(point.x, Math.round(point.y));
+  const parts = () =>
+    flag(page)
+      .locator("[data-timeline]")
+      .evaluateAll((items) =>
+        items.map((item) => [
+          item.querySelector(".tilie-coordinates-head")?.textContent,
+          [...item.querySelectorAll(".tilie-coordinates-row")].map((row) =>
+            row.textContent?.replace(/\s+/g, " ").trim(),
+          ),
+        ]),
+      );
+  await expect.poll(parts).toEqual([
+    ["accolade 2", ["ordinal 1/8 pages"]],
+    ["measure 8", ["ordinal 1/40 pages"]],
+    ["page 1", ["ordinal 5/8 pages"]],
+    ["Skeleton", ["ordinal 5/8 pages"]],
+  ]);
 });
 
 test("C toggles the flag", async ({ page }) => {

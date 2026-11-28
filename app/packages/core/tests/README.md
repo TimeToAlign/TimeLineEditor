@@ -1450,6 +1450,55 @@ that order: 100 timelines.
    its first lookup: the walk belongs to the object asked, so a manifest a
    command builds is never read through another's walk.
 
+## A skeleton's levels and unit (`skeleton-words.test.ts`)
+
+A skeleton is a root in `ordinals` whose `meta` `skeleton` names its
+levels, outermost first; a timeline below it is of the level at its depth
+(the root's children of the first), whether it has children or not, and
+every value on its timelines counts the items of the first level whose
+items are each exactly 1 long. `skeletonWords` gives a timeline's level
+(none for the root) and that unit, spelled out as the level's name and
+`s`; `namedByLevel` heads a name with the level. What proves them is a
+skeleton whose depths differ in what they hold, so that a level read at
+the wrong depth, a unit read from the wrong level or from one item
+instead of all, or a fallback missed gives another word.
+
+The skeleton is added by one `add` of a root into block A of `bare.yaml`
+(whose root `bare`, in quarters, stays beside it): `book` "Book"
+(ordinals, fraction, 3 long, `meta` `skeleton` `[part, page, accolade,
+measure]`) holds the parts `front` "Vorrede" (offset 0, 1 long) and
+`chorales` "Choräle" (offset 1, 2 long); `front` holds the page
+`front_p1` "I" (1 long, no accolades); `chorales` the pages `p129` "129"
+(offset 0) and `p130` "130" (offset 1, no accolades), each 1 long;
+`p129` the accolades `p129_a1` "1" (offset 0) and `p129_a2` "2" (offset
+1/2), each 1/2 long; `p129_a1` the measures `m12` "12" and `m13` "13"
+(offsets 0 and 1/4, 1/4 long), `p129_a2` the measure `m14` "14" (1/2
+long): eleven timelines.
+
+1. **Levels by depth, the unit from the first level all 1 long.** `book`
+   gives level none; `front`, `chorales` `part`; `front_p1`, `p129`,
+   `p130` `page`; `p129_a1`, `p129_a2` `accolade`; `m12`, `m13`, `m14`
+   `measure`; every one the unit `pages`: the parts are 1 and 2 long, so
+   not every part is 1 long, and every page is. `namedByLevel` gives
+   `page 129` for `p129`, `Book` for the root. `bare` (quarters) and an
+   ID no timeline carries give none.
+2. **A shorter list** `[part, page]`: the pages keep `page` and the unit
+   `pages`, the accolades and measures get level none (the name alone)
+   and the unit `pages`.
+3. **No level all 1 long**: `[part]` gives `front` level `part` and every
+   timeline the unit `ordinals`, `p129` level none.
+4. **No skeleton**: `meta` `{}`, and `skeleton` stated as `"part"`, `[]`,
+   `[part, ""]` or `[part, 3]`, give none for every timeline; so does
+   `[page]` stated on `bare`, whose unit is quarters.
+5. **Found once per root.** With a getter counting each read of a
+   timeline's `children` (as in "One walk to find timelines"), asking all
+   twelve timelines and `nothing` opens 23: the walk of the manifest (12,
+   one per timeline) and the walk of `book`'s tree for its unit (11); a
+   second round opens none. A copy of the manifest (`{...manifest}`, the
+   same root objects) opens 12 more, the manifest's walk alone: the
+   levels belong to the root object, which a later manifest shares while
+   the root is unchanged.
+
 ## Closed switches (`switches.test.ts`)
 
 A switch over the kinds of a union (a resolved address, a target, what an
@@ -5915,7 +5964,9 @@ unit)`) is the exact value and its unit's schema name spelled out; the
 written with symbols and abbreviations (`prettyUnit(unit)`), exact without
 `decimals` (the Timestamp tab's pretty Copy) and rounded with them (the
 coordinate flag at the granularity's `decimals`, the drawing's labels at
-3). `copyValue` is what Copy puts on the clipboard, `coordinateDict(value,
+3). A timeline's own coordinate is called `coordinate` on every unit's
+axis but `ordinals`, where it is an `ordinal` (`coordinateWord(unit)`).
+`copyValue` is what Copy puts on the clipboard, `coordinateDict(value,
 unit, numberType)` the coordinate dict `{unit, number_type, value}` of the
 Timestamp tab's JSON. The oracles: a float expectation is what CPython 3
 prints for `repr(x)` or `repr(round(x, decimals))`; the seconds' split is

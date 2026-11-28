@@ -5,6 +5,7 @@ import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import {
   coordinateDict,
+  coordinateWord,
   copyValue,
   prettyText,
   prettyUnit,
@@ -70,6 +71,12 @@ describe("rawText", () => {
 describe("prettyUnit and the pretty text of every unit", () => {
   it("gives each unit its symbol or abbreviation, else its name", () => {
     expect(UNITS.map(([unit]) => prettyUnit(unit))).toEqual(UNITS.map(([, pretty]) => pretty));
+  });
+
+  it("calls a coordinate an ordinal in ordinals alone", () => {
+    expect(UNITS.map(([unit]) => coordinateWord(unit))).toEqual(
+      UNITS.map(([unit]) => (unit === "ordinals" ? "ordinal" : "coordinate")),
+    );
   });
 
   it("writes the pretty number and the pretty unit, seconds split, no unit the number alone", () => {

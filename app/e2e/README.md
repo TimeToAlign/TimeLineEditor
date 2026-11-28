@@ -2716,6 +2716,20 @@ it); after the click that pins the reading the Timestamp tab's
 Coordinates list the same rows in the same order (`tbody[data-timeline]`,
 row headers `Tempo`, `coordinate` and `Ticks`, `Tempo`, `coordinate`). The former
 order, the coordinate first and its maps after, is what would be wrong.
+A skeleton names its levels: the schema package's `skeleton_ordinals`
+imported alone (the root `skeleton` "Skeleton", 2 pages long, of the
+pages "1" and "2", page 1 of the accolades "1" and "2", 1/2 each, of 6
+and 5 measures, `measure_7` to `measure_11` 1/10 each on accolade 2),
+given `meta` `{skeleton: [page, accolade, measure]}` by one `set`, at
+viewport (40, 40) moved right by less than a pixel so that the hovered
+point lies on a whole pixel, with Show coordinates pressed: page 1's
+line (y 68.953125, from 71.95849609375, 200 units a page in the
+arranger's drawing at the pane) hovered at 5/8 (125 units in; half a
+pixel is 1/400 page, within which 5/8 is the simplest fraction) flags
+`accolade 2` `ordinal 1/8 pages` (5/8 − 1/2), `measure 8` `ordinal 1/40
+pages` (1/8 − 1/10), `page 1` `ordinal 5/8 pages` and `Skeleton` `ordinal
+5/8 pages`, each part's head and its row as the canvas writes them; the
+pages are each 1 long, so the values count `pages`.
 C toggles the flag. A click on a line pins the reading: the Timestamp tab
 is selected and shows the pinned timestamp's name header
 (`timestamp-name`) and Properties (`timestamp-properties`), the pinned wedge and the line's two pieces stay when the pointer

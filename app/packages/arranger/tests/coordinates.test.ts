@@ -65,6 +65,7 @@ import {
   MIXED,
   metrics,
   placed,
+  skeletonView,
   viewOf,
   withFullCards,
   withoutAncestorCards,
@@ -2776,5 +2777,88 @@ describe("what a timestamp's line crosses in its card", () => {
         ["performance", 3.0],
       ].sort(),
     );
+  });
+});
+
+describe("the flag of a skeleton", () => {
+  /** The flag's parts of the pin on `id` at `position` as `[head, [[row name, value]…]]`. */
+  function flagOf(view: View, id: string, position: Rational, withManifest = true) {
+    const { manifest } = blockIn(view, A);
+    const pin = timelinePin(
+      manifest,
+      A,
+      drawingIn(view),
+      id,
+      position,
+      DEFAULT_GRANULARITY,
+      "no_server",
+      false,
+      null,
+      null,
+    );
+    if (pin === null) throw new Error(`no pin of ${id}`);
+    return flagParts(pin, withManifest ? manifest : undefined).map((part) => [
+      part.name,
+      part.rows.map((row) => [
+        row.row.map === null ? part.coordinateName : row.label,
+        rowValueText(row, 3, part.unit),
+      ]),
+    ]);
+  }
+
+  it("heads each part by its level and counts the skeleton's unit, the root by its name", () => {
+    expect(flagOf(skeletonView(), "p129", q(5, 8))).toEqual([
+      ["measure 14", [["ordinal", "1/8 pages"]]],
+      ["accolade 2", [["ordinal", "1/8 pages"]]],
+      ["page 129", [["ordinal", "5/8 pages"]]],
+      ["part Choräle", [["ordinal", "5/8 pages"]]],
+      ["Book", [["ordinal", "1 5/8 pages"]]],
+    ]);
+  });
+
+  it("heads by name alone below a shorter list of levels, still counting its unit", () => {
+    expect(flagOf(skeletonView({ skeleton: ["part", "page"] }), "p129", q(5, 8))).toEqual([
+      ["14", [["ordinal", "1/8 pages"]]],
+      ["2", [["ordinal", "1/8 pages"]]],
+      ["page 129", [["ordinal", "5/8 pages"]]],
+      ["part Choräle", [["ordinal", "5/8 pages"]]],
+      ["Book", [["ordinal", "1 5/8 pages"]]],
+    ]);
+  });
+
+  it("names a root without levels as before, its rows still ordinals", () => {
+    const plain = [
+      ["14", [["ordinal", "1/8 ordinals"]]],
+      ["2", [["ordinal", "1/8 ordinals"]]],
+      ["129", [["ordinal", "5/8 ordinals"]]],
+      ["Choräle", [["ordinal", "5/8 ordinals"]]],
+      ["Book", [["ordinal", "1 5/8 ordinals"]]],
+    ];
+    expect(flagOf(skeletonView({}), "p129", q(5, 8))).toEqual(plain);
+    expect(flagOf(skeletonView(), "p129", q(5, 8), false)).toEqual(plain);
+  });
+
+  it("leaves a timeline in no skeleton as it is", () => {
+    const view = viewWith("map");
+    const { manifest } = blockIn(view, A);
+    const pin = timelinePin(
+      manifest,
+      A,
+      drawingIn(view),
+      "melody",
+      q(4),
+      DEFAULT_GRANULARITY,
+      "no_server",
+      false,
+      null,
+      null,
+    );
+    if (pin === null) throw new Error("no pin of melody");
+    const parts = flagParts(pin, manifest);
+    expect(parts).toEqual(flagParts(pin).map((part) => ({ ...part })));
+    expect(parts.map(({ name, coordinateName, unit }) => [name, coordinateName, unit])).toEqual([
+      ["Phrase", "coordinate", null],
+      ["Melody", "coordinate", null],
+    ]);
   });
 });

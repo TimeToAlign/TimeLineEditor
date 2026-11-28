@@ -57,7 +57,10 @@ const UNNAMED =
 /** The texts typed and the refusals, held for the pin they were typed for. */
 const drafts = new StampDrafts(() => pin);
 
-const groups = $derived(pin === null ? null : timelineRows(pin));
+/** The pin's rows, a skeleton's named by their levels and unit through the pin's block's manifest. */
+const groups = $derived(
+  pin === null ? null : timelineRows(pin, live.view.blocks[pin.spec.block]?.manifest),
+);
 /** The hint's ID while the timestamp is unnamed: it describes the controls that wait for a name. */
 const unnamedHint = $derived(pin !== null && pin.named === null ? `${uid}-unnamed` : undefined);
 

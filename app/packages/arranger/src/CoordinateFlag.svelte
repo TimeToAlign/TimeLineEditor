@@ -25,9 +25,10 @@ let { pin, hovered, x, y, top, width }: Props = $props();
 
 /** The places a float is shown with: the granularity's. */
 const decimals = $derived(pin.timestamp.granularity.decimals);
-const parts = $derived(flagParts(pin));
-
 const actions = getNodeActions();
+
+/** The pin's parts, a skeleton's named by their levels and unit through the pin's block's manifest. */
+const parts = $derived(flagParts(pin, actions.view().blocks[pin.spec.block]?.manifest));
 
 /**
  * The parts flows add (`flowFlagParts`), read from the pin's block as the canvas shows it: the
@@ -58,9 +59,9 @@ function isHovered(row: Row): boolean {
           data-hovered={isHovered(item.row)}
           data-primary={item.row.map === null && item.row.timeline === primary}
         >
-          <span class="tilie-coordinates-name">{item.row.map === null ? "coordinate" : item.label}</span>
+          <span class="tilie-coordinates-name">{item.row.map === null ? part.coordinateName : item.label}</span>
           <span class="tilie-coordinates-value" data-testid={item.row.map === null ? "coordinate" : undefined}
-            >{rowValueText(item, decimals)}</span
+            >{rowValueText(item, decimals, part.unit)}</span
           >
         </div>
       {/each}

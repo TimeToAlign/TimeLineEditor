@@ -3757,7 +3757,21 @@ Its rows lie top to bottom as the maps' slots lie above the line (drawing
 specification, Conversion maps: keys by name, "Both" then "Tempo", the
 unnamed `bars` last, slot 1 nearest the line): `bars` "needs a server to
 expand its measure map", Tempo "no value here", Both · seconds `6.0`, Both ·
-ticks `5760`, coordinate `12` ♩.
+ticks `5760`, coordinate `12` ♩. **A skeleton** (`bare` beside the
+root `book` "Book" added by one `add`, in `ordinals`, 3 long, `meta`
+`skeleton` `[part, page, accolade, measure]`: the parts "Vorrede" and
+"Choräle" at 1, the latter of the page "129" at 0, of the accolades "1"
+and "2" at 1/2, the accolade "2" of the measure "14", 1/2 long, and the
+page "130"; core's README, "A skeleton's levels and unit", whose unit
+is `pages`), pinned unnamed on `p129` at 5/8, groups its rows as the
+flag lists them, each heading its level and name and each row the word
+`ordinal` with the unit `pages` beside its exact value: `measure 14`
+`1/8`, `accolade 2` `1/8`, `page 129` `5/8`, `part Choräle` `5/8`,
+`Book` `13/8`; Book's Copies write `13/8`, the raw `13/8 ordinals` (the
+schema's unit, unchanged) and the pretty `1 5/8 pages`. With `meta`
+`{}` the headings are the names alone and the unit `ordinals`, the word
+still `ordinal`. What would be wrong: the heading or the word kept as
+`coordinate`, the unit symbol kept, or the raw Copy changed.
 
 1. **Pinning, as a rule** (pure, a table). A pin selects Timestamp and
    remembers the tab shown before it; a second pin moves the pin and keeps

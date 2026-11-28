@@ -134,7 +134,7 @@ export function stampGroups(
     const scaled = new Set(
       pin.spec.members.filter((item) => item.scale !== undefined).map((item) => item.timeline),
     );
-    return timelineRows(pin).map((group): StampGroup => {
+    return timelineRows(pin, manifest).map((group): StampGroup => {
       const key = JSON.stringify([at, group.timeline]);
       const through: Through =
         group.timeline === own

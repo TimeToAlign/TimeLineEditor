@@ -255,6 +255,11 @@ export function prettyUnit(unit: TimeUnit): string {
   return PRETTY_UNITS[unit];
 }
 
+/** What a timeline's own coordinate is called: `ordinal` on an axis in `ordinals`, else `coordinate`. */
+export function coordinateWord(unit: TimeUnit): string {
+  return unit === "ordinals" ? "ordinal" : "coordinate";
+}
+
 /**
  * The text Copy puts on the clipboard: the whole value, a fraction `n/d`
  * (`n` when the denominator is 1), a float as spelled, an int its digits.

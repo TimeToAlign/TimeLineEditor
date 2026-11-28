@@ -47,18 +47,21 @@ import type {
 import {
   ancestorMembers,
   compareCodePoints,
+  coordinateWord,
   displayOrder,
   FlowMapError,
   findTimeline,
   foldVirtual,
   idAddress,
   measureText,
+  namedByLevel,
   placeAt,
   placeKeyText,
   prettyText,
   resolveVirtualTimeline,
   samePlaceKey,
   saveManifest,
+  skeletonWords,
   snapOnRow,
   timelineAxisOf,
   timestampAt,
@@ -1401,17 +1404,38 @@ function expressedText(value: Expressed, decimals: number): string {
 
 /**
  * The value of one row of a timestamp as the flag writes it, rounded to
- * `decimals` places; a row that gives none says why, in core's words.
+ * `decimals` places; a row that gives none says why, in core's words. A
+ * coordinate's number in `ordinals` is followed by `unit` instead of its
+ * own unit where one is given (a skeleton's unit spelled out, `pages`).
  */
-export function rowValueText(row: TimestampRow, decimals: number): string {
-  if (row.value !== null) return expressedText(row.value, decimals);
-  return row.missing ?? "";
+export function rowValueText(
+  row: TimestampRow,
+  decimals: number,
+  unit: string | null = null,
+): string {
+  const { value } = row;
+  if (value === null) return row.missing ?? "";
+  if (
+    unit !== null &&
+    row.row.map === null &&
+    typeof value === "object" &&
+    "unit" in value &&
+    value.unit === "ordinals"
+  ) {
+    return `${prettyText(value.value, value.numberType, null, decimals)} ${unit}`;
+  }
+  return expressedText(value, decimals);
 }
 
 /** One part of a timestamp as the flag shows it: its timeline's name, then its rows. */
 export interface FlagPart {
   readonly timeline: string;
+  /** Its timeline's name, headed by its level inside a skeleton (`page 129`; core's `namedByLevel`). */
   readonly name: string;
+  /** What its coordinate's row is called (core's `coordinateWord`): `ordinal` in `ordinals`, else `coordinate`. */
+  readonly coordinateName: string;
+  /** Inside a skeleton, the unit its values count, spelled out (`pages`); `null` elsewhere. */
+  readonly unit: string | null;
   /** Its coordinate's row and one row per map drawn for it, top to bottom as they are drawn. */
   readonly rows: readonly TimestampRow[];
 }
@@ -1420,17 +1444,30 @@ export interface FlagPart {
  * The rows of `pin` (core's `timestampRows`) grouped by part in their order,
  * top to bottom where the reading crosses each part's timeline: each part's
  * consecutive rows of one timeline, in their order (its maps drawn above its
- * line before its coordinate), named by its coordinate row's label.
+ * line before its coordinate), named by its coordinate row's label. With
+ * `manifest`, the pin's block's, a part inside a skeleton is headed by its
+ * level and counts the skeleton's unit (core's `skeletonWords`).
  */
-export function flagParts(pin: Pin): FlagPart[] {
+export function flagParts(pin: Pin, manifest?: Manifest): FlagPart[] {
+  const units = new Map(pin.timestamp.parts.map((part) => [part.timeline, part.unit]));
   const parts: FlagPart[] = [];
+  const named = (timeline: string, label: string): Pick<FlagPart, "name" | "unit"> => {
+    const words = manifest === undefined ? null : skeletonWords(manifest, timeline);
+    return { name: namedByLevel(label, words), unit: words?.unit ?? null };
+  };
   for (const row of timestampRows(pin)) {
     const last = parts.at(-1);
     if (last !== undefined && last.timeline === row.timeline) {
-      const name = row.row.map === null ? row.label : last.name;
-      parts[parts.length - 1] = { ...last, name, rows: [...last.rows, row] };
+      const words = row.row.map === null ? named(row.timeline, row.label) : last;
+      parts[parts.length - 1] = { ...last, ...words, rows: [...last.rows, row] };
     } else {
-      parts.push({ timeline: row.timeline, name: row.label, rows: [row] });
+      const unit = units.get(row.timeline);
+      parts.push({
+        timeline: row.timeline,
+        ...named(row.timeline, row.label),
+        coordinateName: unit === undefined ? "coordinate" : coordinateWord(unit),
+        rows: [row],
+      });
     }
   }
   return parts;

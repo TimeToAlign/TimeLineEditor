@@ -19,7 +19,7 @@ import {
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import { crossSection, groupCrossSections, wedgeAt } from "@timetoalign/tilie-layout";
+import { abscissaOf, crossSection, groupCrossSections, wedgeAt } from "@timetoalign/tilie-layout";
 import { ADDRESS_ATTRIBUTES, attributeText, writeSvg } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { mount, unmount } from "svelte";
@@ -33,7 +33,7 @@ import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.
 import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
-import { A, blockIn, changed, metrics, storeOf, viewOf } from "./support.ts";
+import { A, blockIn, changed, metrics, skeletonView, storeOf, viewOf } from "./support.ts";
 
 interface Mounted {
   current(): { selection: Selection; viewport: Viewport };
@@ -810,6 +810,29 @@ describe("the flag", () => {
       ),
     ).toEqual(["tempo"]);
     expect(one('[data-testid="coordinate-footer"]').textContent).toBe("click to pin");
+  });
+
+  it("names a skeleton's levels and counts its unit", async () => {
+    await show(skeletonView());
+    await toggleCoordinates();
+    const [, page] =
+      [...axesOf(shown().drawing)].find(([, axis]) => axis.timeline === "p129") ?? [];
+    if (page === undefined) throw new Error("no line of p129");
+    await hoverAt(client(abscissaOf(page, Rational.fromParts(5n, 8n)), page.y));
+    expect(
+      [...document.querySelectorAll(".tilie-coordinates-part")].map((part) => [
+        part.querySelector(".tilie-coordinates-head")?.textContent,
+        [...part.querySelectorAll(".tilie-coordinates-row")].map((row) =>
+          row.textContent?.replace(/\s+/g, " ").trim(),
+        ),
+      ]),
+    ).toEqual([
+      ["measure 14", ["ordinal 1/8 pages"]],
+      ["accolade 2", ["ordinal 1/8 pages"]],
+      ["page 129", ["ordinal 5/8 pages"]],
+      ["part Choräle", ["ordinal 5/8 pages"]],
+      ["Book", ["ordinal 1 5/8 pages"]],
+    ]);
   });
 
   it("highlights the primary coordinate, the timeline read on", async () => {

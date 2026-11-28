@@ -294,6 +294,79 @@ export function placed(view: View, block: string, element: string, place: object
   });
 }
 
+/** A child in `ordinals` of the given `[n, d]` offset and length, with `children`. */
+function ordinal(
+  id: string,
+  name: string,
+  offset: readonly [number, number],
+  length: readonly [number, number],
+  children: readonly object[] = [],
+) {
+  return { id, name, unit: "ordinals", number_type: "fraction", offset, length, children };
+}
+
+/**
+ * The skeleton of core's README ("A skeleton's levels and unit"): `book`
+ * "Book" (3 long, levels part, page, accolade, measure) of the parts
+ * `front` "Vorrede" (the page `front_p1` "I") and `chorales` "Choräle" at
+ * 1 (the page `p129` "129" of the accolades `p129_a1` "1", measures `m12`
+ * and `m13`, and `p129_a2` "2" at 1/2, the measure `m14`; the page `p130`
+ * "130" at 1).
+ */
+export const SKELETON_BOOK = {
+  id: "book",
+  name: "Book",
+  unit: "ordinals",
+  number_type: "fraction",
+  length: [3, 1],
+  meta: { skeleton: ["part", "page", "accolade", "measure"] },
+  children: [
+    ordinal("front", "Vorrede", [0, 1], [1, 1], [ordinal("front_p1", "I", [0, 1], [1, 1])]),
+    ordinal(
+      "chorales",
+      "Choräle",
+      [1, 1],
+      [2, 1],
+      [
+        ordinal(
+          "p129",
+          "129",
+          [0, 1],
+          [1, 1],
+          [
+            ordinal(
+              "p129_a1",
+              "1",
+              [0, 1],
+              [1, 2],
+              [ordinal("m12", "12", [0, 1], [1, 4]), ordinal("m13", "13", [1, 4], [1, 4])],
+            ),
+            ordinal("p129_a2", "2", [1, 2], [1, 2], [ordinal("m14", "14", [0, 1], [1, 2])]),
+          ],
+        ),
+        ordinal("p130", "130", [1, 1], [1, 1]),
+      ],
+    ),
+  ],
+} as const;
+
+/**
+ * Block A holding `bare` at (40, 80) with the root `SKELETON_BOOK` added
+ * beside `bare`'s by one `add`, its `meta` replaced by `meta` when given.
+ */
+export function skeletonView(meta?: object): View {
+  const view = changed(viewOf({ id: A, fixture: "bare", x: 40, y: 80 }), {
+    type: "add",
+    into: inBlock(A, {}),
+    timeline: SKELETON_BOOK,
+  });
+  if (meta === undefined) return view;
+  return changed(view, {
+    type: "set",
+    changes: [{ target: inBlock(A, idAddress("book")), values: { meta } }],
+  });
+}
+
 /** Block A holding `bundle_mixed` at (40, 80). */
 export function mixedPlain(): View {
   return viewOf({ id: A, fixture: MIXED, x: 40, y: 80 });

@@ -44,7 +44,7 @@ import InspectorDrawer from "../src/InspectorDrawer.svelte";
 import { isLoaded, loadCodec, writeText } from "../src/inspector/formats.svelte.ts";
 import type { Held, Shown } from "../src/inspector/tabs.ts";
 import { chosen, heldOf, outlived, pinned } from "../src/inspector/tabs.ts";
-import { heldPinOf, timestampText } from "../src/inspector/timestamp.ts";
+import { heldPinOf, timelineRows, timestampText } from "../src/inspector/timestamp.ts";
 import { measureMapsOf } from "../src/measureMaps.ts";
 import { transientContext } from "../src/transient.ts";
 import { addStylesOf, fadingsOf } from "./dom.ts";
@@ -1039,6 +1039,116 @@ describe("coordinates, Editor", () => {
     expect([field.closest("td")?.getAttribute("title"), described(field)]).toEqual([
       READ_ONLY,
       READ_ONLY,
+    ]);
+  });
+});
+
+describe("coordinates of a skeleton", () => {
+  /** A child in `ordinals` of the given `[n, d]` offset and length, with `children`. */
+  const ordinal = (
+    id: string,
+    name: string,
+    offset: readonly [number, number],
+    length: readonly [number, number],
+    children: readonly object[] = [],
+  ) => ({ id, name, unit: "ordinals", number_type: "fraction", offset, length, children });
+  const BOOK = {
+    id: "book",
+    name: "Book",
+    unit: "ordinals",
+    number_type: "fraction",
+    length: [3, 1],
+    meta: { skeleton: ["part", "page", "accolade", "measure"] },
+    children: [
+      ordinal("front", "Vorrede", [0, 1], [1, 1], [ordinal("front_p1", "I", [0, 1], [1, 1])]),
+      ordinal(
+        "chorales",
+        "Choräle",
+        [1, 1],
+        [2, 1],
+        [
+          ordinal(
+            "p129",
+            "129",
+            [0, 1],
+            [1, 1],
+            [
+              ordinal(
+                "p129_a1",
+                "1",
+                [0, 1],
+                [1, 2],
+                [ordinal("m12", "12", [0, 1], [1, 4]), ordinal("m13", "13", [1, 4], [1, 4])],
+              ),
+              ordinal("p129_a2", "2", [1, 2], [1, 2], [ordinal("m14", "14", [0, 1], [1, 2])]),
+            ],
+          ),
+          ordinal("p130", "130", [1, 1], [1, 1]),
+        ],
+      ),
+    ],
+  };
+
+  /** `bare` in block A with `BOOK` beside its root, its `meta` replaced by `meta` when given. */
+  function skeleton(meta?: object): Store {
+    const store = storeOf("bare");
+    const dispatched = [
+      store.dispatch({ type: "add", into: { block: A }, timeline: BOOK }),
+      meta === undefined
+        ? null
+        : store.dispatch({
+            type: "set",
+            changes: [{ target: { block: A, id: "book" }, values: { meta } }],
+          }),
+    ];
+    expect(dispatched).toEqual([null, null]);
+    return store;
+  }
+
+  /** The unnamed pin on `p129` at 5/8, read without its group. */
+  function onPage(store: Store): Pin {
+    const block = store.view.blocks[A];
+    if (block === undefined) throw new Error("no block A");
+    const pin = timelinePin(
+      block.manifest,
+      A,
+      drawingOf(block, store.view.graphical, fontMetrics),
+      "p129",
+      q(5, 8),
+      store.view.settings.granularity,
+      "no_server",
+      false,
+      null,
+      null,
+    );
+    if (pin === null) throw new Error("no pin of p129");
+    return pin;
+  }
+
+  it("head each group by its level, call the coordinate an ordinal and count the skeleton's unit", () => {
+    const store = skeleton();
+    const pin = onPage(store);
+    drawer(store, true).pinTimestamp(pin);
+    expect(groups()).toEqual([
+      ["measure 14", [row("ordinal", "1/8", "pages")]],
+      ["accolade 2", [row("ordinal", "1/8", "pages")]],
+      ["page 129", [row("ordinal", "5/8", "pages")]],
+      ["part Choräle", [row("ordinal", "5/8", "pages")]],
+      ["Book", [row("ordinal", "13/8", "pages")]],
+    ]);
+    const book = timelineRows(pin, store.view.blocks[A]?.manifest).at(-1)?.rows[0];
+    expect(book?.copies).toEqual({ value: "13/8", raw: "13/8 ordinals", pretty: "1 5/8 pages" });
+  });
+
+  it("name a root without levels as before, its rows still ordinals", () => {
+    const store = skeleton({});
+    drawer(store, true).pinTimestamp(onPage(store));
+    expect(groups()).toEqual([
+      ["14", [row("ordinal", "1/8", "ordinals")]],
+      ["2", [row("ordinal", "1/8", "ordinals")]],
+      ["129", [row("ordinal", "5/8", "ordinals")]],
+      ["Choräle", [row("ordinal", "5/8", "ordinals")]],
+      ["Book", [row("ordinal", "13/8", "ordinals")]],
     ]);
   });
 });

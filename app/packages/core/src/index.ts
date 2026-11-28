@@ -98,6 +98,8 @@ export {
   withPlaceAt,
 } from "./manifest/containers.ts";
 export { contains } from "./manifest/contains.ts";
+export type { SkeletonWords } from "./manifest/editionLevels.ts";
+export { namedByLevel, skeletonWords } from "./manifest/editionLevels.ts";
 export { isAtomicSection } from "./manifest/elements.ts";
 export { elisionsUnder, groupElisions } from "./manifest/elisions.ts";
 export type { EntryKind, ListedElement } from "./manifest/files.ts";
@@ -289,6 +291,7 @@ export type { Coordinate } from "./number/coordinate.ts";
 export type { CoordinateDict } from "./number/display.ts";
 export {
   coordinateDict,
+  coordinateWord,
   copyValue,
   prettyText,
   prettyUnit,

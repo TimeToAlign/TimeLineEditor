@@ -39,16 +39,19 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   canonicalText,
+  coordinateWord,
   copyValue,
   findTimeline,
   groupsHolding,
   groupstampByDefault,
   isGroupMember,
   measureText,
+  namedByLevel,
   prettyText,
   prettyUnit,
   rawText,
   sameAddress,
+  skeletonWords,
   timestampJson,
   timestampRows,
 } from "@timetoalign/tilie-core";
@@ -104,7 +107,7 @@ export interface TimelineRows {
   /** Unique among the groups of one timestamp or MatchStamp. */
   readonly key: string;
   readonly timeline: string;
-  /** The timeline's name, else its ID. */
+  /** The timeline's name, else its ID; inside a skeleton headed by its level (`page 129`). */
   readonly name: string;
   readonly rows: readonly ValueRow[];
   /**
@@ -114,7 +117,10 @@ export interface TimelineRows {
   readonly primary?: true;
 }
 
-/** A row's label in the tab: a timeline's coordinate is "coordinate", its timeline's name heading the rows. */
+/**
+ * A row's label in the tab: a timeline's coordinate is "coordinate" ("ordinal" in `ordinals`,
+ * core's `coordinateWord`), its timeline's name heading the rows.
+ */
 const COORDINATE = "coordinate";
 
 /** A text row: shown and copied as it is, never edited. */
@@ -166,12 +172,33 @@ function valueRows(
   ];
 }
 
-function rowsOf(item: TimestampRow): ValueRow[] {
-  const { row } = item;
+/**
+ * The rows of one row of a timestamp: a coordinate's labelled `coordinate`
+ * (`coordinateWord` of its unit), a map's by its label. Inside a skeleton
+ * (`unit`, the unit its values count spelled out) a coordinate in
+ * `ordinals` shows that unit and is copied pretty with it.
+ */
+function rowsOf(item: TimestampRow, coordinate: string, unit: string | null): ValueRow[] {
+  const { row, value } = item;
   const key = JSON.stringify([row.timeline, row.map]);
-  const label = row.map === null ? COORDINATE : item.label;
-  if (item.value === null) return [textRow(key, row, label, item.missing ?? "", false)];
-  return valueRows(key, row, label, item.value, item.editable);
+  const label = row.map === null ? coordinate : item.label;
+  if (value === null) return [textRow(key, row, label, item.missing ?? "", false)];
+  const rows = valueRows(key, row, label, value, item.editable);
+  if (
+    unit === null ||
+    row.map !== null ||
+    typeof value !== "object" ||
+    !("unit" in value) ||
+    value.unit !== "ordinals"
+  ) {
+    return rows;
+  }
+  const pretty = `${prettyText(value.value, value.numberType, null)} ${unit}`;
+  return rows.map((shown) => ({
+    ...shown,
+    unit,
+    copies: shown.copies === null ? null : { ...shown.copies, pretty },
+  }));
 }
 
 /**
@@ -179,29 +206,34 @@ function rowsOf(item: TimestampRow): ValueRow[] {
  * timeline in their order: each group the consecutive rows of one timeline,
  * top to bottom as they are drawn, named by its coordinate row's label; the
  * group holding the primary coordinate (the anchor's coordinate row) marked
- * `primary`. They are what the coordinate flag lists for the pin.
+ * `primary`. With `manifest`, the pin's block's, a group inside a skeleton
+ * is headed by its level and its coordinate counts the skeleton's unit
+ * (core's `skeletonWords`). They are what the coordinate flag lists for the
+ * pin.
  */
-export function timelineRows(pin: Pin): TimelineRows[] {
+export function timelineRows(pin: Pin, manifest?: Manifest): TimelineRows[] {
   const anchor = pin.spec.anchor.timeline;
+  const units = new Map(pin.timestamp.parts.map((part) => [part.timeline, part.unit]));
   const groups: TimelineRows[] = [];
   for (const item of timestampRows(pin)) {
     const primary =
       item.timeline === anchor && item.row.map === null ? { primary: true as const } : {};
+    const words = manifest === undefined ? null : skeletonWords(manifest, item.timeline);
+    const unit = units.get(item.timeline);
+    const rows = rowsOf(
+      item,
+      unit === undefined ? COORDINATE : coordinateWord(unit),
+      words?.unit ?? null,
+    );
+    const name = namedByLevel(item.label, words);
     const last = groups.at(-1);
     if (last === undefined || last.timeline !== item.timeline) {
-      groups.push({
-        key: item.timeline,
-        timeline: item.timeline,
-        name: item.label,
-        rows: rowsOf(item),
-        ...primary,
-      });
+      groups.push({ key: item.timeline, timeline: item.timeline, name, rows, ...primary });
     } else {
-      const name = item.row.map === null ? item.label : last.name;
       groups[groups.length - 1] = {
         ...last,
-        name,
-        rows: [...last.rows, ...rowsOf(item)],
+        name: item.row.map === null ? name : last.name,
+        rows: [...last.rows, ...rows],
         ...primary,
       };
     }
