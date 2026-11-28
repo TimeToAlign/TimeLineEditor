@@ -781,6 +781,14 @@ async function cardsSelector(page: Page, block: string): Promise<string | null> 
   return cards.length === 0 ? null : cards.map(addressSelector).join(", ");
 }
 
+/** The selector of any frame or card of block `block`, or `null` when it draws none. */
+async function framesAndCardsSelector(page: Page, block: string): Promise<string | null> {
+  const boxes = (await boxesOf(page, block)).flatMap(({ kind, address }) =>
+    kind === "card" || kind === "frame" ? [address] : [],
+  );
+  return boxes.length === 0 ? null : boxes.map(addressSelector).join(", ");
+}
+
 /** A drawn element of a block's node: its address, and whether it lies outside the edited element. */
 export interface Drawn {
   readonly address: ElementAddress;
@@ -1092,9 +1100,12 @@ export async function focusBand(
  * element hit there and at the eight points `clearance` px around it lies in
  * the block's node and carries no address but a card's: the block's
  * background, a card, or a part outside the edited element, which takes no
- * pointer. A press there meets no drawn element, so in the band's timeline
- * editor it hits the band. Rows are searched from the band's vertical
- * middle outwards, each pixel by pixel from the left.
+ * pointer; and no element of the node stacked under it carries an address
+ * but a frame's or a card's. A press there meets no drawn element in any
+ * editor, also where a card covering one lies outside the editor and lets
+ * the press through, so in the band's timeline editor it hits the band.
+ * Rows are searched from the band's vertical middle outwards, each pixel by
+ * pixel from the left.
  */
 export async function bandPoint(
   page: Page,
@@ -1106,13 +1117,19 @@ export async function bandPoint(
   const box = await pane(page).boundingBox();
   if (box === null) throw new Error("the canvas is not displayed");
   const cards = await cardsSelector(page, block);
+  const boxes = await framesAndCardsSelector(page, block);
   const found = await page.evaluate(
-    ({ id, addressed, cards, clearance, left, top, right, bottom }) => {
+    ({ id, addressed, cards, boxes, clearance, left, top, right, bottom }) => {
+      const inNode = (element: Element) =>
+        element.closest(".svelte-flow__node")?.getAttribute("data-id") === id;
       const empty = (x: number, y: number) => {
-        const hit = document.elementFromPoint(x, y);
-        if (hit?.closest(".svelte-flow__node")?.getAttribute("data-id") !== id) return false;
-        const at = hit.closest(addressed);
-        return at === null || (cards !== null && at.matches(cards));
+        const [hit, ...under] = document.elementsFromPoint(x, y);
+        if (hit === undefined || !inNode(hit)) return false;
+        const only = (selector: string | null) => (element: Element) => {
+          const at = element.closest(addressed);
+          return at === null || (selector !== null && at.matches(selector));
+        };
+        return only(cards)(hit) && under.filter(inNode).every(only(boxes));
       };
       const around = [-clearance, 0, clearance];
       const clear = (x: number, y: number) =>
@@ -1134,6 +1151,7 @@ export async function bandPoint(
       id: block,
       addressed: ADDRESSED,
       cards,
+      boxes,
       clearance,
       left: Math.max(rect.x, box.x),
       top: Math.max(rect.y, box.y),

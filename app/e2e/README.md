@@ -2348,7 +2348,13 @@ editors and on the arranger, the pointer moved off the canvas (no band
 marked) and then onto `score`'s flow control band marks that band, and a
 click there selects `score`'s card, the mark staying; at a point of
 `recapitulation_second`'s conversion maps band (its one band, level 1, two
-elements: its own `cmap_4` and the inherited `cmap_1`) in `bshared000`, the hover marks that band in the bundle editor,
+elements: its own `cmap_4` and the inherited `cmap_1`) in `bshared000`, found in the bundle
+editor clear of every drawn element stacked under it, not only of the topmost (`bandPoint`):
+the band's record is the child's drawing in `recapitulation`'s card, which covers the
+child's drawing in `score`'s ancestor card 16 px higher; in `recapitulation_second`'s
+editor that card lies outside the edited timeline and takes no pointer, so the covered
+drawing's `cmap_4`, inside it, takes the press through it, and the band reaches that row
+since it holds the inherited `cmap_1` as well. There the hover marks that band in the bundle editor,
 in `group_2`'s editor and on the arranger (of the bands of the card under
 the pointer, the last record holding the point: the child's band before its
 parent's children band), a click there selecting `recapitulation`'s card;
