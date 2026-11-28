@@ -430,7 +430,15 @@ describe("Coordinates", () => {
     expect(store.journal.length).toBe(before + 2);
     const matchstamp = shownGroups();
     expect(matchstamp).toEqual([
-      ["Second half", [["coordinate", "2", true, "♩"]]],
+      // `score`'s two maps, which `second-half` inherits, read at 2 + its offset 4.
+      [
+        "Second half",
+        [
+          ["cmap_2", "3.0", true, "s"],
+          ["cmap_1", "2880", true, "ticks"],
+          ["coordinate", "2", true, "♩"],
+        ],
+      ],
       [
         "Score",
         [
@@ -487,7 +495,15 @@ describe("Coordinates", () => {
     pressGroupstamp("turn_performance");
     const matchstamp = shownGroups();
     expect(matchstamp).toEqual([
-      ["Second half", [["coordinate", "2", true, "♩"]]],
+      // `score`'s two maps, which `second-half` inherits, read at 2 + its offset 4.
+      [
+        "Second half",
+        [
+          ["cmap_2", "3.0", true, "s"],
+          ["cmap_1", "2880", true, "ticks"],
+          ["coordinate", "2", true, "♩"],
+        ],
+      ],
       ["Score", [["coordinate", "6", true, "♩"]]],
       [
         "Performance",
@@ -864,7 +880,17 @@ describe("GroupStamps", () => {
   }
 
   const SCORE_GROUPS = [
-    ["Second half", "crossed", "crossed by its line", [["coordinate", "2", true, "♩"]]],
+    // `score`'s band is hidden, `second-half`'s draws the two maps it inherits, at 2 + 4.
+    [
+      "Second half",
+      "crossed",
+      "crossed by its line",
+      [
+        ["cmap_2", "3.0", true, "s"],
+        ["cmap_1", "2880", true, "ticks"],
+        ["coordinate", "2", true, "♩"],
+      ],
+    ],
     ["Score", "claimed", "stated by MatchClaims", [["coordinate", "6", true, "♩"]]],
     [
       "Performance",
@@ -1048,7 +1074,16 @@ describe("GroupStamps", () => {
       ["timestamp", "Performance 3″", ["Line"], false, true],
     ]);
     expect(throughGroups()).toEqual([
-      ["Second half", "crossed", "crossed by its line", [["coordinate", "1", true, "♩"]]],
+      [
+        "Second half",
+        "crossed",
+        "crossed by its line",
+        [
+          ["cmap_2", "2.5", true, "s"],
+          ["cmap_1", "2400", true, "ticks"],
+          ["coordinate", "1", true, "♩"],
+        ],
+      ],
       ["Score", "claimed", "stated by MatchClaims", [["coordinate", "5", true, "♩"]]],
       [
         "Performance",

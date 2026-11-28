@@ -47,6 +47,13 @@
  * writes the band's rule where the band is hidden or absent,
  * so an empty band appears, and the rule displaying its regions or maps
  * (`{element: type, within: T}`) where none is displayed (`bandCommands`).
+ * A timeline's conversion maps band also holds the maps it inherits from
+ * its ancestors (section 6.4, Conversion maps; core keys each with the
+ * timeline whose band draws it), so its band's control shows and hides
+ * them on its own line alone, while a map's own rule names the ancestor's
+ * map by its address and so reaches it on the ancestor's line and on every
+ * descendant's; a descendant's inherited map is no map of the
+ * descendant's own (`inherited`).
  *
  * A virtual timeline's band list also holds, per band, the switch **From
  * the sources** (section 8.10, Windows): the one rule `{facet, inside:
@@ -609,7 +616,23 @@ function heldOf(reading: Reading, band: ElementKey): ElementKey[] {
   );
 }
 
-/** Whether a descendant of `timeline` holds an element of the type a band of `facet` holds. */
+/**
+ * Whether `key` is a map its timeline inherits from an ancestor (section 6.4, Conversion
+ * maps): core keys it with the timeline whose band draws it, the map being the ancestor's.
+ */
+function inherited(reading: Reading, key: ElementKey): boolean {
+  const { id } = key.address;
+  if (key.type !== "map" || key.timeline === null || id === undefined) return false;
+  const owner = indexOf(reading.manifest).owners.get(id);
+  return (
+    owner !== undefined && owner !== key.timeline && reading.ancestry(key.timeline).includes(owner)
+  );
+}
+
+/**
+ * Whether a descendant of `timeline` holds an element of the type a band of `facet` holds of
+ * its own: a map it inherits is an ancestor's.
+ */
 function heldBelow(reading: Reading, timeline: string, facet: Facet): boolean {
   return reading.elements.some(
     (key) =>
@@ -617,6 +640,7 @@ function heldBelow(reading: Reading, timeline: string, facet: Facet): boolean {
       key.timeline !== timeline &&
       key.type !== null &&
       HELD_BY[key.type] === facet &&
+      !inherited(reading, key) &&
       reading.ancestry(key.timeline).includes(timeline),
   );
 }
@@ -1279,13 +1303,14 @@ function bandTarget(reading: Reading, select: Selector): BandTarget | null {
   return { facet, reaching: { reach: "bundle" } };
 }
 
-/** Whether a timeline below `timeline` holds an element of `type`. */
+/** Whether a timeline below `timeline` holds an element of `type` of its own (`inherited`: a map it inherits is not). */
 function heldBelowOf(reading: Reading, timeline: string, type: ElementType): boolean {
   return reading.elements.some(
     (key) =>
       key.type === type &&
       key.timeline !== null &&
       key.timeline !== timeline &&
+      !inherited(reading, key) &&
       reading.ancestry(key.timeline).includes(timeline),
   );
 }
@@ -1296,7 +1321,8 @@ function heldBelowOf(reading: Reading, timeline: string, type: ElementType): boo
  * group's `within` `G`, `{element: type, within: T}` (`G`); for its own rule the same where `T` is a
  * timeline of the manifest's tree whose descendants hold none of that type,
  * else `{element: type, addresses: [...]}` naming each element of that
- * type `T` holds. `null` for a band whose content has no rule here, or
+ * type `T` holds (a map it inherits by the ancestor's address, which shows
+ * it wherever it is drawn). `null` for a band whose content has no rule here, or
  * holding none.
  */
 function contentSelect(reading: Reading, control: Control): Selector | null {

@@ -791,14 +791,27 @@ describe("a pin read on a line", () => {
 
   it("names a timestamp read on that line, and shows a selected one at its first place", () => {
     // `score` 9 has two places: its ancestor line in `exposition`'s card (first) and the line of
-    // its card behind `group_2`'s frame; both draw `score`'s map `cmap_1`, so the rows agree and
-    // the pin's ordinate of `exposition` tells the places apart. The cards are drawn whole (the
-    // Full view), the subject being the line read, not the elision.
+    // its card behind `group_2`'s frame, whose line draws `score`'s map `cmap_1`; an ancestor
+    // line draws no map, so read there Score lists its coordinate alone. The pin's ordinate of
+    // `exposition` tells the places apart too. The cards are drawn whole (the Full view), the
+    // subject being the line read, not the elision.
     const store = withFullCards(storeOf("bundles/bundle_shared_parent"));
     const inspector = drawer(store, true);
-    const block = store.view.blocks[A];
-    if (block === undefined) throw new Error("no block A");
-    const line = [...lineAxes(drawingOf(block, store.view.graphical, fontMetrics))].find(
+    /** The lines of block A as layout lays them out now. */
+    const axes = () => {
+      const block = store.view.blocks[A];
+      if (block === undefined) throw new Error("no block A");
+      return [...lineAxes(drawingOf(block, store.view.graphical, fontMetrics))];
+    };
+    /** The ordinate of the one line of `timeline` in the ancestor card behind `group`, or in no ancestor card. */
+    const lineY = (timeline: string, group: string | null) => {
+      const found = axes().filter(
+        ([, axis]) => axis.timeline === timeline && (axis.ancestor?.group ?? null) === group,
+      );
+      if (found.length !== 1) throw new Error(`${found.length} lines of ${timeline}`);
+      return found[0]?.[1].y;
+    };
+    const line = axes().find(
       ([, axis]) => axis.timeline === "score" && axis.ancestor?.group === "group_2",
     )?.[0];
     if (line === undefined) throw new Error("no line of score in group_2's ancestor card");
@@ -806,9 +819,11 @@ describe("a pin read on a line", () => {
     const expositionAt = () =>
       inspector.shownPin()?.spec.members.find((m) => m.timeline === "exposition")?.ordinate;
     inspector.pinTimestamp(readOn(store, "score", q(9), line, false, null), line);
+    // `exposition` (offset 0) inherits `score`'s `cmap_1`: 9 + 0 quarters × 480; its own `cmap_2`
+    // lies nearer its line (one key, LinearMap: its own map's sub-slot first).
     const exposition = [
       "Exposition",
-      [row("cmap_2", "4320", "ticks"), row("coordinate", "9", "♩")],
+      [row("cmap_1", "4320", "ticks"), row("cmap_2", "4320", "ticks"), row("coordinate", "9", "♩")],
     ];
     const second = ["Second theme", [row("cmap_3", "1.5", "s"), row("coordinate", "3", "♩")]];
     const onCard = [
@@ -816,17 +831,28 @@ describe("a pin read on a line", () => {
       second,
       ["Score", [row("cmap_1", "4320", "ticks"), row("coordinate", "9", "♩")]],
     ];
-    expect([groups(), expositionAt()]).toEqual([onCard, 334.2421875]);
+    // Read on the second place: `exposition` at its row in the ancestor card behind `group_2`.
+    const behind = lineY("exposition", "group_2");
+    const first = lineY("exposition", null);
+    expect(behind === first).toBe(false);
+    expect([groups(), expositionAt()]).toEqual([onCard, behind]);
     type(nameField(), "Nine");
     press(nameField(), "Enter");
     const id = inspector.shownPin()?.named?.id;
     // Naming it moves `group_2`'s frame down: its card's row of `exposition` lies lower.
-    expect([id === undefined, groups(), expositionAt()]).toEqual([false, onCard, 354.21875]);
+    const named = lineY("exposition", "group_2");
+    expect((named ?? 0) > (behind ?? 0)).toBe(true);
+    expect([id === undefined, groups(), expositionAt()]).toEqual([false, onCard, named]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    expect([groups(), expositionAt()]).toEqual([onCard, 354.21875]);
+    expect([groups(), expositionAt()]).toEqual([onCard, named]);
     inspector.selected([{ block: A }]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    expect([groups(), expositionAt()]).toEqual([onCard, 85.5859375]);
+    // Selected afresh: read at its first place, `score`'s ancestor line in `exposition`'s card,
+    // which draws no map, `exposition` at its own line in its card.
+    expect([groups(), expositionAt()]).toEqual([
+      [exposition, second, ["Score", [row("coordinate", "9", "♩")]]],
+      lineY("exposition", null),
+    ]);
   });
 
   it("is read again as a fresh reading when an editor raises or lowers its card, and kept as read in between", () => {
@@ -944,9 +970,21 @@ describe("coordinates, Editor", () => {
     const store = example();
     const inspector = drawer(store, true, T);
     inspector.selected([THEME]);
-    // Top to bottom: `phrase`'s line lies above `score`'s, each one's maps above its line.
+    // Top to bottom: `phrase`'s line lies above `score`'s, each one's maps above its line;
+    // `phrase` (offset 4) also draws `score`'s three maps, which it inherits, read at 0 + 4
+    // quarters, every map in the slot its name gives (Bars nearest the line, then Phrase ticks,
+    // Tempo and Ticks).
     expect(groups()).toEqual([
-      ["Phrase", [row("Phrase ticks", "0", "ticks"), row("coordinate", "0", "♩")]],
+      [
+        "Phrase",
+        [
+          row("Ticks", "1920", "ticks"),
+          row("Tempo", "2.0", "s"),
+          row("Phrase ticks", "0", "ticks"),
+          row("Bars", "1", "𝅝"),
+          row("coordinate", "0", "♩"),
+        ],
+      ],
       [
         "Score",
         [
@@ -1091,11 +1129,15 @@ describe("copying", () => {
     return written;
   }
 
-  /** The Copy buttons of the row labelled `label`. */
-  function copies(label: string): HTMLButtonElement[] {
-    const found = [...panel().querySelectorAll("tr[data-row]")].find(
-      (item) => item.querySelector('th[scope="row"]')?.textContent === label,
+  /** The Copy buttons of the row labelled `label`, in the group headed `group` where given. */
+  function copies(label: string, group?: string): HTMLButtonElement[] {
+    const bodies = [...panel().querySelectorAll("tbody")].filter(
+      (body) =>
+        group === undefined || body.querySelector('th[scope="colgroup"]')?.textContent === group,
     );
+    const found = bodies
+      .flatMap((body) => [...body.querySelectorAll("tr[data-row]")])
+      .find((item) => item.querySelector('th[scope="row"]')?.textContent === label);
     return [...(found?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
   }
 
@@ -1109,8 +1151,9 @@ describe("copying", () => {
       "value + unit",
       "pretty",
     ]);
+    // Score's own Tempo row (`phrase`'s inherited one, above it, reads 2.0 s too).
     expect(
-      copies("Tempo").map((button) => [button.getAttribute("aria-label"), button.title]),
+      copies("Tempo", "Score").map((button) => [button.getAttribute("aria-label"), button.title]),
     ).toEqual([
       ["Copy the value of Tempo of Score", "Copy the value"],
       [
@@ -1119,7 +1162,7 @@ describe("copying", () => {
       ],
       ["Copy the value with symbols of Tempo of Score", "Copy the value with symbols"],
     ]);
-    for (const button of copies("Tempo")) button.click();
+    for (const button of copies("Tempo", "Score")) button.click();
     await vi.waitFor(() => expect(informed).toHaveLength(3));
     expect([written, informed]).toEqual([
       [copyValue(2, "float"), rawText(2, "float", "seconds"), prettyText(2, "float", "seconds")],

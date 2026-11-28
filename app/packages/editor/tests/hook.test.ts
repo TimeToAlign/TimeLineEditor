@@ -152,7 +152,8 @@ function mapBands(phrase: number) {
     [{ id: "melody", facet: "children" }, "melody", "children", 2, 1],
     [{ id: "melody", facet: "conversion_maps" }, "melody", "conversion_maps", 1, 1],
     [{ id: "melody", facet: "markers" }, "melody", "markers", -1, 4],
-    [{ id: "phrase", facet: "conversion_maps" }, "phrase", "conversion_maps", phrase, 1],
+    // Its own `ticks` and `melody`'s `tempo`, which it inherits.
+    [{ id: "phrase", facet: "conversion_maps" }, "phrase", "conversion_maps", phrase, 2],
   ];
 }
 

@@ -132,8 +132,9 @@ describe("bandRows", () => {
       [bandOf(A, "melody", "children"), band("Children", "2", "1")],
       // The markers band holds the wedge and the coordinate label of `origin` and of `length`.
       [bandOf(A, "melody", "markers"), band("Markers", "−1", "4")],
-      [bandOf(A, "phrase", "conversion_maps"), band("Conversion maps", "1", "1")],
-      [bandOf(B, "phrase", "conversion_maps"), band("Conversion maps", "−1", "1")],
+      // `phrase`'s band draws its own `ticks` and `melody`'s `tempo`, which it inherits.
+      [bandOf(A, "phrase", "conversion_maps"), band("Conversion maps", "1", "2")],
+      [bandOf(B, "phrase", "conversion_maps"), band("Conversion maps", "−1", "2")],
     ].map(([address, expected]) => [addressKey(address as Address), address, expected] as const),
   )("gives the word, signed level and element count of %s", (_key, address, expected) => {
     expect(rows(storeOf().view, [address as Address])).toEqual(expected);

@@ -670,8 +670,11 @@ is reported with its address `{id: T, facet}`, its timeline and facet. A
 hand-made drawing of 400 × 200 (the block, a card and three bands, the line
 at 30.5) in a
 rectangle at (100, 50) of 800 × 400 puts the line at 111, and partly off
-screen is computed alike; on two real blocks the values are the arranger's
-drawing mapped the same way. A block whose drawing is not on the page
+screen is computed alike; on two real blocks (`map` and
+`map_child_band_order`) the values are the arranger's drawing mapped the
+same way, each band with its level and element count as "A selected
+band" derives them (`phrase`'s conversion maps band 2 elements: its own
+`ticks` and the `tempo` it inherits). A block whose drawing is not on the page
 cannot be placed, and an unknown block throws a `RangeError`. Its `boxes`
 lists a block's container records as the drawing has them (kind, address,
 place key, holder, displayed), in box order: for `map` the block `{}`, the
@@ -1130,7 +1133,15 @@ geometry."; the title shows its manifest's name field, then that hint.
 read-only rows instead of a form, read from the band's record in the
 drawing shown: "Band" its facet's word, "Level" signed (a negative level
 with U+2212 MINUS SIGN), "Elements" its count; the store holds `map` and
-`map_child_band_order`. No rows for no selection, a block, a map, a card,
+`map_child_band_order` (each `melody`, 8 quarters, its map `tempo`, and
+its child `phrase`, offset 2, 4 long, its map `ticks`; `phrase`'s band
+order puts its conversion maps band below its line in the second): Conversion
+maps of `melody` level 1, 1 element; Children of `melody` 2, 1; Markers
+of `melody` −1, 4 (the wedge and coordinate label of `origin` and of
+`length`); Conversion maps of `phrase` 1 in `map` and −1 in
+`map_child_band_order`, 2 elements each, its own `ticks` and the
+`tempo` it inherits over its whole span (`[max(0, −2), min(4, 8 − 2)] =
+[0, 4]`, drawing.md section 6.4, Conversion maps). No rows for no selection, a block, a map, a card,
 a band the drawing does not record, two bands, a band with a card, or a
 block the workspace does not hold. A gesture's drawing is read: with three
 band records written for the test the rows are Markers 1 3, Regions −2 4,
@@ -1590,9 +1601,11 @@ are the fixtures' own speaking ones.
    Regions and Flow control (drawing.md section 8.10), each unchecked: it
    holds nothing of its own and its chunks' windows show nothing by
    default, so each band is displayed and absent. `score`'s five rows are
-   checked (item 2); `b`, holding nothing, has Children, Markers,
-   Conversion maps and Regions unchecked, Flow control checked (a child's
-   flow control band is its root's).
+   checked (item 2); `b`, holding nothing of its own, has Children,
+   Markers and Regions unchecked, Conversion maps checked (its band draws
+   `score`'s map `ticks`, which `b`, offset 4 and 4 long in `score`'s 8,
+   inherits over its whole span: item 12) and Flow control checked (a
+   child's flow control band is its root's).
 2. **Rows in the band order.** `score` states `graphical.order`
    `["children", "markers", "line", "conversion_maps", "flow_control",
    "regions"]`, so its rows are, in order, Children, Markers, Conversion
@@ -1732,7 +1745,10 @@ are the fixtures' own speaking ones.
    - A hidden line: on `styled_score_flow_inner`, the child `a`'s rows
      (Children, Markers, Conversion maps, Flow control, Regions, the
      order `a` inherits) are each hinted "Timeline 'a' is hidden.";
-     `a` holds nothing, so Flow control alone is checked (item 1, `b`).
+     Flow control alone is checked: `a` holds nothing of its own, and its
+     conversion maps band, which would draw the inherited `ticks`, is
+     absent, a hidden line laying out none of its bands (`b`, whose line
+     is drawn, has it checked: item 1).
    - A virtual timeline: on `flow/virtual_cards`, `allegro_by_hand` has
      the five bands of every timeline, in the default order, each hinted
      that it holds nothing of its own ("Virtual timeline 'Allegro,
@@ -1749,8 +1765,10 @@ are the fixtures' own speaking ones.
    "<band> with its descendants visible", every one enabled; the own
    boxes checked, none indeterminate; the tree's boxes of Children,
    Markers, Conversion maps and Regions indeterminate (the bands of `a`
-   and `b` hold nothing, so they are absent), that of Flow control
-   checked (theirs are `score`'s). A change of the own Regions box
+   and `b` hold nothing of their own, so they are absent, but for `b`'s
+   conversion maps band, which draws the inherited `ticks`, while `a`'s
+   hidden line lays out none), that of Flow control checked (theirs are
+   `score`'s). A change of the own Regions box
    journals exactly the `style` of item 3 and leaves it unchecked, the
    tree's Regions box then unchecked, not indeterminate (no band of the
    tree shows). A change of the tree's box then shows every band of the
@@ -2028,12 +2046,12 @@ are the fixtures' own speaking ones.
      command `{element: "band", facet: "regions", within: F}` `{display:
      "inline"}`; then checked, the hint unchanged; pressed again → that
      selector `{display: null}`, the rules again the fixture's.
-   **An ancestor line's bands count** (drawing.md sections 2.4 and 8.3,
+   **An ancestor line's band counts** (drawing.md sections 2.4 and 8.3,
    Bands): an ancestor line drawn in a member's card draws `Aj`'s regions
-   band and conversion maps band, which the frame holds, so a group's and
-   the bundle's box read each such band holding something (the regions or
-   maps of `Aj` that drawing holds, core's listing: those meeting the
-   line's stretch) and present as layout records it
+   band, its one band, which the frame holds, so a group's and the
+   bundle's box read each such band holding something (the regions of
+   `Aj` that drawing holds, core's listing: those meeting the line's
+   stretch) and present as layout records it
    (`ancestorLineBands`), and step 1 of a press reads it as a band of
    `Aj`: it removes `Aj`'s own rule and the rules `within` its ancestry
    (for the bundle's also the group's) that state otherwise. What would
@@ -2082,6 +2100,81 @@ are the fixtures' own speaking ones.
      order `Pg`'s rule `{display: null}` (step 1, at `t`'s band in `Pg`'s
      frame) and the bundle's `{display: null}`; then the bundle's, `P`'s
      and `Pg`'s checked, not mixed, the rules again the fixture's.
+12. **A band holding inherited maps** (drawing.md section 6.4, Conversion
+   maps). A timeline's conversion maps band draws its own maps, then those
+   of its ancestors over the part of its span each ancestor's spans; core
+   lists each such drawing under the timeline's band, keyed with that
+   timeline, at the ancestor map's own address. So the boxes read them as
+   the band's: the timeline's own box is checked while one of the maps its
+   band holds, inherited ones included, is displayed, and the group's and
+   the bundle's read that band like any other a card lays out. Two
+   addresses decide what a rule reaches, and the boxes read both: **the
+   band's own rule** `{element: "band", addresses: [{id: T, facet:
+   "conversion_maps"}]}` hides the band of `T` alone, so the inherited maps
+   on `T`'s line and nothing else (the ancestor's line and every other
+   descendant's keep theirs), and a rule hiding the ancestor's band leaves
+   `T`'s; **the map's own rule** `{addresses: [{id: M}]}` (the map's own
+   control's) names the ancestor's map, so it hides `M` on the ancestor's
+   line and on every descendant's that inherits it, and every band holding
+   `M` reads it hidden. A map `T` inherits is no map of `T`'s own: a
+   tree's or own box's content rule (`bandCommands`, step 4) is
+   `{element: "map", within: T}` wherever no descendant of `T` holds a map
+   of its own, as before inheritance (the inherited maps of the
+   descendants are `T`'s, which that rule shows anyway). What proves it
+   is the cascade read back after each press, every command journaled
+   exactly and the maps each line's axis lists (layout's `axes`, the maps
+   drawn at the line). On `styled_score_flow_inner` (`score`, 8 quarters,
+   its map `ticks`; its children `a`, its line hidden, and `b`, offset 4,
+   4 long, neither holding a map), `b` inherits `ticks` over `[max(0, −4),
+   min(4, 8 − 4)] = [0, 4]`, its whole span:
+   - `b`'s Conversion maps checked, not mixed, no tree's box (no
+     descendant), no hint; `ticks` drawn on `score`'s line and on `b`'s;
+     pressed → the one command `{element: "band", addresses: [{id: "b",
+     facet: "conversion_maps"}]}` `{display: "none"}`; then unchecked,
+     `score`'s own box still checked, `ticks` drawn on `score`'s line
+     alone; pressed again → that selector `{display: null}`, checked, the
+     rules again the fixture's;
+   - `score`'s own Conversion maps pressed → `{element: "band",
+     addresses: [{id: "score", facet: "conversion_maps"}]}` `{display:
+     "none"}`; then `score`'s own box unchecked, its tree's box mixed
+     (`b`'s band shows, `a`'s is absent), `b`'s own box checked, `ticks`
+     drawn on `b`'s line alone;
+   - after the map's own rule `{addresses: [{id: "ticks"}]}` `{display:
+     "none"}` (one `style`): `score`'s and `b`'s own boxes unchecked, not
+     mixed, each hinted "None of the conversion maps it holds is
+     displayed.", `ticks` drawn on neither line;
+   - after `{element: "map"}` `{display: "none"}` (one `style`):
+     `score`'s own box unchecked; pressed → the one command `{select:
+     {element: "map", within: "score"}, set: {display: "inline"}}` (the
+     band is displayed, so its own rule is not written; `b` holds no map
+     of its own, so the content rule is the tree's, not one naming
+     `ticks`); then `score`'s and `b`'s own boxes checked.
+   On `groups/group_child_member` (`G` "Second half" of `recording` and
+   `second-half`, offset 8 and 8 long in `piece` of 16; no map) with the
+   LinearMap `tempo` added to `piece` by one `add` (quarters to seconds,
+   unnamed), `second-half` inherits `tempo` over its whole span (`[max(0,
+   −8), min(8, 16 − 8)] = [0, 8]`), drawn on its line in its card, while
+   `piece`'s ancestor line in that card and its ancestor card behind the
+   frame lay out no conversion maps band:
+   - before the `add`: `G`'s Conversion maps unchecked, not mixed, hinted
+     "Group 'Second half' holds no conversion maps.";
+   - after it: `G`'s and the bundle's checked, not mixed, no hint;
+     `G`'s pressed → the one command `{element: "band", facet:
+     "conversion_maps", within: G}` `{display: "none"}`; then `G`'s and
+     the bundle's unchecked, not mixed, `tempo` drawn on no line; pressed
+     again → that selector `{display: null}`; checked, the rules again as
+     before;
+   - after `piece`'s own rule `{element: "band", addresses: [{id: "piece",
+     facet: "conversion_maps"}]}` `{display: "none"}`: `G`'s and the
+     bundle's still checked, not mixed, `tempo` still drawn on
+     `second-half`'s line (the rule hides `piece`'s band, which no card
+     lays out, never `second-half`'s).
+   What would be wrong: a child's band read as empty (its box unchecked,
+   the group holding "no conversion maps"), the band's own rule hiding the
+   map on the ancestor's line or the ancestor's band rule hiding it on the
+   child's, a box reading checked while the map's own rule hides it, or a
+   root's content rule naming its maps by address because its children
+   inherit them.
 
 ## The bundle's timeline list (`inspector-timeline-list.test.ts`)
 
@@ -3149,8 +3242,13 @@ named `Theme` (`theme`, at 4, the default display), `Climax`
 none). Theme crosses `score` and `phrase` at its start, listed top to
 bottom as their lines lie (`phrase`'s above `score`'s, in its children
 band), each timeline's rows top to bottom as drawn (its maps' band above
-its line, the first map nearest the line): Phrase ticks `0`, Phrase `0` ♩;
-Ticks `1920`, Tempo `2.0` s, Bars `1`, Score `4` ♩. **The primary
+its line, the first slot nearest the line, the named maps' slots in name
+order): `phrase` draws its own `phrase_ticks` and the three maps of
+`score`, which it inherits over its whole span (drawing.md section 6.4,
+Conversion maps: `[max(0, −4), min(6, 16 − 4)] = [0, 6]`), each read at
+`0 + 4` quarters on `score`'s axis, so Ticks `1920` (4 × 480), Tempo
+`2.0` s (4 / 2, a float), Phrase ticks `0`, Bars `1` (4 / 4), Phrase `0`
+♩; Ticks `1920`, Tempo `2.0` s, Bars `1`, Score `4` ♩. **The primary
 coordinate** is set apart as the coordinate flag sets it apart: exactly
 one group, the timestamp's own timeline's (its pin's anchor), is marked
 (`tbody[data-primary]`, barred on its left) and in it exactly its
@@ -3263,24 +3361,34 @@ ticks `5760`, coordinate `12` ♩.
    that frame (the second of its places; the first is `score`'s ancestor
    line in `exposition`'s card, which the arranger's README lists in "A
    reading belongs to the line it was read on") shows Exposition
-   [`cmap_2` `4320` ticks, `9` ♩], Second theme [`cmap_3` `1.5` s, `3`
-   ♩], Score [`cmap_1` `4320` ticks, `9` ♩], the card's line drawing
-   `score`'s map `cmap_1` (scalar 480: 9 quarters are 4320 ticks); naming
-   it "Nine" shows the same groups, and selecting it again while shown
-   keeps them; selected afresh (the block first, then it) it is read on
-   the ancestor line, which draws `score`'s own conversion maps in its
-   conversion maps band as `score`'s own line does, so its axis lists
-   `cmap_1` and the tab gives Score the same rows in the same order (the
-   map's row above the coordinate's, as the band lies above the line).
-   The rows no longer tell the two places apart, the pin's ordinates do:
-   `exposition` at its row in `group_2`'s ancestor card while the
-   timestamp is read on the second place (334.2421875, then 354.21875
-   once named, naming it moving `group_2`'s frame down by
-   19.9765625), at 85.5859375 (its own line in its card) once it is read
-   on the first. What would be wrong: the tab
-   of the named timestamp built from the first place's line while the
-   flag showed the second's rows, or the ancestor line read without the
-   map it draws (Score [`9` ♩] alone). (With the ancestor rows below the member
+   [`cmap_1` `4320` ticks, `cmap_2` `4320` ticks, `9` ♩], Second theme
+   [`cmap_3` `1.5` s, `3` ♩], Score [`cmap_1` `4320` ticks, `9` ♩], the
+   card's line drawing `score`'s map `cmap_1` (scalar 480: 9 quarters are
+   4320 ticks) and `exposition`'s line its own `cmap_2` and the `cmap_1`
+   it inherits (drawing.md section 6.4, Conversion maps: `exposition` at
+   offset 0, so read at 9 + 0 quarters; both unnamed LinearMaps, one key,
+   its own map in the sub-slot nearest the line; `exposition_second`, a
+   segment of the segment line `exposition`, inherits nothing, its
+   segment line drawing the maps); naming it "Nine" shows the same
+   groups, and selecting it again while shown keeps them; selected afresh
+   (the block first, then it) it is read on the ancestor line, which
+   draws no map (drawing.md section 8.3, Bands: its timeline's maps lie
+   on the member's lines, which inherit them), so its part lists its
+   coordinate alone, as the flag does: Score [`9` ♩] after the same two
+   groups. The tab mirrors the drawing: every line lists the maps its own
+   line draws, inherited ones included, even where another line in the
+   same card draws the same map. The pin's ordinates tell the places
+   apart as well: `exposition` at its row in `group_2`'s ancestor card
+   while the timestamp is read on the second place, and once named at
+   that row again, lower (naming it moves `group_2`'s frame down), at its
+   own line in its card once it is read on the first; each ordinate is
+   that line's `y` in layout's `lineAxes` of the drawing at that moment
+   (the one line of `exposition` behind `group_2`, the one in no ancestor
+   card), the geometry being layout's, and the two places' ordinates
+   differ. What would be wrong: the tab of the named timestamp built from
+   the first place's line while the flag showed the second's rows, an
+   ancestor line's part listing maps it does not draw, or a child's group
+   without the maps it inherits. (With the ancestor rows below the member
    a raised card covers every ancestor line of the member's card, so no
    ancestor line is a second place beside a raised card any more.)
    **The editor hands the line over** (`shell.test.ts`, the whole page
@@ -3289,13 +3397,11 @@ ticks `5760`, coordinate `12` ♩.
    zoom 1 and Show coordinates on, a press released on `score` 9 on that
    card's line (its abscissa and ordinate from layout's `lineAxes` and
    `abscissaOf` on the drawing, moved by the drawing's origin to the
-   canvas) shows Exposition [`cmap_2` `4320`, `9`], Second theme
+   canvas) shows Exposition [`cmap_1` `4320`, `cmap_2` `4320`, `9`], Second theme
    [`cmap_3` `1.5`, `3`], Score [`cmap_1` `4320`, `9`]; naming it "Nine"
    stores a timestamp on `score` and shows the same groups. What would be
-   wrong: the canvas's rows lost between the canvas and the drawer. Since
-   the ancestor line draws `cmap_1` too, both places give these rows, so
-   this whole-page case no longer tells a line lost on the way from the
-   line kept; the drawer's case above, reading the pin's ordinates, does.
+   wrong: the canvas's line lost between the canvas and the drawer (the
+   named timestamp read at its first place: Score without `cmap_1`).
    **A held unnamed pin is read again when an editor raises or lowers a
    card**, as a fresh reading at its mark reads it under the root raised
    then: by the group exactly where naming it would store a groupstamp
@@ -3363,8 +3469,9 @@ ticks `5760`, coordinate `12` ♩.
    button's label is its title followed by the row's field label ("Copy
    the value of tempo of Theme"), so no two rows' buttons share a label.
    They write core's three texts of the value, its copy text, its raw text
-   and its exact pretty text (Theme's `tempo`, 2.0 seconds: `2.0`, `2.0
-   seconds`, `2″`), each button its own, and post "Copied 2.0.", "Copied
+   and its exact pretty text (Theme's `tempo` on `score`, 2.0 seconds:
+   `2.0`, `2.0 seconds`, `2″`; the row of Score's group, Phrase's group
+   above it holding the inherited `tempo` too), each button its own, and post "Copied 2.0.", "Copied
    2.0 seconds." and "Copied 2″." to the message bar as information. A
    button is shown only where it writes a text of its own: a number
    without a unit (the CombinationMap's outputs `Both · seconds`, 6.0, and
@@ -3821,8 +3928,11 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    {block}, matchstamp: {name: "Climax", anchors: [[{timeline:
    "second-half", coordinate: [2, 1]}, {timeline: "performance",
    coordinate: 3.0}]], match_claims: ["claim_1"]}}` shows, without a
-   table, the groups "Second half" [coordinate `2` ♩], "Score"
-   [`cmap_2` `3.0` s, `cmap_1` `2880` ticks, coordinate `6` ♩: 2 + the
+   table, the groups "Second half" [`cmap_2` `3.0` s, `cmap_1` `2880`
+   ticks, coordinate `2` ♩: `score`'s two maps, which `second-half`
+   inherits over its whole span (drawing.md section 6.4, Conversion maps),
+   read at 2 + its offset 4, in the slots they take on `score`'s line],
+   "Score" [`cmap_2` `3.0` s, `cmap_1` `2880` ticks, coordinate `6` ♩: 2 + the
    offset 4, its maps drawn above its line in the card the coordinate's
    line crosses (6 quarters at 120 to a minute, 6 × 480 ticks), as in the
    Timestamp tab], "Performance" [`cmap_3` `132300` smp,
@@ -3839,8 +3949,10 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    {addresses: [{id: score, facet: conversion_maps}]}`, `set {display:
    none}`, block A), the MatchStamp "Turn" named by one `add` with the
    anchor [`score` `[6, 1]`, `performance` `3.0`] shows the groups "Second
-   half" [coordinate `2` ♩: 6 − the offset 4, the child its line crosses,
-   drawn above `score`'s line, so listed first], "Score" [coordinate `6` ♩;
+   half" [`cmap_2` `3.0` s, `cmap_1` `2880` ticks, coordinate `2` ♩: 6 −
+   the offset 4, the child its line crosses, drawn above `score`'s line,
+   so listed first; the maps it inherits drawn in its own band, which the
+   rule hiding `score`'s band leaves], "Score" [coordinate `6` ♩;
    no `cmap_1`, `cmap_2` row: their band is not drawn], "Performance"
    [`cmap_3` `132300` smp; coordinate `3.0` s];
    the groups of its match timestamp on `score` (the first two) equal what
@@ -3916,9 +4028,10 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      order (`score` above `performance`), each coordinate's groups top to
      bottom as core's `timestampRows` lists them, as [heading, through,
      caption, rows (label, text, disabled, unit)]. The coordinate on
-     `score`, read from `turn_score`'s pin: "Second half" crossed [2 ♩,
-     6 − its offset 4; drawn above `score`'s line]; "Score" claimed [6 ♩;
-     no map row, the band is hidden]; "Performance" group "through group
+     `score`, read from `turn_score`'s pin: "Second half" crossed
+     [`cmap_2` 3.0 s, `cmap_1` 2880 ticks, the maps it inherits, at 6;
+     2 ♩, 6 − its offset 4; drawn above `score`'s line]; "Score" claimed
+     [6 ♩; no map row, its band is hidden]; "Performance" group "through group
      'Performance'" [`cmap_3` 275625 smp = 6.25 × 44100, drawn above its
      line; 6.25 s = 6 × 12.5/12, the members' drawn ends]. The coordinate on `performance`, read
      from `turn_performance`'s pin: "Score" group "through group 'Performance'"
@@ -3971,7 +4084,8 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      the coordinate on `performance`, read without its group, lists
      "Performance" claimed alone [`cmap_3` 132300 smp; 3.0 s], the last
      group of the Coordinates, after the coordinate on `score`, read
-     through the group: "Second half" crossed [1 ♩, 5 − its offset 4],
+     through the group: "Second half" crossed [`cmap_2` 2.5 s, `cmap_1`
+     2400 ticks, inherited, at 5; 1 ♩, 5 − its offset 4],
      "Score" claimed [5 ♩], "Performance" through group 'Performance'
      [`cmap_3` 229688 smp: the float below times 44100 is 229687.5 in
      binary64, a tie, which an int axis rounds to the even integer; 125/24

@@ -579,6 +579,8 @@ describe("a pin made on the canvas", () => {
       [
         "Exposition",
         [
+          // `score`'s map, which `exposition` (offset 0) inherits: 9 + 0 quarters × 480.
+          ["cmap_1", "4320"],
           ["cmap_2", "4320"],
           ["coordinate", "9"],
         ],
@@ -600,8 +602,8 @@ describe("a pin made on the canvas", () => {
     ];
     await vi.waitFor(() => expect(coordinates()).toEqual(read));
     // Named, the timestamp is read anew from the view: on the line the pin was read on, which
-    // the canvas handed over with it. The first place, an ancestor line, draws `cmap_1` too, so
-    // these rows hold at either place; `timestamp.test.ts` tells the places apart.
+    // the canvas handed over with it. Read at its first place, an ancestor line, which draws no
+    // map, Score would list its coordinate alone.
     const name = document.querySelector<HTMLInputElement>(
       '[data-testid="timestamp-name"] input[type="text"]',
     );

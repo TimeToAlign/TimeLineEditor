@@ -7,7 +7,7 @@
  * values are derived in `README.md` ("The band list").
  */
 
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
 import type { Address, ElementAddress, Store } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
@@ -120,8 +120,9 @@ const ALL_SHOWN = [
 ];
 
 /**
- * The rows of a child of `score` in `styled_score_flow_inner` holding nothing: every band
- * displayed, each absent but its flow control band, which its root's lays out.
+ * The rows of the child `a` of `score` in `styled_score_flow_inner`, holding nothing of its own,
+ * its line hidden: every band displayed, each absent but its flow control band, which its
+ * root's lays out.
  */
 const EMPTY_CHILD = [
   ["Children", false],
@@ -138,7 +139,14 @@ describe("the selections listing bands", () => {
     expect(rowsOf(store, { id: "score" })).toEqual(ALL_SHOWN);
     expect(rowsOf(store, { id: "score", facet: "regions" })).toEqual(ALL_SHOWN);
     expect(rowsOf(store, card("score"), { id: "score" })).toEqual(ALL_SHOWN);
-    expect(rowsOf(store, { id: "b" })).toEqual(EMPTY_CHILD);
+    // `b`'s conversion maps band draws `score`'s `ticks`, which it inherits (item 12).
+    expect(rowsOf(store, { id: "b" })).toEqual([
+      ["Children", false],
+      ["Markers", false],
+      ["Conversion maps", true],
+      ["Flow control", true],
+      ["Regions", false],
+    ]);
     // A virtual timeline has the five bands of every timeline (drawing.md section 8.10).
     const virtual = storeOf("flow/virtual_cards");
     // In the default band order, every one displayed and empty, so absent.
@@ -456,6 +464,88 @@ function windowed(): Store {
 
 /** The rule of the switch "From the sources" of `facet` of `allegro_default`. */
 const SOURCES = (facet: string) => ({ facet, inside: "chunk", within: "allegro_default" });
+
+/** The IDs of the maps drawn at the line of `timeline` in block A of `store`, as its axes list them. */
+function mapsOn(store: Store, timeline: string): string[] {
+  const block = store.view.blocks[A];
+  if (block === undefined) throw new Error("no block A");
+  return drawingOf(block, store.view.graphical, fontMetrics)
+    .axes.filter((axis) => axis.address.id === timeline && axis.ancestor === undefined)
+    .flatMap((axis) => axis.maps.map((map) => map.id));
+}
+
+describe("a band holding inherited maps", () => {
+  // `b` (offset 4, 4 long) holds no map of its own and inherits `score`'s `ticks` over its whole
+  // span; `a`'s line is hidden. README "The band list", item 12.
+  const FIXTURE = "styled_score_flow_inner";
+  const ownMaps = (id: string) => ({
+    element: "band",
+    addresses: [{ id, facet: "conversion_maps" }],
+  });
+  const hintOf = (store: Store, timeline: string) =>
+    rowOf(store, timeline, "conversion_maps").control.hint;
+
+  it("is checked while one of them is displayed, its own rule hiding them on its line alone", () => {
+    const store = storeOf(FIXTURE);
+    const rules = store.view.blocks[A]?.manifest.graphical?.rules;
+    expect([boxesOf(store, "b", "conversion_maps"), hintOf(store, "b")]).toEqual([
+      { own: [true, false], tree: null },
+      null,
+    ]);
+    expect([mapsOn(store, "score"), mapsOn(store, "b")]).toEqual([["ticks"], ["ticks"]]);
+    expect(press(store, "b", "conversion_maps")).toEqual([style(ownMaps("b"), "none")]);
+    expect([
+      boxesOf(store, "b", "conversion_maps").own,
+      boxesOf(store, "score", "conversion_maps").own,
+    ]).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    expect([mapsOn(store, "score"), mapsOn(store, "b")]).toEqual([["ticks"], []]);
+    expect(press(store, "b", "conversion_maps")).toEqual([style(ownMaps("b"), null)]);
+    expect(boxesOf(store, "b", "conversion_maps").own).toEqual([true, false]);
+    expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual(rules);
+  });
+
+  it("stay shown on a descendant's line where the ancestor's band is hidden", () => {
+    const store = storeOf(FIXTURE);
+    expect(press(store, "score", "conversion_maps")).toEqual([style(ownMaps("score"), "none")]);
+    expect([
+      boxesOf(store, "score", "conversion_maps"),
+      boxesOf(store, "b", "conversion_maps").own,
+    ]).toEqual([{ own: [false, false], tree: [false, true] }, [true, false]]);
+    expect([mapsOn(store, "score"), mapsOn(store, "b")]).toEqual([[], ["ticks"]]);
+  });
+
+  it("read the map's own rule, which hides it on the ancestor and every descendant", () => {
+    const store = storeOf(FIXTURE);
+    expect(store.dispatch(style({ addresses: [{ id: "ticks" }] }, "none"))).toBeNull();
+    const none = "None of the conversion maps it holds is displayed.";
+    expect(
+      ["score", "b"].map((id) => [boxesOf(store, id, "conversion_maps").own, hintOf(store, id)]),
+    ).toEqual([
+      [[false, false], none],
+      [[false, false], none],
+    ]);
+    expect([mapsOn(store, "score"), mapsOn(store, "b")]).toEqual([[], []]);
+  });
+
+  it("are no map of the descendant's own: the ancestor's content rule is its tree's", () => {
+    const store = storeOf(FIXTURE);
+    expect(store.dispatch(style({ element: "map" }, "none"))).toBeNull();
+    expect(boxesOf(store, "score", "conversion_maps").own).toEqual([false, false]);
+    expect(press(store, "score", "conversion_maps")).toEqual([
+      style({ element: "map", within: "score" }, "inline"),
+    ]);
+    expect([
+      boxesOf(store, "score", "conversion_maps").own,
+      boxesOf(store, "b", "conversion_maps").own,
+    ]).toEqual([
+      [true, false],
+      [true, false],
+    ]);
+  });
+});
 
 describe("the switch From the sources", () => {
   /** Press the switch of `facet` of `timeline`: the one command it sends, which the store must accept. */
@@ -1017,6 +1107,66 @@ describe("the group's reach", () => {
       expect(boxOf(store, null, "regions")).toEqual([false, false]);
       expect(pressBox(store, null, "regions")).toEqual([style(tree, null)]);
       expect(boxOf(store, null, "regions")).toEqual([true, false]);
+    });
+  });
+
+  describe("on a member's inherited maps", () => {
+    const CHILD = "groups/group_child_member";
+    const G = groupNamed(CHILD, "Second half");
+    /** The unnamed LinearMap `tempo` (quarters to seconds) added to `piece`. */
+    const tempo = {
+      type: "add",
+      into: { block: A, id: "piece" },
+      map: {
+        type: "LinearMap",
+        id: "tempo",
+        name: null,
+        source_unit: "quarters",
+        target_unit: "seconds",
+        scalar: 1,
+        offset: 0,
+      },
+    };
+    const maps = (store: Store, group: string | null) => {
+      const { control } = containerRow(store, group, "conversion_maps");
+      return [control.pressed, control.mixed, control.hint];
+    };
+
+    it("reads the member's band drawing its ancestor's maps", () => {
+      expect(maps(storeOf(CHILD), G)).toEqual([
+        false,
+        false,
+        "Group 'Second half' holds no conversion maps.",
+      ]);
+      const store = edited(CHILD, tempo);
+      const rules = rulesOf(store);
+      expect([maps(store, G), maps(store, null)]).toEqual([
+        [true, false, null],
+        [true, false, null],
+      ]);
+      expect(mapsOn(store, "second-half")).toEqual(["tempo"]);
+      expect(pressBox(store, G, "conversion_maps")).toEqual([
+        style(groupOf(G, "conversion_maps"), "none"),
+      ]);
+      expect([boxOf(store, G, "conversion_maps"), boxOf(store, null, "conversion_maps")]).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      expect(mapsOn(store, "second-half")).toEqual([]);
+      expect(pressBox(store, G, "conversion_maps")).toEqual([
+        style(groupOf(G, "conversion_maps"), null),
+      ]);
+      expect(boxOf(store, G, "conversion_maps")).toEqual([true, false]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+
+    it("keeps them where the ancestor's own band is hidden", () => {
+      const store = edited(CHILD, tempo, style(ownOf("piece", "conversion_maps"), "none"));
+      expect([maps(store, G), maps(store, null)]).toEqual([
+        [true, false, null],
+        [true, false, null],
+      ]);
+      expect(mapsOn(store, "second-half")).toEqual(["tempo"]);
     });
   });
 
