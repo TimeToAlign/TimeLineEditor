@@ -13,10 +13,10 @@ import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
 import type { Centred, LineElements, LinePosition, Side } from "./bands.ts";
 import { BOUNDARY, LABEL_GAP } from "./constants.ts";
 import type { Cut, LineElement } from "./elements.ts";
-import { type Extent, labelExtent, labelFit, Rows } from "./fit.ts";
+import { type Extent, labelExtent, oneTierFit, Rows } from "./fit.ts";
 import { centredLabel } from "./names.ts";
 import { midpoint } from "./numbers.ts";
-import { type Entry, endOf, maxSize, nth, rootPieces, type Scope, shown } from "./traversal.ts";
+import { type Entry, endOf, keptSize, nth, rootPieces, type Scope, shown } from "./traversal.ts";
 import { chunkSpans, chunkStarts } from "./virtual.ts";
 
 /** A timeline's line and its segments' boundaries and labels, before any distance is known. */
@@ -55,10 +55,11 @@ export interface LevelZero {
 /**
  * The segment-label tiers of a line (section 6.4, Segment lines): the tier of
  * each of its segment labels, from 1, `undefined` for a label in one tier that
- * is not drawn (section 6.3), the number of tiers, whether the distance `m`
- * counts `k`, and the largest font size of the labels. Its own first fit
- * alone, or for the segment lines of a row of one band order one first fit
- * over all of them, with one `m` and one count.
+ * is left out (section 6.3), the number of tiers, whether the distance `m`
+ * counts `k`, and the largest font size of the labels not left out (9 for
+ * none, section 6.2). Its own first fit alone, or for the segment lines of a
+ * row of one band order one first fit over all of them, with one `m`, one
+ * count and one size.
  */
 export interface SegmentTiers {
   readonly tier: readonly (number | undefined)[];
@@ -69,59 +70,92 @@ export interface SegmentTiers {
 
 /**
  * A segment label before its tier is known (section 6.4, Segment lines): `L × u` of its centre,
- * its width, and, for a label in one tier (section 6.3, on a line in `ordinals`), what ranks it:
- * whether its segment is the first of its segment line (or its chunk the FlowMap's first entry)
- * and the roundness of the integer its text starts with.
+ * the distance of its drawn position from the root's start (`L × u − D` on an elided axis,
+ * undefined in a gap, section 3.2), its width and font size, and, for a label in one tier
+ * (section 6.3, on a line in `ordinals`), what places and ranks it.
  */
 export interface SegmentLabel {
   readonly x: number;
+  readonly drawnX: number | undefined;
   readonly width: number;
-  readonly oneTier: boolean;
+  readonly size: number;
+  readonly oneTier: OneTierRank | undefined;
+}
+
+/**
+ * What places and ranks a segment label in one tier (sections 6.3 and 6.4, Segment lines): its
+ * separation `g`, the advance width of the digit `0` at its font size; whether its segment is
+ * the first of its segment line (or its chunk that of the FlowMap's first entry); and the
+ * roundness of the integer its text starts with.
+ */
+export interface OneTierRank {
+  readonly g: number;
   readonly first: boolean;
   readonly roundness: number;
 }
 
 /**
- * The roundness of the integer `text` starts with (section 6.4, Segment lines): its longest
- * leading run of the digits 0 to 9 read as `n`, 1 when `n` is a multiple of 100, 2 of 50, 3 of
- * 10, 4 of 5, 5 of 2, 6 otherwise, and 7 when `text` starts with no digit. The last two digits
- * decide every rank.
+ * The roundness of the integer `n` that `text` starts with (section 6.4, Segment lines): its
+ * longest leading run of the digits 0 to 9; for `n ≥ 1`, 1 when `n` is a multiple of 100, 2 of
+ * 50, 3 of 10, 4 of 5, 5 of 2, 6 otherwise; 6 for `n = 0`, an anacrusis being no round number;
+ * and 7 when `text` starts with no digit. The last two digits decide every rank of `n ≥ 1`.
  */
 export function roundness(text: string): number {
   const digits = /^[0-9]+/.exec(text)?.[0];
   if (digits === undefined) return 7;
+  if (/^0+$/.test(digits)) return 6;
   const n = Number(digits.slice(-2));
   return [100, 50, 10, 5, 2].findIndex((step) => n % step === 0) + 1 || 6;
 }
 
 /**
  * The segment-label tiers of the labels `labels` by one first fit (section 6.3): the tier of
- * each, those in one tier taken in their priority order (section 6.4, Segment lines), and the
- * number of tiers.
+ * each, the labels that fill tiers first, in their order; then those in one tier in their
+ * priority order (section 6.4, Segment lines), at their drawn positions, against the drawn
+ * labels the others placed in tier 1 (`oneTierFit`); and the number of tiers, tier 1 counted
+ * for the labels in one tier only when one of them is placed.
  */
 export function segmentTiers(labels: readonly SegmentLabel[]): {
   readonly tier: (number | undefined)[];
   readonly count: number;
 } {
   const rows = new Rows();
-  const tier = labelFit(
-    labels.map((label) => ({ extent: labelExtent(label.x, label.width), oneTier: label.oneTier })),
-    (left, right) => {
-      const [a, b] = [nth(labels, left), nth(labels, right)];
-      return (
-        Number(b.first) - Number(a.first) || a.roundness - b.roundness || a.x - b.x || left - right
-      );
-    },
-    rows,
+  const tier = labels.map((label) =>
+    label.oneTier === undefined ? rows.place(labelExtent(label.x, label.width)) : undefined,
   );
-  return { tier, count: rows.count };
+  const ranked = labels
+    .flatMap((label, index) =>
+      label.oneTier === undefined ? [] : [{ index, label, rank: label.oneTier }],
+    )
+    .sort(
+      (left, right) =>
+        Number(right.rank.first) - Number(left.rank.first) ||
+        left.rank.roundness - right.rank.roundness ||
+        left.label.x - right.label.x ||
+        left.index - right.index,
+    );
+  const occupied = labels.flatMap((label, index) =>
+    tier[index] === 1 && label.drawnX !== undefined ? [labelExtent(label.drawnX, label.width)] : [],
+  );
+  const placed = oneTierFit(
+    ranked.map(({ label, rank }) => ({
+      drawn:
+        label.drawnX === undefined ? undefined : labelExtent(label.drawnX, label.width, rank.g),
+      first: rank.first,
+    })),
+    occupied,
+  );
+  ranked.forEach(({ index }, at) => {
+    if (nth(placed, at)) tier[index] = 1;
+  });
+  return { tier, count: placed.includes(true) ? Math.max(rows.count, 1) : rows.count };
 }
 
 /**
  * Level 0 of a timeline before its segment labels are tiered: its line's
- * extent, each label's centre and width, in canonical order; whether its line draws a boundary;
- * the largest font size of its labels; whether it is a displayed segment
- * line; and level 0 once its labels lie in `tiers`.
+ * extent, its labels in canonical order; whether its line draws a boundary;
+ * whether it is a displayed segment line; and level 0 once its labels lie in
+ * `tiers`.
  */
 export interface StagedZero {
   /**
@@ -131,7 +165,6 @@ export interface StagedZero {
   readonly lineExtent: Extent;
   readonly labels: readonly SegmentLabel[];
   readonly bounded: boolean;
-  readonly size: number;
   readonly segmentLine: boolean;
   zero(tiers: SegmentTiers): LevelZero;
 }
@@ -181,7 +214,16 @@ function unfoldedBoundaries(
 
 /** The segment-label tiers of `staged` by its own first fit alone (`segmentTiers`). */
 export function ownTiers(staged: StagedZero): SegmentTiers {
-  return { ...segmentTiers(staged.labels), bounded: staged.bounded, size: staged.size };
+  const { tier, count } = segmentTiers(staged.labels);
+  return {
+    tier,
+    count,
+    bounded: staged.bounded,
+    size: keptSize(
+      staged.labels.map((label) => label.size),
+      tier,
+    ),
+  };
 }
 
 /**
@@ -283,9 +325,12 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       },
     ];
   });
-  const labels = [...chunkLabels, ...segmentLabels];
-  // The labels of a line in `ordinals` lie in one tier (section 6.3).
+  // The labels of a line in `ordinals` lie in one tier, `g` apart (section 6.3).
   const oneTier = line.manifest.unit === "ordinals";
+  const labels = [...chunkLabels, ...segmentLabels].map((item) => {
+    const size = item.label.style["font-size"];
+    return { ...item, size, separation: oneTier ? scope.measure.width("0", size) : 1 };
+  });
   const w = line.style["stroke-width"];
   const end = relativeEnd(line);
   const lineExtent: Extent = [relativeX(line.start), line.open ? end + 9.5 * w : end];
@@ -294,20 +339,21 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
     lineExtent,
     labels: labels.map((item) => ({
       x: relativeX(item.at),
+      drawnX: scope.drawnX(item.at),
       width: item.width,
-      oneTier,
-      first: item.first,
-      roundness: roundness(item.text),
+      size: item.size,
+      oneTier: oneTier
+        ? { g: item.separation, first: item.first, roundness: roundness(item.text) }
+        : undefined,
     })),
     bounded,
-    size: maxSize(labels.map((item) => item.label)),
     segmentLine: drawn && line.manifest.is_segment_line,
     zero: placedZero,
   };
 
   function placedZero(placed: SegmentTiers): LevelZero {
     const { count, size } = placed;
-    // A label in one tier that is not drawn has no tier, and takes no room (section 6.3).
+    // A label in one tier that is left out has no tier, and takes no room (section 6.3).
     const tiered = labels.flatMap((item, index) => {
       const tier = placed.tier[index];
       return tier === undefined ? [] : [{ ...item, tier }];
@@ -315,7 +361,10 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
     const m = (against: number) => Math.max(against, placed.bounded ? BOUNDARY : 0);
 
     return {
-      extents: [lineExtent, ...tiered.map((item) => labelExtent(relativeX(item.at), item.width))],
+      extents: [
+        lineExtent,
+        ...tiered.map((item) => labelExtent(relativeX(item.at), item.width, item.separation)),
+      ],
       centred: tiered.flatMap((item) => {
         const x = scope.drawnX(item.at);
         return x === undefined ? [] : [{ width: item.width, x }];

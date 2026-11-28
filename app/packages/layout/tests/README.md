@@ -2942,77 +2942,177 @@ band is not aligned: `a`'s extent holds its label, which reaches over
 **Labels in one tier** (section 6.3, Labels in one tier; section 6.4,
 Segment lines and Regions). The segment labels of a line, and the region
 labels of a regions band, whose timeline is in `ordinals` never take a
-second tier: taken in their priority order, each lies in tier 1 when it
-conflicts with no label placed there and is otherwise not drawn, with no
-leader; everything else keeps its tiers. What proves it is which labels are
-drawn and which are not, named, at exact positions: a test that counted
-labels, or read the order back from the drawing, would pass a fit that
-dropped the wrong ones. The subject is the schema package's
-`skeleton_ordinals` (its hand-derived figure's arithmetic, in the schema
-package's drawing README, gives the default placement): the root
-`skeleton` (2 ordinals) of the pages `1` and `2`, page 1 of the accolades
-`1` and `2` (6 and 5 measures), page 2 of the accolade `1` (12 measures),
-the measures `measure_1` to `measure_23` named `1` to `23`, and the
-regions `Chorale 1` (0 to 1), `Chorale 2` (1 to 13/12) and `Chorale 3`
-(13/12 to 4/3). `x0` = 16 + 8929 × 11 / 2048 + 8 = 71.95849609375 at every
-length here, `x = x0 + L × u`, `u` the double nearest the exact quotient
-(section 3.2); the measures' labels have the baseline
-24.35400390625 and the regions' 148.76025390625 (the hand-derived
-figure). A one-digit label is 1303 × 9 / 2048 = 5.72607421875 wide, its
-extent 3.863037109375 to either side of its centre, a two-digit one
-6.72607421875, `Chorale n` 22.667236328125. The accolades' lines form one
-row of one band order, so all 23 measure labels are taken in one priority
-order. Ranks: 1 for a multiple of 100, 2 of 50, 3 of 10, 4 of 5, 5 of 2,
-6 otherwise, 7 without a leading digit.
+second tier. Each has the extent `[left − g, right + g]`, `g` the advance
+of the digit `0` at its font size (1303 × 9 / 2048 = 5.72607421875 at 9),
+measured at its drawn position (`L × u − D`, section 3.2); a label whose
+element is not drawn because it lies in a gap takes no part. Taken in
+their priority order, each lies in tier 1 when it conflicts with no label
+placed there and is otherwise **left out**: not drawn, no leader, no
+extent, no room, no say in `h(9)`. When a label of the first rank (the
+first segment of its segment line, the first chunk of a FlowMap) conflicts
+with one placed before it, every label in one tier of its line or row is
+left out, and the line fills no tier with them. Everything else keeps its
+tiers. What proves it is which labels are drawn and which are not, named,
+at exact positions, and the ordinates that show the room a row takes: a
+test that counted labels, or read the order back from the drawing, would
+pass a fit that dropped the wrong ones. Every case below changes the
+outcome a wrong rule would give (named in each case), so none restates the
+fit.
 
-4. **The default length** (`L` = 400, `u` = position / 2): every segment
-   label is drawn, the measure labels on one baseline (the closest
-   centres, 16.666… apart, never conflict), and of the region labels
-   `Chorale 1` (centre 100) and `Chorale 3` (241.666…), the longer regions
-   (1 and 1/4), while `Chorale 2` (208.333…, 1/12), whose extent
-   `[185.66…, 231.00…]` conflicts with `Chorale 3`'s `[218.99…, 264.33…]`,
-   is not drawn; its brace is. No leader is drawn, and the regions band is
-   `6 + 2 + h(9) + 4 − 4` = 18.4765625 high, one tier.
-5. **One line where labels collide** (`L` = 200, so centres at 100 ×
-   position). The measures' centres are `100 × (2k − 1) / 24` for `k` = 1
-   to 6, `100 × (2j + 9) / 20` for `7` to `11` (`j` = 1 to 5) and `100 × (2j
-   + 23) / 24` for `12` to `23` (`j` = 1 to 12). Taken in priority order:
-   the first measures of their accolades, `12` (rank 5), then `1` and `7`
-   (rank 6, left to right); then `10`, `20` (rank 3); `5`, `15` (rank 4);
-   `2`, `4`, `6`, `8` drawn, `14` and `16` not (each 8.333… from `15`, less
-   than 2 × 6.72607421875), `18`, `22` drawn (rank 5); `3` drawn, and `9`
-   (10 from `10`, less than 3.863037109375 + 6.72607421875), `11`, `13`,
-   `17`, `19`, `21`, `23` not (rank 6). So `measure_9`, `measure_11`,
-   `measure_13`, `measure_14`, `measure_16`, `measure_17`, `measure_19`,
-   `measure_21` and `measure_23` are not drawn, the other 14 are, each at
-   its centre and on the one baseline; `15` (rank 4) beats `14` and `16`
-   (rank 5) on its left and right, and `10` beats `9` on its left. The
-   regions' centres 50, 104.166… and 120.833… leave out `Chorale 2` as at
-   400. Widening the drawn length to 400 draws all 23 again (case 4).
+The subject is the schema package's `skeleton_ordinals` (its hand-derived
+figure's arithmetic, in the schema package's drawing README, gives the
+default placement): the root `skeleton` (2 ordinals) of the pages `1` and
+`2`, page 1 of the accolades `1` and `2` (6 and 5 measures), page 2 of the
+accolade `1` (12 measures), the measures `measure_1` to `measure_23` named
+`1` to `23`, and the regions `Chorale 1` (0 to 1), `Chorale 2` (1 to
+13/12) and `Chorale 3` (13/12 to 4/3). `x0` = 16 + 8929 × 11 / 2048 + 8 =
+71.95849609375 at every length here, `x = x0 + L × u`, `u` the double
+nearest the exact quotient (section 3.2); the measures' labels have the
+baseline 24.35400390625 and the regions' 148.76025390625 (the hand-derived
+figure), the accolades' lines lie at 36.4765625, the pages' at 68.953125.
+A one-digit label is 5.72607421875 wide, its extent 2.863037109375 + `g` =
+8.589111328125 to either side of its centre, a two-digit one
+11.4521484375, `Chorale n` (43.33447265625 wide) 27.393310546875. The
+accolades' lines form one row of one band order, so all 23 measure labels
+are taken in one priority order: the first measures of the accolades, `1`,
+`7` and `12`, then by roundness, ranked 1 for a multiple of 100, 2 of 50,
+3 of 10, 4 of 5, 5 of 2, 6 otherwise and for `0`, 7 without a leading
+digit, then left to right. At `L` the centres lie `L / 400` times these
+distances from `x0`: `1` to `6` at `25 × (2j − 1) / 3` (8.333…, 25,
+41.666…, 58.333…, 75, 91.666…), `7` to `11` at 110, 130, 150, 170, 190,
+`12` to `23` at `200 + 25 × (2j − 1) / 3` (208.333… to 391.666…).
+
+4. **The default length** (`L` = 400). The first rank `12` (rank 5),
+   `1`, `7` (rank 6, left to right) lie at `[196.88…, 219.78…]`,
+   `[−0.25…, 16.92…]` and `[101.41…, 118.58…]` and conflict with none:
+   the row is drawn. Then `10`, `20` (rank 3) and `5`, `15` (rank 4) are
+   placed; of rank 5 `2` (from 16.41… before `1`'s end 16.92…), `4`
+   (to 66.92… past `5`'s start 66.41…), `6`, `14` and `16` are left out,
+   `8`, `18`, `22` placed; of rank 6 `3` is placed and `9` (to
+   158.589111328125, past `10`'s start 158.5478515625), `11`, `13`,
+   `17`, `19`, `21`, `23` left out. Drawn: `1 3 5 7 8 10 12 15 18 20 22`,
+   each at its centre on the one baseline. `2` and `9` are left out by `g`
+   alone: with a separation of 1 neither would conflict. The pages' row
+   draws `1`, `2` and `1` (centres 50, 150, 300), the root's line `1` and
+   `2`. Of the region labels `Chorale 1` (centre 100) and `Chorale 3`
+   (241.666…), the longer regions (1 and 1/4), are drawn, while `Chorale 2`
+   (208.333…, 1/12), whose extent `[180.94…, 235.72…]` conflicts with
+   `Chorale 3`'s `[214.27…, 269.05…]`, is left out; its brace is drawn. No
+   leader is drawn, and the regions band is `6 + 2 + h(9) + 4 − 4` =
+   18.4765625 high, one tier.
+5. **Collisions at `L` = 200**: the first rank `12`, `1`, `7` is placed;
+   `10` (`[73.54…, 96.45…]`) conflicts with `12` (`[92.71…, 115.61…]`) and
+   is left out, `20` placed; `5`, `15` placed; every label of rank 5 left
+   out (`2` by `1`, `4`, `6` by `5` and `7`, `8` by `7`, `14`, `16` by
+   `15`, `18` by `20` at 159.38…, `22` by `20`); of rank 6 `3` (from
+   12.244… before `1`'s end 12.756…), `11`, `13`, `17`, `19`, `21` left
+   out, `9` (`[66.41…, 83.58…]`) and `23` (`[184.38…, 207.28…]`, after
+   `20`'s end 182.28…) placed. Drawn: `1 5 7 9 12 15 20 23`. A wrong
+   rule gives a different set: without the first rank `10` and `20` would
+   come first and `12` be left out.
 6. **The first of its segment line beats a rounder label**: case 5 with
-   `measure_6` named `100` (rank 1, 3 × 1303 × 9 / 2048 = 17.17822265625
-   wide): its extent reaches 9.589111328125 right of 45.833…, and `7`'s
-   3.863037109375 left of 55, so they conflict; `7` is the first measure of
-   its accolade and is taken first, and `measure_6` is not drawn. Every
-   other label is drawn or not as in case 5.
-7. **Equal rank, left to right**: case 5 with `measure_17` named `24`
-   (rank 5, two digits): at 145.833… it lies 8.333… from `18` at 154.166…,
-   so the two conflict; both are rank 5 and `24` lies left, so it is taken
-   first and drawn, and `measure_18` is not. It conflicts with nothing
-   else placed before it (`15` at 129.166…, 16.666… away, `20` at
-   170.833…, 25 away). Every other label is drawn or not as in case 5.
-8. **Regions longer first, then left to right**: case 4 orders by length
-   (`Chorale 3` beats `Chorale 2` on its left). With `region_3` ending at
-   7/6, both regions are 1/12 long, centred at 208.333… and 225, and
-   conflict: the left one, `Chorale 2`, is drawn and `Chorale 3` is not.
-9. **Every other unit keeps its tiers**: `segment_pages_accolades` (pixels)
-   at `L` = 100 draws every label: its pages' labels `Page 1` to `Page 4`
-   (7004 × 9 / 2048 = 30.779296875 wide, 25 apart) alternate between
-   tiers 1 and 2, and so do each page's accolade labels (centres 6.0576… to
-   6.4425… apart, below 2 × 3.863037109375), and the labels in tier 2, two
-   pages and eight accolades, have the drawing's ten leaders. The fixtures
-   that are in no `ordinals`, every other one, are drawn as before, byte
-   for byte (the writers' fixture test).
+   `measure_6` named `100` (rank 1, 17.17822265625 wide, its extent
+   14.315… to either side of 45.833…, so to 60.14…): it conflicts with
+   `7` (from 46.41…), which is first of its accolade and taken first, so
+   `measure_6` is left out; everything else as in case 5. Taken by rank
+   alone, `100` would be drawn and `7` left out.
+7. **Equal rank, left to right**: case 5 with `measure_19` named `30` (rank
+   3, centre 162.5, `[151.04…, 173.95…]`): it lies left of `20` (170.833…)
+   and conflicts with it, so it is taken first and drawn, and `20` is left
+   out; then `22` (from 176.04…) is placed, `18` and `21` (by `30`) and
+   `23` (by `22`) are left out. Drawn: `1 5 7 9 12 15 19 22` (`measure_19`
+   showing `30`). Taken right to left, `20` would be drawn and `30` not.
+8. **Rank 2 before rank 3**: case 5 with `measure_21` named `50` (rank 2,
+   centre 179.166…, `[167.71…, 190.61…]`): taken before `20` (rank 3,
+   170.833…), it is drawn and `20` left out; `22` and `23` are left out
+   by it and `18` (`[142.71…, 165.61…]`) is placed. Drawn: `1 5 7 9 12
+   15 18 21` (`measure_21` showing `50`).
+9. **Rank 6 before rank 7**: case 4 with `measure_18` named `Fine` (no
+   digit, rank 7; `F i n e` = 1178 + 569 + 1298 + 1260 = 4305, 18.918…
+   wide, its extent 15.185… to either side of 308.333…): `17` (rank 6,
+   `[280.21…, 303.11…]`) is taken before it and placed, `Fine` conflicts
+   with it and is left out, and `19` stays left out by `20`. Drawn: `1 3 5
+   7 8 10 12 15 17 20 22`.
+10. **An anacrusis is no round number**: case 5 with `measure_4` named `0`
+    (rank 6, centre 29.166…, `[20.57…, 37.75…]`): `5` (rank 4, from
+    28.91…) is taken first and drawn, `0` is left out; the drawn set is
+    case 5's. Ranked as a multiple of 100, `0` would be drawn and `5` not.
+11. **A row draws its first rank whole or not at all** (`L` = 60, centres
+    at 0.15 × the distances above). Of the measures' first rank `12`
+    (31.25, `[19.79…, 42.70…]`) is placed, `1` (1.25, `[−7.33…, 9.83…]`)
+    too, and `7` (16.5, `[7.91…, 25.08…]`) conflicts with both: no measure
+    label is drawn, although `20` and others would fit. The accolades'
+    lines then fill no tier: they lie at 16 + `k` = 24, where a tier of
+    labels puts them at 16 + 20.4765625 = 36.4765625 (case 4), the pages'
+    lines 32.4765625 further down at 56.4765625 and the root's at
+    88.953125. The
+    pages' row is drawn as its first rank fits: `1` at 7.5 and `1` at 45
+    (`[−1.08…, 16.08…]` and `[36.41…, 53.58…]`), while `2` at 22.5
+    (`[13.91…, 31.08…]`, rank 5) is left out; the root's line draws `1`
+    (15) and `2` (45).
+12. **A left-out label takes no room**: case 4 with `page_1_accolade_1` in
+    its own band order `[regions, line]`, so the accolades' children bands
+    are not aligned and page 1 places its accolades by their whole
+    extents. `page_1_accolade_1` drawn alone leaves out `6` (centre
+    91.666…, by `5`), whose extent would end at 100.256…, past
+    `page_1_accolade_2`'s start 100; its whole extent ends at 100 and the
+    two accolades share a row, both lines at 36.4765625. Counted, the
+    left-out label would move `page_1_accolade_2` to a second row.
+13. **Positions as drawn, with gaps** (`L` = 400, two stored card
+    elisions on `skeleton`, 4 wide: `gap_1` over 3/4 to 9/10, natural width
+    30, shrink 26, and `gap_2` over 37/24 to 41/24, natural width 33.333…,
+    shrink 29.333…). `10` (170) and `19` (325) lie in the gaps and take no
+    part; `9` and `18` lie on the gaps' left edges (150 and 308.333…, in no
+    gap). Drawn x less `x0`: `11` at 164, `12` at 182.333…, `15` at
+    232.333…, `18` at 282.333…, `20` at 286.333…, `22` at 319.666…, `23`
+    at 336.333…, every label before `gap_1` at its full-scale x. Placed: `1
+    3 5 7 8 9 12 15 20 22`. `9` (`[141.41…, 158.58…]`) is drawn, where on
+    the card drawn whole `10` left it out; `18` (`[270.87…, 293.78…]`) is
+    left out by `20` (`[274.88…, 297.78…]`), where at full scale both are
+    drawn and would now overlap. Every label at its drawn x, the regions'
+    `Chorale 1` at 100 and `Chorale 3` at 215.666….
+14. **A row of lines in two units**: case 5 with `page_2_accolade_1` in
+    `pixels` (the loaded fixture with that one unit replaced; no command
+    sets a unit). The measures of page 2 fill tiers first, with the
+    separation 1: `12` to `23`, 8.333… apart and each `6.726…` to either
+    side, alternate between tiers 1 and 2, so the row fills two tiers and
+    the six labels `13`, `15`, …, `23` in tier 2 have leaders; every line
+    of the row lies one `h(9)` = 10.4765625 further from the top (the
+    accolades' at 46.953125), the measures' tier 1 at baseline 34.83056640625
+    and tier 2 at 24.35400390625. Then page 1's labels in one tier are
+    fitted against the drawn tier-1 labels: `10` (`[73.54…, 96.45…]`) no
+    longer conflicts with `12` (`[97.44…, 110.89…]`) and is drawn, `8`
+    (to 73.589…) is left out by it. Drawn on page 1: `1 5 7 10`.
+15. **A first chunk is of the first rank**: `flow/switched_card` (drawn
+    switched to its FlowMap `default`, chunks `A B A C`, as "a switched
+    card" above) with every timeline in `ordinals` (replaced in the loaded
+    fixture) and the region `B` named `10`, at `L` = 100: the chunks'
+    centres lie at `100 × t / (4241 / 2)` of 953/4, 488.25, 738.25 and
+    1548.5 (11.23…, 23.02…, 34.81…, 73.02…). `A` (1401, 6.156… wide,
+    8.804… to either side) of the first entry is taken first and placed at
+    `[2.43…, 20.03…]`; `10` (rank 3, `[11.57…, 34.47…]`) conflicts with it
+    and is left out; the second `A` (`[26.01…, 43.61…]`) and `C` are drawn.
+    Taken by rank alone, `10` would be drawn and both `A`s left out.
+16. **The unit of each source**: case 4 with the region `Tune` (`T u n e`,
+    1251 + 1298 + 1298 + 1260 = 5107, 22.44… wide) over each of
+    `measure_13` and `measure_14` (0 to 1/12 of each), measures in
+    `ordinals` joining the regions band of `page_2_accolade_1`, which lies
+    in `pixels` (as case 14). Their labels, 16.666… apart, lie in one tier
+    since their own timelines are in `ordinals`: `tune_1`, left, is drawn,
+    `tune_2` left out, no leader. Read from the band's first source, the
+    accolade, they would take two tiers and draw a leader.
+17. **Roundness**: the rank of a text read directly, every rank exact: `100`,
+    `1200` rank 1; `50`, `150` rank 2; `10`, `90` rank 3; `5`, `105` rank 4;
+    `2`, `8a` (leading integer 8) rank 5; `1`, `9.1` (leading integer 9),
+    `0`, `00` rank 6; `A`, `IV`, `` (empty) rank 7.
+18. **Every other unit keeps its tiers**: `segment_pages_accolades` (pixels)
+    at `L` = 100 draws every label: its pages' labels `Page 1` to `Page 4`
+    (7004 × 9 / 2048 = 30.779296875 wide, 25 apart) alternate between
+    tiers 1 and 2, and so do each page's accolade labels (centres 6.0576… to
+    6.4425… apart, below 2 × 3.863037109375), and the labels in tier 2, two
+    pages and eight accolades, have the drawing's ten leaders. The fixtures
+    that are in no `ordinals`, every other one, are drawn as before, byte
+    for byte (the writers' fixture test).
 
 ## Region braces cut at gaps (`region-cuts.test.ts`)
 

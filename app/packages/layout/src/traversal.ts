@@ -471,6 +471,21 @@ export function nth<T>(items: readonly T[], index: number): T {
 export const maxSize = (items: readonly Styled[], fallback = 9): number =>
   items.length === 0 ? fallback : Math.max(...items.map((item) => item.style["font-size"]));
 
+/**
+ * The largest of the font sizes `sizes` of labels whose tiers are `tier`, a label left out (tier
+ * `undefined`) or absent (size `undefined`) counting for none, and 9 when none counts (section
+ * 6.2).
+ */
+export function keptSize(
+  sizes: readonly (number | undefined)[],
+  tier: readonly (number | undefined)[],
+): number {
+  const kept = sizes.flatMap((size, index) =>
+    size === undefined || tier[index] === undefined ? [] : [size],
+  );
+  return kept.length === 0 ? 9 : Math.max(...kept);
+}
+
 /** The pitch `max(10 + S, h(size))` of a row whose name has font size `size`. */
 export const rowPitch = (scope: Scope, size: number): number =>
   Math.max(ROW_PITCH + scope.S, scope.h(size));

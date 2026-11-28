@@ -48,7 +48,7 @@ import { conversionMapsBand, drawMaps, type MapMember, mapMembers, type Slots } 
 import { type MarkersBand, markersBand, type StagedMarkers, wedgeElement } from "./markers.ts";
 import { regionsAlone, regionsBand, type StagedRegions } from "./regions.ts";
 import { gapOf, tiersOf } from "./stacks.ts";
-import { type Entry, nth, type Scope, shown } from "./traversal.ts";
+import { type Entry, keptSize, nth, type Scope, shown } from "./traversal.ts";
 
 /**
  * The bands of a timeline as its modules prepare them, those with a first fit
@@ -512,7 +512,9 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
     slices(regions.tier, regionCounts),
     slices(regions.place, regionCounts),
   ];
-  const regionSize = Math.max(...lines.map((line) => line.stages.regions.size));
+  const regionSize = Math.max(
+    ...lines.map((line, index) => keptSize(line.stages.regions.sizes, nth(tiers, index))),
+  );
   const segmentLines = lines.filter((line) => line.stages.zero.segmentLine);
   const segmentFit = segmentTiers(segmentLines.flatMap((line) => line.stages.zero.labels));
   const segmentTier = slices(
@@ -522,7 +524,14 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
   const shared = {
     count: segmentFit.count,
     bounded: segmentLines.some((line) => line.stages.zero.bounded),
-    size: Math.max(...segmentLines.map((line) => line.stages.zero.size)),
+    size: Math.max(
+      ...segmentLines.map((line, index) =>
+        keptSize(
+          line.stages.zero.labels.map((label) => label.size),
+          nth(segmentTier, index),
+        ),
+      ),
+    ),
   };
   const fitted = lines.map((line, index) => {
     const { zero } = line.stages;

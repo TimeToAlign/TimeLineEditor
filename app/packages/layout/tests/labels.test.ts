@@ -1,4 +1,9 @@
-import { type AxisValue, type ElementAddress, sameAddress } from "@timetoalign/tilie-core";
+import {
+  type AxisValue,
+  type ElementAddress,
+  type Manifest,
+  sameAddress,
+} from "@timetoalign/tilie-core";
 import type { Graphical } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,7 +18,21 @@ import {
   type RegionElement,
   type TextElement,
 } from "../src/index.ts";
-import { at, build, child, edit, edited, load, metrics, quarters, set, target } from "./support.ts";
+import { roundness } from "../src/line.ts";
+import {
+  at,
+  build,
+  child,
+  edit,
+  edited,
+  load,
+  loadFile,
+  metrics,
+  ordinatesOf,
+  quarters,
+  set,
+  target,
+} from "./support.ts";
 
 /** `h(9)`, `a(9)` and `d(9)` of the bundled font metrics (section 5.1): 1901 and 483 of 2048. */
 const H9 = ((1901 + 483) * 9) / 2048;
@@ -296,11 +315,14 @@ describe("a row of one band order", () => {
   });
 });
 
+type Child = Manifest["timelines"][number]["children"][number];
+type Unit = Child["unit"];
+
 describe("labels in one tier", () => {
   const skeleton = load("skeleton_ordinals");
   const x0 = 16 + (8929 * 11) / 2048 + 8;
   const [measureLine, regionLine] = [24.35400390625, 148.76025390625];
-  const atLength = (manifest: Parameters<typeof draw>[0], length: number): Drawing =>
+  const atLength = (manifest: Manifest, length: number): Drawing =>
     draw(
       manifest,
       { ...DEFAULT_PLACEMENT, length },
@@ -313,21 +335,44 @@ describe("labels in one tier", () => {
       .filter((label) => label.address.part?.[0] === "label")
       .filter((label) => label.address.id?.startsWith(prefix) === true)
       .map((label) => [label.address.id, label.x, label.baseline]);
+  /** The IDs of the drawn measure labels, in drawing order. */
+  const measureIds = (drawing: Drawing) => labelsOf(drawing, "measure_").map(([id]) => id);
   /** `u` of the centre of `measure_n`: page 1's accolades of 6 and 5, page 2's of 12. */
   const centre = (n: number): number =>
     n <= 6 ? (2 * n - 1) / 48 : n <= 11 ? (2 * (n - 6) + 9) / 40 : (2 * (n - 11) + 23) / 48;
   const measures = (length: number, numbers: readonly number[]) =>
     numbers.map((n) => [`measure_${n}`, x0 + length * centre(n), measureLine]);
-  const shortDrawn = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 20, 22];
+  const named = (numbers: readonly number[]) => numbers.map((n) => `measure_${n}`);
+  const atDefault = [1, 3, 5, 7, 8, 10, 12, 15, 18, 20, 22];
+  const shortDrawn = [1, 5, 7, 9, 12, 15, 20, 23];
+  /** `manifest` with the timelines `ids` (every one when empty) in the unit `unit`. */
+  const inUnit = (manifest: Manifest, unit: Unit, ids: readonly string[] = []): Manifest => {
+    const pick = (id: string) => (ids.length === 0 || ids.includes(id) ? { unit } : {});
+    const changed = (timeline: Child): Child => ({
+      ...timeline,
+      ...pick(timeline.id),
+      children: timeline.children.map(changed),
+    });
+    return {
+      ...manifest,
+      timelines: manifest.timelines.map((root) => ({
+        ...root,
+        ...pick(root.id),
+        children: root.children.map(changed),
+      })),
+    };
+  };
+  /** A stored elision on `skeleton` from `start` to `end`, drawn 4 wide. */
+  const elision = (id: string, start: AxisValue, end: AxisValue): object => ({
+    type: "add",
+    into: target("skeleton"),
+    elision: { start, end, width: { canvas: 4 } },
+    ids: [id],
+  });
 
-  it("draws every segment label at the default length and leaves out one region label", () => {
+  it("draws the labels that keep `g` apart at the default length, one region label left out", () => {
     const drawing = atLength(skeleton, 400);
-    expect(labelsOf(drawing, "measure_")).toEqual(
-      measures(
-        400,
-        Array.from({ length: 23 }, (_, index) => index + 1),
-      ),
-    );
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(400, atDefault));
     expect(labelsOf(drawing, "page_").map(([id]) => id)).toEqual([
       "page_1",
       "page_1_accolade_1",
@@ -360,27 +405,147 @@ describe("labels in one tier", () => {
 
   it("takes the first segment of a segment line before a rounder label", () => {
     const drawing = atLength(edited(skeleton, set("measure_6", { name: "100" })), 200);
-    expect(labelsOf(drawing, "measure_")).toEqual(
-      measures(
-        200,
-        shortDrawn.filter((n) => n !== 6),
-      ),
-    );
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(200, shortDrawn));
   });
 
   it("takes labels of one rank from left to right", () => {
-    const drawing = atLength(edited(skeleton, set("measure_17", { name: "24" })), 200);
-    expect(labelsOf(drawing, "measure_")).toEqual(
-      measures(200, [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 17, 20, 22]),
-    );
+    const drawing = atLength(edited(skeleton, set("measure_19", { name: "30" })), 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(200, [1, 5, 7, 9, 12, 15, 19, 22]));
+    expect(find(drawing, (label) => label.address.id === "measure_19").text).toBe("30");
   });
 
-  it("takes the longer region first, and regions of one length from left to right", () => {
-    const drawing = atLength(edited(skeleton, set("region_3", { end: quarters(7, 6) })), 400);
+  it("takes a multiple of 50 before a multiple of 10", () => {
+    const drawing = atLength(edited(skeleton, set("measure_21", { name: "50" })), 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(200, [1, 5, 7, 9, 12, 15, 18, 21]));
+  });
+
+  it("takes a text that starts with a digit before one that does not", () => {
+    const drawing = atLength(edited(skeleton, set("measure_18", { name: "Fine" })), 400);
+    expect(measureIds(drawing)).toEqual(named([1, 3, 5, 7, 8, 10, 12, 15, 17, 20, 22]));
+  });
+
+  it("ranks an anacrusis 0 as no round number", () => {
+    const drawing = atLength(edited(skeleton, set("measure_4", { name: "0" })), 200);
+    expect(labelsOf(drawing, "measure_")).toEqual(measures(200, shortDrawn));
+  });
+
+  it("draws no label of a row whose first rank does not fit, and the row takes no tier", () => {
+    const drawing = atLength(skeleton, 60);
+    expect(labelsOf(drawing, "measure_")).toEqual([]);
+    expect(labelsOf(drawing, "page_").map(([id, x]) => [id, x])).toEqual([
+      ["page_1", x0 + 15],
+      ["page_1_accolade_1", x0 + 7.5],
+      ["page_2", x0 + 45],
+      ["page_2_accolade_1", x0 + 45],
+    ]);
+    expect(ordinatesOf(drawing)).toEqual({
+      skeleton: 88.953125,
+      page_1: 56.4765625,
+      page_1_accolade_1: 24,
+      page_1_accolade_2: 24,
+      page_2: 56.4765625,
+      page_2_accolade_1: 24,
+    });
+  });
+
+  it("gives a left-out label no room in its timeline's extent", () => {
+    const drawing = atLength(
+      edited(skeleton, set("page_1_accolade_1", { order: ["regions", "line"] })),
+      400,
+    );
+    const ordinates = ordinatesOf(drawing);
+    expect([ordinates.page_1_accolade_1, ordinates.page_1_accolade_2]).toEqual([
+      36.4765625, 36.4765625,
+    ]);
+    expect(measureIds(drawing)).toEqual(named(atDefault));
+  });
+
+  it("fits the labels at their drawn positions, those in a gap taking no part", () => {
+    const drawing = atLength(
+      edited(
+        skeleton,
+        elision("gap_1", quarters(3, 4), quarters(9, 10)),
+        elision("gap_2", quarters(37, 24), quarters(41, 24)),
+      ),
+      400,
+    );
+    // `x = x0 + (L × u − D)`, each shrink `(L × ub − L × ua) − 4` formed first (section 3.2).
+    const shrink1 = 400 * (9 / 20) - 400 * (3 / 8) - 4;
+    const shrink2 = 400 * (41 / 48) - 400 * (37 / 48) - 4;
+    const drawnAt = (u: number, D: number) => x0 + (400 * u - D);
+    const shrinks = (n: number) => (n < 10 ? 0 : n < 20 ? shrink1 : shrink1 + shrink2);
+    expect(labelsOf(drawing, "measure_")).toEqual(
+      [1, 3, 5, 7, 8, 9, 12, 15, 20, 22].map((n) => [
+        `measure_${n}`,
+        drawnAt(centre(n), shrinks(n)),
+        measureLine,
+      ]),
+    );
     expect(labelsOf(drawing, "region_")).toEqual([
       ["region_1", x0 + 100, regionLine],
-      ["region_2", x0 + 400 * (25 / 48), regionLine],
+      ["region_3", drawnAt(29 / 48, shrink1), regionLine],
     ]);
+  });
+
+  it("places the labels of another unit first, against their drawn tier 1", () => {
+    const drawing = atLength(inUnit(skeleton, "pixels", ["page_2_accolade_1"]), 200);
+    const [tier1, tier2] = [measureLine + H9, measureLine];
+    expect(labelsOf(drawing, "measure_")).toEqual(
+      [1, 5, 7, 10, ...Array.from({ length: 12 }, (_, index) => index + 12)].map((n) => [
+        `measure_${n}`,
+        x0 + 200 * centre(n),
+        n >= 12 && n % 2 === 1 ? tier2 : tier1,
+      ]),
+    );
+    expect(ofType(drawing, "leader")).toHaveLength(6);
+    expect(ordinatesOf(drawing).page_2_accolade_1).toBe(36.4765625 + H9);
+  });
+
+  it("takes the chunk of the FlowMap's first entry first", () => {
+    const switched = loadFile("flow/switched_card");
+    const b = switched.timelines[0]?.regions.find((each) => each.name === "B");
+    if (b === undefined) throw new Error("no region B");
+    const drawing = atLength(inUnit(edited(switched, set(b.id, { name: "10" })), "ordinals"), 100);
+    const chunks = ofType<TextElement>(drawing, "label").filter(
+      (label) => typeof label.address.part?.[0] === "number",
+    );
+    const line = drawing.elements.find((item) => item.type === "timeline");
+    if (line?.type !== "timeline") throw new Error("no line");
+    const x = (t: number) => line.xs + 100 * (t / (4241 / 2));
+    expect(chunks.map((label) => [label.address.part, label.text, label.x])).toEqual([
+      [[0, "label"], "A", x(953 / 4)],
+      [[2, "label"], "A", x(738.25)],
+      [[3, "label"], "C", x(1548.5)],
+    ]);
+  });
+
+  it("reads the unit of each region's own timeline", () => {
+    const tune = (measure: string, id: string): object => ({
+      type: "add",
+      into: target(measure),
+      region: { id, name: "Tune", start: quarters(0), end: quarters(1, 12), meta: {} },
+    });
+    const manifest = edited(skeleton, tune("measure_13", "tune_1"), tune("measure_14", "tune_2"));
+    const drawing = atLength(inUnit(manifest, "pixels", ["page_2_accolade_1"]), 400);
+    expect(labelsOf(drawing, "tune_").map(([id, x]) => [id, x])).toEqual([
+      ["tune_1", x0 + 400 * centre(13)],
+    ]);
+    expect(ofType(drawing, "leader")).toEqual([]);
+  });
+
+  it("ranks a text by the roundness of the integer it starts with", () => {
+    const ranks = [
+      ["100", "1200"],
+      ["50", "150"],
+      ["10", "90"],
+      ["5", "105"],
+      ["2", "8a"],
+      ["1", "9.1", "0", "00"],
+      ["A", "IV", ""],
+    ];
+    expect(ranks.map((texts) => texts.map(roundness))).toEqual(
+      ranks.map((texts, index) => texts.map(() => index + 1)),
+    );
   });
 
   it("keeps the tiers of every other unit", () => {

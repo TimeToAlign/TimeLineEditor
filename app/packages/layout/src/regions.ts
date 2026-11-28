@@ -15,7 +15,7 @@ import { coordinateValue, exactDistance, midpoint } from "./numbers.ts";
 import {
   type Entry,
   type Holder,
-  maxSize,
+  keptSize,
   nth,
   type Owned,
   type Scope,
@@ -24,20 +24,24 @@ import {
 
 /**
  * A regions band before its tiered first fit (section 6.4, Regions): its
- * regions with their drawn labels' extents in the order its first fit takes
- * them, the largest font size of its drawn labels, and the band once they
- * are placed by `fit`, its labels' tiers `size` high: its own first fit
+ * regions with their displayed labels' extents in the order its first fit
+ * takes them, the font size of each one's displayed label (undefined for a
+ * region without one), and the band once they are placed by `fit`, its
+ * labels' tiers `size` high, `size` the largest font size of its displayed
+ * labels that the fit did not leave out (section 6.2): its own first fit
  * alone, or one first fit over the regions bands of a row of one band order.
  */
 export interface StagedRegions {
   readonly items: readonly TieredItem[];
-  readonly size: number;
+  readonly sizes: readonly (number | undefined)[];
   band(fit: Tiered, size: number): PreparedBand;
 }
 
 /** A staged regions band placed by its own tiered first fit alone. */
-export const regionsAlone = (staged: StagedRegions): PreparedBand =>
-  staged.band(tieredFit(staged.items), staged.size);
+export function regionsAlone(staged: StagedRegions): PreparedBand {
+  const fit = tieredFit(staged.items);
+  return staged.band(fit, keptSize(staged.sizes, fit.tier));
+}
 
 /**
  * The regions band of the timeline drawn with the line `line` (section 6.4,
@@ -67,7 +71,7 @@ export function regionsBand(
   sources: readonly Entry[],
   over: Scope["over"] = scope.over,
 ): StagedRegions {
-  const { owned, measured, relativeX, S, h, cascade, textOf } = scope;
+  const { owned, measured, relativeX, S, h, cascade, textOf, drawnX } = scope;
   // On a switched card, and in a window of a virtual card, each region is drawn whole over its
   // played stretch in every piece it reaches into, with its label (section 8.10).
   const regions = sources.flatMap((source) =>
@@ -105,27 +109,40 @@ export function regionsBand(
     const xs = relativeX(region.start);
     const xe = relativeX(region.end);
     const extent: Extent = [Math.min(xs, xe), Math.max(xs, xe)];
-    const labelled = label === undefined ? undefined : labelExtent(relativeX(middle), label.width);
-    return { region, middle, label, extent, labelled };
+    // The labels of a region of a timeline in `ordinals` lie in one tier, `g` apart (section 6.3).
+    const size = region.label.style["font-size"];
+    const oneTier = region.entry.manifest.unit === "ordinals";
+    const separation = oneTier ? scope.measure.width("0", size) : 1;
+    const labelled =
+      label === undefined ? undefined : labelExtent(relativeX(middle), label.width, separation);
+    // A region whose start, end or midpoint lies in a gap is not drawn, nor is its label (section
+    // 6.6); a drawn label's extent at its drawn position.
+    const x = drawnX(middle);
+    const elided = [region.start, region.end].some((value) => drawnX(value) === undefined);
+    const drawn =
+      label === undefined || x === undefined || elided
+        ? undefined
+        : labelExtent(x, label.width, separation);
+    return { region, middle, label, size, oneTier, extent, labelled, drawn, x };
   });
-  // The labels of a band whose timeline is in `ordinals` lie in one tier (section 6.3), the
-  // longer region first.
-  const oneTier = sources[0]?.manifest.unit === "ordinals";
-  const items = placed.map((item) => ({
-    extent: item.extent,
-    label: item.labelled,
-    ...(oneTier
-      ? {
-          oneTier: {
-            length: exactDistance(item.region.start, item.region.end),
-            centre: relativeX(item.middle),
-          },
-        }
-      : {}),
-  }));
+  const items = placed.map(
+    (item): TieredItem => ({
+      extent: item.extent,
+      label: item.labelled,
+      ...(item.drawn === undefined ? {} : { drawn: item.drawn }),
+      ...(item.oneTier
+        ? {
+            oneTier: {
+              length: exactDistance(item.region.start, item.region.end),
+              centre: relativeX(item.middle),
+            },
+          }
+        : {}),
+    }),
+  );
   return {
     items,
-    size: maxSize(placed.flatMap((item) => (item.label === undefined ? [] : [item.region.label]))),
+    sizes: placed.map((item) => (item.label === undefined ? undefined : item.size)),
     band: fittedBand,
   };
 
@@ -157,25 +174,20 @@ export function regionsBand(
       facet: "regions",
       elements: regions.length,
       width,
-      // A label in one tier that is not drawn has no tier, and takes no room (section 6.3).
+      // A label in one tier that is left out has no tier, and takes no room (section 6.3).
       extents: placed.flatMap((item, index) =>
         item.labelled === undefined || fit.tier[index] === undefined
           ? [item.extent]
           : [item.extent, item.labelled],
       ),
-      centred: placed.flatMap((item, index) => {
-        // A region marking a position in a gap is not drawn, nor is its label (section 6.6).
-        const x = scope.drawnX(item.middle);
-        const elided = [item.region.start, item.region.end].some(
-          (value) => scope.drawnX(value) === undefined,
-        );
-        return item.label === undefined ||
-          fit.tier[index] === undefined ||
-          x === undefined ||
-          elided
+      centred: placed.flatMap(({ label, drawn, x }, index) =>
+        label === undefined ||
+        drawn === undefined ||
+        x === undefined ||
+        fit.tier[index] === undefined
           ? []
-          : [{ width: item.label.width, x }];
-      }),
+          : [{ width: label.width, x }],
+      ),
       draw: (start, side, at) => {
         const drawn = placed.flatMap((item, index) =>
           [item.region.start, item.region.end, item.middle].some(
