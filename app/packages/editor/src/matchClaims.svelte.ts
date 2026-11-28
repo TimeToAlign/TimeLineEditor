@@ -42,7 +42,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { MATCH_CLAIM_TABLE, openFiles, openFolder, saveFile } from "./files.ts";
 import { messageOf } from "./messages.svelte.ts";
 import type { FolderSource } from "./sources.ts";
-import { baseName, folderOf, resolveIn } from "./sources.ts";
+import { baseName, folderOf, isTablePart, resolveIn } from "./sources.ts";
 
 /**
  * What a block's table is read from: its name (its file's, or a folder
@@ -178,11 +178,6 @@ async function chosenFolder(): Promise<Located | null> {
   return folder === null ? null : { folder };
 }
 
-/** Whether the file named `name` belongs to a folder table: a Parquet file whose name starts with neither `.` nor `_`. */
-function isTablePart(name: string): boolean {
-  return name.endsWith(".parquet") && !name.startsWith(".") && !name.startsWith("_");
-}
-
 /** The file at the URL `text` (absolute, or relative to the page), named by its last part. */
 async function fetched(text: string): Promise<TableFile> {
   let url: URL;
@@ -207,6 +202,9 @@ async function fetched(text: string): Promise<TableFile> {
 
 /** The first sentence of `HOW_TO_START_A_SERVER`: why matches cannot be shown. */
 export const MATCHES_NEED_A_SERVER = "Matches need a running tilie-server.";
+
+/** What Export package… says while no server exports packages, in the words matches need one in. */
+export const PACKAGES_NEED_A_SERVER = "Exporting a package needs a running tilie-server.";
 
 /** The information turning Show matches on gives where no block holds a MatchClaim table then. */
 export const NO_MATCHES = "No MatchClaim table loaded.";

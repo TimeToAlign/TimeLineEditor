@@ -7,6 +7,8 @@ export interface MenuItem {
   /** The shortcut in `aria-keyshortcuts` form, e.g. `Control+S`. */
   readonly keys?: string;
   readonly disabled?: boolean;
+  /** Why a disabled item does nothing, shown under its label and describing it. */
+  readonly hint?: string;
   readonly run: () => void;
 }
 </script>
@@ -17,7 +19,7 @@ export interface MenuItem {
  * or ArrowDown open the menu on its first item, ArrowUp on its last; arrows,
  * Home and End move between the items, Escape closes and returns the focus
  * to the button, Tab or a press elsewhere closes. A disabled item takes the
- * focus but does nothing.
+ * focus but does nothing; its hint, where it has one, says why.
  */
 import { tick } from "svelte";
 
@@ -125,18 +127,23 @@ function onwindowpointerdown(event: PointerEvent): void {
     bind:this={menu}
     onkeydown={onmenukeydown}
   >
-    {#each items as item (item.label)}
+    {#each items as item, index (item.label)}
+      {@const hint = item.disabled ? item.hint : undefined}
       <li role="none">
         <button
           type="button"
           role="menuitem"
           tabindex="-1"
+          class={{ hinted: hint !== undefined }}
           aria-disabled={item.disabled ? "true" : undefined}
           aria-keyshortcuts={item.keys}
+          aria-label={hint === undefined ? undefined : item.label}
+          aria-describedby={hint === undefined ? undefined : `${id}-hint-${index}`}
           onclick={() => choose(item)}
         >
           <span>{item.label}</span>
           {#if item.shortcut}<kbd>{item.shortcut}</kbd>{/if}
+          {#if hint !== undefined}<span class="hint" id="{id}-hint-{index}">{hint}</span>{/if}
         </button>
       </li>
     {/each}
@@ -216,5 +223,16 @@ function onwindowpointerdown(event: PointerEvent): void {
   kbd {
     font-family: inherit;
     color: #595959;
+  }
+
+  .hinted {
+    flex-wrap: wrap;
+  }
+
+  .hint {
+    flex-basis: 100%;
+    max-width: 15rem;
+    color: #595959;
+    font-size: 0.8rem;
   }
 </style>

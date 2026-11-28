@@ -96,6 +96,11 @@ export function resolveIn(from: string, url: string): string | null {
   return segments.join("/");
 }
 
+/** Whether the file named `name` belongs to a folder table: a Parquet file whose name starts with neither `.` nor `_`. */
+export function isTablePart(name: string): boolean {
+  return name.endsWith(".parquet") && !name.startsWith(".") && !name.startsWith("_");
+}
+
 /** A source over files held in memory by path (a file list, a dropped folder). */
 function heldSource(name: string, files: ReadonlyMap<string, Blob>): FolderSource {
   const listed = new Map([...files].filter(([path]) => isListed(path)));

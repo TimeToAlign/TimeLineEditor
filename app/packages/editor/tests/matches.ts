@@ -5,7 +5,7 @@
  * fixture and five instant MatchClaims over it, with their beliefs.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { LiveStore } from "@timetoalign/tilie-arranger";
@@ -26,6 +26,7 @@ import type { MatchIndexes } from "../src/inspector/matchstamps.ts";
 import { blockIndexes } from "../src/inspector/matchstamps.ts";
 import type { MatchClaimTables } from "../src/matchClaims.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";
+import { fromFileList } from "../src/sources.ts";
 
 export const q = (n: number, d = 1) => Rational.fromParts(BigInt(n), BigInt(d));
 
@@ -121,4 +122,34 @@ export function heldFolder(
       return held[path] ?? null;
     },
   };
+}
+
+/** The schema package's package fixture `shared`, on disk. */
+export const SHARED = path.join(
+  path.dirname(createRequire(import.meta.url).resolve("@timetoalign/timetoshare/package.json")),
+  "fixtures",
+  "packages",
+  "0.2.0",
+  "shared",
+);
+
+/** Every file below `root`, by its path relative to it. */
+function filesBelow(root: string, prefix = ""): string[] {
+  return readdirSync(path.join(root, prefix)).flatMap((name) => {
+    const relative = prefix === "" ? name : `${prefix}/${name}`;
+    return statSync(path.join(root, relative)).isDirectory()
+      ? filesBelow(root, relative)
+      : [relative];
+  });
+}
+
+/** The fixture `shared` as the folder dialog gives it: every file, below the folder `shared`. */
+export function sharedFolder(): FolderSource {
+  return fromFileList(
+    filesBelow(SHARED).map((relative) => {
+      const file = new File([readFileSync(path.join(SHARED, relative))], path.basename(relative));
+      Object.defineProperty(file, "webkitRelativePath", { value: `shared/${relative}` });
+      return file;
+    }),
+  );
 }

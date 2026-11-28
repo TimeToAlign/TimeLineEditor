@@ -108,6 +108,20 @@ export function workspaceFileName(name: string): string {
   return `${stem.join("")}${WORKSPACE_EXTENSION}`;
 }
 
+/** A package exported as one file: a zip, extension `.zip`. */
+export const ZIP_FILE: FileKind = {
+  description: "Zip file",
+  accept: { "application/zip": [".zip"] },
+};
+
+/**
+ * The file name a package called `name` is exported under: `<name>.zip`,
+ * every character a file name cannot hold replaced by `_`.
+ */
+export function zipFileName(name: string): string {
+  return `${Array.from(name, (character) => (refusedInFileNames(character) ? "_" : character)).join("")}.zip`;
+}
+
 /** The name a new workspace is saved under: its default name's file, `untitled.tle.json`. */
 export const UNTITLED = workspaceFileName(UNTITLED_WORKSPACE);
 

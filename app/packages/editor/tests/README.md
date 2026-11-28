@@ -53,7 +53,7 @@ The page is one caller of the editor: the page's one level-1 heading
 "TimeLineEditor", given to the editor's header as its title, the
 level-2 headings of the drawer, the tables dialog (closed, so naming no
 manifest: "Load the MatchClaim table of "), the import dialog
-("Import manifests"), the "Your name" dialog, the "Type profiles" dialog and About, no
+("Import manifests"), the export dialog ("Export package"), the "Your name" dialog, the "Type profiles" dialog and About, no
 footer, and the focused canvas (`application`
 "Arranger"). With `#token=abc` in the address, the one health request is
 `api/health` with `Authorization: Bearer abc`, the fragment is gone from
@@ -165,7 +165,7 @@ name; with `score`'s editor open inside `group_1`'s, a rename keeps
 
 The File menu follows the WAI-ARIA menu button pattern: its items and
 shortcut labels (New workspace, Open… Ctrl+O, Open folder…, Save Ctrl+S, Save as…
-Ctrl+Shift+S, Import manifest…, Export manifest…, Your name…, Type
+Ctrl+Shift+S, Import manifest…, Export manifest…, Export package…, Your name…, Type
 profiles…), the export disabled
 without a selected block, and every key
 of the pattern, each checked by the focused item and `aria-expanded`. A
@@ -621,6 +621,107 @@ shows and answers follows from the choice alone.
    checkbox answers as Import does; Cancel and Escape answer `null`.
 4. A choice whose candidates are all open: Import is disabled, the focus
    on Cancel. `withoutOpen` of choice 1 drops `b` alone.
+
+## Exporting a package (`package-export.test.ts`)
+
+The session builds the request of Export package… (`exportPackage`) and
+hands it to a stubbed package route, which records the header and the
+parts and answers a zip of two bytes; the save picker is stubbed and
+records the name offered and the bytes written. The oracles are the
+schema package's package fixture `shared` (as in "Opening folders and
+packages", read into a folder source `shared` and imported through
+`scan` and `importChosen`) and folders the test builds; each part is
+compared with the file it stands for, byte for byte (texts compared as
+text where the editor writes them). The request's form is the server's
+(`decisions/0041-exporting-packages.md`): part `k` of the header is
+`parts[k - 1]`, manifests' texts first, in the order of the canvas's
+blocks, then each folder's files by code point. What proves the request
+is that a package exported unchanged posts the very files it was read
+from under their own names (the server then copies them byte for byte:
+`bach.tts.yaml`, never `Bach.tts.yaml` from the manifest's name), and that
+what the editor changed, and only that, is sent as the editor holds it.
+A manifest of a folder keeps its file's name, its extension written
+`.tts.yaml`; one of no folder is named as Export manifest… names it in
+YAML (`<id or name or "bundle">.tts.yaml`).
+
+1. **A whole package.** Both manifests of `shared` imported (Handel
+   unchecked, so hidden), Export package… of the whole workspace posts
+   exactly the header `{name: null, manifests: [{file: "bach.tts.yaml",
+   text: 1, source: 0, path: "bach.tts.yaml"}, {file: "handel.tts.yaml",
+   text: 2, source: 0, path: "handel.tts.yaml"}], sources: [{files:
+   {"package.yaml": 3, "registry.parquet": 4,
+   "tables/MatchClaim/part_a.parquet": 5, "tables/Note/part_a.parquet": 6,
+   "tables/Note/part_b.parquet": 7, "tables/parses.parquet": 8}}]}` (the
+   hidden block included; `package.yaml` lists the registry, the Parse
+   table and the two folder tables; `bach/alignment.csv` is no table and
+   is not sent) and eight parts, each the bytes of the fixture's file of
+   that path (the manifests' too: unchanged, they are sent as their
+   files). The zip is offered as `untitled.zip` and written as answered.
+   The workspace renamed "My pieces" posts `name: "My pieces"` and offers
+   `My pieces.zip`. Bach renamed "Bach, edited" (one `set` of its `name`)
+   sends as part 1 `saveManifest` of the edited manifest in its file's
+   form in YAML, Handel's part still its file's bytes. Bach's MatchClaim
+   table held with an unsaved belief (`changed`, the file `beliefs`) is
+   sent in the folder table's place: `tables/MatchClaim/part_a.parquet` is
+   that file, every other part unchanged; Handel holding the same table
+   unchanged changes nothing; Handel holding another unsaved file of it
+   refuses the export with "The package was not exported: Bach and
+   Handel hold different beliefs not saved yet in the MatchClaim table
+   tables/MatchClaim/. Save one of them first.", nothing posted.
+2. **A selection from two folders.** Beside `shared`, a folder `story`
+   holding the table fixture's manifest `tables.tts.yaml` (no name, no
+   ID), its `match_claims.parquet` and its `registry.parquet`, imported
+   too; Bach and that block selected: the header `{name: null, manifests:
+   [{file: "bach.tts.yaml", text: 1, source: 0, path: "bach.tts.yaml"},
+   {file: "tables.tts.yaml", text: 2, source: 1, path:
+   "tables.tts.yaml"}], sources: [{files: (item 1's six)}, {files:
+   {"match_claims.parquet": 9, "registry.parquet": 10}}]}`, the parts the
+   files' bytes, the zip offered as `bach.zip` (the first manifest's file
+   name without `.tts.yaml`). Handel, neither selected nor shown, is not
+   sent. A hidden block is never put into the selection: setting the
+   session's selection to Handel's and Bach's blocks keeps Bach's alone,
+   and the selection listener hears `[{block: Bach}]`.
+3. **No folder, no table.** `bare`'s text picked alone (no folder)
+   posts `{name: null, manifests: [{file: "bundle.tts.yaml", text: 1,
+   source: null, path: null}], sources: []}`, part 1 `saveManifest` of the
+   manifest in its file's form (no file to compare it with).
+4. **No folder, a table.** The table fixture's manifest named "LayerIt"
+   picked alone names two tables: nothing is posted, the error "The
+   package was not exported: no open folder holds the manifest LayerIt,
+   so the tables it names cannot be sent."; with a second such manifest
+   named "Other" the error is "The package was not exported: no open
+   folder holds the manifests LayerIt, Other, so the tables they name
+   cannot be sent.".
+5. **Equal file names.** `bare`, `with_region` and `contiguous`, each
+   named "Piece" and picked alone, post the files `Piece.tts.yaml`,
+   `Piece_2.tts.yaml`, `Piece_3.tts.yaml` in that order;
+   `numberedFileNames` of the names they want gives `["Piece_2.tts.yaml",
+   "Piece_3.tts.yaml"]`. The dialog (`ExportDialog`, mounted alone) asked
+   with three manifests wanting `Piece.tts.yaml` as the workspace and no
+   selection says "Manifests whose file names are
+   equal are numbered: Piece_2.tts.yaml, Piece_3.tts.yaml.", offers "The
+   whole workspace (3 manifests)" checked and focused, and "The selected
+   blocks" disabled, described by "Select blocks on the canvas to export
+   only them."; Export answers `"workspace"`, Cancel `null`. With a
+   selection of one, "The selected blocks (1 manifest)" is enabled, and
+   choosing it answers `"selection"`; with one of the workspace's blocks
+   hidden the first option reads "The whole workspace (3 manifests, 1
+   hidden)".
+6. **The server's refusal.** The route refusing with 422, the message
+   "registry.parquet: duplicate ID" and the problems `{code:
+   "duplicate_id", file: "registry.parquet", row: 3, column: ["id"],
+   message: "duplicate ID"}` and `{code: "x", file: "bach.tts.yaml", row:
+   null, …, message: "broken"}`, posts the error "The package was not
+   exported: registry.parquet, row 3: duplicate ID; bach.tts.yaml:
+   broken"; a refusal without problems posts its message; an unreachable
+   server "The package was not exported: the server did not answer
+   (…)."; nothing is saved.
+7. **Without a server** (the File menu of the page, `App`, mounted
+   without one): "Export package…" is disabled and described by "Exporting a
+   package needs a running tilie-server." (the words Show matches uses);
+   with a server that answered its health check (a stubbed `fetch`) it
+   has no hint, and is disabled while the workspace holds no block and
+   enabled once one is open.
 
 ## The workspace's title (`workspace-title.test.ts`)
 

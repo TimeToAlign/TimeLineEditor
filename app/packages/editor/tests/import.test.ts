@@ -1,8 +1,7 @@
 /** Opening folders and packages; the cases are derived in `README.md` ("Opening folders and packages"). */
 
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MatchClaimTable } from "@timetoalign/tilie-client";
 import { DEFAULT_USER, isLoadError, readManifestFile } from "@timetoalign/tilie-core";
@@ -10,42 +9,10 @@ import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import type { TableChoice, TableRequest } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
-import type { FolderSource } from "../src/sources.ts";
-import { fromFileList } from "../src/sources.ts";
 import type { Candidate, ImportChoice } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
-import { heldFolder, matchTable } from "./matches.ts";
+import { heldFolder, matchTable, SHARED, sharedFolder } from "./matches.ts";
 import { fixtureText } from "./support.ts";
-
-/** The schema package's package fixture `shared`, on disk. */
-const SHARED = path.join(
-  path.dirname(createRequire(import.meta.url).resolve("@timetoalign/timetoshare/package.json")),
-  "fixtures",
-  "packages",
-  "0.2.0",
-  "shared",
-);
-
-/** Every file below `root`, by its path relative to it. */
-function filesBelow(root: string, prefix = ""): string[] {
-  return readdirSync(path.join(root, prefix)).flatMap((name) => {
-    const relative = prefix === "" ? name : `${prefix}/${name}`;
-    return statSync(path.join(root, relative)).isDirectory()
-      ? filesBelow(root, relative)
-      : [relative];
-  });
-}
-
-/** The fixture `shared` as the folder dialog gives it: every file, below the folder `shared`. */
-function sharedFolder(): FolderSource {
-  return fromFileList(
-    filesBelow(SHARED).map((relative) => {
-      const file = new File([readFileSync(path.join(SHARED, relative))], path.basename(relative));
-      Object.defineProperty(file, "webkitRelativePath", { value: `shared/${relative}` });
-      return file;
-    }),
-  );
-}
 
 /** The SHA-256 digest of `bytes` (a text as UTF-8), as Node computes it. */
 function digestOf(bytes: string | Buffer): string {

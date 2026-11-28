@@ -202,6 +202,7 @@ describe("the File menu", () => {
       ["Save as…", "Ctrl+Shift+S"],
       ["Import manifest…", null],
       ["Export manifest…", null],
+      ["Export package…", null],
       ["Your name…", null],
       ["Type profiles…", null],
     ]);

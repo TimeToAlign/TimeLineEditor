@@ -30,6 +30,7 @@ import { NOTICES_FILE } from "./attributions.ts";
 import type { Autosaving } from "./autosaving.ts";
 import { startAutosave } from "./autosaving.ts";
 import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
+import ExportDialog from "./ExportDialog.svelte";
 import type { Example } from "./examples.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { MenuItem } from "./FileMenu.svelte";
@@ -44,6 +45,7 @@ import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/match
 import { askDeletion } from "./inspector/properties.ts";
 import { createLookup, NO_LOOKUP, provideLookup } from "./lookup/index.ts";
 import MessageBar from "./MessageBar.svelte";
+import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
 import { measureMapsOf } from "./measureMaps.ts";
 import { type MessageLevel, Messages, messageOf, providePost } from "./messages.svelte.ts";
 import type { TimeLineEditorOptions } from "./options.ts";
@@ -60,7 +62,7 @@ import { provideTransient } from "./transient.ts";
 import UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
-import type { ImportChoice, SessionFiles } from "./workspaceSession.svelte.ts";
+import type { ImportChoice, PackageServer, SessionFiles } from "./workspaceSession.svelte.ts";
 import { WorkspaceRefusedError, WorkspaceSession } from "./workspaceSession.svelte.ts";
 
 type Props = TimeLineEditorOptions & {
@@ -106,6 +108,7 @@ let canvas: ReturnType<typeof Canvas> | undefined = $state();
 let confirm: ReturnType<typeof ConfirmDialog> | undefined = $state();
 let tablesDialog: ReturnType<typeof TablesDialog> | undefined = $state();
 let importDialog: ReturnType<typeof ImportDialog> | undefined = $state();
+let exportDialog: ReturnType<typeof ExportDialog> | undefined = $state();
 let about: ReturnType<typeof AboutDialog> | undefined = $state();
 let drawer: ReturnType<typeof InspectorDrawer> | undefined = $state();
 let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
@@ -193,6 +196,11 @@ const serverFiles: SessionFiles | null = $derived(
   client === null || health === null || health.files === false ? null : client,
 );
 
+/** The server's package route, once it answered its health check: Export package… composes through it. */
+const packageServer: PackageServer | null = $derived(
+  client === null || health === null ? null : client,
+);
+
 const session = new WorkspaceSession({
   author: () => user.name,
   post,
@@ -203,6 +211,7 @@ const session = new WorkspaceSession({
   computes: () => health !== null,
   healthFailure: () => (offline === "" ? null : offline),
   files: () => serverFiles,
+  packages: () => packageServer,
   pane,
   // Never take the focus from the host page: only the page asks for it, or
   // a viewer already working in the editor.
@@ -679,9 +688,29 @@ const fileItems: readonly MenuItem[] = $derived([
     disabled: session.exportable === null,
     run: () => session.exportManifest(),
   },
+  {
+    label: "Export package…",
+    disabled: packageServer === null || Object.keys(session.live.view.blocks).length === 0,
+    ...(packageServer === null ? { hint: PACKAGES_NEED_A_SERVER } : {}),
+    run: () => void exportPackage(),
+  },
   { label: "Your name…", run: () => void askUser() },
   { label: "Type profiles…", run: () => profilesDialog?.open() },
 ]);
+
+/**
+ * Export package…: ask whether the whole workspace or the selected blocks,
+ * then export them (`WorkspaceSession.exportPackage`).
+ */
+async function exportPackage(): Promise<void> {
+  const { view } = session.live;
+  const scope = await exportDialog?.ask({
+    workspace: session.wantedFileNames(session.exportedBlocks("workspace")),
+    hidden: Object.values(view.blocks).filter((block) => block.hidden === true).length,
+    selection: session.wantedFileNames(session.exportedBlocks("selection")),
+  });
+  if (scope !== undefined && scope !== null) await session.exportPackage(scope);
+}
 
 const exampleItems: readonly MenuItem[] = EXAMPLES.map((example) => ({
   label: example.label,
@@ -920,6 +949,7 @@ if (withTestHook) {
   <ConfirmDialog bind:this={confirm} />
   <TablesDialog bind:this={tablesDialog} />
   <ImportDialog bind:this={importDialog} />
+  <ExportDialog bind:this={exportDialog} />
   <UserDialog bind:this={userDialog} />
   <ProfilesDialog bind:this={profilesDialog} />
   <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />

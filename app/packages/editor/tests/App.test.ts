@@ -60,6 +60,7 @@ describe("App", () => {
       "Inspector",
       "Load the MatchClaim table of ",
       "Import manifests",
+      "Export package",
       "Your name",
       "Type profiles",
       "About TimeLineEditor",
