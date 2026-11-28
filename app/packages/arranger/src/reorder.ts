@@ -288,9 +288,11 @@ export function canvasArrangementCommand(
 /**
  * The `set` putting the block `moved` where `order` (the blocks of `view`
  * the canvas arranges, the shown ones, in their order, `moved` at its new
- * place) has it: one new `index` between those of its neighbours there
- * (core's `indexBetween`), every other block keeping its own, a hidden one
- * included; `null` when `moved` keeps its place.
+ * place) has it: one new `index` (core's `indexBetween`) above its
+ * neighbour before it there and below the next index of its siblings (the
+ * blocks of its parent) above that one, so it lands between its shown
+ * neighbours and on no hidden block's index; every other block keeps its
+ * own, a hidden one included. `null` when `moved` keeps its place.
  */
 export function blockIndexCommand(
   view: View,
@@ -298,16 +300,22 @@ export function blockIndexCommand(
   moved: BlockId,
 ): SetCommand | null {
   const at = order.indexOf(moved);
-  if (at < 0) return null;
+  const block = view.blocks[moved];
+  if (at < 0 || block === undefined) return null;
   const indexOf = (id: BlockId | undefined) =>
     id === undefined ? null : (view.blocks[id]?.index ?? null);
   const before = indexOf(order[at - 1]);
   const after = indexOf(order[at + 1]);
-  const own = view.blocks[moved]?.index;
-  if (own === undefined) return null;
+  const own = block.index;
   if ((before === null || before < own) && (after === null || own < after)) return null;
+  let upper: string | null = null;
+  for (const sibling of Object.values(view.blocks)) {
+    if (sibling.id === moved || sibling.parent !== block.parent) continue;
+    const { index } = sibling;
+    if ((before === null || before < index) && (upper === null || index < upper)) upper = index;
+  }
   return {
     type: "set",
-    changes: [{ target: { block: moved }, values: { index: indexBetween(before, after) } }],
+    changes: [{ target: { block: moved }, values: { index: indexBetween(before, upper) } }],
   };
 }

@@ -93,10 +93,16 @@ export interface Arranged {
   readonly columns: number;
 }
 
+/** The number of blocks of `view` the canvas draws: every block but the hidden ones. */
+export function shownBlockCount(view: View): number {
+  return Object.values(view.blocks).filter((block) => block.hidden !== true).length;
+}
+
 /**
  * How the contents of the level under `editing` are arranged, as drawn: on
  * the arranger the workspace's arrangement of its blocks (a matrix's columns
- * `columnsOf` the number of blocks); in the bundle editor of a block its
+ * `columnsOf` the number of shown blocks, `shownBlockCount`: a hidden one
+ * takes no place); in the bundle editor of a block its
  * items' arrangement, `vertical` where `horizontal` is stated but the rules
  * refuse it (the block is then drawn one item under another, core's
  * `rowOf`); `null` where the contents lie at their places, and in a group
@@ -106,7 +112,7 @@ export function arrangedOf(view: View, editing: Editing | null): Arranged | null
   if (editing === null) {
     const { arrangement } = view;
     if (arrangement === undefined) return null;
-    const count = Object.keys(view.blocks).length;
+    const count = shownBlockCount(view);
     const columns = arrangement.direction === "matrix" ? columnsOf(arrangement, count) : 1;
     return { direction: arrangement.direction, columns };
   }

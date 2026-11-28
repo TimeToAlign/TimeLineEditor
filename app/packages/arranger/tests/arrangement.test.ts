@@ -43,6 +43,8 @@ import { A, B, blockIn, C, CHILD_MEMBER, changed, metrics, NUMBERS, viewOf } fro
 
 const D = "0000000003";
 const E = "0000000004";
+/** The blocks added after `C` in the README's ten-block cases, `D` to `J`. */
+const ADDED = [D, E, "0000000005", "0000000006", "0000000007", "0000000008", "0000000009"];
 
 const ARRANGED_ROOTS = "bundles/bundle_arranged_roots";
 const CONFLICT = "bundles/bundle_arranged_conflict";
@@ -65,6 +67,13 @@ const groupOf = (block: string, group: string): Editing => ({
   target: inBlock(block, idAddress(group)),
   kind: "group",
 });
+
+/** `view` with the blocks `ids` hidden, one `set` of `hidden: true` each. */
+const hiddenAll = (view: View, ids: readonly string[]) =>
+  changed(view, {
+    type: "set",
+    changes: ids.map((id) => ({ target: { block: id }, values: { hidden: true } })),
+  });
 
 const drawn = (view: View, id: string = A): Drawing =>
   drawingOf(blockIn(view, id), view.graphical, metrics);
@@ -94,6 +103,15 @@ describe("the rules of an arranged level", () => {
       direction: "matrix",
       columns: 2,
     });
+  });
+
+  it("counts a matrix's columns over the shown blocks", () => {
+    const ten = viewOf(...[A, B, C, ...ADDED].map((id) => ({ id, fixture: "bare" })));
+    const two = hiddenAll(canvasArranged(ten, { direction: "matrix" }), [C, ...ADDED]);
+    const arranged = arrangedOf(two, null);
+    expect(arranged).toEqual({ direction: "matrix", columns: 2 });
+    if (arranged === null) throw new Error("not arranged");
+    expect(["ArrowDown", "ArrowUp"].map((key) => arrangedStep(arranged, key))).toEqual([2, -2]);
   });
 
   it("reads a bundle editor's items as drawn, and nothing in a group or timeline editor", () => {
@@ -316,6 +334,59 @@ describe("arranged blocks", () => {
       [D]: { x: right, y: middle },
       [E]: { x: left, y: bottom },
     });
+  });
+
+  /** The README's ten blocks: `THREE` and `D` to `J` (`bare`) added at (0, 0), Matrix with no columns stated. */
+  const ten = ADDED.reduce(
+    (view, id) =>
+      changed(view, {
+        type: "add",
+        into: WORKSPACE,
+        block: { id, manifest: blockIn(THREE, A).manifest, x: 0, y: 0 },
+      }),
+    canvasArranged(THREE, { direction: "matrix" }),
+  );
+  /** The ids of the shown blocks of `view`, in order. */
+  const shownOrder = (view: View) =>
+    blocksInOrder(view)
+      .filter((block) => block.hidden !== true)
+      .map((block) => block.id);
+
+  it("lays a matrix out over the shown blocks, eight of ten hidden", () => {
+    const two = hiddenAll(ten, [C, ...ADDED]);
+    const shown = originOf(a, b);
+    expect(positions(two)).toEqual({
+      [A]: shown,
+      [B]: { x: shown.x + a.w + 32, y: shown.y },
+    });
+    const selected = selectionOf([{ block: A }]);
+    expect(pressed(two, selected, null, "ArrowDown")).toEqual({
+      taken: true,
+      dispatched: [],
+      refused: [],
+    });
+    const { dispatched } = pressed(two, selected, null, "ArrowRight");
+    const index = indexBetween(blockIn(two, B).index, blockIn(two, C).index);
+    expect(dispatched).toEqual([
+      { type: "set", changes: [{ target: { block: A }, values: { index } }] },
+    ]);
+    expect(shownOrder(changed(two, dispatched[0] ?? null))).toEqual([B, A]);
+  });
+
+  it("lays a matrix out over the shown blocks, six of ten hidden", () => {
+    const four = hiddenAll(ten, ADDED.slice(1));
+    const d = sized(four, D);
+    const { x: left, y: top } = originOf(a, b, c, d);
+    const right = left + Math.max(a.w, c.w) + 32;
+    const middle = top + Math.max(a.h, b.h) + 32;
+    expect(positions(four)).toEqual({
+      [A]: { x: left, y: top },
+      [B]: { x: right, y: top },
+      [C]: { x: left, y: middle },
+      [D]: { x: right, y: middle },
+    });
+    const [down] = pressed(four, selectionOf([{ block: A }]), null, "ArrowDown").dispatched;
+    expect(shownOrder(changed(four, down ?? null))).toEqual([B, C, A, D]);
   });
 
   const vertical = canvasArranged(THREE, { direction: "vertical" });

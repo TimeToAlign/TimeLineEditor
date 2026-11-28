@@ -2177,7 +2177,10 @@ group_3]`; `session`'s once card draws one arrangement gap, 33–44.
 
 1. `arrangedOf`: the arranger without a workspace arrangement `null`; with
    `{vertical}` `{vertical, columns 1}`; with `{matrix}` over five blocks
-   `{matrix, columns 3}` (⌈√5⌉), with `{matrix, columns 2}` two; a bundle
+   `{matrix, columns 3}` (⌈√5⌉), with `{matrix, columns 2}` two; with
+   `{matrix}` over ten blocks of which eight are hidden `{matrix, columns
+   2}` (⌈√2⌉: a hidden block takes no place, so it counts for no column;
+   ⌈√10⌉ would be 4), so Down steps 2 places, Up −2; a bundle
    editor of `bundle_arranged_roots` stated Horizontal `{horizontal, 1}`, of
    `bundle_arranged_conflict` stated Horizontal `{vertical, 1}` (drawn one
    item under another, the conflict kept); a group or timeline editor
@@ -2222,6 +2225,22 @@ block comes first.
   columns: column widths `max(wA, wC, wE)` and `max(wB, wD)`, row heights
   `max(hA, hB)`, `max(hC, hD)`, `hE`; each block at its cell's top left,
   the first cell at the origin of the five.
+- **A matrix over the shown blocks**: ten blocks, `A`, `B`, `C` and seven
+  `bare` blocks `D` to `J` added at (0, 0) in that order, Matrix with no
+  columns stated. With `C` and the seven added hidden, the two shown lie in ⌈√2⌉ = 2 columns, `A`
+  at `O''`, `B` at `(O''.x + wA + 32, O''.y)`, `O''` the packing origin of
+  `A` and `B` alone; Down on `A` steps 2 places, beyond the last shown
+  block, and stores nothing; Right on `A` stores `A`'s index
+  `indexBetween(B's index, C's index)`, the shown order `[B, A]`: past `B`
+  and below the hidden `C`, the next index of the blocks above `B`'s
+  (`indexBetween(B's index, null)` would be `C`'s own index, refused as a
+  duplicate).
+  With `E` to `J` hidden, the four shown `A`, `B`, `C`, `D`
+  lie in ⌈√4⌉ = 2 columns (counted over all ten blocks they would be 4,
+  one row): column widths `max(wA, wC)` and `max(wB, wD)`, row heights
+  `max(hA, hB)` and `max(hC, hD)`, from the origin of the four; Down on
+  `A` moves it two places, the shown order `[B, C, A, D]` (four columns
+  would step beyond `D` and store nothing).
 - **A drop**: `A`'s node dragged with its middle below `C`'s middle gives
   the order `[B, C, A]` and the places of `B`, `C`, `A` packed in that
   order from the same `O`; the release stores one `set` of `A`'s `index`,
@@ -2341,7 +2360,10 @@ view then states what was chosen.
    {direction: vertical}}}]}`, Matrix the same with `{direction: matrix,
    columns: 3}`; with `{matrix, columns 2}` stated, Matrix chosen, columns
    2, More (`oncolumns(3)`) hands `{direction: matrix, columns: 3}`, Matrix
-   hands nothing (it is stated), Free hands `arrangement: null`.
+   hands nothing (it is stated), Free hands `arrangement: null`. Hidden
+   blocks count for no column: ten `bare` blocks, eight of them hidden,
+   read columns 2 (⌈√2⌉, never ⌈√10⌉ = 4), and Matrix hands `{direction:
+   matrix, columns: 2}`.
 2. **A bundle editor** (`bundle_arranged_conflict`): level `bundle`, Free
    chosen, columns 1, the reason `"Theme A" and "Theme B" overlap on
    "Score" (8–16 ♩)`; Vertical hands the block's `set` of `{direction:

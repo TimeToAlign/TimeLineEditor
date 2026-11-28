@@ -86,6 +86,25 @@ describe("the arranger's blocks", () => {
     menu.onchoose("free");
     expect(sent).toEqual([canvasSet({ direction: "matrix", columns: 3 }), canvasSet(null)]);
   });
+
+  it("counts no hidden block for a column", () => {
+    const ids = Array.from({ length: 10 }, (_, at) => `000000000${at}`);
+    const ten = viewOf(...ids.map((id) => ({ id, fixture: "bare" })));
+    const view = changed(ten, {
+      type: "set",
+      changes: ids.slice(2).map((id) => ({ target: { block: id }, values: { hidden: true } })),
+    });
+    const { menu, sent } = menuOf(view, null);
+    expect(stateOf(menu)).toEqual({
+      level: "arranger",
+      chosen: "free",
+      columns: 2,
+      refused: null,
+      disabled: false,
+    });
+    menu.onchoose("matrix");
+    expect(sent).toEqual([canvasSet({ direction: "matrix", columns: 2 })]);
+  });
 });
 
 describe("a bundle editor's items", () => {

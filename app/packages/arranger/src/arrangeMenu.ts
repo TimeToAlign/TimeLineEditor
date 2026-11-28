@@ -8,6 +8,7 @@
 import type { CanvasDirection, Command, View } from "@timetoalign/tilie-core";
 import { columnsOf } from "@timetoalign/tilie-core";
 import { isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
+import { shownBlockCount } from "./containers.ts";
 import type { Editing } from "./editing.ts";
 import { addressParts } from "./editing.ts";
 import { canvasArrangementCommand, itemArrangementCommand, shownItemOrder } from "./reorder.ts";
@@ -39,7 +40,7 @@ export interface ArrangeMenuProps {
  * choice hands `dispatch` one `set` (`canvasArrangementCommand`,
  * `itemArrangementCommand`), none where the choice is the stated one: a
  * block's items keep the order they are shown in, and a matrix states its
- * columns, `columnsOf` the blocks when first chosen.
+ * columns, `columnsOf` the shown blocks when first chosen.
  */
 export function arrangeMenuOf(
   view: View,
@@ -49,7 +50,7 @@ export function arrangeMenuOf(
 ): ArrangeMenuProps | null {
   if (editing === null) {
     const stated = view.arrangement;
-    const count = Object.keys(view.blocks).length;
+    const count = shownBlockCount(view);
     const columns =
       stated === undefined ? columnsOf({ direction: "matrix" }, count) : columnsOf(stated, count);
     const arrange = (arrangement: Parameters<typeof canvasArrangementCommand>[1]): void => {
