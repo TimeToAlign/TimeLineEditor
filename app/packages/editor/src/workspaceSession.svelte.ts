@@ -26,12 +26,12 @@ import {
   liveStore,
   NOTHING_SELECTED,
   selectionOf,
+  shownBlocksInOrder,
   withoutHidden,
 } from "@timetoalign/tilie-arranger";
 import type { FileServer, Server } from "@timetoalign/tilie-client";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
-  AddCommand,
   Address,
   BlockId,
   LoadError,
@@ -299,27 +299,10 @@ export interface SessionOptions {
   readonly matchesShown?: () => boolean;
 }
 
-/**
- * `command` adding its block hidden (`hidden: true`, which core's `add`
- * takes as a block's property).
- */
-function addedHidden(command: AddCommand): AddCommand {
-  const { block } = command;
-  if (!isJsonObject(block)) throw new Error("an add command holds no block object");
-  return { ...command, block: { ...block, hidden: true } };
-}
-
 /** The IDs of the blocks of `before` that were hidden and are shown in `after`, in the canvas's order of blocks. */
 function shownAgain(before: View, after: View): readonly BlockId[] {
   return blocksInOrder(after)
     .filter(({ id, hidden }) => hidden !== true && before.blocks[id]?.hidden === true)
-    .map(({ id }) => id);
-}
-
-/** The IDs of the shown blocks of `view` (not `hidden`), in the canvas's order of blocks. */
-function shownIds(view: View): readonly BlockId[] {
-  return blocksInOrder(view)
-    .filter(({ hidden }) => hidden !== true)
     .map(({ id }) => id);
 }
 
@@ -1049,7 +1032,8 @@ export class WorkspaceSession {
         this.#options.post("info", HOW_TO_START_A_SERVER);
       return;
     }
-    if (!(await this.#loadTablesOf(shownIds(this.store.view)))) return;
+    if (!(await this.#loadTablesOf(shownBlocksInOrder(this.store.view).map(({ id }) => id))))
+      return;
     if (!this.#holdsTable()) this.#options.post("info", NO_MATCHES);
   }
 
@@ -1078,13 +1062,9 @@ export class WorkspaceSession {
 
   /** Whether a shown block's manifest names a MatchClaim table the block does not hold. */
   #namesUnheldTable(): boolean {
-    const { blocks } = this.store.view;
-    return shownIds(this.store.view).some((id) => {
-      const block = blocks[id];
-      return (
-        block !== undefined && namedTable(block.manifest) !== null && this.tables.of(id) === null
-      );
-    });
+    return shownBlocksInOrder(this.store.view).some(
+      (block) => namedTable(block.manifest) !== null && this.tables.of(block.id) === null,
+    );
   }
 
   /** Whether a block of the open workspace holds a MatchClaim table. */
@@ -1221,8 +1201,9 @@ export class WorkspaceSession {
       placing.visible,
       placing.metrics,
       this.#options.pane,
+      hidden,
     );
-    const refusal = this.store.dispatch(hidden ? addedHidden(command) : command);
+    const refusal = this.store.dispatch(command);
     if (refusal !== null) {
       this.#options.post("error", `${label} could not be added.`, [refusal]);
       return null;

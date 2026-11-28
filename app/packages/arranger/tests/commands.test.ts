@@ -19,6 +19,7 @@ import {
   rootHidden,
   zOrderCommand,
 } from "../src/commands.ts";
+import { shownBlocksInOrder } from "../src/project.ts";
 import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import {
   A,
@@ -389,6 +390,28 @@ describe("addCommand", () => {
     expect([block.width, block.height]).toEqual([width, height]);
     expect(block.manifest).toEqual(bare);
     expect(block.index > blockIn(after, A).index).toBe(true);
+  });
+
+  it("adds the block hidden where it would be placed shown", () => {
+    expect(addCommand(view, C, bare, visible, metrics, undefined, true)).toEqual({
+      type: "add",
+      into: WORKSPACE,
+      block: { id: C, manifest: bare, x: 200, y: 128, hidden: true },
+    });
+    expect(
+      Object.keys(addCommand(view, C, bare, visible, metrics, undefined, true).block as object),
+    ).toEqual(["id", "manifest", "x", "y", "hidden"]);
+    expect(addCommand(view, C, bare, visible, metrics, undefined, false)).toEqual(
+      addCommand(view, C, bare, visible, metrics),
+    );
+    const among = viewOf({ id: A, fixture: "bare", x: 200, y: 128 });
+    const command = addCommand(among, C, bare, visible, metrics, undefined, true);
+    expect([(command.block as { x: number }).x, (command.block as { y: number }).y]).toEqual([
+      688, 128,
+    ]);
+    const after = changed(among, command);
+    expect(blockIn(after, C).hidden).toBe(true);
+    expect(shownBlocksInOrder(after).map(({ id }) => id)).toEqual([A]);
   });
 });
 

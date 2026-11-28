@@ -175,7 +175,8 @@ function grown(rect: NodeRect, margin: number): NodeRect {
  * block's grown by the grid size on every side, its node moves to the right
  * edge of the rightmost such block plus the grid size, its `x` rounded up
  * to the position step. Its `y` never changes; its other placement members
- * are the workspace's block defaults.
+ * are the workspace's block defaults. With `hidden`, the block is added
+ * hidden (`hidden: true`), placed where it would be placed shown.
  */
 export function addCommand(
   view: View,
@@ -184,6 +185,7 @@ export function addCommand(
   visible: Visible,
   metrics: FontMetrics,
   pane?: PaneSource,
+  hidden = false,
 ): AddCommand {
   const { grid } = view.settings;
   const step = positionStep(grid);
@@ -192,7 +194,7 @@ export function addCommand(
   const command = (): AddCommand => ({
     type: "add",
     into: WORKSPACE,
-    block: { id, manifest, x, y },
+    block: { id, manifest, x, y, ...(hidden ? { hidden: true } : {}) },
   });
   const added = preview(view, command());
   const block = isCommandError(added) ? undefined : added.blocks[id];

@@ -511,6 +511,14 @@ snapping is decided before it (section "Snapping a moved block").
   `(166.83349609375, 0.16650390625)`, an `add` into the workspace `{}`.
   Applied, the block carries the workspace's block defaults and an index
   above every other.
+- **Adding hidden** (`hidden` true) gives the same command with
+  `hidden: true` as the block's last member, placed where the block
+  would be placed shown (so it is shown again clear of the others):
+  in the empty workspace exactly `{id: C, manifest: bare, x: 200, y:
+  128, hidden: true}`; beside a `bare` at `(200, 128)`, `(688, 128)`.
+  Applied, the block is hidden (`hidden === true`) and
+  `shownBlocksInOrder` leaves it out; `hidden` false gives the command
+  without the member, equal to the call without the argument.
 - **An added block is never placed on top of another.** Its node
   rectangle is its drawing at the block defaults, `W × H` times its
   scale, from its node position (the place origin minus `origin ×
@@ -5766,7 +5774,8 @@ or a frame's, ancestor card's or block's `none` taken for a colour.
 ## Package (`name.test.ts`)
 
 The package exports its exact name `"@timetoalign/tilie-arranger"`; its
-surface is `Canvas`, `liveStore`, `addCommand`, the readers of a typed
+surface is `Canvas`, `liveStore`, `addCommand`, the canvas's order of
+blocks `blocksInOrder` and of its shown blocks `shownBlocksInOrder`, the readers of a typed
 axis value `axisValueAt` and `typedValue` (the inspector's fields and the
 flow editor's "+ Gap" share them), the selection helpers
 `resolveSelection`, `blockOf`, `existing`, `editedSelection`,

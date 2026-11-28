@@ -63,7 +63,7 @@ export type {
 export { inScreenOrder, screenOrder, screenPlace } from "./matches.ts";
 export type { LivePlacement, TransientCommand } from "./node.ts";
 export { PANE_SETTLE, Pane } from "./pane.ts";
-export { blocksInOrder } from "./project.ts";
+export { blocksInOrder, shownBlocksInOrder } from "./project.ts";
 export type { ResizeMode } from "./resize.ts";
 export type { Selection } from "./selection.ts";
 export {
