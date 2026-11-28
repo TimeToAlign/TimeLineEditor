@@ -81,6 +81,15 @@ call or the exact result.
    manifest's part alone (the server refuses it: its tests README,
    "MatchClaims").
 
+   A length prefix states 0 to 4,294,967,295 bytes, the most a 32-bit
+   integer holds (that length is `ff ff ff ff`), and every route's parts
+   share it. A part of 2^32 bytes or more, a negative length or one that is
+   no integer (−1, 1.5) throws a `RangeError` with the message `a part's
+   length is an integer from 0 to 4294967295, not <length>`, never a
+   prefix that wraps around to a shorter length: a call given a file whose
+   size is 2^32 rejects with that error (`not 4294967296`) and sends no
+   request.
+
    The server's recorded answer to the fixture's table posted as two files
    (its rows 0 to 8 and 9 to 17, `data/match-claims-folder.answer.bin`) is
    byte for byte its recorded answer to the one file, and resolves to the

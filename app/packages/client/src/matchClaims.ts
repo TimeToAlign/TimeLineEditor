@@ -35,8 +35,20 @@ export const MALFORMED_MATCH_CLAIMS =
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const NUMBER_TYPES: readonly ClaimTimeline["numberType"][] = ["int", "fraction", "float"];
 
-/** A part's length as the request's little-endian 32-bit prefix, the one prefix of every route's parts. */
+/** The longest part a 32-bit length states, in bytes. */
+const LONGEST_PART = 0xffffffff;
+
+/**
+ * A part's length as the request's little-endian 32-bit prefix, the one
+ * prefix of every route's parts.
+ *
+ * @throws RangeError for a length that is no integer from 0 to 4,294,967,295
+ *   (a part of 4 GiB or more), which the prefix cannot state.
+ */
 export function lengthPrefix(length: number): Uint8Array<ArrayBuffer> {
+  if (!Number.isInteger(length) || length < 0 || length > LONGEST_PART) {
+    throw new RangeError(`a part's length is an integer from 0 to ${LONGEST_PART}, not ${length}`);
+  }
   const prefix = new Uint8Array(PREFIX);
   new DataView(prefix.buffer).setUint32(0, length, true);
   return prefix;

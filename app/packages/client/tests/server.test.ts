@@ -1,6 +1,7 @@
 import { anchorIndexOf, beliefMask, DEFAULT_BELIEFS } from "@timetoalign/tilie-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, ServerError } from "../src/index.ts";
+import { lengthPrefix } from "../src/matchClaims.ts";
 import { recorded, recordedAnswer } from "./recordings.ts";
 
 const health = { name: "tilie-server", version: "0.1.0", timetoalign: "1.2.0" };
@@ -388,6 +389,21 @@ describe("matchClaims", () => {
     const stub = stubFetch(answering(recording));
     await call("t", []);
     expect(await sentBody(stub)).toEqual([12, 0, 0, 0, ...new TextEncoder().encode(manifest)]);
+  });
+
+  it("states a part of 4,294,967,295 bytes and refuses a longer one", async () => {
+    expect(Array.from(lengthPrefix(0xffffffff))).toEqual([255, 255, 255, 255]);
+    for (const length of [2 ** 32, -1, 1.5]) {
+      expect(() => lengthPrefix(length)).toThrow(
+        new RangeError(`a part's length is an integer from 0 to 4294967295, not ${length}`),
+      );
+    }
+    const stub = stubFetch(answering(recording));
+    const huge = Object.defineProperty(new Blob([]), "size", { value: 2 ** 32 });
+    await expect(call("t", [huge])).rejects.toThrow(
+      new RangeError("a part's length is an integer from 0 to 4294967295, not 4294967296"),
+    );
+    expect(stub.mock.calls.length).toBe(0);
   });
 
   it("reads the answer to a folder of two files as the one file's", async () => {
