@@ -85,13 +85,15 @@ export interface SegmentLabel {
 /**
  * What places and ranks a segment label in one tier (sections 6.3 and 6.4, Segment lines): its
  * separation `g`, the advance width of the digit `0` at its font size; whether its segment is
- * the first of its segment line (or its chunk that of the FlowMap's first entry); and the
- * roundness of the integer its text starts with.
+ * the first of its segment line (or its chunk that of the FlowMap's first entry); the roundness
+ * of the integer its text starts with; and its text, since a fit keeping two or more labels of
+ * one text draws none of them.
  */
 export interface OneTierRank {
   readonly g: number;
   readonly first: boolean;
   readonly roundness: number;
+  readonly text: string;
 }
 
 /**
@@ -112,8 +114,9 @@ export function roundness(text: string): number {
  * The segment-label tiers of the labels `labels` by one first fit (section 6.3): the tier of
  * each, the labels that fill tiers first, in their order; then those in one tier in their
  * priority order (section 6.4, Segment lines), at their drawn positions, against the drawn
- * labels the others placed in tier 1 (`oneTierFit`); and the number of tiers, tier 1 counted
- * for the labels in one tier only when one of them is placed.
+ * labels the others placed in tier 1 (`oneTierFit`), none of them placed when the fit keeps two
+ * or more and all have one text; and the number of tiers, tier 1 counted for the labels in one
+ * tier only when one of them is placed.
  */
 export function segmentTiers(labels: readonly SegmentLabel[]): {
   readonly tier: (number | undefined)[];
@@ -145,10 +148,13 @@ export function segmentTiers(labels: readonly SegmentLabel[]): {
     })),
     occupied,
   );
-  ranked.forEach(({ index }, at) => {
-    if (nth(placed, at)) tier[index] = 1;
-  });
-  return { tier, count: placed.includes(true) ? Math.max(rows.count, 1) : rows.count };
+  const kept = ranked.filter((_, at) => nth(placed, at));
+  // Two or more labels of one text tell nothing: none of them is drawn (section 6.3).
+  if (kept.length >= 2 && new Set(kept.map(({ rank }) => rank.text)).size === 1) {
+    return { tier, count: rows.count };
+  }
+  for (const { index } of kept) tier[index] = 1;
+  return { tier, count: kept.length > 0 ? Math.max(rows.count, 1) : rows.count };
 }
 
 /**
@@ -343,7 +349,12 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       width: item.width,
       size: item.size,
       oneTier: oneTier
-        ? { g: item.separation, first: item.first, roundness: roundness(item.text) }
+        ? {
+            g: item.separation,
+            first: item.first,
+            roundness: roundness(item.text),
+            text: item.text,
+          }
         : undefined,
     })),
     bounded,

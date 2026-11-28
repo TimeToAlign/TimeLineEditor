@@ -2951,8 +2951,10 @@ placed there and is otherwise **left out**: not drawn, no leader, no
 extent, no room, no say in `h(9)`. When a label of the first rank (the
 first segment of its segment line, the first chunk of a FlowMap) conflicts
 with one placed before it, every label in one tier of its line or row is
-left out, and the line fills no tier with them. Everything else keeps its
-tiers. What proves it is which labels are drawn and which are not, named,
+left out, and the line fills no tier with them; so are they when the fit
+places two or more and all have one text (a row of `1`s, the first
+accolade of every page), while a single label, or two texts, is drawn.
+Region labels have neither rule. Everything else keeps its tiers. What proves it is which labels are drawn and which are not, named,
 at exact positions, and the ordinates that show the room a row takes: a
 test that counted labels, or read the order back from the drawing, would
 pass a fit that dropped the wrong ones. Every case below changes the
@@ -3037,19 +3039,36 @@ distances from `x0`: `1` to `6` at `25 × (2j − 1) / 3` (8.333…, 25,
     (rank 6, centre 29.166…, `[20.57…, 37.75…]`): `5` (rank 4, from
     28.91…) is taken first and drawn, `0` is left out; the drawn set is
     case 5's. Ranked as a multiple of 100, `0` would be drawn and `5` not.
-11. **A row draws its first rank whole or not at all** (`L` = 60, centres
-    at 0.15 × the distances above). Of the measures' first rank `12`
-    (31.25, `[19.79…, 42.70…]`) is placed, `1` (1.25, `[−7.33…, 9.83…]`)
-    too, and `7` (16.5, `[7.91…, 25.08…]`) conflicts with both: no measure
-    label is drawn, although `20` and others would fit. The accolades'
-    lines then fill no tier: they lie at 16 + `k` = 24, where a tier of
-    labels puts them at 16 + 20.4765625 = 36.4765625 (case 4), the pages'
-    lines 32.4765625 further down at 56.4765625 and the root's at
-    88.953125. The
-    pages' row is drawn as its first rank fits: `1` at 7.5 and `1` at 45
-    (`[−1.08…, 16.08…]` and `[36.41…, 53.58…]`), while `2` at 22.5
-    (`[13.91…, 31.08…]`, rank 5) is left out; the root's line draws `1`
-    (15) and `2` (45).
+11. **A row draws its first rank whole or not at all, and never one text
+    repeated** (`L` = 60, centres at 0.15 × the distances above). Of the
+    measures' first rank `12` (31.25, `[19.79…, 42.70…]`) is placed, `1`
+    (1.25, `[−7.33…, 9.83…]`) too, and `7` (16.5, `[7.91…, 25.08…]`)
+    conflicts with both: no measure label is drawn, although `20` and
+    others would fit. The accolades' lines then fill no tier: they lie at
+    16 + `k` = 24, where a tier of labels puts them at 16 + 20.4765625 =
+    36.4765625 (case 4). On the pages' row the first rank `1` at 7.5 and
+    `1` at 45 (`[−1.08…, 16.08…]` and `[36.41…, 53.58…]`) fits, and `2` at
+    22.5 (`[13.91…, 31.08…]`, rank 5) is left out by the first; the fit
+    keeps two labels of one text, `1` and `1`, so the row draws neither
+    and fills no tier either. A page line then reaches `k` = 8 above, not
+    8 + 2 + h(9) = 20.4765625: the pages' lines lie 8 (an accolade's reach
+    below) + 4 (the spacing) + 8 = 20 below the accolades', at 44, where
+    drawing the `1`s puts them 32.4765625 below, at 56.4765625. The root's
+    line draws `1` (15) and `2` (45), two texts, and lies 8 + 4 +
+    20.4765625 = 32.4765625 below the pages', at 76.4765625. Without the
+    rule of one text the pages' row would draw both `1`s, its lines at
+    56.4765625 and the root's at 88.953125. With `page_2_accolade_1` named `5` (a digit as wide as `1`,
+    so no extent moves) the fit keeps `5` (rank 4, taken first) and `1`,
+    two texts, and draws both, `1` at 7.5 and `5` at 45, `2` left out as
+    before; the pages' lines lie at 56.4765625 and the root's at 88.953125.
+    At `L` = 10 the fit keeps a single label `1`, which is drawn: the
+    pages' first rank `1` at 1.25 (`[−7.33…, 9.83…]`) and `1` at 7.5
+    (`[−1.08…, 16.08…]`) conflict, so no page label is drawn (and none of
+    the measures, whose first rank `1`, `7`, `12` at 0.208…, 2.75, 5.208…
+    conflicts), while on the root's line `1` at 2.5 (`[−6.08…, 11.08…]`)
+    is placed and `2` at 7.5 conflicts with it and is left out: `1` alone
+    is drawn, at `x0 + 2.5`, and the lines lie at 24, 44 and 76.4765625 as
+    at `L` = 60.
 12. **A left-out label takes no room**: case 4 with `page_1_accolade_1` in
     its own band order `[regions, line]`, so the accolades' children bands
     are not aligned and page 1 places its accolades by their whole

@@ -432,18 +432,52 @@ describe("labels in one tier", () => {
   it("draws no label of a row whose first rank does not fit, and the row takes no tier", () => {
     const drawing = atLength(skeleton, 60);
     expect(labelsOf(drawing, "measure_")).toEqual([]);
+    expect(ordinatesOf(drawing).page_1_accolade_1).toBe(24);
+  });
+
+  it("draws no label of a row whose fit keeps only one text, and the row takes no tier", () => {
+    const drawing = atLength(skeleton, 60);
+    expect(labelsOf(drawing, "page_").map(([id, x]) => [id, x])).toEqual([
+      ["page_1", x0 + 15],
+      ["page_2", x0 + 45],
+    ]);
+    expect(ordinatesOf(drawing)).toEqual({
+      skeleton: 76.4765625,
+      page_1: 44,
+      page_1_accolade_1: 24,
+      page_1_accolade_2: 24,
+      page_2: 44,
+      page_2_accolade_1: 24,
+    });
+    expect([24 + 8 + 4 + 8, 44 + 8 + 4 + 20.4765625]).toEqual([44, 76.4765625]);
+  });
+
+  it("draws a row whose fit keeps two texts", () => {
+    const drawing = atLength(edited(skeleton, set("page_2_accolade_1", { name: "5" })), 60);
     expect(labelsOf(drawing, "page_").map(([id, x]) => [id, x])).toEqual([
       ["page_1", x0 + 15],
       ["page_1_accolade_1", x0 + 7.5],
       ["page_2", x0 + 45],
       ["page_2_accolade_1", x0 + 45],
     ]);
+    expect(find(drawing, (label) => label.address.id === "page_2_accolade_1").text).toBe("5");
+    const ordinates = ordinatesOf(drawing);
+    expect([ordinates.page_1, ordinates.page_2, ordinates.skeleton]).toEqual([
+      56.4765625, 56.4765625, 88.953125,
+    ]);
+  });
+
+  it("draws a single label in one tier", () => {
+    const drawing = atLength(skeleton, 10);
+    expect(labelsOf(drawing, "measure_")).toEqual([]);
+    expect(labelsOf(drawing, "page_").map(([id, x]) => [id, x])).toEqual([["page_1", x0 + 2.5]]);
+    expect(find(drawing, (label) => label.address.id === "page_1").text).toBe("1");
     expect(ordinatesOf(drawing)).toEqual({
-      skeleton: 88.953125,
-      page_1: 56.4765625,
+      skeleton: 76.4765625,
+      page_1: 44,
       page_1_accolade_1: 24,
       page_1_accolade_2: 24,
-      page_2: 56.4765625,
+      page_2: 44,
       page_2_accolade_1: 24,
     });
   });
