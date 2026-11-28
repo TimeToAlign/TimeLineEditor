@@ -125,6 +125,7 @@ const EMPTY: MemberDrawn = {
   timestamps: new Map(),
   entries: new Map(),
   ancestorAxes: new Map(),
+  ancestorBands: [],
 };
 
 /**
@@ -221,7 +222,8 @@ export function layoutItem(
       ...band,
       range: { start: offset + band.range.start, end: offset + band.range.end },
     }));
-    return { card, bands, cardRight, bottom, displayed, range };
+    const { ancestorBands } = drawn;
+    return { card, bands, ancestorBands, cardRight, bottom, displayed, range };
   });
   if (frame !== null) {
     boxes.push({
@@ -236,7 +238,7 @@ export function layoutItem(
       ...itemRecord,
     });
   }
-  for (const { card, bands, cardRight, bottom, displayed, range } of cards) {
+  for (const { card, bands, ancestorBands, cardRight, bottom, displayed, range } of cards) {
     boxes.push({
       ...identityOf(card.ref),
       x: left,
@@ -253,6 +255,7 @@ export function layoutItem(
         margin: card.margin,
         stated: card.stated,
       },
+      ...(ancestorBands.length === 0 ? {} : { ancestorBands }),
     });
     boxes.push(...bands);
   }

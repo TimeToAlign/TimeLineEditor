@@ -28,9 +28,10 @@ export {
   wedgeAt,
 } from "./axes.ts";
 export type { PresentBands } from "./bands.ts";
-export { presentBands } from "./bands.ts";
+export { ancestorLineBands, presentBands } from "./bands.ts";
 export { draw } from "./block.ts";
 export type {
+  AncestorBand,
   AxisMap,
   AxisMarker,
   AxisSegment,

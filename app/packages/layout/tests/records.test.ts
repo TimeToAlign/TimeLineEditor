@@ -23,6 +23,7 @@ import { canonicalOrder, type Graphical, validate, withFileIds } from "@timetoal
 import { describe, expect, it } from "vitest";
 import {
   abscissaOf,
+  ancestorLineBands,
   DEFAULT_LAYER,
   DEFAULT_PLACEMENT,
   type Drawing,
@@ -44,6 +45,8 @@ import {
   drawFixture,
   drawWithoutAncestorCards,
   edit,
+  edited,
+  groupNamed,
   HIDDEN_ANCESTOR_CARDS,
   linearMap,
   loadFile,
@@ -355,6 +358,52 @@ describe("presentBands", () => {
       ["allegro", ["regions", "flow_control"]],
       [V, ["regions"]],
     ]);
+  });
+});
+
+describe("ancestorLineBands", () => {
+  const cross = {
+    type: "add",
+    into: target("piece"),
+    region: { id: "cross", name: "Cross", start: quarters(4), end: quarters(10), meta: {} },
+  };
+  const manifest = edit("groups/group_child_member", cross);
+  const group = groupNamed("groups/group_child_member", "Second half");
+  /** A layer writing `display` in the rule `select`. */
+  const rule = (select: object, display: string): Graphical =>
+    ({ rules: [{ select, set: { display } }] }) as Graphical;
+  /** The records as `[address, inside, group, present]`, in the drawing's order. */
+  const records = (drawing: Drawing) =>
+    ancestorLineBands(drawing).map(({ key, present }) => [
+      key.address,
+      key.inside,
+      key.group,
+      present,
+    ]);
+  const chain = ["block", "frame", "timeline", "ancestor"];
+  const both = (maps: boolean, regions: boolean) => [
+    [{ id: "piece", facet: "conversion_maps" }, chain, group, maps],
+    [{ id: "piece", facet: "regions" }, chain, group, regions],
+  ];
+
+  it("lists the two bands of each drawn ancestor line on its member's card, present where they draw", () => {
+    const drawing = drawn(manifest);
+    expect(records(drawing)).toEqual(both(false, true));
+    expect(
+      drawing.boxes.flatMap((box) => (box.ancestorBands === undefined ? [] : [box.key])),
+    ).toEqual([{ item: group, member: "second-half" }]);
+    // Without the ancestor card behind the frame, which lays out no band, `piece` has no key.
+    const alone = drawn(manifest, [HIDDEN_ANCESTOR_CARDS]);
+    expect(records(alone)).toEqual(both(false, true));
+    expect(presentBands(alone).has("piece")).toBe(false);
+  });
+
+  it("marks a band drawing nothing not present, and lists none of a line not drawn", () => {
+    expect(records(drawn(manifest, [rule({ addresses: [{ id: "cross" }] }, "none")]))).toEqual(
+      both(false, false),
+    );
+    expect(records(drawn(manifest, [rule({ element: "ancestor" }, "none")]))).toEqual([]);
+    expect(records(drawn(edited(manifest, linearMap("piece", "tempo"))))).toEqual(both(true, true));
   });
 });
 

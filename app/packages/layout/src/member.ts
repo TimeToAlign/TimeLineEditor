@@ -24,8 +24,20 @@ import {
   ancestorY,
   chevrons,
 } from "./ancestors.ts";
-import type { Centred, LineElements, SegmentElement } from "./bands.ts";
-import type { AxisMarker, AxisTimestamp, AxisWedge, DrawnBox, ElementRange } from "./boxes.ts";
+import {
+  ancestorBandRecords,
+  type Centred,
+  type LineElements,
+  type SegmentElement,
+} from "./bands.ts";
+import type {
+  AncestorBand,
+  AxisMarker,
+  AxisTimestamp,
+  AxisWedge,
+  DrawnBox,
+  ElementRange,
+} from "./boxes.ts";
 import { type Fitted, prepareTimelines } from "./children.ts";
 import type { DrawnElement, MapElement } from "./elements.ts";
 import { type CrossingRow, crossingRows, gapElements, type StackLabel } from "./elisions.ts";
@@ -111,6 +123,8 @@ export interface MemberDrawn {
    * written (`AncestorPiece.axis`).
    */
   readonly ancestorAxes: ReadonlyMap<DrawnElement, NonNullable<AncestorPiece["axis"]>>;
+  /** The two bands of each of its drawn ancestor lines, from A1 to Ak (`ancestorBandRecords`). */
+  readonly ancestorBands: readonly AncestorBand[];
 }
 
 /**
@@ -310,6 +324,7 @@ export function layoutScope(
       timestamps,
       entries,
       ancestorAxes,
+      ancestorBands: ancestorBandRecords(ancestors),
     };
   };
 

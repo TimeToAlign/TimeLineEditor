@@ -14,6 +14,7 @@ import type {
   PlaceKey,
   Real,
 } from "@timetoalign/tilie-core";
+import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import type { NumberType, TimeUnit } from "@timetoalign/timetoshare";
 import type { Style } from "./cascade.ts";
 import type { WedgeCorner } from "./rotation.ts";
@@ -112,6 +113,22 @@ export interface DrawnBox {
     /** The ordinate of its timeline's line, telling two drawings of one timeline apart. */
     readonly line: number;
   };
+  /**
+   * A card drawing ancestor lines (section 8.3, Bands): the conversion maps band and the regions
+   * band of each, from A1 to Ak; absent on every other box and on a card drawing none. An
+   * ancestor line's bands have no box of their own.
+   */
+  readonly ancestorBands?: readonly AncestorBand[];
+}
+
+/**
+ * One of the two bands of a drawn ancestor line (section 8.3, Bands), by the key of its drawing
+ * (core's `bandKey` of `Aj` and the facet, held by the ancestor line's key), present where it
+ * draws an element, never shown explicitly.
+ */
+export interface AncestorBand {
+  readonly key: ElementKey;
+  readonly present: boolean;
 }
 
 /**

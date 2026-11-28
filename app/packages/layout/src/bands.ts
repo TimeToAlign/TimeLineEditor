@@ -8,8 +8,9 @@
  */
 
 import { type Facet, isFacet, LINE } from "@timetoalign/tilie-core";
+import { bandKey, type ElementKey } from "@timetoalign/tilie-core/drawing";
 import type { Real } from "@timetoalign/tilie-core/numbers";
-import type { AxisMarker, AxisTimestamp } from "./boxes.ts";
+import type { AncestorBand, AxisMarker, AxisTimestamp } from "./boxes.ts";
 import { BRACE, EMPTY_BAND_LABEL_SIZE, LABEL_GAP } from "./constants.ts";
 import type {
   Cut,
@@ -333,7 +334,7 @@ const presentOf = new WeakMap<Drawing, PresentBands>();
  * a holder of it, hidden; a virtual timeline not placed; a segment without
  * a line) is no key. A child's flow control band is never present: it lies
  * at no line of its own, what it holds being laid out in its root's
- * (Gathering).
+ * (Gathering). An ancestor line's bands are read by `ancestorLineBands`.
  */
 export function presentBands(drawing: Drawing): PresentBands {
   let present = presentOf.get(drawing);
@@ -354,6 +355,41 @@ export function presentBands(drawing: Drawing): PresentBands {
     presentOf.set(drawing, present);
   }
   return present;
+}
+
+/** The two bands an ancestor line holds (section 8.3, Bands), in the order of core's listing. */
+const ANCESTOR_FACETS = ["conversion_maps", "regions"] as const;
+
+/**
+ * The records of the bands of the drawn ancestor lines `lines` of a card
+ * (section 8.3, Bands), from A1 to Ak: for each its conversion maps band and
+ * its regions band by the key of their drawing (core's `bandKey` of `Aj`,
+ * held by the line's key), present where its laid bands `laid` hold it,
+ * a band there drawing an element.
+ */
+export function ancestorBandRecords(
+  lines: readonly {
+    readonly timeline: { readonly id: string };
+    readonly key: ElementKey;
+    readonly bands: { readonly laid: readonly { readonly facet: Facet }[] };
+  }[],
+): AncestorBand[] {
+  return lines.flatMap(({ timeline, key, bands }) =>
+    ANCESTOR_FACETS.map((facet) => ({
+      key: bandKey(timeline.id, facet, key),
+      present: bands.laid.some((band) => band.facet === facet),
+    })),
+  );
+}
+
+/**
+ * The bands of every ancestor line `drawing` draws (section 8.3, Bands),
+ * read from its card records in drawing order, each by the key of its
+ * drawing and present where it draws an element. They are no key of
+ * `presentBands`, which lists the timelines drawn with a line of their own.
+ */
+export function ancestorLineBands(drawing: Drawing): readonly AncestorBand[] {
+  return drawing.boxes.flatMap((box) => box.ancestorBands ?? []);
 }
 
 /**

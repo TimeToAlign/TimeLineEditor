@@ -4408,6 +4408,32 @@ decides differently from "holds a displayed element":
 | the same with `allegro_default` placed | also `allegro_default`, none |
 | the same with `allegro`'s region motto [100, 200] and the rule `{facet: regions, inside: chunk, within: allegro_default}` `inline` (the windows of section 8.10) | `allegro` regions, flow control; `allegro_default` regions, what its windows join to its band (none without the rule) |
 
+**An ancestor line's bands.** An ancestor line drawn in a member's card
+(section 8.3, Bands) lays out a regions band and a conversion maps band
+of `Aj` at its line, which have no box of their own and are no key of
+`presentBands` (`Aj` has no line of its own there); `ancestorLineBands(drawing)`
+lists them, read from the card's record, so that the editor's group and
+bundle switches can read them. Each is named by the key of its drawing,
+core's band key held by the ancestor line's key (holder chain section 2.1:
+the block, the frame, the member's line, the ancestor line; the frame's
+group carried), since the same band drawn in two frames or behind a frame
+is a different drawing, and is present exactly where it draws an element,
+never shown explicitly. What would break it is a band listed without its
+line drawn, a present band not marked so (or the reverse), or a key the
+editor cannot match with core's listing (another holder chain, the group
+lost). On `groups/group_child_member` (the group "Second half" of
+`recording` and `second-half`, a child of `piece` offset 8 and 8 long, so
+`piece`'s stretch on the member's card is [8, 16]) with `piece`'s region
+"Cross" [4, 10], which meets the stretch:
+
+| case | records, in order (key's address, holder chain, group; present) |
+|---|---|
+| defaults | on `second-half`'s card alone (`piece`'s ancestor card behind the frame holds no ancestor line): `{id: piece, facet: conversion_maps}`, `[block, frame, timeline, ancestor]`, the group; not present (`piece` holds no map); `{id: piece, facet: regions}`, the same chain and group; present |
+| the same, `HIDDEN_ANCESTOR_CARDS` | the same two; `presentBands` has no key `piece` (drawn only as an ancestor line) |
+| the same, Cross hidden (`{addresses: [{id: cross}]}` `none`) | the same two, neither present |
+| the same, `piece`'s ancestor line hidden (`{element: ancestor}` `none`) | none: the line is not drawn |
+| defaults with also the LinearMap `tempo` on `piece` | the same two, both present |
+
 **Core's listing.** Over every manifest fixture, the block, frame and card
 records carry core's kind, address and holder (the holder's place key) in
 core's order, displayed or hidden, the ancestor cards included under the
