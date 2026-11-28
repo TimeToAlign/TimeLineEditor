@@ -4985,6 +4985,24 @@ block alone).
     "graphical", "matchstamps"]`.
 
 **Editors of a timeline and of the bundle:**
+    **A rule within a group** lies inside that group by definition: a
+    selector's `within` naming a group (`indexOf(manifest).groups`)
+    matches only what the group's frame holds (drawing.md §2.3), so the
+    rule lies inside exactly the editors whose element contains the group
+    (the group's own, the bundle's), never inside a member's, since the
+    frame holds the other members too. The band matches cannot decide it:
+    `group_2`'s frame draws `recording`'s regions band on `excerpt`'s
+    ancestor line, which carries `recording`'s address and so lies outside
+    `group_2` (`contains` 3). `style {select: {element: "band", facet:
+    "regions", within: "group_2"}, set: {display: "inline"}}` (the press of
+    the group's Regions switch) → nothing in the editors of `group_2` and
+    of `bundle0001`, and at the rules in the editors of `excerpt` and of
+    `page` (its members), of `recording` (the parent of a member) and of
+    `G1`, each with the command's change set and without it.
+    `ruleInside([manifest], "group_2")` holds for `{within: "group_2"}`
+    and fails for it at `excerpt`; `{within: "excerpt"}` keeps its
+    verdict by its matches (inside `excerpt` and `group_2`, outside
+    `page`).
 
 23. **A child's editor.** In the editor of `excerpt`, `set
     recording name "R"` → at `[recording]`; `set excerpt name

@@ -430,6 +430,40 @@ describe("rules inside and outside", () => {
     expect(sideEffect(before, every, BLOCK)).toBeNull();
   });
 
+  it("lies inside a group when its selector's within names the group, never inside a member", () => {
+    const parsed = parseCommand({
+      type: "style",
+      select: { element: "band", facet: "regions", within: "group_2" },
+      set: { display: "inline" },
+    });
+    if (isCommandError(parsed)) throw new Error(parsed.message);
+    const applied = applyChanges(before, parsed);
+    if (isCommandError(applied)) throw new Error(applied.message);
+    /** The side effect in the editor of `target`, the same with the change set and without. */
+    const effect = (target: Address) => {
+      const result = sideEffect(before, applied.view, target, applied.changes);
+      expect(sideEffect(before, applied.view, target)).toEqual(result);
+      return result;
+    };
+    expect(effect(at("group_2"))).toBeNull();
+    expect(effect(BLOCK)).toBeNull();
+    for (const target of [at("excerpt"), at("page"), at("recording"), G1]) {
+      expect(effect(target)).toEqual(
+        outsideAll(
+          "the graphical rules of bundle 'Mixed'",
+          [BUNDLE, "manifest", "graphical", "rules"],
+          target,
+        ),
+      );
+    }
+    expect(ruleInside([was], "group_2")(rule({ within: "group_2" }))).toBe(true);
+    expect(ruleInside([was], "excerpt")(rule({ within: "group_2" }))).toBe(false);
+    const tree = rule({ within: "excerpt" });
+    expect(ruleInside([was], "excerpt")(tree)).toBe(true);
+    expect(ruleInside([was], "group_2")(tree)).toBe(true);
+    expect(ruleInside([was], "page")(tree)).toBe(false);
+  });
+
   it("reads a manifest without a graphical as holding no MatchStamps, as a style completes it", () => {
     const bare = deepFreeze(viewOf([BUNDLE, "flow/virtual_cards.yaml"]));
     expect(block(bare, BUNDLE).manifest.graphical).toBeUndefined();

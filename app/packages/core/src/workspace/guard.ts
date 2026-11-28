@@ -163,17 +163,29 @@ function placeInside(scopes: readonly Scope[]): (key: PlaceKey) => boolean {
 
 const rulesOf = (manifest: Manifest): readonly Rule[] => manifest.graphical?.rules ?? [];
 
+/**
+ * Whether a rule lies inside in each scope. A rule whose selector's
+ * `within` names a group matches only what the group's frame holds
+ * (drawing.md section 2.3), so it lies inside exactly where the edited
+ * element contains that group, whatever its matches' addresses (an
+ * ancestor line in the frame carries its ancestor's); any other rule lies
+ * inside where the edited element contains every element it matches.
+ */
 function insideAll(scopes: readonly Scope[]): (rule: Pick<Rule, "select">) => boolean {
-  return (rule) =>
-    scopes.every(({ keys, ancestry, inside }) =>
-      keys.every((key) => !couldMatch(rule.select, key, ancestry) || inside(key.address)),
-    );
+  return ({ select }) =>
+    scopes.every(({ manifest, keys, ancestry, inside }) => {
+      const { within } = select;
+      if (within !== undefined && indexOf(manifest).groups.has(within)) {
+        return inside(idAddress(within));
+      }
+      return keys.every((key) => !couldMatch(select, key, ancestry) || inside(key.address));
+    });
 }
 
 /**
- * Whether a rule lies inside `element`: every element it could match once
- * drawn (`couldMatch`), in each of `manifests`, is contained by `element`
- * there.
+ * Whether a rule lies inside `element` in each of `manifests`: `element`
+ * contains the group its selector's `within` names, or else every element
+ * it could match once drawn (`couldMatch`) there.
  */
 export function ruleInside(
   manifests: readonly Manifest[],

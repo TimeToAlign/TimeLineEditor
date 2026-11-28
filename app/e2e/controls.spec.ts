@@ -1,7 +1,8 @@
 /**
  * The band list's Visible control reaching one timeline, its tree, a group
  * or the bundle, in a browser: the bundle's Regions box hiding and showing
- * every timeline's regions band, the group's those its frame holds, the root's tree box showing its child's atomic sections with
+ * every timeline's regions band, the group's those its frame holds (a group
+ * holding a child too, whose frame draws its parent's ancestor line), the root's tree box showing its child's atomic sections with
  * one press (the shape of Beethoven's Op. 106, whose movements hold atomic
  * sections and whose root holds none), its conversion maps hidden and
  * shown again on every child, the root's own empty Regions band shown
@@ -25,6 +26,7 @@ import {
   entriesLength,
   importFixture,
   journalLength,
+  messageTexts,
   newestCommand,
   node,
   panel,
@@ -405,5 +407,50 @@ test("the group's Regions box hides and shows the regions its frame holds", asyn
   expect(await newestCommand(page)).toEqual(style(block, bands, null));
   await expect(box).toBeChecked();
   await expect.poll(shown).toEqual([true, true]);
+  expect(await rulesOf(page, block)).toEqual(rules);
+});
+
+test("the group's Regions box is pressed in the editor of a group holding a child", async ({
+  page,
+}) => {
+  const block = await importFixture(page, "groups/group_child_member");
+  const members = ["second-half", "recording"];
+  const shown = async () =>
+    Promise.all(members.map(async (id) => (await facetsOf(page, block, id)).includes("regions")));
+  // The group named "Second half", whose member `second-half` is a child of `piece`.
+  const group = await page.evaluate(
+    (id) =>
+      window.__tilie
+        .store()
+        .view.blocks[id]?.manifest.groups.find((item) => item.name === "Second half")?.id,
+    block,
+  );
+  if (group === undefined) throw new Error("no group Second half");
+  const rules = await rulesOf(page, block);
+  await select(page, [{ block, id: group }]);
+  await page.getByRole("button", { name: "Open inspector" }).click();
+  const list = (await panel(page, "Properties")).getByRole("table", { name: "Bands" });
+  const name = "Regions of every timeline in the group visible";
+  const box = list.getByRole("checkbox", { name, exact: true });
+  await expect(box).toBeEnabled();
+  await expect(box).not.toBeChecked();
+  expect(await mixed(list, name)).toBe(false);
+  expect(await shown()).toEqual([false, false]);
+
+  const bands = { element: "band", facet: "regions", within: group };
+  const entries = await journalLength(page);
+  await box.click();
+  await expect.poll(() => journalLength(page)).toBe(entries + 1);
+  expect(await newestCommand(page)).toEqual(style(block, bands, "inline"));
+  await expect(box).toBeChecked();
+  await expect(messageTexts(page, "error")).toHaveCount(0);
+  // A group's rule shows no band explicitly: the empty bands stay absent.
+  expect(await shown()).toEqual([false, false]);
+
+  await box.click();
+  await expect.poll(() => journalLength(page)).toBe(entries + 2);
+  expect(await newestCommand(page)).toEqual(style(block, bands, null));
+  await expect(box).not.toBeChecked();
+  expect(await shown()).toEqual([false, false]);
   expect(await rulesOf(page, block)).toEqual(rules);
 });

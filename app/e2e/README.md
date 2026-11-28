@@ -897,6 +897,22 @@ and the inspector opened on Properties.
   second click journals one more, the same selector with `{display:
   null}`, the box checked again, both bands recorded and the manifest's
   rules again the fixture's.
+- On `groups/group_child_member`, its group "Second half" (named by its
+  name), whose member `second-half` is a child of `piece`, so its frame
+  draws `piece`'s ancestor line with its regions band: no timeline holds a
+  region, so "Regions of every timeline in the group visible" is enabled,
+  not checked (its rule is not stated `inline`) and not indeterminate, and
+  the hook records no regions band of `second-half` or `recording`. One
+  click journals one entry, `{type: "style", select: {element: "band",
+  facet: "regions", within: G}, set: {display: "inline"}, blocks:
+  [block]}`, accepted in the group's editor (a rule within the group lies
+  inside it; core's README, "Containment and the side-effect guard" 22),
+  no error message posted; the box is then checked, and still no regions
+  band of either member is recorded: a group's rule shows no band
+  explicitly (TimeToShare's `docs/drawing.md`, section 6.4), so an empty
+  band stays absent. A second click journals the same selector with
+  `{display: null}`, the box unchecked, neither band recorded, the
+  manifest's rules again the fixture's.
 
 **`empty-band.spec.ts`** (Chromium) proves that a band shown explicitly
 that draws nothing, an empty band (TimeToShare's `docs/drawing.md`, section
