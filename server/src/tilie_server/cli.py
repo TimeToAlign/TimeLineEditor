@@ -123,6 +123,60 @@ def openable(given: str) -> str:
     return given
 
 
+PACKAGE_FILE = "package.yaml"
+"""The name of a package's listing."""
+
+WORKSPACE_SUFFIX = ".tle.json"
+"""The ending of a workspace file's name."""
+
+
+def listed_by(folder: Path, file: Path) -> bool:
+    """Whether the ``package.yaml`` in ``folder`` lists the manifest ``file``
+    (resolved) among its ``manifests``: an entry's relative ``url``,
+    percent-decoded and resolved from ``folder`` with every link followed,
+    is ``file``. A listing that cannot be read lists nothing."""
+    try:
+        from timetoshare import loads
+
+        listing = loads((folder / PACKAGE_FILE).read_text(encoding="utf-8"))
+    except (ImportError, OSError, UnicodeDecodeError, ValueError):
+        return False
+    manifests = listing.get("manifests") if isinstance(listing, dict) else None
+    for entry in manifests if isinstance(manifests, list) else []:
+        url = entry.get("url") if isinstance(entry, dict) else None
+        if not isinstance(url, str):
+            continue
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme or parts.netloc or not parts.path:
+            continue
+        try:
+            if (folder / urllib.parse.unquote(parts.path)).resolve() == file:
+                return True
+        except (OSError, RuntimeError):
+            continue
+    return False
+
+
+def root_of(path: Path) -> Path:
+    """The root ``PATH`` (resolved) gives without ``--root``.
+
+    A folder is its own root. A manifest file's root is the root of the
+    package it lies in, as the format finds it: the nearest folder at or
+    above the file's own whose ``package.yaml`` lists it, else the file's
+    folder. A ``package.yaml`` and a workspace file are no manifests; their
+    root is their folder.
+    """
+    if path.is_dir():
+        return path
+    name = path.name.lower()
+    if name == PACKAGE_FILE or name.endswith(WORKSPACE_SUFFIX):
+        return path.parent
+    for folder in path.parents:
+        if listed_by(folder, path):
+            return folder
+    return path.parent
+
+
 def public_host(given: str) -> str:
     """A host name ``--public-host`` gives; refused when empty, since an empty
     name would admit a request with an empty ``Host`` header."""
@@ -146,9 +200,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     An argument a public run excludes is an error next to ``--public-host``.
     ``PATH``, where given, must lie in ``--root`` (both resolved, links
-    followed); without ``--root`` it gives the root, itself for a folder and
-    its folder for a file. ``--root`` defaults to the home folder only after
-    these checks. ``opened`` is then ``PATH`` relative to the root, a POSIX
+    followed); without ``--root`` it gives the root (:func:`root_of`): itself
+    for a folder, for a manifest the root of its package, for another file
+    its folder. A root whose resolved path has no last segment (the file
+    system's root) is refused with ``PATH``, since the editor names the
+    folder it opens by that segment. ``--root`` defaults to the home folder
+    only after these checks. ``opened`` is then ``PATH`` relative to the root, a POSIX
     path, ``""`` for the root itself, and ``None`` without ``PATH``.
     """
     parser = argparse.ArgumentParser(
@@ -206,7 +263,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=None,
         metavar="PATH",
         help="a folder, package.yaml, manifest or workspace file (.tle.json) for "
-        "the editor to open; the root unless --root is given, for a file its folder",
+        "the editor to open; unless --root is given, the root is the folder, a "
+        "manifest's package (the nearest folder whose package.yaml lists it), or "
+        "the file's folder",
     )
     args = parser.parse_args(argv)
     if args.public_host is not None:
@@ -219,12 +278,14 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     if args.path is not None:
         path = Path(args.path).resolve()
         if args.root is None:
-            args.root = path if path.is_dir() else path.parent
+            args.root = root_of(path)
         elif not path.is_relative_to(args.root.resolve()):
             parser.error(
                 f"argument PATH: {args.path!r} does not lie in the root "
                 f"{str(args.root)!r}"
             )
+        if not args.root.resolve().name:
+            parser.error("argument PATH: the root has no name")
         relative = path.relative_to(args.root.resolve()).as_posix()
         args.opened = "" if relative == "." else relative
     # Defaulted only now, so that the checks above see whether it was given.

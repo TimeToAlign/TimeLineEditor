@@ -1374,6 +1374,33 @@ stdout, and ends stderr with the line given, after argparse's usage line:
 | `--root T/scores T/sub dir/ä/m.yaml` | refused | `tilie: error: argument PATH: '<given>' does not lie in the root '<T/scores>'` |
 | `--root T/scores T/scores/..` | refused | the same message: `..` is resolved before the check |
 | `--public-host tilie.example.org T/scores` | refused | `tilie: error: argument PATH: not allowed with argument --public-host` |
+| `/`, and `--root / T/scores` | refused | `tilie: error: argument PATH: the root has no name`: the editor names the folder it opens by the root's last segment, and the file system's root has none |
+
+**A manifest's package.** Without `--root`, a manifest file's root is the
+root of the package it lies in, so that the editor reaches the tables its
+package lists beside it: the nearest folder, at or above the file's own,
+whose `package.yaml` lists the file among its `manifests` (an entry's
+`url` resolved from that folder, percent-decoded, links followed, equal to
+the file's resolved path); else the file's own folder. A `package.yaml`
+and a workspace file are no manifests and keep their own folder. The
+cases lie in a temporary folder `P` holding `pkg/package.yaml`, which
+lists `bach/m.tts.yaml`, `st%C3%BCcke/n.tts.yaml` and `inner/x.tts.yaml`;
+`pkg/inner/package.yaml`, which lists `x.tts.yaml`; `pkg/bach/m.tts.yaml`,
+`pkg/bach/unlisted.tts.yaml`, `pkg/bach/w.tle.json`,
+`pkg/stücke/n.tts.yaml`, `pkg/inner/x.tts.yaml`; `broken/package.yaml`,
+which is no YAML, and `broken/b.tts.yaml`; and a link `P/linked.tts.yaml`
+to `pkg/bach/m.tts.yaml` (skipped where links need a privilege):
+
+| Command line | Root | Fragment after the token |
+| --- | --- | --- |
+| `P/pkg/bach/m.tts.yaml` | `P/pkg` | `&folder=pkg&open=bach/m.tts.yaml` |
+| `P/pkg/stücke/n.tts.yaml` | `P/pkg` | `&folder=pkg&open=st%C3%BCcke/n.tts.yaml`: the listed URL is decoded |
+| `P/pkg/inner/x.tts.yaml` | `P/pkg/inner` | `&folder=inner&open=x.tts.yaml`: the nearest listing wins |
+| `P/pkg/bach/unlisted.tts.yaml` | `P/pkg/bach` | `&folder=bach&open=unlisted.tts.yaml`: no listing names it |
+| `P/pkg/bach/w.tle.json`, `P/pkg/package.yaml` | `P/pkg/bach`, `P/pkg` | `&folder=bach&open=w.tle.json`, `&folder=pkg&open=package.yaml` |
+| `P/broken/b.tts.yaml` | `P/broken` | `&folder=broken&open=b.tts.yaml`: a listing that cannot be read lists nothing |
+| `P/linked.tts.yaml` | `P/pkg` | `&folder=pkg&open=bach/m.tts.yaml`: the link is followed first |
+| `--root P/pkg/bach P/pkg/bach/m.tts.yaml` | `P/pkg/bach` | `&folder=bach&open=m.tts.yaml`: a root given is kept |
 
 The settings built with a `PATH` and no `--root` hold the resolved root
 the table names; the token stays in the fragment, never in a path or a

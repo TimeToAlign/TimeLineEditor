@@ -587,6 +587,85 @@ def test_public_mode_refuses_a_path(
     assert refusal_of(argv, capsys) == PUBLIC_REFUSAL.format(option="PATH").rstrip()
 
 
+@pytest.mark.parametrize("root", [False, True])
+def test_a_root_without_a_name_is_refused(
+    opened: Path, root: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    system_root = Path(opened.anchor)
+    argv = (
+        ["--root", str(system_root), str(opened / "scores")]
+        if root
+        else [str(system_root)]
+    )
+    assert refusal_of(argv, capsys) == (
+        "tilie: error: argument PATH: the root has no name"
+    )
+
+
+@pytest.fixture
+def packaged(tmp_path: Path) -> Path:
+    """The folder ``P`` of the README's cases of a manifest's package."""
+    files = {
+        "pkg/package.yaml": "manifests:\n"
+        "  - url: bach/m.tts.yaml\n"
+        '  - url: "st%C3%BCcke/n.tts.yaml"\n'
+        "  - url: inner/x.tts.yaml\n",
+        "pkg/inner/package.yaml": "manifests:\n  - url: x.tts.yaml\n",
+        "pkg/bach/m.tts.yaml": "x: 1\n",
+        "pkg/bach/unlisted.tts.yaml": "x: 1\n",
+        "pkg/bach/w.tle.json": "{}\n",
+        "pkg/stücke/n.tts.yaml": "x: 1\n",
+        "pkg/inner/x.tts.yaml": "x: 1\n",
+        "broken/package.yaml": "manifests: [\n",
+        "broken/b.tts.yaml": "x: 1\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    if sys.platform != "win32":
+        (tmp_path / "linked.tts.yaml").symlink_to(tmp_path / "pkg/bach/m.tts.yaml")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("given", "root", "fragment"),
+    [
+        ("pkg/bach/m.tts.yaml", "pkg", "&folder=pkg&open=bach/m.tts.yaml"),
+        ("pkg/stücke/n.tts.yaml", "pkg", "&folder=pkg&open=st%C3%BCcke/n.tts.yaml"),
+        ("pkg/inner/x.tts.yaml", "pkg/inner", "&folder=inner&open=x.tts.yaml"),
+        (
+            "pkg/bach/unlisted.tts.yaml",
+            "pkg/bach",
+            "&folder=bach&open=unlisted.tts.yaml",
+        ),
+        ("pkg/bach/w.tle.json", "pkg/bach", "&folder=bach&open=w.tle.json"),
+        ("pkg/package.yaml", "pkg", "&folder=pkg&open=package.yaml"),
+        ("broken/b.tts.yaml", "broken", "&folder=broken&open=b.tts.yaml"),
+        pytest.param(
+            "linked.tts.yaml",
+            "pkg",
+            "&folder=pkg&open=bach/m.tts.yaml",
+            marks=links,
+        ),
+    ],
+)
+def test_a_manifest_opens_in_the_package_that_lists_it(
+    packaged: Path, given: str, root: str, fragment: str
+) -> None:
+    assert url_of([str(packaged / given)]) == (
+        (packaged / root).resolve(),
+        f"{BASE}/#token=tok{fragment}",
+    )
+
+
+def test_a_root_given_is_kept_for_a_listed_manifest(packaged: Path) -> None:
+    argv = ["--root", str(packaged / "pkg/bach"), str(packaged / "pkg/bach/m.tts.yaml")]
+    assert url_of(argv) == (
+        packaged / "pkg/bach",
+        f"{BASE}/#token=tok&folder=bach&open=m.tts.yaml",
+    )
+
+
 def test_the_settings_of_a_path_hold_its_resolved_root(opened: Path) -> None:
     args = parse_args(["--port", "8001", str(opened / "scores" / "a.tts.yaml")])
     settings = settings_for(args, 8001)

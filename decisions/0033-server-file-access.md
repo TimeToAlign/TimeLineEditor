@@ -50,10 +50,21 @@ The last option.
   (in any case) in `.yaml`, `.yml` or `.json` (a `package.yaml`, a
   manifest, a workspace file `.tle.json`); anything else, or nothing at
   the path, ends the command with exit code 2. Without `--root` the root is
-  the path itself for a folder and the file's folder for a file, both
-  resolved (links followed); with `--root` the path must lie in the root,
-  resolved alike, or the command ends with exit code 2 (`argument PATH:
-  '<path>' does not lie in the root '<root>'`). The editor learns what to
+  the path itself for a folder; for a manifest, the root of the package it
+  lies in, so that the tables its package lists beside it are within
+  reach: the nearest folder at or above the file's own whose `package.yaml`
+  lists the file among its `manifests` (an entry's relative `url`,
+  percent-decoded, resolved from that folder to the file's resolved path),
+  else the file's folder, as the format finds a manifest's package (a
+  listing that cannot be read lists nothing); for a `package.yaml` or a
+  workspace file, its folder; all resolved (links followed). With `--root`
+  the path must lie in the root, resolved alike, or the command ends with
+  exit code 2 (`argument PATH: '<path>' does not lie in the root
+  '<root>'`). A root without a last segment, the file system's root
+  (`tilie /`, `--root / <path>`, a drive's root on Windows), ends the
+  command with exit code 2 (`argument PATH: the root has no name`), since
+  the editor names the folder it opens by that segment and an empty name
+  is the name of the workspace's own folder there. The editor learns what to
   open from its address's fragment, beside the token, which never reaches
   the server: `#token=<token>&folder=<the root's last segment>&open=<the
   path relative to the root, POSIX>`, both values percent-encoded as UTF-8
