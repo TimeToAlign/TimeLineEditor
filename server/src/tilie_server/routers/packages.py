@@ -1,0 +1,1069 @@
+"""The package route: the editor's manifests and the tables they read, as one package.
+
+The browser writes no Parquet, so the editor posts what it exports and the
+server composes the package and answers it as a zip: ``package.yaml``, each
+manifest at the package's root under the file name the editor gives it, and
+at most one local table of each type. The repository's
+``decisions/0041-exporting-packages.md`` fixes the request, the answer and
+the rules below.
+
+The request is a sequence of parts, each behind its length, as the
+MatchClaim routes take them (:func:`~tilie_server.routers.match_claims.split_parts`):
+part 0 a JSON header, every other part a file's bytes, which the header
+names by its index::
+
+    {"name": "Bach" | null,
+     "manifests": [{"file": "bach.tts.yaml", "text": 1, "source": 0,
+                    "path": "bach.tts.yaml" | null}],
+     "sources": [{"files": {"package.yaml": 2, "registry.parquet": 3}}]}
+
+``text`` is the part holding the editor's current manifest text; ``source``
+and ``path`` where the manifest came from, ``null`` for a manifest of no
+source; each source lists the files the editor read from it, by their path
+in the source.
+
+What the answer holds:
+
+1. Each manifest at the package's root, from the editor's text; only its
+   resources are rewritten, each relative URL to name the same file from
+   the manifest's new place, and in a composed package (3.) its tables
+   naming the new package's. A manifest whose resources need no rewriting
+   is the editor's text, byte for byte.
+2. Every manifest of one source package, and nothing else: every file the
+   source holds in the package is copied byte for byte at its own path,
+   and ``package.yaml`` is the source's, only the entries of manifests
+   whose file name changed rewritten (byte for byte where none changed).
+   The registry's non-event rows are rebuilt only where the manifests no
+   longer give the ones it holds.
+3. Anything else is composed: one local table of each type, the rows of
+   the exported manifests' timelines, each read once from its source, the
+   tables laid out as timetoalign's ``Package`` lays out a package
+   (``registry.parquet``, ``tables/parses.parquet``, ``tables/<Type>/``),
+   the registry's non-event rows built from the manifests.
+
+The package is checked by TimeToShare's package check before it is
+answered; a failing check is answered 422 with its problems, never with a
+part of a package.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import posixpath
+import tempfile
+import zipfile
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from hashlib import new as new_digest
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, unquote, urlsplit
+
+from fastapi import APIRouter
+from fastapi.responses import Response
+
+from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.routers.match_claims import (
+    PostedTableBounds,
+    TableBounds,
+    bounded_tables,
+    split_parts,
+)
+from tilie_server.settings import API_PREFIX
+
+router = APIRouter()
+
+MEDIA_TYPE = "application/zip"
+"""The media type of the answer."""
+
+PACKAGE_FILE = "package.yaml"
+"""The name of a package's listing."""
+
+MANIFEST_SUFFIXES = (".tts.yaml", ".tts.yml", ".tts.json")
+"""The endings of a manifest's file name."""
+
+REGISTRY_URL = "registry.parquet"
+TABLES_FOLDER = "tables"
+PARSES_URL = f"{TABLES_FOLDER}/parses.parquet"
+MATCH_CLAIM_URL = f"{TABLES_FOLDER}/MatchClaim/"
+"""Where a composed package holds its tables, as timetoalign's ``Package``
+writes them."""
+
+PARQUET_MEDIA_TYPE = "application/vnd.apache.parquet"
+
+ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+"""The time every entry of the zip states, so that one package gives one zip."""
+
+HEADER_MEMBERS = ("name", "manifests", "sources")
+MANIFEST_MEMBERS = ("file", "text", "source", "path")
+
+Path_ = list[str | int]
+
+
+@dataclass(frozen=True)
+class Exported:
+    """One manifest of the request.
+
+    Attributes:
+        file: Its file name in the package.
+        text: The editor's text of it.
+        manifest: The text read, every ID written ``#id``.
+        source: The index of its source, or None.
+        path: Its path in the source, or None.
+    """
+
+    file: str
+    text: bytes
+    manifest: dict[str, Any]
+    source: int | None
+    path: str | None
+
+
+@dataclass
+class Source:
+    """One source of the request: the files the editor read from it.
+
+    Attributes:
+        files: Each file's bytes by its path in the source.
+        folder: Where the files are written for the readers of tables.
+    """
+
+    files: dict[str, bytes]
+    folder: Path | None = None
+
+    def listing(self, root: str) -> dict[str, Any] | None:
+        """The ``package.yaml`` lying at ``root`` in the source, read, or None."""
+        data = self.files.get(joined(root, PACKAGE_FILE))
+        if data is None:
+            return None
+        from timetoshare import loads
+
+        try:
+            listing = loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return listing if isinstance(listing, dict) else None
+
+    def root_of(self, path: str) -> str:
+        """The root of the package the manifest at ``path`` lies in: the nearest
+        folder above it whose ``package.yaml`` lists it, else its own folder
+        (a manifest alone), as timetoalign finds it."""
+        folder = posixpath.dirname(path)
+        while True:
+            listing = self.listing(folder)
+            if listing is not None and path in listed_manifests(folder, listing):
+                return folder
+            if not folder:
+                return posixpath.dirname(path)
+            folder = posixpath.dirname(folder)
+
+    def holds_table(self, target: str) -> bool:
+        """Whether the source holds the table at ``target``: the file, or a
+        file of the folder (``target`` ending in ``/``)."""
+        if not target.endswith("/"):
+            return target in self.files
+        return any(path.startswith(target) for path in self.files)
+
+    def disk(self, target: str) -> Path:
+        """Where the table at ``target`` lies on disk."""
+        assert self.folder is not None
+        return self.folder / target
+
+
+def joined(folder: str, path: str) -> str:
+    """``path`` below ``folder``, both relative to one root."""
+    return posixpath.join(folder, path) if folder else path
+
+
+def resolved(folder: str, url: str) -> str | None:
+    """The path a relative ``url`` names from ``folder``, relative to the
+    same root, ending in ``/`` where the URL names a folder; None for an
+    absolute URL or a path leading outside that root."""
+    parts = urlsplit(url)
+    if parts.scheme or parts.netloc:
+        return None
+    path = posixpath.normpath(joined(folder, unquote(parts.path)))
+    if path == ".." or path.startswith("../") or path.startswith("/"):
+        return None
+    if path == ".":
+        path = ""
+    if url.endswith("/") and path:
+        path += "/"
+    return path
+
+
+def inside(root: str, path: str) -> str | None:
+    """``path`` relative to ``root``, or None where it does not lie below it."""
+    if not root:
+        return path
+    if path.startswith(root + "/"):
+        return path[len(root) + 1 :]
+    return None
+
+
+def listed_manifests(root: str, listing: Mapping[str, Any]) -> list[str]:
+    """The paths, relative to the source's root, of the manifests the
+    ``package.yaml`` lying at ``root`` lists."""
+    paths = []
+    for entry in listing.get("manifests") or ():
+        url = entry.get("url") if isinstance(entry, Mapping) else None
+        if isinstance(url, str):
+            path = resolved(root, url)
+            if path is not None:
+                paths.append(path)
+    return paths
+
+
+def relative_url(target: str, folder: str) -> str:
+    """The relative URL naming ``target`` from ``folder``, both relative to
+    one root, ending in ``/`` for a folder."""
+    path = posixpath.relpath(target.rstrip("/") or ".", folder or ".")
+    url = quote(path, safe="/")
+    return url + "/" if target.endswith("/") else url
+
+
+def moved(url: str, old: str, new: str) -> str:
+    """``url``, stated in a manifest in the folder ``old``, as the manifest
+    in the folder ``new`` states it to name the same file (both folders
+    relative to one root); the URL itself where it is absolute, leads
+    outside the root or needs no change."""
+    if old == new:
+        return url
+    target = resolved(old, url)
+    if target is None:
+        return url
+    parts = urlsplit(url)
+    written = relative_url(target, new)
+    if parts.query:
+        written += f"?{parts.query}"
+    if parts.fragment:
+        written += f"#{parts.fragment}"
+    return written
+
+
+def is_manifest_name(file: Any) -> bool:
+    """Whether ``file`` names a manifest at a package's root: one segment, not
+    hidden, ``<name>`` before one of :data:`MANIFEST_SUFFIXES`."""
+    return (
+        isinstance(file, str)
+        and "/" not in file
+        and "\\" not in file
+        and not file.startswith(".")
+        and any(
+            file.endswith(suffix) and len(file) > len(suffix)
+            for suffix in MANIFEST_SUFFIXES
+        )
+    )
+
+
+def media_type_of(file: str) -> str:
+    """The media type of a manifest file of this name."""
+    return "application/json" if file.endswith(".json") else "application/yaml"
+
+
+def serialization_of(file: str) -> str:
+    """The serialization a manifest file of this name is written in."""
+    return "json" if file.endswith(".json") else "yaml"
+
+
+# --------------------------------------------------------------- the request
+
+
+def part_at(value: Any, parts: Sequence[bytes], path: Path_) -> bytes:
+    """The part a header names by ``value``, its index in the body.
+
+    Raises:
+        Refusal: 422 at ``path``, if ``value`` is no integer, names the
+            header or lies beyond the body's parts.
+    """
+    if type(value) is not int:
+        raise Refusal(path, "a part is named by its index in the body, an integer")
+    if not 1 <= value < len(parts):
+        held = (
+            "the body holds no part but the header"
+            if len(parts) == 1
+            else f"the body holds the parts 1 to {len(parts) - 1}"
+        )
+        raise Refusal(path, f"part {value} is out of range: {held}")
+    return parts[value]
+
+
+def checked_path(value: Any, path: Path_) -> str:
+    """A file's path in a source: relative, ``/``-separated, without an empty,
+    ``.`` or ``..`` segment.
+
+    Raises:
+        Refusal: 422 at ``path`` otherwise.
+    """
+    if (
+        not isinstance(value, str)
+        or not value
+        or "\\" in value
+        or "\x00" in value
+        or any(segment in ("", ".", "..") for segment in value.split("/"))
+    ):
+        raise Refusal(path, f"{value!r} is no path relative to the source's root")
+    return value
+
+
+def checked_members(
+    value: Any, members: tuple[str, ...], required: tuple[str, ...], path: Path_
+) -> None:
+    """Refuse a member ``value`` does not take, then one it lacks."""
+    for name in sorted(value):
+        if name not in members:
+            raise Refusal([*path, name], f"'{name}' is no member of this object")
+    for name in required:
+        if name not in value:
+            raise Refusal([*path, name], f"the member '{name}' is missing")
+
+
+def read_header(parts: Sequence[bytes]) -> dict[str, Any]:
+    """The header, part 0, as a JSON object.
+
+    Raises:
+        Refusal: 422, if the body holds no part, part 0 is no JSON object, or
+            it lacks a member or holds another.
+    """
+    if not parts:
+        raise Refusal([], "the body holds no header")
+    try:
+        header = json.loads(parts[0].decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise Refusal([], "the header is no JSON text") from error
+    if not isinstance(header, dict):
+        raise Refusal([], "the header is no JSON object")
+    checked_members(header, HEADER_MEMBERS, ("manifests", "sources"), [])
+    return header
+
+
+def read_sources(value: Any, parts: Sequence[bytes]) -> list[Source]:
+    """The header's sources, each file's bytes taken from its part.
+
+    Raises:
+        Refusal: 422 at the member at fault.
+    """
+    if not isinstance(value, list):
+        raise Refusal(["sources"], "'sources' is a list of sources")
+    sources = []
+    for index, source in enumerate(value):
+        where: Path_ = ["sources", index]
+        if not isinstance(source, dict):
+            raise Refusal(where, "a source is an object of its 'files'")
+        checked_members(source, ("files",), ("files",), where)
+        files = source["files"]
+        if not isinstance(files, dict):
+            raise Refusal([*where, "files"], "'files' maps paths to parts")
+        read = {}
+        for name, part in files.items():
+            at: Path_ = [*where, "files", name]
+            read[checked_path(name, at)] = part_at(part, parts, at)
+        sources.append(Source(read))
+    return sources
+
+
+def read_manifests(
+    value: Any, parts: Sequence[bytes], sources: Sequence[Source]
+) -> list[Exported]:
+    """The header's manifests, each text read.
+
+    Raises:
+        Refusal: 422 at the member at fault: a file name that is no
+            manifest's at the package's root or is given twice, a part or a
+            source out of range, a path given without a source or missing
+            with one, a text no manifest file.
+    """
+    if not isinstance(value, list) or not value:
+        raise Refusal(["manifests"], "'manifests' is a non-empty list of manifests")
+    exported: list[Exported] = []
+    named: dict[str, int] = {}
+    for index, entry in enumerate(value):
+        where: Path_ = ["manifests", index]
+        if not isinstance(entry, dict):
+            raise Refusal(where, "a manifest is an object of its 'file' and 'text'")
+        checked_members(entry, MANIFEST_MEMBERS, ("file", "text"), where)
+        file = entry["file"]
+        if not is_manifest_name(file):
+            raise Refusal(
+                [*where, "file"],
+                "a manifest lies at the package's root as <name>.tts.yaml, "
+                f"<name>.tts.yml or <name>.tts.json, not {file!r}",
+            )
+        if file in named:
+            raise Refusal(
+                [*where, "file"],
+                f"the file name '{file}' is given twice, first by manifest "
+                f"{named[file]}",
+            )
+        named[file] = index
+        text = part_at(entry["text"], parts, [*where, "text"])
+        source = entry.get("source")
+        path = entry.get("path")
+        if source is None:
+            if path is not None:
+                raise Refusal([*where, "path"], "a manifest of no source has no path")
+        else:
+            if type(source) is not int or not 0 <= source < len(sources):
+                listed = len(sources)
+                held = (
+                    "the header lists no source"
+                    if listed == 0
+                    else f"the header lists the sources 0 to {listed - 1}"
+                )
+                raise Refusal(
+                    [*where, "source"], f"source {source!r} is out of range: {held}"
+                )
+            if path is None:
+                raise Refusal([*where, "path"], "a manifest of a source has its path")
+            path = checked_path(path, [*where, "path"])
+        try:
+            manifest, _ = read_manifest(text, f"the text of manifest {index}")
+        except Refusal as refusal:
+            refusal.path = [*where, "text", *refusal.path]
+            raise
+        exported.append(Exported(file, text, manifest, source, path))
+    return exported
+
+
+# ------------------------------------------------------------ the composition
+
+
+@dataclass
+class Composed:
+    """The package being composed: its files by path, written in order."""
+
+    files: dict[str, bytes] = field(default_factory=dict)
+
+    def add(self, path: str, data: bytes, what: str) -> None:
+        """Hold ``data`` at ``path``.
+
+        Raises:
+            Refusal: 422, if a file lies at ``path`` already.
+        """
+        if path in self.files:
+            raise Refusal(
+                [], f"{what} would lie at '{path}', where a file lies already"
+            )
+        self.files[path] = data
+
+
+def with_resources(entry: Exported, resources: list[dict[str, Any]] | None) -> bytes:
+    """The manifest's file: the editor's text where its resources stay as
+    they are, else the manifest with ``resources`` in the serialization its
+    file name names."""
+    if resources == entry.manifest.get("resources"):
+        return entry.text
+    from timetoshare import dumps
+
+    manifest = dict(entry.manifest)
+    if resources is None:
+        manifest.pop("resources", None)
+    else:
+        manifest["resources"] = resources
+    return dumps(manifest, serialization_of(entry.file)).encode("utf-8")
+
+
+def whole_package(
+    exported: Sequence[Exported], sources: Sequence[Source]
+) -> tuple[str, dict[str, Any]] | None:
+    """The root of the one source package every manifest of which, and
+    nothing else, is exported, with its ``package.yaml`` read; None for any
+    other export."""
+    if len(sources) != 1 or any(entry.source != 0 for entry in exported):
+        return None
+    source = sources[0]
+    roots = {source.root_of(entry.path or "") for entry in exported}
+    if len(roots) != 1:
+        return None
+    (root,) = roots
+    listing = source.listing(root)
+    if listing is None:
+        return None
+    listed = listed_manifests(root, listing)
+    paths = [entry.path for entry in exported]
+    if sorted(listed) != sorted(paths) or len(set(paths)) != len(paths):
+        return None
+    return root, listing
+
+
+def copied_package(
+    exported: Sequence[Exported],
+    source: Source,
+    root: str,
+    listing: dict[str, Any],
+    name: str | None,
+) -> Composed:
+    """Rule 2: the source package with its manifests as the editor has them."""
+    composed = Composed()
+    by_path = {entry.path: entry for entry in exported}
+    texts: dict[str, bytes] = {}
+    for entry in exported:
+        assert entry.path is not None
+        old = posixpath.dirname(entry.path)
+        resources = entry.manifest.get("resources")
+        if isinstance(resources, list):
+            resources = [
+                {**resource, "url": moved(resource["url"], old, root)}
+                if isinstance(resource, dict) and isinstance(resource.get("url"), str)
+                else resource
+                for resource in resources
+            ]
+        texts[entry.path] = with_resources(entry, resources)
+    entries = []
+    changed = name is not None and name != listing.get("name")
+    for manifest in listing.get("manifests") or ():
+        url = manifest.get("url") if isinstance(manifest, Mapping) else None
+        path = resolved(root, url) if isinstance(url, str) else None
+        entry = by_path.get(path)
+        if entry is None:
+            entries.append(manifest)
+            continue
+        rewritten = dict(manifest)
+        if path is None or inside(root, path) != entry.file:
+            rewritten["url"] = quote(entry.file, safe="")
+            rewritten["media_type"] = media_type_of(entry.file)
+        text = texts[entry.path or ""]
+        if "size" in rewritten:
+            rewritten["size"] = len(text)
+        integrity = rewritten.get("integrity")
+        if isinstance(integrity, Mapping) and "algorithm" in integrity:
+            algorithm = str(integrity["algorithm"])
+            rewritten["integrity"] = {
+                **integrity,
+                "digest": new_digest(
+                    algorithm.replace("-", "").lower(), text
+                ).hexdigest(),
+            }
+        changed = changed or rewritten != manifest
+        entries.append(rewritten)
+    listing_bytes = source.files[joined(root, PACKAGE_FILE)]
+    if changed:
+        from timetoshare import dumps
+
+        written = {**listing, "manifests": entries}
+        if name is not None:
+            written["name"] = name
+        listing_bytes = dumps(written).encode("utf-8")
+    composed.add(PACKAGE_FILE, listing_bytes, "package.yaml")
+    for entry in exported:
+        composed.add(
+            entry.file, texts[entry.path or ""], f"the manifest '{entry.file}'"
+        )
+    for path in sorted(source.files):
+        relative = inside(root, path)
+        if relative is None or relative == PACKAGE_FILE or path in by_path:
+            continue
+        composed.add(relative, source.files[path], f"the file '{path}' of source 0")
+    return composed
+
+
+@dataclass
+class Reads:
+    """What a composed package reads from its sources: by source and table
+    path, the timelines whose rows it keeps; for each source, its roots."""
+
+    registries: dict[tuple[int, str], set[str]] = field(default_factory=dict)
+    claims: dict[tuple[int, str], set[str]] = field(default_factory=dict)
+    roots: dict[tuple[int, str], str] = field(default_factory=dict)
+    external: list[dict[str, Any]] = field(default_factory=list)
+
+    def add(self, kind: str, key: tuple[int, str], timelines: Iterable[str]) -> None:
+        """Keep the rows of ``timelines`` of the table at ``key``."""
+        held = self.registries if kind == "Registry" else self.claims
+        held.setdefault(key, set()).update(timelines)
+
+
+def bare(value: Any) -> str:
+    """An ID as the tables hold it: without the ``#`` of the file form."""
+    return value[1:] if isinstance(value, str) and value.startswith("#") else str(value)
+
+
+def composed_resources(
+    entry: Exported, sources: Sequence[Source], reads: Reads, tables: Any
+) -> list[dict[str, Any]] | None:
+    """The manifest's resources in the composed package, the tables it
+    reads noted in ``reads``.
+
+    Raises:
+        Refusal: 422, if a table resource names a table of a type other than
+            the registry and the MatchClaim table, names a path no source
+            holds, or leads outside its package.
+    """
+    resources = entry.manifest.get("resources")
+    if not isinstance(resources, list):
+        return resources
+    source = None if entry.source is None else sources[entry.source]
+    old = posixpath.dirname(entry.path or "")
+    root = "" if source is None else source.root_of(entry.path or "")
+    written = []
+    for resource in resources:
+        if not isinstance(resource, dict) or not isinstance(resource.get("url"), str):
+            written.append(resource)
+            continue
+        url = resource["url"]
+        named = f"the resource '{resource.get('id')}' of '{entry.file}' names '{url}'"
+        if not tables.is_table_resource(resource):
+            written.append({**resource, "url": moved(url, old, root)})
+            continue
+        if urlsplit(url).scheme:
+            if source is not None:
+                listing = source.listing(root) or {}
+                for table in listing.get("tables") or ():
+                    if (
+                        isinstance(table, dict)
+                        and table.get("url") == url
+                        and table.get("type") == resource.get("type")
+                        and table not in reads.external
+                    ):
+                        reads.external.append(table)
+            written.append(resource)
+            continue
+        kind = resource.get("type")
+        if kind not in ("Registry", "MatchClaim"):
+            raise Refusal(
+                [],
+                f"{named}, a table of the type {kind}: a package composed of "
+                "parts of packages carries the registry and the MatchClaim "
+                "tables only",
+            )
+        if source is None:
+            raise Refusal([], f"{named}, but the manifest has no source")
+        assert entry.source is not None
+        target = resolved(old, url)
+        if target is None or inside(root, target) is None:
+            raise Refusal([], f"{named}, which leads outside its package")
+        if not source.holds_table(target):
+            what = "any file of the folder" if target.endswith("/") else "the file"
+            raise Refusal(
+                [],
+                f"{named}, but source {entry.source} holds not {what} '{target}'",
+            )
+        timelines = [bare(timeline) for timeline in resource.get("timelines") or ()]
+        reads.add(kind, (entry.source, target), timelines)
+        reads.roots[(entry.source, target)] = root
+        new = {
+            key: value
+            for key, value in resource.items()
+            if key not in ("size", "integrity")
+        }
+        new["url"] = REGISTRY_URL if kind == "Registry" else MATCH_CLAIM_URL
+        written.append(new)
+    return written
+
+
+def joined_tables(pyarrow: Any, tables: Sequence[Any], kind: str) -> Any:
+    """The tables as one, their schemas unified by column name.
+
+    Raises:
+        Refusal: 422, if one column has two types.
+    """
+    try:
+        return pyarrow.concat_tables(tables, promote_options="default")
+    except (pyarrow.ArrowInvalid, pyarrow.ArrowTypeError) as error:
+        raise Refusal(
+            [],
+            f"the tables of the type {kind} of the sources cannot be joined: {error}",
+        ) from error
+
+
+def part_name(kind: str, table: Any) -> str:
+    """The name of a table's file in its type's folder: ``part_`` and 13
+    base-36 characters minted from the table's content, as timetoalign's
+    ``Package`` names one; the same content gives the same name in every
+    request."""
+    from timetoalign.core.ids import IdMinter, seed_from, table_seed_part
+
+    seed = seed_from("part", kind, table_seed_part(table))
+    return f"{IdMinter(seed).mint('part')}.parquet"
+
+
+def table_bytes(parquet: Any, tables: Any, table: Any, kind: str) -> bytes:
+    """A table's Parquet file, stating its type and the format's version."""
+    import pyarrow
+    from timetoshare import SCHEMA_VERSION
+
+    metadata = {
+        **(table.schema.metadata or {}),
+        tables.TYPE_METADATA_KEY.encode(): kind.encode(),
+        tables.VERSION_METADATA_KEY.encode(): SCHEMA_VERSION.encode(),
+    }
+    sink = pyarrow.BufferOutputStream()
+    parquet.write_table(table.replace_schema_metadata(metadata), sink)
+    return sink.getvalue().to_pybytes()
+
+
+def strings(table: Any, column: str) -> list[str]:
+    """The distinct strings of a column, nulls left out, in their order."""
+    if column not in table.column_names:
+        return []
+    seen: dict[str, None] = {}
+    for value in table.column(column).to_pylist():
+        if isinstance(value, str):
+            seen.setdefault(value)
+    return list(seen)
+
+
+def read(tables: Any, path: Path, **options: Any) -> Any:
+    """``read_table`` of a source's table.
+
+    Raises:
+        Refusal: 422 with the reader's problem.
+    """
+    try:
+        return tables.read_table(path, **options)
+    except tables.TableError as error:
+        problem = error.problem
+        raise Refusal(
+            [],
+            problem.message,
+            problems=[
+                {
+                    "code": problem.code,
+                    "row": problem.row,
+                    "column": list(problem.column),
+                    "message": problem.message,
+                }
+            ],
+        ) from error
+
+
+def event_rows(
+    pyarrow: Any, compute: Any, tables: Any, source: Source, target: str, kept: set[str]
+) -> Any:
+    """The event rows of the registry at ``target`` on the timelines ``kept``."""
+    rows = read(tables, source.disk(target), timelines=sorted(kept), type="Registry")
+    non_events = pyarrow.array(list(tables.NON_EVENT_KINDS))
+    events = compute.invert(compute.is_in(rows.column("kind"), value_set=non_events))
+    return rows.filter(compute.fill_null(events, True))
+
+
+def composed_package(
+    exported: Sequence[Exported], sources: Sequence[Source], name: str | None
+) -> Composed:
+    """Rule 3: one local table of each type, of the rows the manifests read.
+
+    Raises:
+        Refusal: As :func:`composed_resources` and :func:`joined_tables`, and
+            422 where an event's content or parse lies in a table its source
+            does not hold.
+    """
+    import pyarrow
+    import pyarrow.compute as compute
+    import pyarrow.parquet as parquet
+    import timetoshare.tables as tables
+    from timetoshare import SCHEMA_VERSION, dumps
+
+    reads = Reads()
+    texts = {
+        entry.file: with_resources(
+            entry, composed_resources(entry, sources, reads, tables)
+        )
+        for entry in exported
+    }
+    registry_parts = []
+    contents: dict[str, list[Any]] = {}
+    parses = []
+    for (index, target), kept in reads.registries.items():
+        source = sources[index]
+        root = reads.roots[(index, target)]
+        rows = event_rows(pyarrow, compute, tables, source, target, kept)
+        locations = rows.column("location").to_pylist()
+        kinds = rows.column("kind").to_pylist()
+        ids = rows.column("id").to_pylist()
+        wanted: dict[tuple[str, str], list[str]] = {}
+        written_locations = []
+        for kind, location, event in zip(kinds, locations, ids, strict=True):
+            if location is None or urlsplit(location).scheme:
+                written_locations.append(location)
+                continue
+            place = resolved(root, location)
+            if place is None or not source.holds_table(place):
+                raise Refusal(
+                    [],
+                    f"the event '{event}' of source {index} names its content at "
+                    f"'{location}', a table the source does not hold",
+                )
+            wanted.setdefault((kind, place), []).append(event)
+            written_locations.append(f"{TABLES_FOLDER}/{quote(kind)}/")
+        for (kind, place), events in wanted.items():
+            contents.setdefault(kind, []).append(
+                read(tables, source.disk(place), ids=events, type=kind)
+            )
+        rows = rows.set_column(
+            rows.column_names.index("location"),
+            "location",
+            pyarrow.array(written_locations, pyarrow.string()),
+        )
+        registry_parts.append(rows)
+        named = strings(rows, "parse_id") + strings(rows, "vanished_in")
+        if named:
+            parses.append(parse_rows(tables, index, source, target, root, named))
+    composed = Composed()
+    package_tables: list[dict[str, Any]] = [
+        {"media_type": PARQUET_MEDIA_TYPE, "type": "Registry", "url": REGISTRY_URL}
+    ]
+    files: dict[str, bytes] = {}
+    if parses:
+        table = joined_tables(pyarrow, parses, "Parse")
+        files[PARSES_URL] = table_bytes(parquet, tables, table, "Parse")
+        package_tables.append(
+            {"media_type": PARQUET_MEDIA_TYPE, "type": "Parse", "url": PARSES_URL}
+        )
+    if reads.claims:
+        claims = [
+            read(
+                tables,
+                sources[index].disk(target),
+                timelines=sorted(kept),
+                type="MatchClaim",
+            )
+            for (index, target), kept in reads.claims.items()
+        ]
+        table = joined_tables(pyarrow, claims, "MatchClaim")
+        files[MATCH_CLAIM_URL + part_name("MatchClaim", table)] = table_bytes(
+            parquet, tables, table, "MatchClaim"
+        )
+        package_tables.append(
+            {
+                "media_type": PARQUET_MEDIA_TYPE,
+                "type": "MatchClaim",
+                "url": MATCH_CLAIM_URL,
+            }
+        )
+    for kind in sorted(contents):
+        table = joined_tables(pyarrow, contents[kind], kind)
+        folder = f"{TABLES_FOLDER}/{quote(kind)}/"
+        files[folder + part_name(kind, table)] = table_bytes(
+            parquet, tables, table, kind
+        )
+        package_tables.append(
+            {"media_type": PARQUET_MEDIA_TYPE, "type": kind, "url": folder}
+        )
+    package_tables.extend(reads.external)
+    registry = (
+        joined_tables(pyarrow, registry_parts, "Registry")
+        if registry_parts
+        else tables.REGISTRY_SCHEMA.empty_table()
+    )
+    listing: dict[str, Any] = {
+        "timetoshare": SCHEMA_VERSION,
+        "manifests": [
+            {"media_type": media_type_of(entry.file), "url": quote(entry.file, safe="")}
+            for entry in exported
+        ],
+        "tables": package_tables,
+    }
+    if name is not None:
+        listing["name"] = name
+    composed.add(PACKAGE_FILE, dumps(listing).encode("utf-8"), "package.yaml")
+    for entry in exported:
+        composed.add(entry.file, texts[entry.file], f"the manifest '{entry.file}'")
+    composed.add(REGISTRY_URL, registry_file(tables, registry), "the registry")
+    for path in sorted(files):
+        composed.add(path, files[path], f"the table '{path}'")
+    return composed
+
+
+def registry_file(tables: Any, rows: Any) -> bytes:
+    """The registry file of ``rows``, written by TimeToShare's writer, in the
+    order of the format."""
+    with tempfile.TemporaryDirectory(prefix="tilie-registry-") as folder:
+        path = Path(folder) / REGISTRY_URL
+        tables.write_registry(rows, path)
+        return path.read_bytes()
+
+
+def parse_rows(
+    tables: Any, index: int, source: Source, registry: str, root: str, named: list[str]
+) -> Any:
+    """The rows of the parses ``named``, read where the source registry's
+    non-event rows locate them, and in the Parse table its ``package.yaml``
+    lists.
+
+    Raises:
+        Refusal: 422, if a parse is found in none of them.
+    """
+    import pyarrow
+
+    located = read(tables, source.disk(registry), ids=named, type="Registry")
+    places = []
+    for kind, location in zip(
+        located.column("kind").to_pylist(),
+        located.column("location").to_pylist(),
+        strict=True,
+    ):
+        if kind == "Parse" and isinstance(location, str):
+            place = resolved(root, location)
+            if place is not None and place not in places and source.holds_table(place):
+                places.append(place)
+    for table in (source.listing(root) or {}).get("tables") or ():
+        if isinstance(table, dict) and table.get("type") == "Parse":
+            url = table.get("url")
+            place = resolved(root, url) if isinstance(url, str) else None
+            if place is not None and place not in places and source.holds_table(place):
+                places.append(place)
+    found = []
+    held: set[str] = set()
+    for place in places:
+        rows = read(tables, source.disk(place), ids=named, type="Parse")
+        keep = [row not in held for row in rows.column("id").to_pylist()]
+        rows = rows.filter(pyarrow.array(keep))
+        held.update(rows.column("id").to_pylist())
+        found.append(rows)
+    missing = [parse for parse in named if parse not in held]
+    if missing:
+        raise Refusal(
+            [],
+            f"the events of source {index} name the parse '{missing[0]}', which "
+            "no Parse table of the source holds",
+        )
+    return pyarrow.concat_tables(found, promote_options="default")
+
+
+# ---------------------------------------------------------------- the answer
+
+
+def checked(composed: Composed, folder: Path) -> Composed:
+    """The package written into ``folder``, its registry's non-event rows
+    rebuilt where the manifests no longer give them, and checked whole.
+
+    Raises:
+        Refusal: 422 with every problem of TimeToShare's package check.
+    """
+    import timetoshare.tables as tables
+
+    for path, data in composed.files.items():
+        target = folder / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    try:
+        if tables.stale_non_event_rows(folder):
+            registry = tables.write_non_event_rows(folder)
+            composed.files[registry.relative_to(folder).as_posix()] = (
+                registry.read_bytes()
+            )
+        problems = tables.package_problems(folder / PACKAGE_FILE)
+    except (OSError, ValueError) as error:
+        raise Refusal([], f"the package cannot be checked: {error}") from error
+    if problems:
+        listed = [
+            {
+                "code": str(problem.code),
+                "file": problem.file,
+                "row": problem.row,
+                "column": [str(part) for part in problem.path],
+                "message": problem.message,
+            }
+            for problem in problems
+        ]
+        first = problems[0]
+        raise Refusal([], f"{first.file}: {first.message}", problems=listed)
+    return composed
+
+
+def zipped(composed: Composed) -> bytes:
+    """The package as a zip, its files stored in the order composed, every
+    entry dated :data:`ZIP_TIME`."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_STORED) as archive:
+        for path, data in composed.files.items():
+            info = zipfile.ZipInfo(path, date_time=ZIP_TIME)
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, data)
+    return out.getvalue()
+
+
+def bounded(sources: Sequence[Source], bounds: TableBounds) -> None:
+    """Refuse the posted Parquet files beyond the server's bounds, counted
+    over all of them together, as a posted table is bounded.
+
+    Raises:
+        Refusal: 413 as :func:`bounded_tables`; 422 for a file named
+            ``.parquet`` that is no Parquet file.
+    """
+    if bounds.rows is None and bounds.size is None:
+        return
+    import pyarrow
+    import pyarrow.parquet as parquet
+
+    opened = []
+    for index, source in enumerate(sources):
+        for path, data in source.files.items():
+            if not path.endswith(".parquet"):
+                continue
+            try:
+                opened.append(parquet.ParquetFile(pyarrow.BufferReader(data)))
+            except (pyarrow.ArrowException, OSError, ValueError) as error:
+                raise Refusal(
+                    [], f"the file '{path}' of source {index} is no Parquet file"
+                ) from error
+    bounded_tables(parquet, pyarrow, opened, bounds)
+
+
+def tools() -> None:
+    """Import what composing a package needs.
+
+    Raises:
+        Refusal: 501, if pyarrow, timetoshare's tables or timetoalign's ID
+            minter cannot be imported.
+    """
+    try:
+        import pyarrow  # noqa: F401
+        import timetoshare.tables  # noqa: F401
+        from timetoalign.core.ids import IdMinter  # noqa: F401
+    except ImportError as error:
+        raise Refusal(
+            [], f"the server cannot compose packages: {error}", status_code=501
+        ) from error
+
+
+def package_answer(body: bytes, bounds: TableBounds) -> bytes:
+    """The zip answering a request's body, its tables read within ``bounds``.
+
+    Raises:
+        Refusal: As the readers of the request, the composition and the check.
+    """
+    tools()
+    parts = split_parts(body, 0, lambda index: f"part {index}")
+    header = read_header(parts)
+    name = header.get("name")
+    if name is not None and not isinstance(name, str):
+        raise Refusal(["name"], "the package's name is a string or null")
+    sources = read_sources(header["sources"], parts)
+    exported = read_manifests(header["manifests"], parts, sources)
+    bounded(sources, bounds)
+    with tempfile.TemporaryDirectory(prefix="tilie-package-") as work:
+        for index, source in enumerate(sources):
+            source.folder = Path(work) / "sources" / str(index)
+            for path, data in source.files.items():
+                target = source.folder / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+        whole = whole_package(exported, sources)
+        if whole is not None:
+            composed = copied_package(exported, sources[0], *whole, name)
+        else:
+            composed = composed_package(exported, sources, name)
+        out = Path(work) / "package"
+        out.mkdir()
+        return zipped(checked(composed, out))
+
+
+@router.post(f"{API_PREFIX}packages")
+def packages(body: PostedBody, bounds: PostedTableBounds) -> Response:
+    """Answer the package of the posted manifests and the tables they read, a zip.
+
+    The body is a JSON header, then the files it names, each part behind its
+    length in bytes (a little-endian 32-bit integer). A request that cannot
+    be read, or a package that cannot be composed or fails TimeToShare's
+    package check, is answered 422 with ``{"detail": {"path", "message"}}``,
+    a failing check with ``problems`` besides (each ``{code, file, row,
+    column, message}``, the check's own); posted tables beyond the server's
+    bounds 413 in the same form; a server that cannot compose packages 501.
+    """
+    try:
+        answer = package_answer(body, bounds)
+    except Refusal as refusal:
+        return refusal.response()
+    return Response(answer, media_type=MEDIA_TYPE)

@@ -17,6 +17,7 @@ from tilie_server.routers.lookup import router as lookup_router
 from tilie_server.routers.match_claims import TableBounds
 from tilie_server.routers.match_claims import router as match_claims_router
 from tilie_server.routers.measure_maps import router as measure_maps_router
+from tilie_server.routers.packages import router as packages_router
 from tilie_server.security import BodyLimit, NoReferrer, OriginGuard
 from tilie_server.settings import (
     API_PREFIX,
@@ -93,6 +94,7 @@ def create_app(
     app.include_router(claim_provenance_router)
     app.include_router(claim_events_router)
     app.include_router(lookup_router)
+    app.include_router(packages_router)
     if settings.files:
         app.include_router(files_router)
     else:

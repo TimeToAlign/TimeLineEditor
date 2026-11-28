@@ -30,7 +30,11 @@ The requests:
   pyarrow with the fixture's schema;
 - the file routes below a root made for the run: the listing of
   ``sub dir/ä`` (a folder ``d`` and a file ``a.yaml``), the file ``a.yaml``
-  holding ``x: 1``, and the write of ``y: ä`` into ``sub/new.tle.json``.
+  holding ``x: 1``, and the write of ``y: ä`` into ``sub/new.tle.json``;
+- ``POST /api/packages`` with TimeToShare's package fixture
+  (``fixtures/packages/<version>/shared/``): both its manifests exported
+  unchanged under their own names from the one source, which posts
+  ``package.yaml`` and every file of its tables (:data:`PACKAGE_FILES`).
 
 The routes of the MusicBrainz lookup are not the client's: the editor's
 lookup tests replay the server's own MusicBrainz recordings.
@@ -51,7 +55,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 from fastapi.testclient import TestClient
-from timetoshare.tables import fixture_path
+from timetoshare.tables import fixture_path, package_fixture_path
 from timetoshare.validate import SCHEMA_VERSION, data_root
 
 from tilie_server.app import create_app
@@ -113,6 +117,46 @@ def flow_body(name: str, **parameters: str) -> bytes:
     asked = {"timeline": "score", **parameters}
     text = json.dumps(asked, separators=(",", ":")).encode("utf-8")
     return PREFIX.pack(len(text)) + text + manifest
+
+
+PACKAGE_FILES = (
+    "package.yaml",
+    "registry.parquet",
+    "tables/MatchClaim/part_a.parquet",
+    "tables/Note/part_a.parquet",
+    "tables/Note/part_b.parquet",
+    "tables/parses.parquet",
+)
+"""The files of the package fixture the recorded export posts."""
+
+PACKAGE_MANIFESTS = ("bach.tts.yaml", "handel.tts.yaml")
+"""The package fixture's manifests."""
+
+
+def package_body() -> bytes:
+    """The body of ``POST /api/packages`` exporting the package fixture whole,
+    as the editor builds it: the header, each manifest's text, then the
+    source's files, every part behind its length."""
+    shared = package_fixture_path("shared")
+    parts = [(shared / name).read_bytes() for name in PACKAGE_MANIFESTS]
+    parts += [(shared / name).read_bytes() for name in PACKAGE_FILES]
+    header = {
+        "name": None,
+        "manifests": [
+            {"file": name, "text": index + 1, "source": 0, "path": name}
+            for index, name in enumerate(PACKAGE_MANIFESTS)
+        ],
+        "sources": [
+            {
+                "files": {
+                    name: len(PACKAGE_MANIFESTS) + index + 1
+                    for index, name in enumerate(PACKAGE_FILES)
+                }
+            }
+        ],
+    }
+    text = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    return b"".join(PREFIX.pack(len(part)) + part for part in (text, *parts))
 
 
 def made_root(root: Path) -> None:
@@ -208,6 +252,11 @@ RECORDINGS: dict[str, tuple[str, str, Request]] = {
             headers=OCTETS,
             content=with_parameters({"claims": ["claim_1", "claim_11", "claim_12"]}),
         ),
+    ),
+    "packages": (
+        "POST",
+        "/api/packages",
+        lambda c: c.post("/api/packages", headers=OCTETS, content=package_body()),
     ),
     "folders": (
         "GET",

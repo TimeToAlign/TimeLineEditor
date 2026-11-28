@@ -267,13 +267,46 @@ def table_reader(
     return read, tables, MatchClaimField, columns_of
 
 
+def split_parts(body: bytes, at: int, named: Callable[[int], str]) -> list[bytes]:
+    """Split a body, from the byte ``at`` on, into its parts.
+
+    The parts follow one another until the body ends, each its length in
+    bytes (a little-endian 32-bit integer) followed by that many bytes. This
+    is the one reader of the parts of every route that posts several files.
+
+    Args:
+        body: The request's body.
+        at: Where the first part's length starts.
+        named: What the messages call the part of an index, counted from 0.
+
+    Raises:
+        Refusal: 422, if the body ends inside a part's length or before a
+            part's length it states.
+    """
+    parts: list[bytes] = []
+    while at < len(body):
+        index = len(parts)
+        if len(body) - at < PREFIX.size:
+            raise Refusal([], f"the body ends inside the length of {named(index)}")
+        (length,) = PREFIX.unpack_from(body, at)
+        at += PREFIX.size
+        if length > len(body) - at:
+            raise Refusal(
+                [],
+                f"the body states {named(index)} of {length} bytes and holds "
+                f"{len(body) - at}",
+            )
+        parts.append(body[at : at + length])
+        at += length
+    return parts
+
+
 def split_body(body: bytes) -> tuple[bytes, list[bytes]]:
     """Split a request into the manifest file's bytes and the table's files.
 
-    The body is a sequence of parts, each its length in bytes (a
-    little-endian 32-bit integer) followed by that many bytes: the manifest
-    file first, then each Parquet file of the MatchClaim table, at least
-    one, until the body ends.
+    The body is a sequence of parts (:func:`split_parts`): the manifest file
+    first, then each Parquet file of the MatchClaim table, at least one,
+    until the body ends.
 
     Raises:
         Refusal: 422, if the body is shorter than the manifest's prefix or
@@ -294,25 +327,7 @@ def split_body(body: bytes) -> tuple[bytes, list[bytes]]:
     at += length
     if at == len(body):
         raise Refusal([], "the body holds no file of the MatchClaim table")
-    files: list[bytes] = []
-    while at < len(body):
-        index = len(files)
-        if len(body) - at < PREFIX.size:
-            raise Refusal(
-                [],
-                f"the body ends inside the length of file {index} of the "
-                "MatchClaim table",
-            )
-        (length,) = PREFIX.unpack_from(body, at)
-        at += PREFIX.size
-        if length > len(body) - at:
-            raise Refusal(
-                [],
-                f"the body states file {index} of the MatchClaim table of {length} "
-                f"bytes and holds {len(body) - at}",
-            )
-        files.append(body[at : at + length])
-        at += length
+    files = split_parts(body, at, lambda index: f"file {index} of the MatchClaim table")
     return manifest, files
 
 

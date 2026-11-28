@@ -20,6 +20,7 @@ import tilie_server.routers.files
 import tilie_server.routers.flows
 import tilie_server.routers.match_claims
 import tilie_server.routers.measure_maps
+import tilie_server.routers.packages
 from tilie_server.app import create_app
 from tilie_server.manifests import Refusal
 from tilie_server.settings import ServerSettings
@@ -314,6 +315,13 @@ HELD_ROUTES = [
         "POST",
         "/api/match-claims/events",
         parameters({"claims": []}),
+    ),
+    (
+        tilie_server.routers.packages,
+        "read_header",
+        "POST",
+        "/api/packages",
+        b"",
     ),
     (tilie_server.routers.files, "write", "PUT", "/api/files", b"{}"),
 ]
