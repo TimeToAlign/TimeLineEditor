@@ -1,5 +1,5 @@
 /**
- * `writeSvg(placed)`: the SVG profile (`docs/drawing.md` in TimeToShare,
+ * `writeSvg(placed, options)`: the SVG profile (`docs/drawing.md` in TimeToShare,
  * section 7.3).
  */
 
@@ -9,7 +9,7 @@ import {
   type PathCommand,
   toDescriptors,
 } from "./descriptors.ts";
-import { formatNumber, type Placed, page } from "./page.ts";
+import { type Cut, formatNumber, type Placed, page } from "./page.ts";
 
 function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -46,14 +46,43 @@ export function descriptorSvg({ tag, attrs, text }: Descriptor): string {
     : `<${tag}${attributes}>${escapeXml(text)}</${tag}>`;
 }
 
+/** The two font files as standard padded base64 without line breaks. */
+export interface EmbeddedFonts {
+  /** DejaVuSans.ttf. */
+  readonly text: string;
+  /** NotoMusic-Regular.ttf. */
+  readonly music: string;
+}
+
+/** The SVG options. */
+export interface SvgOptions {
+  /** The rectangle of the canvas to draw, everything outside it clipped. */
+  readonly cut?: Cut;
+  /** The fonts to embed as `@font-face` rules, given as base64; the writer reads no file. */
+  readonly fonts?: EmbeddedFonts;
+}
+
 /** Write placed drawings as one SVG page. */
-export function writeSvg(placed: readonly Placed[]): string {
-  const sheet = page(placed);
+export function writeSvg(placed: readonly Placed[], options: SvgOptions = {}): string {
+  const { cut, fonts } = options;
+  const sheet = page(placed, cut);
   const width = formatNumber(sheet.width);
   const height = formatNumber(sheet.height);
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="DejaVu Sans, Noto Music" text-rendering="geometricPrecision" style="font-kerning:none;font-variant-ligatures:none">`,
   ];
+  if (fonts !== undefined) {
+    lines.push(
+      `<style>@font-face{font-family:"DejaVu Sans";src:url(data:font/ttf;base64,${fonts.text})}@font-face{font-family:"Noto Music";src:url(data:font/ttf;base64,${fonts.music})}</style>`,
+    );
+  }
+  const { clip } = sheet;
+  if (clip !== null) {
+    lines.push(
+      `<clipPath id="cut"><rect x="${formatNumber(clip.x)}" y="${formatNumber(clip.y)}" width="${formatNumber(clip.width)}" height="${formatNumber(clip.height)}"/></clipPath>`,
+      '<g clip-path="url(#cut)">',
+    );
+  }
   for (const item of sheet.drawings) {
     const scale = item.scale === 1 ? "" : ` scale(${formatNumber(item.scale)})`;
     lines.push(
@@ -62,6 +91,7 @@ export function writeSvg(placed: readonly Placed[]): string {
       "</g>",
     );
   }
+  if (clip !== null) lines.push("</g>");
   lines.push("</svg>");
   return `${lines.join("\n")}\n`;
 }

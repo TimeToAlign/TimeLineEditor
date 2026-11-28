@@ -66,6 +66,63 @@ below) and a block `W = 100.25`, `H = 50` with only its background.
   at `(16, 107 − 16 − 75 = 16)`.
 - An empty list is refused with a `RangeError`.
 
+## The cut and embedded fonts (`cut.test.ts`)
+
+A writer may be given a **cut** `(CX, CY, CW, CH)` in canvas units
+(specification 7.1): the page is then `PW = CW + 32` by `PH = CH + 32`
+whatever the drawings' extent, a drawing at `(X, Y)` lies at `(X − CX + 16,
+Y − CY + 16)`, and everything outside the page rectangle `(16, 16)`–`(16 +
+CW, 16 + CH)` is clipped. `page(placed, cut)` reports that rectangle as its
+`clip`, `{x: 16, y: 16, width: CW, height: CH}`; without a cut `clip` is
+`null`. The SVG (7.3) writes after the `<svg>` line
+`<clipPath id="cut"><rect x="16" y="16" width="{CW}" height="{CH}"/></clipPath>`
+and `<g clip-path="url(#cut)">`, then the groups, then `</g>` before
+`</svg>`; the TikZ (7.4) writes, right after the colour definitions,
+`\path[use as bounding box] (0,0) rectangle ({PW},{PH});` and `\clip
+(16,16) rectangle ({16+CW},{16+CH});`. The clip rectangle is the same in
+TikZ's upward ordinates, its margins above and below being equal. The
+option `fonts` of `writeSvg` writes, right after the `<svg>` line and before
+the clip path, `<style>@font-face{font-family:"DejaVu Sans";src:url(data:font/ttf;base64,{T})}@font-face{font-family:"Noto Music";src:url(data:font/ttf;base64,{M})}</style>`,
+`{T}` and `{M}` the strings given; the writer neither reads nor checks them,
+so the tests give the short strings `VA==` and `TQ==`.
+
+- `bare` at `(0, 0)` scale 1 with the cut `(40, 10, 200, 30)`: the page is
+  `232 × 62`, `bare` lies at `(0 − 40 + 16, 0 − 10 + 16) = (−24, 6)`, the clip
+  `{16, 16, 200, 30}`. The SVG is exactly the `<svg>` line with `width="232"
+  height="62" viewBox="0 0 232 62"`, `<clipPath id="cut"><rect x="16"
+  y="16" width="200" height="30"/></clipPath>`, `<g clip-path="url(#cut)">`,
+  `<g transform="translate(-24 6)">`, the eleven descriptor lines of `bare`
+  below (pinned byte for byte by `bare.test.ts`), `</g>`, `</g>`, `</svg>`
+  and the final newline. The standalone TikZ with `fontDirectory` `/fonts`
+  is exactly `bare`'s below with two changes: after `\definecolor{tsFFFFFF}…`
+  the lines `\path[use as bounding box] (0,0) rectangle (232,62);` and
+  `\clip (16,16) rectangle (216,46);`, and the scope shifted to `(−24, 62 −
+  6 − 67.37890625 = −11.37890625)`, written `\begin{scope}[shift={(-24,-11.3789)}]`.
+  With `standalone: false` the two lines stand in the picture alike.
+- `bare` at `(10, 20)` and the block at `(−30, 5)` scale 2 (the page test's
+  pair) with the cut `(−30.5, 4.25, 100.125, 60.0625)`, every number dyadic so
+  every sum is exact: the page is `132.125 × 92.0625`, `bare` at `(10 + 30.5 +
+  16, 20 − 4.25 + 16) = (56.5, 31.75)`, the block at `(16.5, 16.75)`, the clip
+  `{16, 16, 100.125, 60.0625}`. The SVG writes `width="132.125"
+  height="92.0625" viewBox="0 0 132.125 92.0625"`, the clip rectangle
+  `width="100.125" height="60.0625"`, and the groups `<g
+  transform="translate(56.5 31.75)">` and `<g transform="translate(16.5
+  16.75) scale(2)">`. The TikZ writes `(0,0) rectangle (132.125,92.0625)`,
+  `\clip (16,16) rectangle (116.125,76.0625);`, and the scopes at `(56.5,
+  92.0625 − 31.75 − 67.37890625 = −7.06640625)`, written `-7.0664`, and
+  `(16.5, 92.0625 − 16.75 − 100 = −24.6875)` with `,scale=2,transform shape`.
+- `bare` alone with `fonts` and no cut: the `<svg>` line, the `<style>` line
+  with `VA==` and `TQ==`, then `bare`'s SVG from its `<g>` line on, unchanged.
+  With `fonts` and the first cut the lines are, in order, `<svg>`, `<style>`,
+  `<clipPath>`, `<g clip-path>`, the group, `</g>`, `</svg>`.
+- Refused cuts, each a `RangeError` from `page`, `writeSvg` and `writeTikz`
+  alike: width 0, height 0, width −1, width `NaN`, height `Infinity`, and a
+  position `NaN` or `−Infinity` (a page position could not be written). An
+  empty list is refused with a cut too.
+- Without a cut and without fonts nothing changes: `bare.test.ts`,
+  `page.test.ts`, `tikz.test.ts` and the fixture test pin the bytes, and
+  `page(placed).clip` is `null`.
+
 ## `bare`, byte for byte (`bare.test.ts`)
 
 The drawing of the manifest `bare` is built by hand from its derivation
@@ -697,5 +754,8 @@ escaped TeX specials included, is set in the sans font, since each node's
 The whole note `𝅝`, which DejaVu Sans does not map, is the proof that the
 Noto Music fallback is in force: without it LuaLaTeX logs `Missing
 character: There is no 𝅝 (U+1D15D) in font [./DejaVuSans.ttf]…`.
+A drawing written with a cut compiles too: the every-kind drawing (`200 ×
+130`) with the cut `(20, 15, 160, 100)`, a page `192 × 132` that clips
+part of every side, compiles with exit status 0 and the same clean log.
 The test is skipped where `lualatex` is absent and fails without it when
 `TILIE_REQUIRE_LUALATEX` is set.

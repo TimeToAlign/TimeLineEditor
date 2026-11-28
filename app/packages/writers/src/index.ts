@@ -4,7 +4,10 @@
  * `toDescriptors`, `writeSvg` and `writeTikz` implement the element
  * descriptors, the page, the number format and the two output profiles of
  * TimeToShare's drawing specification (`docs/drawing.md`, section 7), so
- * another implementation of it writes the same bytes.
+ * another implementation of it writes the same bytes. Either writer may be
+ * given a cut, a rectangle of the canvas that becomes the page with
+ * everything outside it clipped (section 7.1); the SVG writer may embed the
+ * two fonts, given as base64 (section 7.3).
  */
 
 /** The package's name. */
@@ -25,9 +28,10 @@ export type {
   TextDescriptor,
 } from "./descriptors.ts";
 export { ADDRESS_ATTRIBUTES, toDescriptors } from "./descriptors.ts";
-export type { OnPage, Page, Placed } from "./page.ts";
+export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
 export type { DescriptorSource } from "./source.ts";
+export type { EmbeddedFonts, SvgOptions } from "./svg.ts";
 export { attributeText, descriptorSvg, writeSvg } from "./svg.ts";
 export type { TikzOptions } from "./tikz.ts";
 export { writeTikz } from "./tikz.ts";

@@ -2,7 +2,7 @@
  * The drawing fixtures' `figure.svg`, and the SVG of a drawing holding every
  * kind of element, parse as XML (Python's ElementTree); their `figure.tex`,
  * and the TikZ of that drawing, compile under LuaLaTeX with the bundled
- * fonts. `fixtures.test.ts` pins the fixture files to the writers' output.
+ * fonts, that drawing also written with a cut. `fixtures.test.ts` pins the fixture files to the writers' output.
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -29,6 +29,9 @@ const names = readdirSync(drawingsDirectory, { withFileTypes: true })
 /** Every kind of element, written by the writers; compiled under this name. */
 const EVERYTHING = "everything";
 const placed = [{ drawing: everything(), x: 0, y: 0, scale: 1 }];
+/** The every-kind drawing written with a cut clipping part of every side; compiled under this name. */
+const CUT = "everything-cut";
+const CUT_RECTANGLE = { x: 20, y: 15, width: 160, height: 100 };
 
 const PARSE = `
 import sys, xml.etree.ElementTree as tree
@@ -82,7 +85,7 @@ describe("the TikZ", () => {
 
   // Skipped where lualatex is absent and not required: a local machine without TeX.
   it.skipIf(!available)(
-    "compiles under lualatex without a fontspec warning or a missing character, every drawing and everything",
+    "compiles under lualatex without a fontspec warning or a missing character, every drawing, everything and everything cut",
     async () => {
       const directory = mkdtempSync(path.join(tmpdir(), "tilie-tikz-"));
       try {
@@ -97,7 +100,11 @@ describe("the TikZ", () => {
           );
         }
         writeFileSync(path.join(directory, `${EVERYTHING}.tex`), writeTikz(placed));
-        const documents = [EVERYTHING, ...names];
+        writeFileSync(
+          path.join(directory, `${CUT}.tex`),
+          writeTikz(placed, { cut: CUT_RECTANGLE }),
+        );
+        const documents = [EVERYTHING, CUT, ...names];
         // The first run builds the font cache; the others run four at a time.
         const results = [await compile(directory, EVERYTHING)];
         const rest = documents.slice(1);

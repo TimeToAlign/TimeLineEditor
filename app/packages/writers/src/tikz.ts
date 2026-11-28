@@ -6,7 +6,7 @@
 import { times } from "@timetoalign/tilie-layout";
 import { FONT_FILES } from "@timetoalign/timetoshare";
 import { type Descriptor, type PathCommand, type Point, toDescriptors } from "./descriptors.ts";
-import { formatNumber, type Placed, page } from "./page.ts";
+import { type Cut, formatNumber, type Placed, page } from "./page.ts";
 
 /** The TikZ options. */
 export interface TikzOptions {
@@ -18,6 +18,8 @@ export interface TikzOptions {
    * `~ \ " % # { }` (`UNWRITABLE_DIRECTORY`).
    */
   readonly fontDirectory?: string;
+  /** The rectangle of the canvas to draw, everything outside it clipped. */
+  readonly cut?: Cut;
 }
 
 /**
@@ -165,14 +167,14 @@ function command(descriptor: Descriptor, height: number): string {
  *   cannot carry (`~`, `\`, `"`, `%`, `#`, `{`, `}`), naming it.
  */
 export function writeTikz(placed: readonly Placed[], options_: TikzOptions = {}): string {
-  const { standalone = true, fontDirectory = "." } = options_;
+  const { standalone = true, fontDirectory = ".", cut } = options_;
   const unwritable = UNWRITABLE_DIRECTORY.find((character) => fontDirectory.includes(character));
   if (unwritable !== undefined) {
     throw new Error(
       `the font directory ${JSON.stringify(fontDirectory)} holds '${unwritable}', which a TikZ document cannot carry`,
     );
   }
-  const sheet = page(placed);
+  const sheet = page(placed, cut);
   const scopes = sheet.drawings.map((item) => ({ item, descriptors: toDescriptors(item.drawing) }));
   const colours = new Set<string>();
   for (const { descriptors } of scopes) {
@@ -186,6 +188,13 @@ export function writeTikz(placed: readonly Placed[], options_: TikzOptions = {})
     "\\begin{tikzpicture}[x=1pt,y=1pt,miter limit=4,font=\\sffamily]",
     ...[...colours].sort().map((digits) => `\\definecolor{ts${digits}}{HTML}{${digits}}`),
   ];
+  const { clip } = sheet;
+  if (clip !== null) {
+    lines.push(
+      `\\path[use as bounding box] (0,0) rectangle (${formatNumber(sheet.width)},${formatNumber(sheet.height)});`,
+      `\\clip (${formatNumber(clip.x)},${formatNumber(clip.y)}) rectangle (${formatNumber(clip.x + clip.width)},${formatNumber(clip.y + clip.height)});`,
+    );
+  }
   for (const { item, descriptors } of scopes) {
     const y = sheet.height - item.pageY - item.drawing.height * item.scale;
     const scale = item.scale === 1 ? "" : `,scale=${formatNumber(item.scale)},transform shape`;
