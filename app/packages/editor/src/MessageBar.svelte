@@ -4,7 +4,9 @@
  * messages: one card per message, oldest first, one under another, so no
  * card covers another. Each names its level in words, takes its level's
  * colours (information blue, a warning amber, an error red) and has a
- * Dismiss button. Nothing here takes the focus.
+ * Dismiss button. A message about several things lists them in its
+ * details, folded under "Show all N" until opened, so a card counting two
+ * thousand files stays one line high. Nothing here takes the focus.
  *
  * Screen readers hear the messages through two regions present from the
  * first drawing on, visually hidden: a `status` region for information and
@@ -57,6 +59,17 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
         <span class="level">{LEVEL_WORDS[message.level]}</span>
         <p>{message.text}</p>
       </div>
+      {#if message.details.length > 0}
+        <details class="details">
+          <summary>Show all {message.details.length}</summary>
+          <!-- Two lines may read alike (two files of one name): the place keys them. -->
+          <ul>
+            {#each message.details as line, index (index)}
+              <li>{line}</li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
       {#if message.problems.length > 0}
         <div class="problems"><ProblemList problems={message.problems} /></div>
       {/if}
@@ -131,6 +144,25 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
   .problems {
     margin: 0.3rem 0 0;
     max-height: 12rem;
+    overflow: auto;
+  }
+
+  .details {
+    margin: 0.3rem 0 0;
+  }
+
+  .details summary {
+    cursor: pointer;
+  }
+
+  .details summary:focus-visible {
+    outline: 2px solid #0a84ff;
+  }
+
+  .details ul {
+    max-height: 12rem;
+    margin: 0.2rem 0 0;
+    padding-left: 1.2rem;
     overflow: auto;
   }
 

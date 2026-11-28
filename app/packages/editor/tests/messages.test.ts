@@ -224,6 +224,41 @@ describe("the bar", () => {
     messages.dispose();
   });
 
+  it("lists a message's details, folded under their count", () => {
+    const messages = new Messages();
+    const lines = ["a.tts.yaml, in the folder h", "y.tts.yaml, in the folder h"];
+    messages.post("error", "2 files could not be read from their folders.", [], lines);
+    messages.post("warning", "Refused.");
+    expect(messages.shown.map(({ details }) => details)).toEqual([lines, []]);
+    const bar = mount(MessageBar, {
+      target: document.body,
+      props: {
+        get messages() {
+          return messages.shown;
+        },
+        ondismiss: (id: number) => messages.dismiss(id),
+      },
+    });
+    flushSync();
+    const [card, plain] = document.querySelectorAll('[data-testid="message"]');
+    const folded = card?.querySelector("details");
+    expect([
+      folded?.open,
+      folded?.querySelector("summary")?.textContent,
+      [...(folded?.querySelectorAll("li") ?? [])].map((item) => item.textContent),
+      [...(card?.querySelectorAll("p") ?? [])].map((paragraph) => paragraph.textContent),
+      plain?.querySelector("details"),
+    ]).toEqual([
+      false,
+      "Show all 2",
+      lines,
+      ["2 files could not be read from their folders."],
+      null,
+    ]);
+    unmount(bar);
+    messages.dispose();
+  });
+
   it("is required by a component posting a message", () => {
     expect(() =>
       mount(PropertiesPanel, {

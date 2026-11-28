@@ -119,8 +119,13 @@ let profilesDialog: ReturnType<typeof ProfilesDialog> | undefined = $state();
 const messages = new Messages();
 
 /** Show a message in the message bar, the editor's one place for them; editing goes on. */
-function post(level: MessageLevel, text: string, problems: readonly Problem[] = []): void {
-  messages.post(level, text, problems);
+function post(
+  level: MessageLevel,
+  text: string,
+  problems: readonly Problem[] = [],
+  details: readonly string[] = [],
+): void {
+  messages.post(level, text, problems, details);
 }
 
 // Every component below posts its messages through this one function.

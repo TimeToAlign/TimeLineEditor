@@ -15,12 +15,17 @@ import { getContext, setContext } from "svelte";
  */
 export type MessageLevel = "info" | "warning" | "error";
 
-/** One message: its level, its text, and the reader's problems when there are any. */
+/**
+ * One message: its level, its text, the reader's problems when there are
+ * any, and its details: the lines listing what a message about several
+ * things counts (the files an import left out), when there are any.
+ */
 export interface Message {
   readonly id: number;
   readonly level: MessageLevel;
   readonly text: string;
   readonly problems: readonly Problem[];
+  readonly details: readonly string[];
 }
 
 /** The least time a message of level `info` is shown. */
@@ -43,8 +48,13 @@ export function infoDurationOf(text: string): number {
   return Math.max(INFO_DURATION_MS, words * INFO_MS_PER_WORD);
 }
 
-/** Post one message at `level`, with the problems that explain it. */
-export type Post = (level: MessageLevel, text: string, problems?: readonly Problem[]) => void;
+/** Post one message at `level`, with the problems that explain it and the details it lists. */
+export type Post = (
+  level: MessageLevel,
+  text: string,
+  problems?: readonly Problem[],
+  details?: readonly string[],
+) => void;
 
 /** The messages shown, in the order posted. */
 export class Messages {
@@ -60,14 +70,19 @@ export class Messages {
    * shows once, timed from now); a warning or an error stays until
    * dismissed. Editing goes on either way.
    */
-  post(level: MessageLevel, text: string, problems: readonly Problem[] = []): void {
+  post(
+    level: MessageLevel,
+    text: string,
+    problems: readonly Problem[] = [],
+    details: readonly string[] = [],
+  ): void {
     if (level === "info") {
       const same = this.shown.find((shown) => shown.level === "info" && shown.text === text);
       if (same !== undefined) this.dismiss(same.id);
     }
     this.#count += 1;
     const id = this.#count;
-    this.shown = [...this.shown, { id, level, text, problems }];
+    this.shown = [...this.shown, { id, level, text, problems, details }];
     if (level === "info") {
       this.#timers.set(
         id,

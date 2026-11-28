@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { FolderListing, MatchClaimTable } from "@timetoalign/tilie-client";
 import { ServerError } from "@timetoalign/tilie-client";
+import type { Address, Problem } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, isLoadError, readManifestFile } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
@@ -38,11 +39,16 @@ function sessionOf(
     ask?: (request: TableRequest) => Promise<TableChoice | null>;
     matchesShown?: () => boolean;
     files?: SessionFiles;
+    /** Where the details of each message posted go, in the order posted. */
+    details?: (readonly string[])[];
   } = {},
 ): WorkspaceSession {
-  const { server = null, ask, matchesShown, files } = options;
+  const { server = null, ask, matchesShown, files, details } = options;
   return new WorkspaceSession({
-    post: (level, text) => void posted.push([level, text]),
+    post: (level, text, _problems, listed = []) => {
+      posted.push([level, text]);
+      details?.push(listed);
+    },
     author: () => DEFAULT_USER.name,
     matchClaims:
       server === null
@@ -176,7 +182,8 @@ describe("importing what was chosen", () => {
 
   it("imports no manifest twice", async () => {
     const posted: Posted = [];
-    const session = sessionOf(posted);
+    const details: (readonly string[])[] = [];
+    const session = sessionOf(posted, { details });
     const folder = sharedFolder();
     const [bach, handel] = await importing(session, await session.scan([folder], []), [
       "bach.tts.yaml",
@@ -187,8 +194,10 @@ describe("importing what was chosen", () => {
     ]);
     expect(await importing(session, again, ["bach.tts.yaml", "handel.tts.yaml"])).toEqual([]);
     expect(posted).toEqual([
-      ["warning", 'Bach is already open as "Bach", which is now selected.'],
-      ["warning", 'Handel is already open as "Handel".'],
+      ["warning", "2 manifests are already open; the shown blocks holding them are now selected."],
+    ]);
+    expect(details).toEqual([
+      ['Bach is already open as "Bach"', 'Handel is already open as "Handel"'],
     ]);
     expect([...session.selection.values()]).toEqual([{ block: bach }]);
   });
@@ -227,9 +236,7 @@ describe("importing what was chosen", () => {
       ["loose", "a.tts.yaml"],
       ["plain", "x.yaml"],
     ]);
-    expect(posted).toEqual([
-      ["warning", 'bare.yaml is already open as "Anonymous bundle", which is now selected.'],
-    ]);
+    expect(posted).toEqual([["warning", 'bare.yaml is already open as "Anonymous bundle".']]);
   });
 
   it("imports files picked alone by their bytes, whatever their names", async () => {
@@ -634,8 +641,12 @@ describe("old locations", () => {
     const text = await sharedWorkspace();
     const value = JSON.parse(text) as {
       settings: { manifests: { [block: string]: Record<string, unknown> } };
+      blocks: { [block: string]: { manifest: { name: string | null } } };
     };
-    const [block = ""] = Object.keys(value.settings.manifests);
+    // Bach's block by its manifest's name: the file writes the blocks in the order of their random IDs.
+    const [block = ""] = Object.keys(value.blocks).filter(
+      (id) => value.blocks[id]?.manifest.name === "Bach",
+    );
     const { folder: _, path: __, ...form } = value.settings.manifests[block] ?? {};
     const located = (location: string) => {
       value.settings.manifests = { [block]: { ...form, location } };
@@ -654,5 +665,137 @@ describe("old locations", () => {
     posted.length = 0;
     expect(session.open(located("story/step1.yaml"))).toBe(null);
     expect([posted, session.missingFolders()]).toEqual([[], [""]]);
+  });
+});
+
+describe("many manifests at once", () => {
+  /** What one message posted holds. */
+  type Said = [MessageLevel, string, readonly Problem[], readonly string[]];
+
+  /** A session counting its selections and focus, posting into `said`. */
+  function counting(said: Said[]) {
+    const selections: (readonly Address[])[] = [];
+    let focused = 0;
+    const session = new WorkspaceSession({
+      post: (level, text, problems = [], details = []) =>
+        void said.push([level, text, problems, details]),
+      author: () => DEFAULT_USER.name,
+      selected: (selection) => void selections.push(selection),
+    });
+    const target = {
+      visible: () => ({ x: 0, y: 0, zoom: 1, width: 0, height: 0 }),
+      focus: () => {
+        focused += 1;
+      },
+    };
+    const importAll = async (choice: ImportChoice) =>
+      session.importChosen(choice, new Set(choice.loose), target, fontMetrics);
+    return { session, selections, focused: () => focused, importAll };
+  }
+
+  const BAD = "timetoshare: nope\n";
+
+  /** The problems core's reader finds in `text`, each led by `label`. */
+  function problemsOf(label: string, text: string): readonly Problem[] {
+    const read = readManifestFile(text);
+    if (!isLoadError(read)) throw new Error("the text is read as a manifest");
+    return read.problems.map((problem) => ({
+      ...problem,
+      message: `${label}: ${problem.message}`,
+    }));
+  }
+
+  it("selects the imported blocks once, and focuses the canvas once", async () => {
+    const bare = new Blob([fixtureText("bare")]);
+    const { session, selections, focused, importAll } = counting([]);
+    const choice = await session.scan(
+      [heldFolder("three", { "a.tts.yaml": bare, "b.tts.yaml": bare, "c.tts.yaml": bare })],
+      [],
+    );
+    const blocks = await importAll(choice);
+    expect(blocks).toHaveLength(3);
+    expect(selections).toEqual([blocks.map((block) => ({ block }))]);
+    expect(focused()).toBe(1);
+  });
+
+  it("says what it left out once for each kind, a single file in its own words", async () => {
+    const bare = new Blob([fixtureText("bare")]);
+    const said: Said[] = [];
+    const { session, selections, importAll } = counting(said);
+    const held = await importAll(
+      await session.scan([heldFolder("f", { "a.tts.yaml": bare, "b.tts.yaml": bare })], []),
+    );
+    const again = heldFolder("f", {
+      "a.tts.yaml": bare,
+      "b.tts.yaml": bare,
+      "bad.tts.yaml": new Blob([BAD]),
+    });
+    expect(await importAll(await session.scan([again], []))).toEqual([]);
+    // The holders were selected already, so the selection did not change.
+    expect([selections, [...session.selection.values()]]).toEqual([
+      [held.map((block) => ({ block }))],
+      held.map((block) => ({ block })),
+    ]);
+    const single = readManifestFile(BAD);
+    if (!isLoadError(single)) throw new Error("the text is read as a manifest");
+    expect(said).toEqual([
+      [
+        "warning",
+        "2 manifests are already open; the shown blocks holding them are now selected.",
+        [],
+        [
+          'a.tts.yaml is already open as "Anonymous bundle"',
+          'b.tts.yaml is already open as "Anonymous bundle"',
+        ],
+      ],
+      ["error", "bad.tts.yaml is not a manifest TimeLineEditor can import.", single.problems, []],
+    ]);
+  });
+
+  it("counts several files that are no manifests, each problem led by its file", async () => {
+    const said: Said[] = [];
+    const { session, importAll } = counting(said);
+    const folder = heldFolder("g", {
+      "bad.tts.yaml": new Blob([BAD]),
+      "worse.tts.yaml": new Blob([BAD]),
+    });
+    expect(await importAll(await session.scan([folder], []))).toEqual([]);
+    expect(said).toEqual([
+      [
+        "error",
+        "2 files are not manifests TimeLineEditor can import.",
+        [...problemsOf("bad.tts.yaml", BAD), ...problemsOf("worse.tts.yaml", BAD)],
+        ["bad.tts.yaml", "worse.tts.yaml"],
+      ],
+    ]);
+  });
+
+  it("says which files a folder did not give, one alone, several counted", async () => {
+    const said: Said[] = [];
+    const { selections, focused, importAll } = counting(said);
+    const empty = heldFolder("h", {});
+    const unscanned = (path: string): Candidate => ({
+      source: empty,
+      path,
+      label: path,
+      openAs: null,
+    });
+    const loose = (paths: readonly string[]): ImportChoice => ({
+      packages: [],
+      loose: paths.map(unscanned),
+      problems: [],
+    });
+    expect(await importAll(loose(["x.tts.yaml"]))).toEqual([]);
+    expect(await importAll(loose(["x.tts.yaml", "y.tts.yaml"]))).toEqual([]);
+    expect(said).toEqual([
+      ["error", "x.tts.yaml could not be read from the folder h.", [], []],
+      [
+        "error",
+        "2 files could not be read from their folders.",
+        [],
+        ["x.tts.yaml, in the folder h", "y.tts.yaml, in the folder h"],
+      ],
+    ]);
+    expect([selections, focused()]).toEqual([[], 0]);
   });
 });

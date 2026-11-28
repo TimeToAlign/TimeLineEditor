@@ -565,7 +565,7 @@ export function graphicalOrder(page: Page, id: string): Promise<unknown> {
 
 /**
  * The message bar's cards at `level` (`info`, `warning` or `error`), oldest
- * first: each card's level word, text, problems and Dismiss button.
+ * first: each card's level word, text, details, problems and Dismiss button.
  */
 export function messagesAt(page: Page, level: "info" | "warning" | "error"): Locator {
   return page.locator(`[data-testid="message"][data-level="${level}"]`);

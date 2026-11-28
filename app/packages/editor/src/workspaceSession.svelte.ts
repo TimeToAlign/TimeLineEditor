@@ -23,6 +23,7 @@ import {
   blocksInOrder,
   editedSelection,
   existing,
+  isSelected,
   liveStore,
   NOTHING_SELECTED,
   selectionOf,
@@ -149,6 +150,106 @@ type Visible = Parameters<typeof addCommand>[3];
 export interface ImportTarget {
   visible(): Visible;
   focus(): void;
+}
+
+/** Where an import places its blocks: the canvas, the metrics that measure the drawings, and the view shown. */
+interface Placing {
+  readonly canvas: ImportTarget;
+  readonly metrics: FontMetrics;
+  readonly visible: Visible;
+}
+
+/** What a scan or an import read of a file: its text and the digest of its bytes. */
+interface Scanned {
+  readonly text: string;
+  readonly digest: string;
+}
+
+/** A file to import (`#importTexts`): where it lies, what messages call it, whether its block is hidden, and what was read of it. */
+interface Incoming extends Scanned {
+  readonly source: FolderSource | null;
+  readonly path: string;
+  readonly label: string;
+  readonly hidden: boolean;
+}
+
+/** A file to import whose text TimeLineEditor reads as a manifest file. */
+interface Readable extends Incoming {
+  readonly read: Exclude<ReturnType<typeof readManifestFile>, LoadError>;
+}
+
+/** What an import left out, by kind, in the order met (`#sayLeft`). */
+interface NotImported {
+  /** Files their folder did not give: each one's label and the folder's own name. */
+  readonly unread: { readonly label: string; readonly folder: string | undefined }[];
+  /** Texts that are no manifest: each one's label and the reader's problems. */
+  readonly unreadable: { readonly label: string; readonly problems: readonly Problem[] }[];
+  /** Manifests the workspace holds already: each one's label and the block holding it. */
+  readonly held: { readonly label: string; readonly block: BlockId }[];
+  /** Manifests the store refused to add: each one's label and the refusal. */
+  readonly refused: { readonly label: string; readonly problem: Problem }[];
+}
+
+/**
+ * The manifest files of a view's blocks, found by the path they state and
+ * by their digest, in the view's order of blocks, the blocks added since
+ * after them (`add`): what `WorkspaceSession.#holder` compares a file
+ * with, without walking every block for each file.
+ */
+class ManifestFiles {
+  readonly #order = new Map<BlockId, number>();
+  readonly #files = new Map<BlockId, ManifestFile>();
+  readonly #byPath = new Map<string, BlockId[]>();
+  readonly #byDigest = new Map<string, BlockId[]>();
+
+  constructor(view: View) {
+    for (const block of Object.keys(view.blocks)) {
+      const file = view.settings.manifests[block];
+      if (file !== undefined) this.add(block, file);
+    }
+  }
+
+  /** Take the block `block`, whose manifest file is `file`, after every other. */
+  add(block: BlockId, file: ManifestFile): void {
+    this.#order.set(block, this.#order.size);
+    this.#files.set(block, file);
+    if (file.path !== undefined) listUnder(this.#byPath, file.path, block);
+    if (file.sha256 !== undefined) listUnder(this.#byDigest, file.sha256, block);
+  }
+
+  /** The blocks whose manifest files state `path` or hold the digest `digest`, each with its file, in order. */
+  near(path: string, digest: string): readonly (readonly [BlockId, ManifestFile])[] {
+    const blocks = new Set([
+      ...(this.#byPath.get(path) ?? []),
+      ...(this.#byDigest.get(digest) ?? []),
+    ]);
+    const rank = (block: BlockId) => this.#order.get(block) ?? 0;
+    return [...blocks]
+      .sort((left, right) => rank(left) - rank(right))
+      .flatMap((block) => {
+        const file = this.#files.get(block);
+        return file === undefined ? [] : [[block, file] as const];
+      });
+  }
+}
+
+/** Add `block` to the blocks `map` lists under `key`. */
+function listUnder(map: Map<string, BlockId[]>, key: string, block: BlockId): void {
+  const blocks = map.get(key);
+  if (blocks === undefined) map.set(key, [block]);
+  else blocks.push(block);
+}
+
+/** Nothing left out yet. */
+function notImported(): NotImported {
+  return { unread: [], unreadable: [], held: [], refused: [] };
+}
+
+/** What the file `path` of `source` holds, read now; `null` where it gives nothing (or no source is given). */
+async function scannedOf(source: FolderSource | null, path: string): Promise<Scanned | null> {
+  const bytes = (await source?.read(path)) ?? null;
+  if (bytes === null) return null;
+  return { text: await bytes.text(), digest: await sha256Of(bytes) };
 }
 
 /** The local server's file routes, as the session uses them: read a folder and its files, write a workspace back. */
@@ -341,8 +442,10 @@ export class WorkspaceSession {
   #runFolder: FolderSource | null = null;
   /** The name a scan gave each source it read that was not granted (`#nameFor`), which its import grants it under. */
   readonly #proposed = new WeakMap<FolderSource, string>();
-  /** What a scan read of each candidate: its bytes, so an import reads nothing twice. */
-  readonly #scanned = new WeakMap<Candidate, Blob>();
+  /** What a scan read of each candidate: its text and its bytes' digest, so an import reads nothing twice. */
+  readonly #scanned = new WeakMap<Candidate, Scanned>();
+  /** The manifest files of the view they were made of (`#filesOf`). */
+  #files: { readonly view: View; readonly files: ManifestFiles } | null = null;
   /**
    * Whether the workspace holds changes its file does not: the live view compared with the saved
    * one by content, since a view the store rebuilds (an undo past the views it keeps) is a new
@@ -626,6 +729,13 @@ export class WorkspaceSession {
     return source === undefined ? { missing: name, path: file.path } : { source, path: file.path };
   }
 
+  /** The manifest files of the open view's blocks (`ManifestFiles`), made once for each view. */
+  #filesOf(): ManifestFiles {
+    const { view } = this.store;
+    if (this.#files?.view !== view) this.#files = { view, files: new ManifestFiles(view) };
+    return this.#files.files;
+  }
+
   /** The name `source` is granted under, else the one it would be granted under (`#proposed`, `#nameFor`): the folder its candidates name. */
   #folderName(source: FolderSource): string {
     return (
@@ -885,14 +995,16 @@ export class WorkspaceSession {
 
   /** The candidate of the file `path` of `source` (a file given alone without one), whose bytes are `bytes`. */
   async #candidate(source: FolderSource | null, path: string, bytes: Blob): Promise<Candidate> {
-    const label = statedName(parsed(await bytes.text())) ?? baseName(path);
+    const text = await bytes.text();
+    const digest = await sha256Of(bytes);
+    const label = statedName(parsed(text)) ?? baseName(path);
     const candidate: Candidate = {
       source,
       path,
       label,
-      openAs: this.#holder(source, path, await sha256Of(bytes)),
+      openAs: this.#holder(source, path, digest),
     };
-    this.#scanned.set(candidate, bytes);
+    this.#scanned.set(candidate, { text, digest });
     return candidate;
   }
 
@@ -907,13 +1019,17 @@ export class WorkspaceSession {
    * chosen again, granted under another name, `data (2)`); or lies in no
    * folder (a file picked alone) and has the same digest. The same bytes in
    * two folders of other names, or at two paths, are two manifests.
+   * The blocks are looked up in `files`, the open view's manifest files
+   * unless given (an import adding blocks gives its own, `#importTexts`).
    */
-  #holder(source: FolderSource | null, path: string, digest: string): BlockId | null {
-    const { view } = this.store;
+  #holder(
+    source: FolderSource | null,
+    path: string,
+    digest: string,
+    files: ManifestFiles = this.#filesOf(),
+  ): BlockId | null {
     const folder = source === null ? null : this.#folderName(source);
-    for (const block of Object.keys(view.blocks)) {
-      const file = view.settings.manifests[block];
-      if (file === undefined) continue;
+    for (const [block, file] of files.near(path, digest)) {
       const equal = file.sha256 === digest;
       if (source === null || folder === null) {
         if (equal) return block;
@@ -936,11 +1052,12 @@ export class WorkspaceSession {
    * package, those not among `checked` as hidden blocks; a loose
    * candidate only where checked; a candidate the workspace holds already
    * (`openAs`, or found so now: the same manifest imported earlier in this
-   * call) never, each said once as a warning. Each new block's manifest
-   * file records its folder (the name its source is granted under), its
-   * path and the digest of its bytes; the folders of the blocks imported
-   * are granted. The new blocks, in the order imported; the shown ones are
-   * selected.
+   * call) never. Each new block's manifest file records its folder (the
+   * name its source is granted under), its path and the digest of its
+   * bytes; the folders of the blocks imported are granted. Every file is
+   * read first; the blocks are then added in one run (`#importTexts`), so
+   * the canvas and the inspector draw the import once. The new blocks, in
+   * the order imported.
    */
   async importChosen(
     choice: ImportChoice,
@@ -957,23 +1074,19 @@ export class WorkspaceSession {
         .map((candidate) => ({ candidate, hidden: false })),
     ];
     const placing = { canvas, metrics, visible: canvas.visible() };
-    const blocks: BlockId[] = [];
-    const shown: BlockId[] = [];
+    const left = notImported();
+    const texts: Incoming[] = [];
     for (const { candidate, hidden } of chosen) {
       const { source, path, label } = candidate;
       if (source !== null) this.#granting(source);
-      const bytes = this.#scanned.get(candidate) ?? (await source?.read(path)) ?? null;
-      if (bytes === null) {
-        this.#options.post("error", `${label} could not be read from the folder ${source?.name}.`);
+      const scanned = this.#scanned.get(candidate) ?? (await scannedOf(source, path));
+      if (scanned === null) {
+        left.unread.push({ label, folder: source?.name });
         continue;
       }
-      const block = await this.#import(source, path, label, bytes, hidden, placing);
-      if (block === null) continue;
-      blocks.push(block);
-      if (!hidden) shown.push(block);
+      texts.push({ source, path, label, hidden, ...scanned });
     }
-    if (shown.length > 1) this.selection = selectionOf(shown.map((block) => ({ block })));
-    return blocks;
+    return this.#importTexts(texts, placing, left);
   }
 
   /**
@@ -1110,7 +1223,7 @@ export class WorkspaceSession {
 
   /**
    * Add the manifest of the manifest example `example` as one new block
-   * (`#import`, refused as a duplicate as any import is): where it says
+   * (`#importTexts`, refused as a duplicate as any import is): where it says
    * which folder it is served in (`Example.source`), as a file of that
    * folder, which is granted, so the files it names are read from there;
    * else as a file without folder.
@@ -1120,104 +1233,176 @@ export class WorkspaceSession {
       const text = await example.text();
       const served = example.source;
       if (served !== undefined) this.#granting(served.folder);
-      await this.#import(
-        served?.folder ?? null,
-        served?.path ?? example.label,
-        example.label,
-        new Blob([text]),
-        false,
-        { canvas, metrics, visible: canvas.visible() },
-      );
+      const incoming: Incoming = {
+        source: served?.folder ?? null,
+        path: served?.path ?? example.label,
+        label: example.label,
+        hidden: false,
+        text,
+        digest: await sha256Of(new Blob([text])),
+      };
+      this.#importTexts([incoming], { canvas, metrics, visible: canvas.visible() }, notImported());
     } catch (error) {
       this.#options.post("error", `The example could not be added: ${messageOf(error)}`);
     }
   }
 
   /**
-   * Import the file `path` of `source` (a file given alone without one,
-   * `path` then its name), called `label` in messages, whose bytes are
-   * `bytes`, as one new block, hidden where `hidden`; the new block, `null`
-   * where nothing was added. A manifest the workspace holds already (the
-   * same path in the same folder, or for a file without folder the same
-   * bytes: `#holder`) is not added: a warning says which block holds it,
-   * which is selected where it is shown and the innermost open editor
-   * keeps it (`existing`).
-   * Otherwise the text, in any of TimeToShare's serializations, is placed
-   * in `placing.visible` (the view shown before any editor was left), its
-   * top-left at the centre, moved right past every block it would overlap
-   * (`metrics` measure the drawings), selected unless hidden, and
-   * `placing.canvas` takes the focus.
-   * How the text writes the manifest (its form, its styling, its
-   * serialization) and which file it came from (`folder`, `path`, `sha256`)
-   * become the block's manifest file in the settings, so Export writes it
-   * back as it came and its folder's files are found again. A manifest
-   * without a `graphical` object is given its roots' default timestamps
-   * (`importedManifest`). An editor changes only what it edits, so for a
-   * manifest that is added every open editor is left first (Done); a
-   * duplicate or a refused file leaves them open.
+   * Import the files `incoming`, each as one new block, hidden where it
+   * says so, in one synchronous run: the new blocks, in order. First each
+   * is checked: a manifest the workspace holds already (the same path in
+   * the same folder, or for a file without folder the same bytes:
+   * `#holder`) is not added, nor is a text that is no manifest
+   * TimeLineEditor can read; then every other is added, a manifest the
+   * same run added already left out as held (the run's own `ManifestFiles`
+   * take each file it adds), and every new block's manifest file is
+   * configured at once. Each text, in any of TimeToShare's
+   * serializations, is placed in `placing.visible` (the view shown before
+   * any editor was left), its top-left at the centre, moved right past
+   * every block it would overlap (`metrics` measure the drawings). How the
+   * text writes the manifest (its form, its styling, its serialization) and
+   * which file it came from (`folder`, `path`, `sha256`) become the block's
+   * manifest file in the settings, so Export writes it back as it came and
+   * its folder's files are found again. A manifest without a `graphical`
+   * object is given its roots' default timestamps (`importedManifest`). An
+   * editor changes only what it edits, so before a manifest is added every
+   * open editor is left (Done); duplicates and refused files leave them
+   * open.
+   * Afterwards, once: where blocks were added, the shown ones are selected
+   * (none where every one is hidden); where none was and manifests were
+   * held already, the blocks holding them are selected, where shown and the
+   * innermost open editor keeps them (`existing`); either way
+   * `placing.canvas` takes the focus. What was not imported is said, with
+   * what `left` holds already (`#sayLeft`).
    */
-  async #import(
-    source: FolderSource | null,
-    path: string,
-    label: string,
-    bytes: Blob,
-    hidden: boolean,
-    placing: { canvas: ImportTarget; metrics: FontMetrics; visible: Visible },
-  ): Promise<BlockId | null> {
-    const digest = await sha256Of(bytes);
-    const text = await bytes.text();
-    const held = this.#holder(source, path, digest);
-    if (held !== null) {
-      const { view } = this.store;
-      const holder = editorName(view, { block: held });
-      const shown =
-        view.blocks[held]?.hidden === true
-          ? NOTHING_SELECTED
-          : existing(view, selectionOf([{ block: held }]), this.store.editing.at(-1) ?? null);
-      if (shown.size > 0) this.selection = shown;
-      this.#options.post(
+  #importTexts(
+    incoming: readonly Incoming[],
+    placing: Placing,
+    left: NotImported,
+  ): readonly BlockId[] {
+    const files = new ManifestFiles(this.store.view);
+    const readable: Readable[] = [];
+    for (const file of incoming) {
+      const held = this.#holder(file.source, file.path, file.digest, files);
+      if (held !== null) {
+        left.held.push({ label: file.label, block: held });
+        continue;
+      }
+      const read = readManifestFile(file.text);
+      if (isLoadError(read)) left.unreadable.push({ label: file.label, problems: read.problems });
+      else readable.push({ ...file, read });
+    }
+    const added = new Map<BlockId, ManifestFile>();
+    for (const { source, path, label, digest, hidden, read } of readable) {
+      const held = this.#holder(source, path, digest, files);
+      if (held !== null) {
+        left.held.push({ label, block: held });
+        continue;
+      }
+      while (this.store.editing.length > 0) this.store.done();
+      const id = mintBlockId();
+      const command = addCommand(
+        this.store.view,
+        id,
+        importedManifest(read.manifest),
+        placing.visible,
+        placing.metrics,
+        this.#options.pane,
+        hidden,
+      );
+      const refusal = this.store.dispatch(command);
+      if (refusal !== null) {
+        left.refused.push({ label, problem: refusal });
+        continue;
+      }
+      const file: ManifestFile = {
+        ...read.file,
+        ...(source === null ? {} : { folder: this.#folderName(source), path }),
+        sha256: digest,
+      };
+      added.set(id, file);
+      files.add(id, file);
+    }
+    if (added.size > 0) {
+      const configured = this.store.configure({ manifests: Object.fromEntries(added) });
+      if (configured !== null) throw new Error(`a manifest file is refused: ${configured.message}`);
+    }
+    const blocks = [...added.keys()];
+    const { view } = this.store;
+    let holders = NOTHING_SELECTED;
+    if (blocks.length > 0) {
+      const shown = blocks.filter((block) => view.blocks[block]?.hidden !== true);
+      this.selection = selectionOf(shown.map((block) => ({ block })));
+    } else if (left.held.length > 0) {
+      const shown = left.held.filter(({ block }) => view.blocks[block]?.hidden !== true);
+      holders = existing(
+        view,
+        selectionOf(shown.map(({ block }) => ({ block }))),
+        this.store.editing.at(-1) ?? null,
+      );
+      if (holders.size > 0) this.selection = holders;
+    }
+    if (blocks.length > 0 || left.held.length > 0) placing.canvas.focus();
+    this.#sayLeft(left, holders);
+    return blocks;
+  }
+
+  /**
+   * Say what an import left out, one message for each kind: the manifests
+   * held already (a warning, naming the block holding each and whether it
+   * is now selected, among `holders`), the files a folder did not give,
+   * the texts that are no manifest TimeLineEditor can import and the
+   * manifests the store refused to add (errors). One file of a kind is
+   * said alone; several are counted, each one listed in the message's
+   * details, the readers' problems led by the file they lie in.
+   */
+  #sayLeft(left: NotImported, holders: Selection): void {
+    const { post } = this.#options;
+    const { view } = this.store;
+    const openAs = ({ label, block }: { label: string; block: BlockId }) =>
+      `${label} is already open as "${editorName(view, { block })}"`;
+    const [held] = left.held;
+    if (left.held.length === 1 && held !== undefined) {
+      const selected = isSelected(holders, { block: held.block });
+      post("warning", `${openAs(held)}${selected ? ", which is now selected" : ""}.`);
+    } else if (left.held.length > 1) {
+      post(
         "warning",
-        `${label} is already open as "${holder}"${shown.size > 0 ? ", which is now selected" : ""}.`,
+        `${left.held.length} manifests are already open${holders.size > 0 ? "; the shown blocks holding them are now selected" : ""}.`,
+        [],
+        left.held.map(openAs),
       );
-      placing.canvas.focus();
-      return null;
     }
-    const read = readManifestFile(text);
-    if (isLoadError(read)) {
-      this.#options.post(
+    const [unread] = left.unread;
+    if (left.unread.length === 1 && unread !== undefined) {
+      post("error", `${unread.label} could not be read from the folder ${unread.folder}.`);
+    } else if (left.unread.length > 1) {
+      post(
         "error",
-        `${label} is not a manifest TimeLineEditor can import.`,
-        read.problems,
+        `${left.unread.length} files could not be read from their folders.`,
+        [],
+        left.unread.map(({ label, folder }) => `${label}, in the folder ${folder}`),
       );
-      return null;
     }
-    while (this.store.editing.length > 0) this.store.done();
-    const id = mintBlockId();
-    const manifest = importedManifest(read.manifest);
-    const command = addCommand(
-      this.store.view,
-      id,
-      manifest,
-      placing.visible,
-      placing.metrics,
-      this.#options.pane,
-      hidden,
-    );
-    const refusal = this.store.dispatch(command);
-    if (refusal !== null) {
-      this.#options.post("error", `${label} could not be added.`, [refusal]);
-      return null;
+    const [unreadable] = left.unreadable;
+    if (left.unreadable.length === 1 && unreadable !== undefined) {
+      post(
+        "error",
+        `${unreadable.label} is not a manifest TimeLineEditor can import.`,
+        unreadable.problems,
+      );
+    } else if (left.unreadable.length > 1) {
+      post(
+        "error",
+        `${left.unreadable.length} files are not manifests TimeLineEditor can import.`,
+        left.unreadable.flatMap(({ label, problems }) =>
+          problems.map((problem) => ({ ...problem, message: `${label}: ${problem.message}` })),
+        ),
+        left.unreadable.map(({ label }) => label),
+      );
     }
-    const file: ManifestFile = {
-      ...read.file,
-      ...(source === null ? {} : { folder: this.#folderName(source), path }),
-      sha256: digest,
-    };
-    const configured = this.store.configure({ manifests: { [id]: file } });
-    if (configured !== null) throw new Error(`a manifest file is refused: ${configured.message}`);
-    if (!hidden) this.selection = selectionOf([{ block: id }]);
-    placing.canvas.focus();
-    return id;
+    for (const { label, problem } of left.refused)
+      post("error", `${label} could not be added.`, [problem]);
   }
 
   /** The block the whole selection lies in, if it lies in exactly one. */

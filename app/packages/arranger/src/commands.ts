@@ -201,20 +201,30 @@ export function addCommand(
   // A manifest core refuses is refused by the dispatch too; where it would lie does not matter.
   if (block === undefined) return command();
   const drawing = drawingOf(block, view.graphical, metrics, undefined, pane);
-  let others = Object.values(view.blocks)
+  const { top, bottom } = nodeRect({ x, y, scale: block.scale }, drawing);
+  // Its `y` never changes, so only the blocks beside its rows can be met, left to right.
+  const others = Object.values(view.blocks)
     .filter((other) => other.parent === null)
     .map((other) =>
       grown(nodeRect(other, drawingOf(other, view.graphical, metrics, undefined, pane)), grid.size),
-    );
+    )
+    .filter((other) => other.top < bottom && top < other.bottom)
+    .sort((left, right) => left.left - right.left);
+  // The block only moves right: a block passed (its right edge at most the new left edge) is
+  // never met again, and one starting at or right of the right edge is not met yet; so each
+  // block is looked at once, in the order of its left edge.
+  let next = 0;
   for (;;) {
     const rect = nodeRect({ x, y, scale: block.scale }, drawing);
-    const met = others.filter((other) => overlaps(rect, other));
-    if (met.length === 0) return command();
+    let right: number | null = null;
+    for (; next < others.length; next += 1) {
+      const other = others[next];
+      if (other === undefined || other.left >= rect.right) break;
+      if (overlaps(rect, other)) right = Math.max(right ?? other.right, other.right);
+    }
+    if (right === null) return command();
     // The grown right edge is the block's right edge plus the grid size.
-    const right = Math.max(...met.map((other) => other.right));
     x = Math.ceil((right + drawing.origin.x * block.scale) / step) * step + 0;
-    // Every block met lies left of the new place, so each is passed once and the search ends.
-    others = others.filter((other) => !met.includes(other));
   }
 }
 

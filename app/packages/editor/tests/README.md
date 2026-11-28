@@ -531,9 +531,11 @@ test builds. Digests are computed in the test by Node's
    selection is Bach's block alone; `missingFolders()` is `[]` (the folder
    is granted).
 3. **No manifest twice.** Scanned again, both candidates name their blocks
-   (`openAs`); `importChosen` adds nothing and warns, in order, "Bach is
-   already open as "Bach", which is now selected." and "Handel is already
-   open as "Handel"." (a hidden block is never selected). Loose
+   (`openAs`); `importChosen` adds nothing and warns once (item 12),
+   "2 manifests are already open; the shown blocks holding them are now
+   selected.", its details `['Bach is already open as "Bach"', 'Handel is
+   already open as "Handel"']`; the selection is Bach's block alone (a
+   hidden block is never selected). Loose
    candidates: in a folder `loose` holding `a.tts.yaml` (`bare`'s text),
    `b.yaml` (`bare`'s text too) and `notes.txt`, only `a.tts.yaml` is a
    candidate (the folder names its manifests `.tts.*`); in a folder
@@ -545,7 +547,8 @@ test builds. Digests are computed in the test by Node's
    `a.tts.yaml` and `x.yaml` are imported (another folder or another
    path: another manifest, though their bytes are equal), `bare.yaml` is
    refused, its bytes those of `a.tts.yaml`'s block: "bare.yaml is already
-   open as "Anonymous bundle", which is now selected." Unchecked loose
+   open as "Anonymous bundle"." (the two new blocks are selected, not the
+   one holding it). Unchecked loose
    candidates are not imported. Picked alone (as Import manifest… does:
    `scan([], files)` and `importChosen` with every loose candidate
    checked): two files both named `m.yaml`, one holding `bare`'s text and
@@ -645,6 +648,54 @@ test builds. Digests are computed in the test by Node's
    that `location`, Handel's entry left out), and `missingFolders()` is
    `[]` (the block has no path). A location `story/step1.yaml` posts
    nothing, and `missingFolders()` is `[""]`.
+
+12. **Many manifests at once.** An import reads every file first and adds
+   the blocks in one synchronous run, so the canvas and the inspector draw
+   the import once, never one block after another. Proven by what the
+   session tells its host (`SessionOptions.selected`, called on every
+   change of the selection) and the canvas (`ImportTarget.focus`), each
+   counted:
+   - A folder `three` of `a.tts.yaml`, `b.tts.yaml` and `c.tts.yaml`
+     (`bare`'s text each: three paths, three manifests), all checked: three
+     blocks, `selected` called exactly once, with the three blocks in the
+     order imported (`[{block: a}, {block: b}, {block: c}]`, the IDs
+     `importChosen` returns), and `focus` exactly once.
+   - What is left out is said once for each kind; one file of a kind is
+     said alone, in the words of a file imported alone; several are
+     counted, each listed in the message's details (`Message.details`,
+     the third argument of `post` its problems, the fourth its details).
+     The folder `f` imported (`a.tts.yaml`, `b.tts.yaml`, `bare`'s text),
+     then chosen again with `bad.tts.yaml` added (`"timetoshare: nope\n"`):
+     nothing is added, the two blocks holding `a` and `b` are selected
+     (as they were after the first import, so `selected` is not called
+     again: it hears only changes), and exactly two messages are posted, in this
+     order: the warning "2 manifests are already open; the shown blocks
+     holding them are now selected." with no problems and the details
+     `['a.tts.yaml is already open as "Anonymous bundle"', 'b.tts.yaml is
+     already open as "Anonymous bundle"']`, then the error "bad.tts.yaml
+     is not a manifest TimeLineEditor can import." with core's
+     `readManifestFile` problems of that text and no details.
+   - Two such texts (`bad.tts.yaml`, `worse.tts.yaml`, the same text) in a
+     new folder `g`: one error, "2 files are not manifests TimeLineEditor
+     can import.", its details `["bad.tts.yaml", "worse.tts.yaml"]`, its
+     problems the reader's problems of each, in that order, each message
+     led by the file's label and ": " (code and path kept).
+   - Candidates the scan did not read whose folder gives nothing (built
+     by the test, `openAs` `null`, of a folder `h` holding no file): one,
+     `x.tts.yaml`, says "x.tts.yaml could not be read from the folder h.";
+     two, `x.tts.yaml` and `y.tts.yaml`, say once "2 files could not be
+     read from their folders.", its details `["x.tts.yaml, in the folder
+     h", "y.tts.yaml, in the folder h"]`; nothing is selected or focused
+     then.
+   - **The time** (`import-many.test.ts`): a file list `many` of 2,000
+     `.tts.yaml` files (`bare`'s text, each named `Piece N`) is scanned
+     (`fromFileList`, `scan`) and imported whole: 2,000 blocks, 2,000
+     journal entries (one `add` each: the store has no way of journalling
+     several adds as one step outside an editor, and the workspace has
+     none, so each block is undone alone), `selected` and `focus` called
+     once each, the selection the 2,000 blocks. The time of `scan` and of
+     `importChosen` is printed, never compared: a budget belongs in the
+     budgets run.
 
 ## Folders on the page (`folders.test.ts`)
 
@@ -5605,8 +5656,16 @@ bar, three levels. What proves it:
   "Error: Not saved."]`; after the information is dismissed the status
   region is empty and the alert region unchanged. The two are the only
   `role=status` and `role=alert` elements of the bar.
+- **Details.** A message posted with details (`post(level, text,
+  problems, details)`) holds them in the order given (`Message.details`,
+  `[]` without); its card lists them in a `<details>` element, folded,
+  its summary "Show all N" (N the number of lines), one list item per
+  line: posted with `["a.tts.yaml, in the folder h", "y.tts.yaml, in the
+  folder h"]`, the card's summary reads "Show all 2", its items those two
+  lines, and the card's one paragraph its text (`messageTexts` reads no
+  line of the details).
 - **One way to post.** The editor gives its components one function,
-  `post(level, text, problems?)`, through the component context; a
+  `post(level, text, problems?, details?)`, through the component context; a
   component mounted without it throws "no component above this one
   provides post". In the editor, a Copy in the Timestamp tab (a named
   timestamp selected through the hook: `bundle_mixed`'s `timestamp_9`,
