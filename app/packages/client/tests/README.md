@@ -360,9 +360,10 @@ call or the exact result.
     - A 200 answer resolves to a `Blob` of type `application/zip` holding
       the answer's bytes unchanged: the recorded answer `packages` (the
       server's export of TimeToShare's package fixture `shared/`, both
-      manifests unchanged from its one source) is a zip whose stored
-      entries are, in this order, `package.yaml`, `bach.tts.yaml`,
-      `handel.tts.yaml`, `registry.parquet`,
+      manifests unchanged from its one source, carrying the source file of
+      its parse) is a zip whose stored entries are, in this order,
+      `package.yaml`, `bach.tts.yaml`, `handel.tts.yaml`,
+      `bach/alignment.csv`, `registry.parquet`,
       `tables/MatchClaim/part_a.parquet`, `tables/Note/part_a.parquet`,
       `tables/Note/part_b.parquet` and `tables/parses.parquet`, each the
       fixture's file byte for byte (read from the TimeToShare checkout
@@ -378,6 +379,14 @@ call or the exact result.
       422, that message and that refusal; a problem whose `file` is no
       string makes the refusal unreadable, so the error's message is the
       status line and `refusal` is `null`.
+    - A refusal naming the files an export needs holds them in `needed`:
+      the answer `{"detail": {"path": ["sources"], "message": "m",
+      "needed": [{"source": 0, "path": "bach/alignment.csv"}]}}` rejects
+      with the refusal `{path: ["sources"], message: "m", problems: [],
+      needed: [{source: 0, path: "bach/alignment.csv"}]}`; a refusal
+      without `needed` has no such member (the refusals above); a needed
+      file whose `source` is no integer, or whose `path` is no string,
+      makes the refusal unreadable (`refusal` `null`).
 
 `pnpm typecheck` runs `tsc` under the workspace's strict settings, and the
 ladder (this package depends on `core` at most, and on no Svelte, layout or

@@ -105,6 +105,7 @@ describe("exportPackage", () => {
       "package.yaml",
       "bach.tts.yaml",
       "handel.tts.yaml",
+      "bach/alignment.csv",
       "registry.parquet",
       "tables/MatchClaim/part_a.parquet",
       "tables/Note/part_a.parquet",
@@ -139,6 +140,7 @@ describe("exportPackage", () => {
     const refusal = { path: [], message: "registry.parquet: m", problems: [problem] };
     stubFetch(async () => new Response(JSON.stringify({ detail: refusal }), { status: 422 }));
     const error = await rejection(call());
+    expect(error.refusal).not.toHaveProperty("needed");
     expect([error.code, error.status, error.message, error.refusal]).toEqual([
       "status",
       422,
@@ -146,6 +148,33 @@ describe("exportPackage", () => {
       refusal,
     ]);
   });
+
+  it("rejects a refusal with the files the export needs", async () => {
+    const needed = [{ source: 0, path: "bach/alignment.csv" }];
+    stubFetch(
+      async () =>
+        new Response(JSON.stringify({ detail: { path: ["sources"], message: "m", needed } }), {
+          status: 422,
+        }),
+    );
+    const error = await rejection(call());
+    expect(error.refusal).toStrictEqual({ path: ["sources"], message: "m", problems: [], needed });
+  });
+
+  it.each([[{ source: "0", path: "x" }], [{ source: 0, path: 1 }]])(
+    "reads no refusal whose needed file is malformed: %o",
+    async (file) => {
+      stubFetch(
+        async () =>
+          new Response(
+            JSON.stringify({ detail: { path: ["sources"], message: "m", needed: [file] } }),
+            { status: 422 },
+          ),
+      );
+      const error = await rejection(call());
+      expect([error.message, error.refusal]).toEqual(["422", null]);
+    },
+  );
 
   it("reads no refusal whose problem names a file that is no string", async () => {
     const problem = { code: "c", file: 1, row: null, column: [], message: "m" };

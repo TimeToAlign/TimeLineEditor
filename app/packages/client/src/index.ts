@@ -149,15 +149,24 @@ export interface TableProblem {
   readonly message: string;
 }
 
+/** A file an export needs and did not send: the index of its source and its path there. */
+export interface NeededFile {
+  readonly source: number;
+  readonly path: string;
+}
+
 /**
  * Why the server refused a request, as a route that explains itself answers
- * (`{"detail": {path, message, problems?}}`): the path of what it refuses,
- * its message, and for a refused table every problem found in it.
+ * (`{"detail": {path, message, problems?, needed?}}`): the path of what it
+ * refuses, its message, for a refused table every problem found in it, and
+ * for a package's export lacking files it needs those files, a member only
+ * the package route states.
  */
 export interface Refusal {
   readonly path: readonly (string | number)[];
   readonly message: string;
   readonly problems: readonly TableProblem[];
+  readonly needed?: readonly NeededFile[];
 }
 
 /**
@@ -395,7 +404,19 @@ function isTableProblem(value: unknown): value is TableProblem {
   );
 }
 
-/** The refusal a body states, `{"detail": {path, message, problems?}}`, or `null`. */
+/** Whether `value` is a needed file, `{source, path}`. */
+function isNeededFile(value: unknown): value is NeededFile {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "source" in value &&
+    isInteger(value.source) &&
+    "path" in value &&
+    typeof value.path === "string"
+  );
+}
+
+/** The refusal a body states, `{"detail": {path, message, problems?, needed?}}`, or `null`. */
 function refusalOf(body: unknown): Refusal | null {
   if (typeof body !== "object" || body === null || !("detail" in body)) return null;
   const detail = body.detail;
@@ -405,7 +426,11 @@ function refusalOf(body: unknown): Refusal | null {
   if (!("message" in detail) || typeof detail.message !== "string") return null;
   const problems = "problems" in detail ? detail.problems : [];
   if (!Array.isArray(problems) || !problems.every(isTableProblem)) return null;
-  return { path: detail.path, message: detail.message, problems };
+  const refusal = { path: detail.path, message: detail.message, problems };
+  if (!("needed" in detail)) return refusal;
+  const { needed } = detail;
+  if (!Array.isArray(needed) || !needed.every(isNeededFile)) return null;
+  return { ...refusal, needed };
 }
 
 /** The measure maps of a 2xx body of the measure-maps route, or `undefined`. */
