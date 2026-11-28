@@ -53,7 +53,9 @@ neither carries nor states absent is refused with the files ``needed``,
 which the editor, which reads no Parquet, cannot know before the server
 read the Parse table; it then sends the request again carrying them, or
 stating them absent where its source does not hold them, since the format
-lets a package leave its source files out.
+lets a package leave its source files out. No file of the package lies at
+a hidden path (a segment starting with ``.``), nor at the folder of
+another.
 
 The package is checked by TimeToShare's package check before it is
 answered; a failing check is answered 422 with its problems, never with a
@@ -203,15 +205,24 @@ def joined(folder: str, path: str) -> str:
 def resolved(folder: str, url: str) -> str | None:
     """The path a relative ``url`` names from ``folder``, relative to the
     same root, ending in ``/`` where the URL names a folder; None for an
-    absolute URL or a path leading outside that root."""
+    absolute URL or a path leading outside that root. Its segments are
+    resolved one by one, every character kept: ``posixpath.normpath`` ends a
+    path at a NUL character, so ``a%00b.csv`` would name ``a``."""
     parts = urlsplit(url)
     if parts.scheme or parts.netloc:
         return None
-    path = posixpath.normpath(joined(folder, unquote(parts.path)))
-    if path == ".." or path.startswith("../") or path.startswith("/"):
+    path = joined(folder, unquote(parts.path))
+    if path.startswith("/"):
         return None
-    if path == ".":
-        path = ""
+    kept: list[str] = []
+    for segment in path.split("/"):
+        if segment == "..":
+            if not kept:
+                return None
+            kept.pop()
+        elif segment not in ("", "."):
+            kept.append(segment)
+    path = "/".join(kept)
     if url.endswith("/") and path:
         path += "/"
     return path
@@ -273,6 +284,14 @@ def moved(url: str, old: str, new: str) -> str:
     if parts.fragment:
         written += f"#{parts.fragment}"
     return written
+
+
+def is_hidden(path: str) -> bool:
+    """Whether ``path`` is hidden: one of its segments starts with ``.``, as
+    ``.git/config`` does. A package holds no hidden file, so that one
+    unpacked into a clone of its source never writes into the clone's
+    ``.git`` folder."""
+    return any(segment.startswith(".") for segment in path.split("/"))
 
 
 def is_manifest_name(file: Any) -> bool:
@@ -471,20 +490,44 @@ def read_manifests(
 
 @dataclass
 class Composed:
-    """The package being composed: its files by path, written in order."""
+    """The package being composed: its files by path, written in order, and
+    for each folder they lie in the first file below it."""
 
     files: dict[str, bytes] = field(default_factory=dict)
+    folders: dict[str, str] = field(default_factory=dict)
 
     def add(self, path: str, data: bytes, what: str) -> None:
         """Hold ``data`` at ``path``.
 
         Raises:
-            Refusal: 422, if a file lies at ``path`` already.
+            Refusal: 422, if ``path`` is hidden (:func:`is_hidden`), a file
+                lies at ``path`` already, ``path`` is the folder of a file
+                held, or a file held lies at a folder above ``path``.
         """
+        if is_hidden(path):
+            raise Refusal(
+                [], f"{what} would lie at '{path}', a hidden path no package holds"
+            )
         if path in self.files:
             raise Refusal(
                 [], f"{what} would lie at '{path}', where a file lies already"
             )
+        if path in self.folders:
+            raise Refusal(
+                [],
+                f"{what} would lie at '{path}', the folder of the file "
+                f"'{self.folders[path]}'",
+            )
+        above = path.split("/")[:-1]
+        folders = ["/".join(above[: depth + 1]) for depth in range(len(above))]
+        for folder in folders:
+            if folder in self.files:
+                raise Refusal(
+                    [],
+                    f"{what} would lie at '{path}', below the file '{folder}'",
+                )
+        for folder in folders:
+            self.folders.setdefault(folder, path)
         self.files[path] = data
 
     def carry(self, path: str, data: bytes, what: str) -> None:
@@ -1026,7 +1069,8 @@ def registry_file(tables: Any, rows: Any) -> bytes:
         try:
             tables.write_registry(rows, path)
         except (pyarrow.ArrowException, OSError, ValueError) as error:
-            raise Refusal([], f"the registry cannot be written: {error}") from error
+            reason = without_folder(str(error), Path(folder))
+            raise Refusal([], f"the registry cannot be written: {reason}") from error
         return path.read_bytes()
 
 
@@ -1108,9 +1152,13 @@ def carried_sources(
     values ``named``: each relative one lying in the source package at
     ``root`` that the request posts, by its path in the source and in the
     package. One the request neither posts nor states absent is added to
-    ``missing``, once. An absolute one, one leading outside the package and
-    one stated absent are carried by no package, and the parse keeps naming
-    it as stated: the format lets a package leave its source files out."""
+    ``missing``, once, unless it is hidden (:func:`is_hidden`), which no
+    request carries. An absolute one, one leading outside the package, one
+    naming no file by a path a request can state (empty, ``.``, or decoding
+    to a colon, a NUL character or a backslash: :func:`is_relative_path`),
+    and one stated absent are carried by no package, and the parse keeps
+    naming it as stated: the format lets a package leave its source files
+    out."""
     carried = []
     for value in named:
         parts = urlsplit(value)
@@ -1118,11 +1166,11 @@ def carried_sources(
             continue
         target = resolved(root, value)
         path = None if target is None else inside(root, target)
-        if target is None or path is None or target.endswith("/"):
+        if target is None or path is None or not is_relative_path(target):
             continue
         if target in source.files:
             carried.append((target, path))
-        elif target not in source.absent:
+        elif target not in source.absent and not is_hidden(target):
             needed = {"source": index, "path": target}
             if needed not in missing:
                 missing.append(needed)

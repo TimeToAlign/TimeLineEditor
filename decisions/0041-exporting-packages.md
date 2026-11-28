@@ -106,7 +106,11 @@ TimeToShare's readers and writers and answers it as a zip.
   naming a file the request does not carry, a file outside its package,
   or a local file of a manifest of no source, is refused, naming the
   resource and the path, and the editor refuses it first, naming the
-  files the folder lacks. A resource whose URL is absolute names a file of
+  files the folder lacks, those leading outside the package's root (the
+  folder of its `package.yaml`, or the manifest's own folder where no
+  `package.yaml` lists it, as the server finds the root) and the hidden
+  ones; a file the folder lists but cannot read refuses the export too,
+  naming it. A resource whose URL is absolute names a file of
   no package and stays as it is. The editor reads no Parquet, so it cannot
   know a parse's source file before the server read the Parse table: a
   request lacking one it neither carries nor states `absent` is refused
@@ -114,7 +118,10 @@ TimeToShare's readers and writers and answers it as a zip.
   sends the request once more, carrying each needed file its folder holds
   and stating the others `absent`. A source file stated absent is left out
   and the parse keeps naming it, since the format lets a package leave its
-  source files out; so is one leading outside its package or absolute. Two
+  source files out; so is one leading outside its package, one absolute,
+  and one naming no path a request can state (empty, `.`, or decoding to
+  a colon, a NUL character or a backslash), and a hidden one is never
+  named needed, since no request carries it. Two
   sources carrying one path with equal bytes give one file; with different
   bytes the export is refused.
 - **One whole source package.** When every manifest comes from one source
@@ -146,7 +153,12 @@ TimeToShare's readers and writers and answers it as a zip.
   no backslash, colon or NUL character, so that it names one place on every
   system (Windows reads `D:x`, `C:\x` and `\\host\x` as other drives and
   hosts); a manifest's `file` is one such segment, not hidden. A source's
-  file that is also the folder of another is refused. The server writes the
+  file that is also the folder of another is refused. A URL is decoded and
+  its segments resolved one by one, every character kept, so that a NUL
+  character never ends the path early. No file of the package lies at a
+  hidden path (a segment starting with `.`), so that a zip unpacked into a
+  git clone never writes into its `.git` folder, nor at the folder of
+  another file: either is refused, naming the paths. The server writes the
   posted files into a temporary folder it makes for the request, and the
   package into another one there, every file through one function that
   refuses a path lying outside its folder once resolved with every link

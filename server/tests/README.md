@@ -1331,6 +1331,10 @@ Audio`, `url: take.flac`
 | bach with a recording, its URL `https://example.org/take.flac`, and handel, nothing more posted | 200, the entries of the unchanged case: a remote resource is carried by no package |
 | bach with a recording and handel, `take.flac` not posted | 422 at `[]`, `the resource '#resource_3' of 'bach.tts.yaml' names 'take.flac', but source 0 holds not the file 'take.flac'` |
 | bach with a recording whose URL is `../take.flac`, and handel | 422 at `[]`, `the resource '#resource_3' of 'bach.tts.yaml' names '../take.flac', which leads outside its package` |
+| the same with the URL percent-encoded, `%2e%2e/take.flac`, and `bach%2F..%2F..%2Ftake.flac` | the same refusal naming the URL as stated: a URL is decoded before it is resolved, so an encoded `..` or `/` leads outside as a plain one does |
+| bach with a recording whose URL is `.git/hooks/pre-commit`, that file posted; once with handel (a whole package), once bach alone (composed) | 422 at `[]`, `the file '.git/hooks/pre-commit' of source 0 would lie at '.git/hooks/pre-commit', a hidden path no package holds`: a person unpacks the zip into a git clone, so no entry may write into its `.git` folder |
+| the fixture's `tables/parses.parquet` with `parse_1`'s `source` one of `https://example.org/alignment.csv` (absolute), `../alignment.csv` (outside the package), `c%3Ax.csv`, `a%00b.csv`, `a\b.csv` (decoding to a colon, a NUL character, a backslash), `.` and the empty string (naming no file), and `.cache/alignment.csv` (hidden); `bach/alignment.csv` not posted, nothing stated absent; once both manifests (a whole package), once `bach.tts.yaml` alone (composed) | 200, never a `needed` refusal: no request could carry such a file, and the format lets a package leave a parse's source file out. The whole package's entries are those of the stated-absent case, each the posted file's SHA-256; the composed one's Parse table names `parse_1`'s `source` as stated |
+| the same with `parse_1`'s `source` `.cache/alignment.csv` and that file posted; both rules | 422 at `[]`, `the file '.cache/alignment.csv' of source 0 would lie at '.cache/alignment.csv', a hidden path no package holds` |
 | `bach.tts.yaml`'s `name: Bach` edited to `name: Bach edited` | only `bach.tts.yaml` differs, and it is the posted text byte for byte; every other entry is the source's SHA-256 |
 | `bach.tts.yaml`'s resource `#resource_2` renamed `#resource_9` | `bach.tts.yaml` (the posted text) and `registry.parquet` differ, the registry's non-event rows rebuilt: its rows equal the source's but the row `resource_2` at `bach.tts.yaml`, which is `resource_9`; every other entry is the source's SHA-256 |
 | both manifests, `bach.tts.yaml` exported as `bach_moved.tts.yaml` | `package.yaml` is the source's with the one line `url: bach.tts.yaml` now `url: bach_moved.tts.yaml`; the registry's non-event rows of `bach.tts.yaml` lie at `bach_moved.tts.yaml`; the tables' entries are the source's SHA-256 |
@@ -1341,6 +1345,7 @@ Audio`, `url: take.flac`
 | `bach.tts.yaml` alone | a composed package: the entries `package.yaml`, `bach.tts.yaml`, `bach/alignment.csv` (the fixture's bytes), `registry.parquet`, then the MatchClaim, Note and Parse tables: every file after the manifests by path; `package.yaml` lists `bach.tts.yaml` and `Registry registry.parquet`, `Parse tables/parses.parquet`, `MatchClaim tables/MatchClaim/`, `Note tables/Note/`, in this order, and no name; `bach.tts.yaml` is the posted text byte for byte (its resources already name these tables); the registry holds the 9 non-event rows of `clt_1`, `dpt_1`, `resource_1`, `resource_2` at `bach.tts.yaml`, `claim_1`, `claim_2`, `claim_5`, `parse_1`, `parse_3`, and the 8 event rows `note_1` to `note_4` and `projection_1`, `projection_2`, `projection_7`, `projection_9`, each equal to the source's row but the `location` of a note, `tables/Note/`; the MatchClaim table `claim_1`, `claim_2`, `claim_5`, the Note table `note_1` to `note_4`, the Parse table `parse_1` (its `source` `bach/alignment.csv`, as the source states it) and `parse_3`, each row equal to the source's; the MatchClaim and Note tables one file each, named `part_` and 13 base-36 characters |
 | `bach.tts.yaml` from one source and `handel.tts.yaml` from another (both the fixture) | a composed package of every row of the fixture once: 33 registry rows, 3 parses, 5 MatchClaims, 7 notes, each ID's row equal to the source's (a note's `location` `tables/Note/`); the package's name the header's `name`, `Two sources`; `bach/alignment.csv` once, though both sources carry it |
 | the same, both manifests with a recording (handel's of its timeline `dpt_2`), `take.flac` posted in both sources | `take.flac` once, `fLaC take`; with `fLaC other` in the second source, 422 at `[]`, `the file 'take.flac' of source 1 would lie at 'take.flac', where a file lies already` |
+| the same with bach's recording at `a` and handel's at `a/b`, each posted in its own source; and the other way round | 422 at `[]`, `the file 'a/b' of source 1 would lie at 'a/b', below the file 'a'`; the other way round `the file 'a' of source 1 would lie at 'a', the folder of the file 'a/b'`: each refusal names both paths |
 | `solo.tts.yaml`, a manifest of no source with the one timeline `dpt_1` and the recording's resource alone | 422 at `[]`, `the resource '#resource_3' of 'solo.tts.yaml' names 'take.flac', but the manifest has no source` |
 | `bach.tts.yaml` from one source and again, as `bach_again.tts.yaml`, from another | 422 at `[]`, the message `registry.parquet: ` and the check's first problem's message; `problems` the check's, each `{code, file, row, column, message}`, the first `duplicate_id` in `registry.parquet` |
 | the file name `bach.tts.yaml` given twice | 422 at `["manifests", 1, "file"]`, `the file name 'bach.tts.yaml' is given twice, first by manifest 0` |
@@ -1392,6 +1397,11 @@ fixture's `package.yaml` stating `integrity: {algorithm: md6, digest:
 "00"}` for `bach.tts.yaml` answer 422 at `[]` `package.yaml states the
 integrity of 'bach.tts.yaml' by the algorithm 'md6', which the server
 cannot compute`.
+`bach.tts.yaml` alone with TimeToShare's registry writer replaced by one
+raising `OSError` `[Errno 28] No space left on device: '<file>'`, `<file>`
+the path it was given in the server's temporary folder, answers 422 at
+`[]` `the registry cannot be written: [Errno 28] No space left on device:
+'registry.parquet'`: the folder is taken out of the writer's message.
 
 **Encoded paths.** A URL in a manifest or `package.yaml` names its file
 percent-encoded, as the format reads URLs, and the server finds the file
@@ -1401,7 +1411,13 @@ it decodes to. The subfolder case above passes as well with the folder
 `bach.tts.yaml` alone, from the fixture with its registry posted at
 `Ä dir/registry.parquet` and named `%C3%84%20dir/registry.parquet` by
 `bach.tts.yaml`'s resource and by `package.yaml`'s Registry entry, answers
-byte for byte the zip of `bach.tts.yaml` alone from the fixture as it is.
+byte for byte the zip of `bach.tts.yaml` alone from the fixture as it is. A URL's
+segments are resolved one by one, every decoded character kept: bach
+with a recording whose URL is `%74ake.flac%00.txt`, and handel, `take.flac`
+posted, answers 422 at `[]` `the resource '#resource_3' of 'bach.tts.yaml'
+names '%74ake.flac%00.txt', but source 0 holds not the file
+'take.flac<NUL>.txt'` (a NUL character there), never the file `take.flac`,
+at which a path reader ending at the NUL would stop.
 
 **Public mode.** A public server bounds the posted Parquet files as a
 posted MatchClaim table, counted over all files of all sources together:

@@ -408,9 +408,11 @@ RECORDING = (
 def with_recording(
     text: bytes, url: str = "take.flac", timeline: str = "dpt_1"
 ) -> bytes:
-    """``text`` with the recording after its last resource, its URL ``url``,
+    """``text`` with the recording after its last resource, its URL ``url``
+    (quoted where it starts with ``%``, which starts no plain YAML scalar),
     of the timeline ``timeline``."""
-    resource = RECORDING.replace(b"take.flac", url.encode()).replace(
+    written = json.dumps(url) if url.startswith("%") else url
+    resource = RECORDING.replace(b"take.flac", written.encode()).replace(
         b"dpt_1", timeline.encode()
     )
     return text.replace(b"\ntimelines:\n", b"\n" + resource + b"timelines:\n", 1)
@@ -504,6 +506,8 @@ def test_a_remote_recording_is_carried_by_no_package(client: TestClient) -> None
     [
         ("take.flac", "but source 0 holds not the file 'take.flac'"),
         ("../take.flac", "which leads outside its package"),
+        ("%2e%2e/take.flac", "which leads outside its package"),
+        ("bach%2F..%2F..%2Ftake.flac", "which leads outside its package"),
     ],
 )
 def test_a_recording_the_request_does_not_carry_is_refused(
@@ -518,6 +522,112 @@ def test_a_recording_the_request_does_not_carry_is_refused(
         [],
         f"the resource '#resource_3' of 'bach.tts.yaml' names '{url}', {message}",
     )
+
+
+def test_a_url_holding_an_encoded_nul_names_no_shorter_file(client: TestClient) -> None:
+    text = with_recording(fixture("bach.tts.yaml"), "%74ake.flac%00.txt")
+    files = {**shared_files(), "take.flac": TAKE}
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(both(bach=text), [files])
+    )
+    refused(
+        response,
+        [],
+        "the resource '#resource_3' of 'bach.tts.yaml' names '%74ake.flac%00.txt', "
+        "but source 0 holds not the file 'take.flac\x00.txt'",
+    )
+
+
+HIDDEN = "the file '{0}' of source 0 would lie at '{0}', a hidden path no package holds"
+"""The refusal of a file carried at the hidden path ``{0}``."""
+
+
+@pytest.mark.parametrize("manifests", [both, alone])
+def test_a_recording_at_a_hidden_path_is_refused(
+    client: TestClient, manifests: Any
+) -> None:
+    hook = ".git/hooks/pre-commit"
+    listed = manifests()
+    listed[0] = (
+        *listed[0][:1],
+        with_recording(fixture("bach.tts.yaml"), hook),
+        0,
+        listed[0][3],
+    )
+    files = {**shared_files(), hook: b"#!/bin/sh"}
+    response = client.post("/api/packages", headers=AUTH, content=body(listed, [files]))
+    refused(response, [], HIDDEN.format(hook))
+
+
+def with_parse_source(value: str) -> dict[str, bytes]:
+    """The fixture's files with ``parse_1``'s ``source`` ``value`` and
+    ``bach/alignment.csv`` not posted."""
+    parses = pq.read_table(SHARED / "tables" / "parses.parquet")
+    sources = parses.column("source").to_pylist()
+    ids = parses.column("id").to_pylist()
+    parses = column_set(
+        parses,
+        "source",
+        [
+            value if id == "parse_1" else old
+            for id, old in zip(ids, sources, strict=True)
+        ],
+    )
+    files = without_source()
+    files["tables/parses.parquet"] = parquet_bytes(parses)
+    return files
+
+
+KEPT_SOURCES = [
+    "https://example.org/alignment.csv",
+    "../alignment.csv",
+    "c%3Ax.csv",
+    "a%00b.csv",
+    "a\\b.csv",
+    ".",
+    "",
+    ".cache/alignment.csv",
+]
+"""Parse sources no request can carry: absolute, outside the package,
+decoding to a colon, a NUL character or a backslash, naming no file, and
+hidden."""
+
+
+@pytest.mark.parametrize("value", KEPT_SOURCES)
+def test_a_parse_source_no_request_can_carry_is_kept_in_a_whole_package(
+    client: TestClient, value: str
+) -> None:
+    files = with_parse_source(value)
+    archive = exported(client, body(both(), [files]))
+    names = ["package.yaml", "bach.tts.yaml", "handel.tts.yaml", *TABLE_FILES]
+    assert archive.namelist() == names
+    posted = {**files, **{file: fixture(file) for file in names[1:3]}}
+    assert digests(archive) == {
+        name: hashlib.sha256(posted[name]).hexdigest() for name in names
+    }
+
+
+@pytest.mark.parametrize("value", KEPT_SOURCES)
+def test_a_parse_source_no_request_can_carry_is_kept_in_a_composed_package(
+    client: TestClient, tmp_path: Path, value: str
+) -> None:
+    archive = exported(client, body(alone(), [with_parse_source(value)]))
+    assert PARSE_SOURCE not in archive.namelist()
+    folder = unpacked(archive, tmp_path / "out")
+    written = {row["id"]: row for row in rows(folder / "tables/parses.parquet")}
+    assert written["parse_1"]["source"] == value
+
+
+@pytest.mark.parametrize("manifests", [both, alone])
+def test_a_parse_source_at_a_hidden_path_posted_is_refused(
+    client: TestClient, manifests: Any
+) -> None:
+    hidden = ".cache/alignment.csv"
+    files = {**with_parse_source(hidden), hidden: fixture(PARSE_SOURCE)}
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests(), [files])
+    )
+    refused(response, [], HIDDEN.format(hidden))
 
 
 def in_pieces(file: str) -> dict[str, bytes]:
@@ -603,6 +713,45 @@ def test_two_files_at_one_path_are_refused(client: TestClient) -> None:
         "the file 'take.flac' of source 1 would lie at 'take.flac', "
         "where a file lies already",
     )
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "message"),
+    [
+        (
+            "a",
+            "a/b",
+            "the file 'a/b' of source 1 would lie at 'a/b', below the file 'a'",
+        ),
+        (
+            "a/b",
+            "a",
+            "the file 'a' of source 1 would lie at 'a', the folder of the file 'a/b'",
+        ),
+    ],
+)
+def test_a_file_at_the_folder_of_another_is_refused_naming_both(
+    client: TestClient, first: str, second: str, message: str
+) -> None:
+    manifests: list[Manifest] = [
+        (
+            "bach.tts.yaml",
+            with_recording(fixture("bach.tts.yaml"), first),
+            0,
+            "bach.tts.yaml",
+        ),
+        (
+            "handel.tts.yaml",
+            with_recording(fixture("handel.tts.yaml"), second, "dpt_2"),
+            1,
+            "handel.tts.yaml",
+        ),
+    ]
+    sources = [{**shared_files(), first: TAKE}, {**shared_files(), second: TAKE}]
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, sources)
+    )
+    refused(response, [], message)
 
 
 def test_a_recording_of_a_manifest_of_no_source_is_refused(client: TestClient) -> None:
@@ -990,6 +1139,26 @@ def test_an_unknown_digest_algorithm_is_refused(client: TestClient) -> None:
         [],
         "package.yaml states the integrity of 'bach.tts.yaml' by the algorithm "
         "'md6', which the server cannot compute",
+    )
+
+
+def test_the_registry_writers_error_names_no_server_folder(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import timetoshare.tables
+
+    def failing(rows: Any, path: Path) -> None:
+        raise OSError(f"[Errno 28] No space left on device: '{path}'")
+
+    monkeypatch.setattr(timetoshare.tables, "write_registry", failing)
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(alone(), [shared_files()])
+    )
+    refused(
+        response,
+        [],
+        "the registry cannot be written: [Errno 28] No space left on device: "
+        "'registry.parquet'",
     )
 
 
