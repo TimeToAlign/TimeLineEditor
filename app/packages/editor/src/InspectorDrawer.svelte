@@ -4,7 +4,7 @@
  * `»` button closes it, and the choice is remembered under `storageKey`
  * when one is given. Beside its heading it names what is selected; below,
  * the inspector, rendered only while the drawer is open. What the inspector
- * holds between showings (unapplied text, drafts, open blocks, the tab
+ * holds between showings (unapplied text, drafts, open blocks, the export's choices, the tab
  * chosen, the pinned timestamp) is kept here, so closing the drawer loses
  * none of it; an editor opened while it is closed has the selection tab shown
  * when it opens, and a timestamp pinned while it is closed opens it, as does
@@ -42,6 +42,7 @@ import type {
 import type { Address, EditorKind, Pin } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { tick, untrack } from "svelte";
+import { ExportSettings } from "./inspector/export/settings.svelte.ts";
 import Inspector from "./inspector/Inspector.svelte";
 import { ManifestText } from "./inspector/manifestText.svelte.ts";
 import type { MatchIndexes } from "./inspector/matchstamps.ts";
@@ -136,6 +137,7 @@ const subject = $derived(inspectedSubject(live.view, selection));
 /** The inspector's state between showings: its typed text, its drafts and the tab chosen. */
 const manifest = new ManifestText();
 const drafts = new PropertyDrafts();
+const exportSettings = new ExportSettings();
 let picked: Picked = $state.raw(untrack(() => initialPick(live.editing.length, live.openings)));
 let pin = $state.raw<ShownPin | null>(null);
 /**
@@ -380,6 +382,7 @@ async function show(next: boolean): Promise<void> {
       {placement}
       {manifest}
       {drafts}
+      {exportSettings}
       bind:picked
       bind:pin={() => pin, hold}
       {timestamp}

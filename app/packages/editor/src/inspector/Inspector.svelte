@@ -37,6 +37,7 @@ import type { MatchIndexes } from "./matchstamps.ts";
 import PropertiesPanel from "./PropertiesPanel.svelte";
 import { PropertyDrafts } from "./propertyDrafts.svelte.ts";
 import RegionsPanel from "./RegionsPanel.svelte";
+import { ExportSettings } from "./export/settings.svelte.ts";
 import SelectionPanel from "./SelectionPanel.svelte";
 import { effectiveSelection, selectedBlock } from "./selection.ts";
 import TimestampPanel from "./TimestampPanel.svelte";
@@ -59,6 +60,7 @@ let {
   placement = null,
   manifest = new ManifestText(),
   drafts = new PropertyDrafts(),
+  exportSettings = new ExportSettings(),
   picked = $bindable(untrack(() => initialPick(live.editing.length, live.openings))),
   pin = $bindable(null),
   timestamp = null,
@@ -78,6 +80,8 @@ let {
   manifest?: ManifestText;
   /** The drafts of the Properties, Regions and Elisions tabs and the Elisions tab's open blocks, kept while another tab is shown. */
   drafts?: PropertyDrafts;
+  /** The export's choices in the first tab, kept while another tab is shown. */
+  exportSettings?: ExportSettings;
   /** The tab last chosen, and how many editors had been opened then. */
   picked?: Picked;
   /** The pinned timestamp and the tab shown before it; `null` while none is pinned. */
@@ -209,7 +213,7 @@ const hinted = $derived(block === null && !manifest.dirty);
         {#if tab !== item}
           <!-- A hidden panel renders nothing. -->
         {:else if item === "selection"}
-          <SelectionPanel {live} {manifest} {locked} {selection} {effective} {onselect} />
+          <SelectionPanel {live} {manifest} {locked} {selection} {effective} {exportSettings} {onselect} />
         {:else if item === "journal"}
           <JournalPanel rows={journalRows(live, view)} />
         {:else if item === "timestamp"}

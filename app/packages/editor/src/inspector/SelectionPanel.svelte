@@ -30,6 +30,8 @@ import FlowControlPanel from "./FlowControlPanel.svelte";
 import { flowControlOf } from "./flowControl.ts";
 import ManifestFileSwitches from "./ManifestFileSwitches.svelte";
 import type { ManifestText } from "./manifestText.svelte.ts";
+import ExportSection from "./export/ExportSection.svelte";
+import type { ExportSettings } from "./export/settings.svelte.ts";
 import type { EffectiveSelection } from "./selection.ts";
 import { arrangementOf, shownBlock, showsWorkspace } from "./selection.ts";
 import { selectionTitle } from "./words.ts";
@@ -40,6 +42,7 @@ let {
   locked,
   selection,
   effective,
+  exportSettings,
   onselect = () => {},
 }: {
   /** The open workspace's store, read as Svelte state. */
@@ -48,6 +51,8 @@ let {
   selection: Selection;
   /** What the tab shows: the selection's subjects, or the editor standing in for them (`effectiveSelection`). */
   effective: EffectiveSelection;
+  /** The export's choices, kept while another tab is shown. */
+  exportSettings: ExportSettings;
   /** Select `addresses` on the canvas: a listed child or flow-control element. */
   onselect?: (addresses: readonly Address[]) => void;
   /** The Manifest tab's text, whose unapplied edit holds the file's switches. */
@@ -116,7 +121,7 @@ const bundle = $derived(shownBlock(view, effective));
   </section>
 {/if}
 
-<!-- The export of what the tab shows (`effective.subjects`) is mounted here. -->
+<ExportSection {live} subjects={effective.subjects} settings={exportSettings} />
 
 {#if blocks.length > 0}
   <section class="area" aria-labelledby="{uid}-blocks" data-testid="selection-blocks">
