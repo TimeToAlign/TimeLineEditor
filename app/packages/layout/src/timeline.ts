@@ -406,7 +406,11 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
   );
   const regions = tieredFit(lines.flatMap((line) => line.stages.regions.items));
   const regionCounts = lines.map((line) => line.stages.regions.items.length);
-  const [rows, tiers] = [slices(regions.row, regionCounts), slices(regions.tier, regionCounts)];
+  const [rows, tiers, places] = [
+    slices(regions.row, regionCounts),
+    slices(regions.tier, regionCounts),
+    slices(regions.place, regionCounts),
+  ];
   const regionSize = Math.max(...lines.map((line) => line.stages.regions.size));
   const segmentLines = lines.filter((line) => line.stages.zero.segmentLine);
   const segmentRows = new Rows();
@@ -423,7 +427,12 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
       line,
       markers: line.stages.markers.band({ first: nth(firsts, index), lines: markers.lines }),
       regions: line.stages.regions.band(
-        { row: nth(rows, index), tier: nth(tiers, index), tiers: regions.tiers },
+        {
+          row: nth(rows, index),
+          tier: nth(tiers, index),
+          tiers: regions.tiers,
+          place: nth(places, index),
+        },
         regionSize,
       ),
       zero: zero.zero(

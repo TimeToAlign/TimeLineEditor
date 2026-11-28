@@ -12,7 +12,15 @@ import { BRACE, LABEL_GAP } from "./constants.ts";
 import { type Extent, labelExtent, type Tiered, type TieredItem, tieredFit } from "./fit.ts";
 import { centredLabel } from "./names.ts";
 import { coordinateValue, midpoint } from "./numbers.ts";
-import { type Entry, maxSize, nth, type Scope, shown } from "./traversal.ts";
+import {
+  type Entry,
+  type Holder,
+  maxSize,
+  nth,
+  type Owned,
+  type Scope,
+  shown,
+} from "./traversal.ts";
 
 /**
  * A regions band before its tiered first fit (section 6.4, Regions): its
@@ -52,7 +60,7 @@ export const regionsAlone = (staged: StagedRegions): PreparedBand =>
  * are its regions' and their drawn labels'.
  */
 export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegions {
-  const { owned, measured, relativeX, S, h } = scope;
+  const { owned, measured, relativeX, S, h, cascade, textOf } = scope;
   // On a switched card, and in a window of a virtual card, each region is drawn whole over its
   // played stretch in every piece it reaches into, with its label (section 8.10).
   const regions = sources.flatMap((source) =>
@@ -100,6 +108,18 @@ export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegi
     band: fittedBand,
   };
 
+  /**
+   * A region drawn at the place `place` of its row, with its label: its key now says whether the
+   * selector member `alternate` matches it (section 2.3), and its brace and its label are cascaded
+   * again with it. A rule naming `alternate` paints and never lays out (`Cascade`), so the
+   * display and font size found before the fit stand.
+   */
+  function toned<Region extends Owned & Holder>(region: Region, place: number): Region {
+    const key = { ...region.key, alternate: place % 2 === 0 };
+    const own = { key, style: cascade.resolve(key, region.entry.bands.regions.style) };
+    return { ...region, ...own, label: textOf(own, "label") };
+  }
+
   function fittedBand(fit: Tiered, size: number): PreparedBand {
     const pitch = (tiers: number) => BRACE + LABEL_GAP + tiers * h(size) + S;
     // Row `k`'s arms at `r0 + (pr1 + … + pr(k − 1))`, the pitches summed first, left to right.
@@ -130,7 +150,14 @@ export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegi
             (value) => at.gap(value) !== undefined,
           )
             ? []
-            : [{ ...item, out: arms(start, nth(fit.row, index)), tier: fit.tier[index] }],
+            : [
+                {
+                  ...item,
+                  region: toned(item.region, nth(fit.place, index)),
+                  out: arms(start, nth(fit.row, index)),
+                  tier: fit.tier[index],
+                },
+              ],
         );
         // The distance of a label's tier from the band's start, its row's arms `out` given.
         const tierAt = (out: number, tier: number) =>

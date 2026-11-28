@@ -150,6 +150,13 @@ export interface Tiered {
   readonly tier: readonly (number | undefined)[];
   /** The number `Tk` of label tiers of each row `k`, from row 1: at least 1, so every row keeps a label's room. */
   readonly tiers: readonly number[];
+  /**
+   * The place of each item in its row, from 1: the items of one row in the order of the lower
+   * ends of their extents, which no two of them share (section 6.3: two extents starting at one
+   * point conflict), so that a region's place says whether the selector member `alternate`
+   * matches it (section 2.3).
+   */
+  readonly place: readonly number[];
 }
 
 /**
@@ -171,5 +178,29 @@ export function tieredFit(items: readonly TieredItem[]): Tiered {
     while (labelRows.length < k) labelRows.push(new Rows());
     tier.push(item.label === undefined ? undefined : nth(labelRows, k - 1).place(item.label));
   }
-  return { row, tier, tiers: labelRows.map((labels) => Math.max(1, labels.count)) };
+  return {
+    row,
+    tier,
+    tiers: labelRows.map((labels) => Math.max(1, labels.count)),
+    place: placesInRows(items, row),
+  };
+}
+
+/** The place of each item in its row `row[i]`, from 1, by the lower end of its extent. */
+function placesInRows(items: readonly TieredItem[], row: readonly number[]): number[] {
+  const byRow = new Map<number, number[]>();
+  row.forEach((k, index) => {
+    const members = byRow.get(k);
+    if (members === undefined) byRow.set(k, [index]);
+    else members.push(index);
+  });
+  const place: number[] = new Array<number>(items.length).fill(0);
+  for (const members of byRow.values()) {
+    members
+      .sort((left, right) => nth(items, left).extent[0] - nth(items, right).extent[0])
+      .forEach((index, at) => {
+        place[index] = at + 1;
+      });
+  }
+  return place;
 }

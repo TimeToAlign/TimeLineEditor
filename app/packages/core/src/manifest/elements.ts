@@ -96,6 +96,13 @@ export interface ElementKey {
    */
   readonly types?: readonly string[];
   /**
+   * For a region drawn in its row of its regions band, whether it is the second, fourth, …
+   * region of that row (`true`) or the first, third, … (`false`), which the selector member
+   * `alternate` tests (section 2.3); carried by its label and its label's leader, whose keys are
+   * built from it; absent on every other element, and on a region before its row is known.
+   */
+  readonly alternate?: boolean;
+  /**
    * For a drawing held, at any depth, by the window of a chunk of a virtual timeline (section
    * 8.10, Windows), that virtual timeline's ID, which a selector's `within` naming it matches
    * (section 2.3); absent on every other drawing. Carried from holder to held as `inside` is.
@@ -322,7 +329,7 @@ function selectorClassIri(context: unknown, text: string): string {
 /**
  * The key of an element's own text, `name` or `label`, which the element
  * holds: at the element's address with `type` appended to its `part`
- * (section 2.2).
+ * (section 2.2); a region's `alternate` carries to its label (section 2.3).
  */
 export function textKey(owner: ElementKey, type: "name" | "label"): ElementKey {
   const { coordinates: _marks, types: _types, ...held } = owner;
@@ -343,7 +350,8 @@ function wordAddress(address: ElementAddress, word: "name" | "label" | "leader")
 /**
  * The key of the leader line joining the label `label` of the element `X`
  * to that element (sections 2.1, 2.2 and 6.6): of type `leader`, at `{id: X,
- * part: ["leader"]}`, of the label's timeline, held by the label.
+ * part: ["leader"]}`, of the label's timeline, held by the label, with the
+ * label's `alternate` (section 2.3).
  */
 export function leaderKey(label: ElementKey): ElementKey {
   const { coordinates: _marks, types: _types, ...held } = label;
@@ -418,7 +426,8 @@ export function namedTimestamps(manifest: Manifest, timeline: string): readonly 
  * Whether an element matches every member present in a selector:
  * `addresses` by whole address, `class` a timeline's class or a map's type,
  * `facet` a band's facet, `coordinates` a named timestamp's wedge or label of
- * its primary or of a secondary coordinate (section 2.3).
+ * its primary or of a secondary coordinate, `alternate` a region's place in its
+ * row with its label and leader (section 2.3).
  */
 export function selectorMatches(
   select: Selector,
@@ -441,6 +450,7 @@ export function selectorMatches(
   if (select.facet !== undefined && select.facet !== element.facet) return false;
   if (select.inside !== undefined && !element.inside.includes(select.inside)) return false;
   if (select.coordinates !== undefined && select.coordinates !== element.coordinates) return false;
+  if (select.alternate !== undefined && select.alternate !== element.alternate) return false;
   if (select.within !== undefined) {
     // A virtual timeline's `within` also matches the drawings its chunks' windows show.
     if (element.window !== select.within) {

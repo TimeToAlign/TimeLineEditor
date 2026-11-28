@@ -228,6 +228,22 @@ interface Ranked {
   readonly order: number;
 }
 
+/**
+ * The declarations of `declaration` that paint and never lay out, `stroke`, `stroke-width`,
+ * `stroke-dasharray`, `fill` and `opacity`: the only ones a rule naming `alternate` sets
+ * (section 2.3).
+ */
+function painting(declaration: Declaration): Declaration {
+  const { stroke, "stroke-width": width, "stroke-dasharray": dashes, fill, opacity } = declaration;
+  return {
+    ...(stroke === undefined ? {} : { stroke }),
+    ...(width === undefined ? {} : { "stroke-width": width }),
+    ...(dashes === undefined ? {} : { "stroke-dasharray": dashes }),
+    ...(fill === undefined ? {} : { fill }),
+    ...(opacity === undefined ? {} : { opacity }),
+  };
+}
+
 function compareRanks(left: readonly number[], right: readonly number[]): number {
   for (let index = 0; index < left.length; index += 1) {
     const difference = (left[index] ?? 0) - (right[index] ?? 0);
@@ -238,10 +254,12 @@ function compareRanks(left: readonly number[], right: readonly number[]): number
 
 /**
  * The rules of every layer, lowest rank first (section 2.5: layer,
- * `addresses`, `within` depth, `class`, `facet` or `coordinates`, `element`, `inside`, the count of `domain`
- * and `modality`, position). `ancestry` maps every timeline id to the ids
- * from its root down to it, so its length is the timeline's depth (the
- * roots 1).
+ * `addresses`, `within` depth, `class`, `facet`, `coordinates` or `alternate`, `element`,
+ * `inside`, the count of `domain` and `modality`, position). A rule whose selector names
+ * `alternate` keeps only its declarations that paint (`painting`, section 2.3): a region's place
+ * in its row is known only once the rows are, so such a rule never changes what is displayed or
+ * how wide a label is. `ancestry` maps every timeline id to the ids from its root down to it, so
+ * its length is the timeline's depth (the roots 1).
  */
 export class Cascade {
   readonly #general: readonly Ranked[];
@@ -268,17 +286,19 @@ export class Cascade {
         // A style name the layer's `styles` does not hold sets nothing.
         if (found === undefined) return;
         const { select } = rule;
+        const set = select.alternate === undefined ? found : painting(found);
         const within = select.within === undefined ? 0 : (ancestry.get(select.within)?.length ?? 0);
         ranked.push({
           select,
-          set: found,
+          set,
           rank: [
             level,
             select.addresses === undefined ? 0 : 1,
             within,
             select.class === undefined &&
             select.facet === undefined &&
-            select.coordinates === undefined
+            select.coordinates === undefined &&
+            select.alternate === undefined
               ? 0
               : 1,
             select.element === undefined ? 0 : 1,

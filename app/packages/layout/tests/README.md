@@ -155,7 +155,10 @@ every wedge and label of a secondary coordinate and turns its wedge −45
 (the last rule, `{coordinates: secondary}`), and keeps at opacity 1 the
 cross-section line and the primary wedge and labels of a timestamp named
 on an ancestor line (the two rules after the fading `{inside: ancestor}`,
-each outranking it by naming `element` or `coordinates`).
+each outranking it by naming `element` or `coordinates`). It strokes the
+second, fourth, … brace of every row and fills its label `#595959`
+(`{element: region, alternate: true}`, `{element: label, alternate:
+true}`; "Braces alternating in tone").
 
 ## The constants (`defaults.test.ts`)
 
@@ -217,7 +220,8 @@ inside: child}` and is outranked by `{within: c}`), and so does
 `{coordinates: primary}` outranks `{element: wedge, inside: band}` and is
 outranked by `{within: c}`; of it and `{class: …}`, both of rank 4, the
 one naming `element` too wins wherever it stands; `{coordinates:
-secondary}` sets nothing on that wedge). A missing named style
+secondary}` sets nothing on that wedge), and so does `alternate` ("Braces
+alternating in tone" 6). A missing named style
 sets nothing, a `within` outside the manifest matches nothing, and the
 block is never matched by domain, class, facet, an element's address or
 `within`. Recording which rules the cascade tests proves that it tests
@@ -2661,6 +2665,64 @@ same region without elisions) keeps its one `L` per part, as before, at
 `Ym − h(9) = 56.37890625`: without the elisions no stack takes a second
 line.
 
+## Braces alternating in tone (`alternation.test.ts`)
+
+Sections 2.3 (the selector member `alternate`), 2.5 (rank 4), 4 and 6.4
+(Regions, Rows of one band order) are the oracle. A region's place in its
+row is counted in the order of the lower ends of the extents of that row's
+regions; the defaults stroke the second, fourth, … brace `#595959` and fill
+its label `#595959`, the others keeping black (`#000000`), and every leader
+keeps `#9CA3AF`. Each case is built through core's commands on
+`build("score", 16)` (the line at 22.40234375, the regions band from
+30.9765625, so row 1's arms at `Yb = 53.37890625`, as in "Labels in tiers
+and leader lines" 1) and drawn with the default layer and the manifest's
+own; a manifest rule is the manifest's `graphical.rules`. What would be
+wrong: a place counted in canonical order rather than by row, a row counted
+per line in a row of one band order, a label or leader not carrying its
+region's place, a rule naming `alternate` that lays out or that loses to a
+rule of lower rank.
+
+1. **Three adjacent regions** `a` 0–4, `b` 4–8, `c` 8–12, each labelled
+   with its ID: their extents touch and never conflict (section 6.3), so all
+   three lie in row 1 (`yb` 53.37890625 each); the braces are stroked
+   `#000000`, `#595959`, `#000000` and the labels filled `#000000`,
+   `#595959`, `#000000`.
+2. **Overlapping regions in two rows** `a` 0–8, `b` 4–12, `c` 12–16: `b`
+   conflicts with `a` and lies in row 2, one pitch `6 + 2 + h(9) + 4 =
+   22.4765625` further out (`yb` 75.85546875); `c` touches `b` but fits row
+   1 after `a` (`yb` 53.37890625). So `a` and `b` are each the first of
+   their rows, black with black labels, and `c`, third in canonical order,
+   is the second of row 1: `#595959`, its label too.
+3. **A row of one band order** counts across its lines: the children `c1`
+   (0, length 7) and `c2` (8, length 8) of `score` share a row and its
+   regions bands their rows; `c1`'s region `a` 0–7 and `c2`'s `b` 0–8 (on
+   their own axes) lie in the one row at `yb` 28.5, `a` first and black,
+   `b` second and `#595959` with its label, though each is the first of
+   its own line's regions.
+4. **A label's leader carries its region's place.** `a` 0–2 and `b` 2–4,
+   labelled `a long label for the first` and `b long label for the second`:
+   `b`'s label conflicts with `a`'s and takes tier 2, so it has a leader,
+   by default `#9CA3AF`; the manifest rule `{element: leader, alternate:
+   true}` setting `stroke` `#D62728` strokes it `#D62728`, and with
+   `alternate: false` it is left `#9CA3AF`.
+5. **A manifest rule overrides the defaults** by its layer: on case 1,
+   `{element: region}` setting `stroke` `#000000` strokes all three braces
+   `#000000`, while `b`'s label keeps `#595959`; `{element: region,
+   alternate: false}` setting `stroke-width` 2 widens `a` and `c` alone (2,
+   1, 2).
+6. **Rank 4 outranks position** within one layer: the manifest rules
+   `{element: region, alternate: true}` setting `stroke` `#D62728`, then
+   `{element: region}` setting `#000000`, stroke `b` `#D62728`, `a` and `c`
+   `#000000`.
+7. **A rule naming `alternate` only paints.** On case 1, the manifest rule
+   `{alternate: true}` setting `display` `none`, `font-size` 20 and
+   `stroke` `#0050EF` hides nothing and sizes nothing: `b`'s brace is drawn
+   with the stroke `#0050EF`, its label is drawn at the font size 9, and
+   every brace and label lies where it lies without the rule.
+8. **No other element matches.** `{alternate: false}` setting `stroke`
+   `#0050EF` strokes `a` and `c` and no line: `score`'s line keeps the
+   logical domain's `#00CC00`.
+
 ## Virtual cards (`virtual.test.ts`)
 
 Section 8.10 (Resolution, Sources, Runs, Widened gaps, Chunks, The
@@ -4359,14 +4421,16 @@ segment line, 120 to 160). Every count comes from the inputs a
 draw is given, never from watching the code: each rule counts reads
 of its selector, the metrics table the code points asked, the manifest listings of
 its keys. The rule with no element, class or address is tested
-exactly `1,118 − 27 + 2 × 63 + 39 = 1,256` times: each key is resolved once
+exactly `1,118 − 27 + 2 × 63 + 39 + 2 × 60 = 1,376` times: each key is resolved once
 but the 27 ID labels of the breaks and the jump, which the initial
 `label-display` `name label` leaves out of their stacks and so never resolves,
 and each of the 63 lines (the root, its 60 children, the nested child and the
 segment line, the keys of type `timeline` or `child`) resolves once each
 the wedge and the cross-section line of a position no named timestamp
 holds, and each of the 39 leaders of the region labels beyond their first
-tier, which no key lists, once. The children have one band order, so the
+tier, which no key lists, once, and each of the 60 regions and its label
+once more, when the region's place in its row is known (section 2.3,
+`alternate`). The children have one band order, so the
 root's children band is aligned and places each child by its line alone:
 child `i` at `2i` with the reach 1 and an open end, drawn without the
 default layer (stroke width 1), has the extent `[4i, 4i + 2 + 9.5] = [4i,
@@ -4380,7 +4444,7 @@ of the row cycling through tiers 1, 2, 3; 13 of each row's 20 lie beyond
 tier 1, `3 × 13 = 39`; three whose address,
 class or element no key has, 0 times; one per address the keys carry, the
 block's `{}` included, as often as core lists keys there that are
-resolved (an ID label's address 0 times). The metrics table is read 332
+resolved, a region's and its label's twice (an ID label's address 0 times). The metrics table is read 332
 times, the code points of the twelve distinct texts as a multiset (the
 symbols `𝄆`, `Fine` and `𝄇` among them; the children, which draw no flow
 control band of their own, fill three rows of names, two of 20 `voice`, one

@@ -49,6 +49,8 @@ export const DEFAULT_LAYER: Graphical = {
       set: { stroke: "#000000", "stroke-width": 1, "stroke-dasharray": "none" },
     },
     { select: { element: "region", class: "tts:AtomicSection" }, set: { display: "none" } },
+    { select: { element: "region", alternate: true }, set: { stroke: "#595959" } },
+    { select: { element: "label", alternate: true }, set: { fill: "#595959" } },
     { select: { element: "band", inside: "chunk" }, set: { display: "none" } },
     {
       select: { element: "jump" },

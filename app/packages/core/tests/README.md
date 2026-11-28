@@ -863,6 +863,17 @@ check of who holds what.
     exactly `timestamp_2`'s name label on `clt_2` and `timestamp_3`'s three
     labels on `clt_1`.
 
+    **The selector member `alternate`** (drawing.md §2.3) reads a region's
+    place in its row, which only the layout knows: no key core enumerates,
+    in any fixture, carries it, so `{alternate: true}` and `{alternate:
+    false}` match no key of any fixture. On the key of `with_region.yaml`'s
+    region with `alternate: true`, the region, its label (`textKey`) and
+    that label's leader (`leaderKey`) each carry it and match `{alternate:
+    true}` and not `{alternate: false}`; with `alternate: false` the
+    reverse; `{element: "region", alternate: true}` matches the region
+    alone of the three, `{element: "label", alternate: true}` the label
+    alone.
+
 13. **The selector member `class` on regions** (drawing.md §2.3): a
     region also has the classes its `type` statement names. A stated
     class stands for the IRI it expands to under the manifest's

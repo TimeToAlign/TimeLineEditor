@@ -1011,6 +1011,46 @@ describe("the selector member coordinates", () => {
   });
 });
 
+describe("the selector member alternate", () => {
+  it("matches no key core enumerates, whose rows only the layout knows", () => {
+    for (const { name, text } of allFixtures) {
+      const manifest = loadText(text);
+      const ancestry = timelineAncestry(manifest);
+      const keys = manifestElements(manifest);
+      expect([
+        name,
+        keys.filter((key) => key.alternate !== undefined),
+        keys.filter((key) => selectorMatches({ alternate: true }, key, ancestry)),
+        keys.filter((key) => selectorMatches({ alternate: false }, key, ancestry)),
+      ]).toEqual([name, [], [], []]);
+    }
+  });
+
+  it.each([true, false])(
+    "carries alternate %s from a region to its label and leader",
+    (alternate) => {
+      const manifest = load("with_region.yaml");
+      const ancestry = timelineAncestry(manifest);
+      const found = manifestElements(manifest).find((key) => key.type === "region");
+      if (found === undefined) throw new Error("with_region has a region");
+      const region = { ...found, alternate };
+      const label = textKey(region, "label");
+      const leader = leaderKey(label);
+      const matches = (select: Selector) =>
+        [region, label, leader].map((key) => selectorMatches(select, key, ancestry));
+      expect([region.alternate, label.alternate, leader.alternate]).toEqual([
+        alternate,
+        alternate,
+        alternate,
+      ]);
+      expect(matches({ alternate })).toEqual([true, true, true]);
+      expect(matches({ alternate: !alternate })).toEqual([false, false, false]);
+      expect(matches({ element: "region", alternate })).toEqual([true, false, false]);
+      expect(matches({ element: "label", alternate })).toEqual([false, true, false]);
+    },
+  );
+});
+
 describe("the selector member class on regions", () => {
   const SONATA = "flow/sonata_exposition.yaml";
   const ATOMIC = "https://timetoalign.github.io/timetoshare/ns#AtomicSection";

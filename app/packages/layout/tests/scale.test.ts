@@ -9,7 +9,7 @@ import {
   type Manifest,
   type TimelineManifest,
 } from "@timetoalign/tilie-core";
-import { manifestElements } from "@timetoalign/tilie-core/drawing";
+import { type ElementKey, manifestElements } from "@timetoalign/tilie-core/drawing";
 import {
   type Address,
   canonicalOrder,
@@ -266,16 +266,27 @@ describe("redraw operation counts", () => {
     // `label-display` `name label` leaves out of their stacks, are never resolved.
     const lines = keys.filter((key) => key.type === "timeline" || key.type === "child").length;
     expect(unresolved).toHaveLength(27);
-    // The 39 leaders of the region labels beyond their first tier resolve once each too.
-    expect(tests[0]).toBe(keys.length - unresolved.length + 2 * lines + 39);
+    // The 39 leaders of the region labels beyond their first tier resolve once each too, and the
+    // 60 regions and their 60 labels once more each, once their places in their rows are known.
+    expect(tests[0]).toBe(keys.length - unresolved.length + 2 * lines + 39 + 2 * 60);
   });
 
   it("tests a rule with addresses, a class or an element only on keys it can match", () => {
     expect(tests.slice(1, 4)).toEqual([0, 0, 0]);
     const perAddress = new Map<string, number>();
+    // A region and its label are resolved again once the region's place in its row is known.
+    const regions = new Set(
+      keys.filter((key) => key.type === "region").map((key) => key.address.id),
+    );
+    const times = (key: ElementKey) =>
+      unresolved.includes(key)
+        ? 0
+        : key.type === "region" || (key.type === "label" && regions.has(key.address.id))
+          ? 2
+          : 1;
     for (const key of keys) {
       const own = addressKey(key.address);
-      perAddress.set(own, (perAddress.get(own) ?? 0) + (unresolved.includes(key) ? 0 : 1));
+      perAddress.set(own, (perAddress.get(own) ?? 0) + times(key));
     }
     expect(byAddress.map(({ address }, index) => [address, tests[4 + index]])).toEqual(
       addresses.map((address) => [address, perAddress.get(addressKey(address))]),
