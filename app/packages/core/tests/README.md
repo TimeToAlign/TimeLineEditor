@@ -1476,38 +1476,6 @@ no kind; a band order is no placement but the manifest's.
    its four published vectors, refusal of invalid keys and unordered
    bounds, and generated keys strictly between their bounds.
 
-## A manifest held already (`held.test.ts`)
-
-Importing a manifest a block of the workspace holds already is refused
-(the editor's import says which block); `blockHolding(view, manifest)` is
-the one rule saying which block that is. What would prove it wrong: a rule
-on `id` alone misses the schema fixtures, which have none; a rule on the
-whole value misses every manifest without `graphical`, since its import
-gives its roots default timestamps of minted, different IDs (two imports
-of `flow/virtual_cards` differ in nothing else); a rule that ignores
-`graphical` always refuses two manifests that differ in their styling. So
-the cases import through what an import does (`importedManifest`, two
-minters of different seeds where two imports are compared) and pin the
-answer, a block ID or `null`:
-
-1. **No block**: an empty view holds nothing (`null`).
-2. **Without `id`, with `graphical`**, compared whole: in a view of `A`
-   `bare` and `B` `nested`, `bare` is held by `A` and `nested` by `B`;
-   `with_region` by none. `A` holding `bare` renamed "Edited" (a `set`)
-   holds `bare` no more: an edited manifest is another one.
-3. **Without `id`, without `graphical`**: `A` holding `flow/virtual_cards`
-   as imported (seed 1) holds the file's manifest (`A`), the block's
-   default timestamps left out; the file's manifest renamed "Other cards"
-   is held by none. Imported once more (seed 2), now with a `graphical` of
-   its own, it is compared whole and held by none.
-4. **With `id`**, compared by `id` alone: `A` holding `bare` with `id`
-   `work` holds `bare` with `id` `work` renamed "Edited" (`A`); `bare`
-   with `id` `other` and `bare` without `id` are held by none; and `B`
-   holding `bare` without `id` does not hold `bare` with `id` `bare`.
-5. **Several blocks**: with `A` and `B` both holding `bare` (a workspace
-   may; the `add` of a block refuses nothing for it), the answer is `A`,
-   the first in `view.blocks`.
-
 ## Minted IDs (`minting.test.ts`)
 
 Every element a command creates without an ID of its own (a named
@@ -4335,6 +4303,45 @@ time `clock().toISOString()`. The tests inject a clock from
      mints that very ID first, and the next `dispatch` of the `add`
      journals it as its `ids`.
 
+## Hidden blocks (`hidden.test.ts`)
+
+A block may be hidden: kept in the workspace, its manifest and placement
+unchanged, drawn nowhere (the drawing of a hidden block is the arranger's
+to leave out). Core owns the member, the command that sets it and the
+file that holds it. The oracle is the block itself: its exact members
+after each step, the journal's entries, the file's text.
+
+1. **The member.** A block added without `hidden` has no `hidden` member
+   (`Object.hasOwn` false). `set {block: A} {hidden: true}` gives the
+   block `hidden: true` and every other member as before (the block
+   compared whole with the one before, `hidden` added); the journal gains
+   exactly one entry. `set … {hidden: false}` deletes the member again
+   (the block equal to the one before the first `set`), one more entry.
+   Setting the value the block holds (`false` on a shown block, `true`
+   on a hidden one) is refused as every empty change is, `invalid_value`
+   at `[{block: A}, "hidden"]`, "the command changes nothing": the view
+   stays the same object and the journal gains no entry.
+2. **Undo and redo.** After the two `set`s, undo gives the hidden block
+   back (`hidden: true`), undo again the shown one without the member,
+   redo the hidden one.
+3. **An `add` may state it.** `add` of a block whose value holds `hidden:
+   true` adds a hidden block in one entry; `hidden: false` adds one
+   without the member.
+4. **Refused.** `hidden: "yes"` and `hidden: null` are `invalid_value` at
+   `[{block: A}, "hidden"]`, "expected a boolean". A `set` of `hidden`
+   inside the editor of the timeline `bare` (an element's editor) is
+   `side_effect` at `[{block: A}, "hidden"]`, "the hidden of the anonymous
+   bundle lies outside timeline 'Bare': an editor changes only what it
+   edits" (the guard's words for the block's fixed members); in the bundle
+   editor of `A` it is accepted.
+5. **The file.** A workspace holding a hidden block is written with
+   `"hidden": true` in that block and read back equal,
+   then written again byte for byte; a workspace without a hidden block
+   writes no `"hidden"` anywhere in its text. A file stating `"hidden":
+   false` reads as a block without the member; `"hidden": 1` is refused
+   with `invalid_value` at `["blocks", A, "hidden"]`, "expected a
+   boolean".
+
 ## Workspace settings (`settings.test.ts`)
 
 The settings (`grid`, `blockDefaults`, `granularity`, `manifests`,
@@ -4413,26 +4420,39 @@ holding `bare.yaml`, two moves of `A`) and an injected clock.
    `minimal` `"yes"` → `invalid_value` at `["settings", "manifests", A,
    "minimal"]`; a key that is no block ID, `"A"` → `invalid_block_id` at
    `["settings", "manifests", "A"]`.
-   **Where the manifest's file lies** (`location`, optional): the path of
-   the file, POSIX and relative to the workspace file's folder (a setting
-   of the workspace, never a manifest key). The entry `{"minimal": true,
-   "serialization": "yaml", "styling": true, "location":
-   "../story/step1.yaml"}` configured for `A` is held exactly so,
-   `manifestFileOf` gives it, and the workspace file written from it holds
-   exactly that object under `settings.manifests[A]` and reads back equal,
-   writing the same text again; an entry without `location` is held and
-   written without the member (no `null`, no empty string). A workspace
-   file the editor wrote before locations, `data/before-locations.tle.json`
-   (one block `block00001`, whose manifest holds no timeline, its `add`
-   in the journal, and its entry
+   **Which file the manifest came from** (`folder`, `path`, `sha256`,
+   each optional; a setting of the workspace, never a manifest key):
+   `folder` the name of the folder the user granted, `path` the file's
+   POSIX path relative to it, `sha256` the lower-case hexadecimal SHA-256
+   digest of the bytes imported. The entry `{"folder": "LayerIt",
+   "minimal": true, "path": "story/step1.tts.yaml", "serialization":
+   "yaml", "sha256": "<64 times a>", "styling": true}` configured for `A`
+   is held exactly so, `manifestFileOf` gives it, and the workspace file
+   written from it holds exactly that object under `settings.manifests[A]`
+   and reads back equal, writing the same text again; so is an entry with
+   `path` and `sha256` and no `folder` (a file read in the workspace's own
+   folder); an entry without any of the three is held and written without
+   them (no `null`, no empty string). Refused, leaving the settings as they
+   were, each `invalid_value` at its member's path: a `path` `""` (never
+   empty), `"/home/x.yaml"` (no absolute path), `"file:x.yaml"` and
+   `"C:\\x.yaml"` (no scheme or drive), `"a\\b.yaml"` (a POSIX path, so no
+   backslash) and `5` (a string); a `folder` `""` and `"a/b"` (a folder's
+   own name holds no `/`); a `sha256` of 63 digits and one in upper case;
+   a `folder` without a `path` (at `[…, "folder"]`, "a folder is stated
+   with the path in it"). A `location` given to `configure` is
+   `unknown_member` at `["settings", "manifests", A, "location"]`.
+   **Files written before folders.** The workspace file
+   `data/before-locations.tle.json` (one block `block00001`, whose
+   manifest holds no timeline, its `add` in the journal, and its entry
    `{minimal: true, serialization: "yaml", styling: true}`; written at
-   version 7, its `meta.version` since restated as 8, the one change, which
-   holds because its one command creates no ID), reads with no
-   problem and keeps its entry unchanged. Refused, leaving the settings
-   as they were, `invalid_value` at `["settings", "manifests", A,
-   "location"]`: `""` (a location is never empty), `"/home/x.yaml"` (no
-   absolute path), `"file:x.yaml"` and `"C:\\x.yaml"` (no scheme or drive),
-   `"a\\b.yaml"` (a POSIX path, so no backslash) and `5` (a string).
+   version 7, its `meta.version` since restated as 8, the one change,
+   which holds because its one command creates no ID) reads with no
+   problem and keeps its entry unchanged. The same file with the entry's
+   `location` `"../story/step1.yaml"` (as files of the version before
+   folders state it) reads the entry as `{minimal: true, path:
+   "../story/step1.yaml", serialization: "yaml", styling: true}`: the
+   `location` read as `path`, no `folder`; written again, its text holds
+   `"path"` and no `"location"`.
 8. **Which MatchClaims a block shows** (`matchClaimFilters`, by block ID,
    each entry `{timelines, beliefs}` whole; the MatchClaim table itself is
    never a setting). A new workspace holds `{}`, and

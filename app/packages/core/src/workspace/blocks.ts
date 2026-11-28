@@ -67,10 +67,20 @@ export interface Block extends BlockPlacement {
    * Its items' stated places are kept and not used while it is present.
    */
   readonly arrangement?: ItemArrangement;
+  /**
+   * Whether the block is hidden: kept in the workspace and drawn nowhere.
+   * Absent where it is shown, as a block without the member in its file and
+   * a `set` of `false` leave it; only `true` is ever stored.
+   */
+  readonly hidden?: true;
   readonly manifest: Manifest;
 }
 
-/** The members every block states, in the order a block is built; `arrangement` follows `places` where present. */
+/**
+ * The members every block states, in the order a block is built;
+ * `arrangement` follows `places` where present, and `hidden` follows them
+ * where the block is hidden.
+ */
 export const BLOCK_MEMBERS = [
   "id",
   "parent",

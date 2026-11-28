@@ -69,13 +69,17 @@ export const DEFAULT_MATCH_CLAIM_FILTER: MatchClaimFilter = {
 
 /**
  * How a block's manifest is written to a file (`FileForm`) and, where the
- * editor knows it, where that file lies: `location`, its path relative to
- * the folder of the workspace's own file (POSIX, as a manifest states its
- * resources relative to itself; `..` leads out of that folder). A setting
- * of the workspace, never part of the manifest.
+ * editor knows it, which file it was imported from: `path`, the file's path
+ * (POSIX) relative to the folder the user granted, which `folder` names (the
+ * folder's own name; absent for a file without folder, whose `path` is read
+ * in the folder of the workspace's own file), and `sha256`, the lower-case
+ * hexadecimal SHA-256 digest of the bytes imported. A setting of the
+ * workspace, never part of the manifest.
  */
 export interface ManifestFile extends FileForm {
-  readonly location?: string;
+  readonly folder?: string;
+  readonly path?: string;
+  readonly sha256?: string;
 }
 
 /**
@@ -321,45 +325,89 @@ const FILE_FORM_READERS = {
 };
 
 /**
- * Whether `location` is a relative POSIX path, the one form a file's location
- * takes: non-empty, no leading `/`, no scheme or drive such as `file:` or
- * `C:` (a URL is no location), no backslash.
+ * Whether `path` is a relative POSIX path, the one form a file's path in a
+ * folder takes: non-empty, no leading `/`, no scheme or drive such as
+ * `file:` or `C:` (a URL is no path), no backslash.
  */
-export function isRelativeLocation(location: string): boolean {
+export function isRelativePath(path: string): boolean {
   return (
-    location !== "" &&
-    !location.startsWith("/") &&
-    !location.includes("\\") &&
-    !/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(location)
+    path !== "" &&
+    !path.startsWith("/") &&
+    !path.includes("\\") &&
+    !/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(path)
   );
 }
 
-/** A manifest file's location (`isRelativeLocation`). */
-function readLocation(value: unknown, path: readonly PathSegment[]): string | Problem {
-  return typeof value === "string" && isRelativeLocation(value)
+/** A manifest file's path (`isRelativePath`). */
+function readPath(value: unknown, path: readonly PathSegment[]): string | Problem {
+  return typeof value === "string" && isRelativePath(value)
     ? value
     : problem(ErrorCode.invalidValue, "expected a relative POSIX path", path);
 }
 
-/** A block's manifest file entry: the file form's three members exactly, and `location` where it is stated. */
+/** A granted folder's name: a non-empty string holding no `/` and no backslash. */
+function readFolder(value: unknown, path: readonly PathSegment[]): string | Problem {
+  return typeof value === "string" && value !== "" && !/[/\\]/u.test(value)
+    ? value
+    : problem(ErrorCode.invalidValue, "expected a folder's name", path);
+}
+
+/** A SHA-256 digest: 64 lower-case hexadecimal digits. */
+function readDigest(value: unknown, path: readonly PathSegment[]): string | Problem {
+  return typeof value === "string" && /^[0-9a-f]{64}$/u.test(value)
+    ? value
+    : problem(ErrorCode.invalidValue, "expected a SHA-256 digest in lower-case hexadecimal", path);
+}
+
+/**
+ * A block's manifest file entry: the file form's three members exactly, and
+ * `folder`, `path` and `sha256` where stated; a `folder` without a `path`
+ * is refused. With `lenient`, as a workspace file is read, an entry stating
+ * the `location` of a file written before folders (a path relative to the
+ * workspace file's folder) and no `path` reads it as its `path`, without a
+ * `folder`; it is never written again.
+ */
 function readManifestEntry(
   value: unknown,
   path: readonly PathSegment[],
   problems: Problem[],
+  lenient: boolean,
 ): ManifestFile | undefined {
-  if (!isJsonObject(value) || !Object.hasOwn(value, "location")) {
-    // Every member was read by the reader of its type.
-    return readExact(value, path, FILE_FORM_READERS, problems) as ManifestFile | undefined;
-  }
-  const { location, ...form } = value;
-  const read = readExact(form, path, FILE_FORM_READERS, problems);
-  const at = readLocation(location, [...path, "location"]);
-  if (isCommandError(at)) {
-    problems.push(at);
+  if (!isJsonObject(value)) {
+    problems.push(problem(ErrorCode.invalidValue, "expected an object", path));
     return undefined;
   }
+  const old = lenient && !Object.hasOwn(value, "path") && Object.hasOwn(value, "location");
+  const { location, ...rest } = value;
+  const entry: { readonly [member: string]: unknown } = old ? { ...rest, path: location } : value;
+  const { folder, path: stated, sha256, ...form } = entry;
   // Every member was read by the reader of its type.
-  return read === undefined ? undefined : ({ ...read, location: at } as ManifestFile);
+  const read = readExact(form, path, FILE_FORM_READERS, problems) as ManifestFile | undefined;
+  const places: { [member: string]: string } = {};
+  const readers = [
+    ["folder", folder, readFolder],
+    ["path", stated, readPath],
+    ["sha256", sha256, readDigest],
+  ] as const;
+  let complete = read !== undefined;
+  for (const [member, item, reader] of readers) {
+    if (item === undefined) continue;
+    const checked = reader(item, [...path, member]);
+    if (isCommandError(checked)) {
+      problems.push(checked);
+      complete = false;
+    } else places[member] = checked;
+  }
+  if (complete && places.folder !== undefined && places.path === undefined) {
+    problems.push(
+      problem(ErrorCode.invalidValue, "a folder is stated with the path in it", [
+        ...path,
+        "folder",
+      ]),
+    );
+    complete = false;
+  }
+  return complete && read !== undefined ? { ...read, ...places } : undefined;
 }
 
 /** A filter's belief states: each once, held in the order of `BELIEF_STATES`. */
@@ -465,7 +513,13 @@ export function readSettings(
     return readExact(item, at, GRANULARITY_READERS, []) ?? DEFAULT_GRANULARITY;
   };
   const manifests = (item: unknown, at: readonly PathSegment[]) =>
-    readByBlock(item, at, readManifestEntry, problems, lenient);
+    readByBlock(
+      item,
+      at,
+      (entry, place, found) => readManifestEntry(entry, place, found, lenient),
+      problems,
+      lenient,
+    );
   const matchClaimFilters = (item: unknown, at: readonly PathSegment[]) =>
     readByBlock(
       item,
@@ -526,6 +580,11 @@ function placementProblems(block: Block, path: readonly PathSegment[]): Problem[
   check(readNonNegative(block.margin, [...path, "margin"]));
   if (block.arrangement !== undefined) {
     check(readItemArrangement(block.arrangement, [...path, "arrangement"]));
+  }
+  if (block.hidden !== undefined && block.hidden !== true) {
+    problems.push(
+      problem(ErrorCode.invalidValue, "a hidden block states true", [...path, "hidden"]),
+    );
   }
   const places = readPlaces(block.places, [...path, "places"]);
   if (isCommandError(places)) problems.push(places);

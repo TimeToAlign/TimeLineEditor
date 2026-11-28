@@ -6,7 +6,8 @@
  * it too, and so does a session that the journal does not reach exactly
  * once. A file stating no `name` holds a workspace named `untitled`; a
  * workspace or block without an arrangement states none, and a file stating
- * `arrangement: null` holds none.
+ * `arrangement: null` holds none; a shown block states no `hidden`, and a
+ * file stating `hidden: false` holds a shown block.
  */
 
 import { dumps, parseJson } from "@timetoalign/timetoshare";
@@ -19,6 +20,7 @@ import { normalizeManifest } from "../manifest/io.ts";
 import type { Manifest } from "../manifest/types.ts";
 import type { MemberReader as Reader } from "../values.ts";
 import {
+  readBoolean,
   readExact,
   readFinite,
   readGraphical,
@@ -106,18 +108,24 @@ function readBlock(problems: Problem[]): Reader {
     },
   };
   return (value, path) => {
-    // The arrangement is the one member a block may leave out.
-    const stated = isJsonObject(value) && Object.hasOwn(value, "arrangement");
+    // The arrangement and `hidden` are the members a block may leave out.
+    const stated = (member: string) => isJsonObject(value) && Object.hasOwn(value, member);
     const block = readExact(
       value,
       path,
-      stated ? { ...readers, arrangement: readItemArrangement } : readers,
+      {
+        ...readers,
+        ...(stated("arrangement") ? { arrangement: readItemArrangement } : {}),
+        ...(stated("hidden") ? { hidden: readBoolean } : {}),
+      },
       problems,
     );
     if (block === undefined) return undefined;
     const members = BLOCK_MEMBERS.map((member) => [member, block[member]]);
+    const after = BLOCK_MEMBERS.indexOf("places") + 1;
+    if (block.hidden === true) members.splice(after, 0, ["hidden", true]);
     if (block.arrangement !== undefined && block.arrangement !== null) {
-      members.splice(BLOCK_MEMBERS.indexOf("places") + 1, 0, ["arrangement", block.arrangement]);
+      members.splice(after, 0, ["arrangement", block.arrangement]);
     }
     return Object.fromEntries(members);
   };

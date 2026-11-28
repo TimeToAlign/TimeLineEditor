@@ -39,7 +39,8 @@ import type { View } from "./view.ts";
 
 /**
  * The members of a block an element's editor never changes (an arrangement
- * is the block's, an absent one compared as none). `x`, `y`,
+ * and whether the block is hidden are the block's, an absent one compared as
+ * none). `x`, `y`,
  * `width` and `height` are the block adapting to what it holds, and the
  * places and manifest are compared key by key.
  */
@@ -51,6 +52,7 @@ const FIXED_MEMBERS = [
   "index",
   "parent",
   "arrangement",
+  "hidden",
 ] as const;
 
 /**

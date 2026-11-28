@@ -296,36 +296,43 @@ describe("how each block's manifest is written", () => {
   });
 });
 
-describe("where each block's manifest file lies", () => {
-  const LOCATED = {
+describe("which file each block's manifest came from", () => {
+  const DIGEST = "a".repeat(64);
+  const PLACED = {
+    folder: "LayerIt",
     minimal: true,
+    path: "story/step1.tts.yaml",
     serialization: "yaml",
+    sha256: DIGEST,
     styling: true,
-    location: "../story/step1.yaml",
   } as const;
+  const FORM = { minimal: true, serialization: "yaml", styling: true } as const;
 
-  it("holds the optional location exactly, and writes and reads it back", () => {
+  /** Configure `entry` for `A`, write the workspace and read it back: the entry as read, the text written. */
+  function roundTrip(entry: object): { read: unknown; text: string } {
     const { store } = threeEntries();
-    expect(store.configure({ manifests: { [A]: LOCATED } })).toBeNull();
-    expect(store.view.settings.manifests[A]).toEqual(LOCATED);
-    expect(manifestFileOf(store.view.settings, A)).toEqual(LOCATED);
+    // The entry is typed by the store's reader, which the test proves.
+    expect(store.configure({ manifests: { [A]: entry } } as SettingsChange)).toBeNull();
+    expect(store.view.settings.manifests[A]).toEqual(entry);
+    expect(manifestFileOf(store.view.settings, A)).toEqual(entry);
     const text = writeWorkspace(store.snapshot());
     const written = parseJson(text) as { settings: { manifests: { [block: string]: unknown } } };
-    expect(written.settings.manifests).toEqual({ [A]: LOCATED });
+    expect(written.settings.manifests).toEqual({ [A]: entry });
     const read = readWorkspace(text);
     if (isLoadError(read)) throw new Error(JSON.stringify(read.problems));
-    expect(read.view.settings.manifests).toEqual({ [A]: LOCATED });
     expect(writeWorkspace(read)).toBe(text);
+    return { read: read.view.settings.manifests[A], text };
+  }
+
+  it("holds folder, path and digest exactly, and writes and reads them back", () => {
+    expect(roundTrip(PLACED).read).toEqual(PLACED);
+    const { folder: _, ...unfoldered } = PLACED;
+    expect(roundTrip(unfoldered).read).toEqual(unfoldered);
   });
 
-  it("writes an entry without a location without the member", () => {
-    const { store } = threeEntries();
-    const form = { minimal: true, serialization: "yaml", styling: true } as const;
-    expect(store.configure({ manifests: { [A]: form } })).toBeNull();
-    const written = parseJson(writeWorkspace(store.snapshot())) as {
-      settings: { manifests: { [block: string]: object } };
-    };
-    expect(written.settings.manifests[A]).toEqual(form);
+  it("writes an entry without them without the members", () => {
+    const { text } = roundTrip(FORM);
+    const written = parseJson(text) as { settings: { manifests: { [block: string]: object } } };
     expect(Object.keys(written.settings.manifests[A] ?? {}).sort()).toEqual([
       "minimal",
       "serialization",
@@ -333,36 +340,75 @@ describe("where each block's manifest file lies", () => {
     ]);
   });
 
-  it.each<[string, unknown]>([
-    ["an empty location", ""],
-    ["an absolute path", "/home/x.yaml"],
-    ["a scheme", "file:x.yaml"],
-    ["a drive", "C:\\x.yaml"],
-    ["a backslash", "a\\b.yaml"],
-    ["a number", 5],
-  ])("refuses %s at its path", (_, location) => {
+  it.each<[string, string, unknown]>([
+    ["an empty path", "path", ""],
+    ["an absolute path", "path", "/home/x.yaml"],
+    ["a scheme", "path", "file:x.yaml"],
+    ["a drive", "path", "C:\\x.yaml"],
+    ["a backslash", "path", "a\\b.yaml"],
+    ["a number", "path", 5],
+    ["an empty folder", "folder", ""],
+    ["a folder holding a slash", "folder", "a/b"],
+    ["a short digest", "sha256", "a".repeat(63)],
+    ["an upper-case digest", "sha256", "A".repeat(64)],
+  ])("refuses %s at its path", (_, member, value) => {
     const { store } = threeEntries();
     const view = store.view;
     // The values are wrong on purpose: the store checks what an untyped caller gives.
     const refused = store.configure({
-      manifests: { [A]: { ...LOCATED, location } },
+      manifests: { [A]: { ...PLACED, [member]: value } },
     } as SettingsChange);
     expect(refused && { code: refused.code, path: refused.path }).toEqual({
       code: "invalid_value",
-      path: ["settings", "manifests", A, "location"],
+      path: ["settings", "manifests", A, member],
     });
     expect(store.view).toBe(view);
+  });
+
+  it("refuses a folder without a path, and a location", () => {
+    const { store } = threeEntries();
+    const { path: _, ...pathless } = PLACED;
+    // The values are wrong on purpose: the store checks what an untyped caller gives.
+    const refused = store.configure({ manifests: { [A]: pathless } } as SettingsChange);
+    expect(refused && { code: refused.code, path: refused.path, message: refused.message }).toEqual(
+      {
+        code: "invalid_value",
+        path: ["settings", "manifests", A, "folder"],
+        message: "a folder is stated with the path in it",
+      },
+    );
+    const located = store.configure({
+      manifests: { [A]: { ...FORM, location: "../story/step1.yaml" } },
+    } as SettingsChange);
+    expect(located && { code: located.code, path: located.path }).toEqual({
+      code: "unknown_member",
+      path: ["settings", "manifests", A, "location"],
+    });
   });
 
   it("reads a block of a workspace the editor saved before locations, its entry unchanged", () => {
     const text = readFileSync(new URL("./data/before-locations.tle.json", import.meta.url), "utf8");
     const read = readWorkspace(text);
     if (isLoadError(read)) throw new Error(JSON.stringify(read.problems));
-    expect(read.view.settings.manifests).toEqual({
-      block00001: { minimal: true, serialization: "yaml", styling: true },
-    });
+    expect(read.view.settings.manifests).toEqual({ block00001: FORM });
     expect(Object.keys(read.view.blocks)).toEqual(["block00001"]);
     expect(createStore(read).view.blocks).toEqual(read.view.blocks);
+  });
+
+  it("reads the location of a file written before folders as its path, and writes a path", () => {
+    const text = readFileSync(new URL("./data/before-locations.tle.json", import.meta.url), "utf8");
+    const value = JSON.parse(text) as {
+      settings: { manifests: { [block: string]: Record<string, unknown> } };
+    };
+    value.settings.manifests.block00001 = { ...FORM, location: "../story/step1.yaml" };
+    const read = readWorkspace(JSON.stringify(value, null, 2));
+    if (isLoadError(read)) throw new Error(JSON.stringify(read.problems));
+    expect(read.view.settings.manifests).toEqual({
+      block00001: { ...FORM, path: "../story/step1.yaml" },
+    });
+    const again = writeWorkspace(read);
+    expect(again.includes('"path": "../story/step1.yaml"')).toBe(true);
+    expect(again.includes('"location"')).toBe(false);
   });
 });
 

@@ -419,6 +419,17 @@ const BLOCK_SET: Setters<BlockTarget> = {
     const { arrangement: _dropped, ...rest } = block;
     return withBlock(view, arrangement === null ? rest : { ...rest, arrangement });
   },
+  /** Whether the block is hidden (`readBoolean`); `false` deletes the member, so only `true` is stored. */
+  hidden: (view, target, value, path, changes) => {
+    const hidden = readBoolean(value, path);
+    if (isCommandError(hidden)) return hidden;
+    const { block } = target;
+    const was = block.hidden === true;
+    if (was === hidden) return view;
+    recordValue(changes, path, block.id, false, was, hidden);
+    const { hidden: _dropped, ...rest } = block;
+    return withBlock(view, hidden ? { ...rest, hidden } : rest);
+  },
   manifest: (view, target, value, path, changes) => {
     const manifest = readBlockManifest(value, target.block.id, changes.ids.take);
     if (isCommandError(manifest)) return manifest;
