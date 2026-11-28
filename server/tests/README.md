@@ -916,6 +916,111 @@ manifest's length and refused by the table route's own split.
 | the fixture against its manifest without `clt_2` | 422 with the table route's problems (`unknown_timeline`, row 14) |
 | without the bearer token | 401 |
 
+## A package's shared MatchClaim table
+
+A package's manifests may share one MatchClaim table, each manifest's
+`MatchClaim` resource listing the timelines whose rows it reads; a reader
+of the manifest keeps the MatchClaims either of whose timelines the
+resource lists and passes over the others (TimeToShare's README,
+"Resources"; `timetoshare.tables.read_table` with `timelines`). The four
+MatchClaim routes read a posted table so: before the checks, they keep the
+rows either of whose timelines the manifest's first `MatchClaim` resource
+lists, the one whose table the editor loads; a manifest naming no such
+resource reads the rows of its timelines, at any depth, and its virtual
+timelines. A MatchClaim with one timeline listed and the other not is
+kept, so the checks still refuse it. A problem's `row` is the row's index
+in the table posted, so it names the row in the file the user holds.
+
+The oracle is TimeToShare's package fixture `packages/0.2.0/shared`
+(`timetoshare.tables.package_fixture_path`, never copied): two manifests,
+`bach.tts.yaml` (`clt_1` quarters, `dpt_1` samples, its resource listing
+both) and `handel.tts.yaml` (`clt_2` quarters with the child `clt_3`,
+`dpt_2` samples, its resource listing `clt_2` and `dpt_2`), sharing the
+folder `tables/MatchClaim/` of the one file `part_a.parquet`, whose
+metadata states the provenance of every row, `{"date": "2026-11-20",
+"method": "imported", "service": "https://example.org/aligner"}` (S
+below), and whose rows' own `provenance` is null. Its five rows, written
+out by hand in the test, never read off an answer; every one synchronous,
+certainty 1.0, without event names:
+
+| Row | MatchClaim | Side A: timeline, event, start | Side B: timeline, event, start | End |
+| --- | --- | --- | --- | --- |
+| 0 | `claim_1` | `clt_1` `note_1` 0/1 | `dpt_1` `projection_1` 0 | – |
+| 1 | `claim_2` | `clt_1` `note_2` 1/1 | `dpt_1` `projection_2` 44100 | – |
+| 2 | `claim_3` | `clt_2` `note_5` 0/1 | `dpt_2` `projection_3` 0 | – |
+| 3 | `claim_4` | `clt_2` `note_6` 2/1 | `dpt_2` `projection_4` 88200 | 3/1, 132300 |
+| 4 | `claim_5` | `dpt_1` `projection_7` 132300 | `clt_1` `note_3` 3/1 | – |
+
+Bach's MatchClaims are rows 0, 1 and 4, Handel's rows 2 and 3. Each
+manifest is posted as its file holds it, the table as the editor posts a
+folder table: its one file.
+
+**The table route.** Against `bach.tts.yaml` the answer's header, without
+`arrays`, is exactly `{"format": "tilie-match-claims", "version": 1,
+"rows": 3, "timelines": [clt_1 fraction, dpt_1 int], "actors": [],
+"beliefs": ["true", "false", "unlikely"]}` and its arrays `claim_ids`
+`claim_1`, `claim_2`, `claim_5`; `a.timeline` 0 0 1; `b.timeline` 1 1 0;
+`a.start` 0/1, 1/1, 132300; `b.start` 0, 44100, 3/1; `start_present` 1 1
+1; `end_present` 0 0 0, the ends zero; `belief_offsets` 0 0 0 0, no
+`belief_actors` and no `belief_words` (S states no belief). Against
+`handel.tts.yaml`: `rows` 2, `timelines` `[clt_2 fraction, dpt_2 int]`,
+`actors` `[]`; `claim_ids` `claim_3`, `claim_4`; `a.timeline` 0 0;
+`b.timeline` 1 1; `a.start` 0/1, 2/1; `b.start` 0, 88200;
+`start_present` 1 1; `end_present` 0 1; `a.end` row 1 3/1; `b.end` row 1
+132300; `belief_offsets` 0 0 0. The count the editor shows is the
+answer's `rows`, so it counts the manifest's MatchClaims alone.
+
+**The events route.** Against Bach, `claims` `["claim_1", "claim_2",
+"claim_5"]` answers rows 0, 1 and 4 above, each of exactly the route's
+nine members, `event_*_name` `null`; against Handel, `["claim_3",
+"claim_4"]` answers rows 2 and 3. Against Bach, `["claim_3"]` answers 422
+`{"detail": {"path": ["claims", 0], "message": "the MatchClaim table has
+no MatchClaim 'claim_3'"}}`: a row passed over is no row of the table the
+manifest reads.
+
+**The provenance route.** Against Bach, `claims` `["claim_1", "claim_2",
+"claim_5"]` answers each with S as its provenance (`{"date":
+"2026-11-20", "method": "imported", "service":
+"https://example.org/aligner"}`, the absent members left out); against
+Handel, `["claim_3", "claim_4"]` likewise; against Bach, `["claim_4"]`
+answers 422 at `["claims", 0]` with `the MatchClaim table has no
+MatchClaim 'claim_4'`.
+
+**The belief route** writes the whole table: the rows it passed over
+stay in the file it answers, in their place, so saving a belief in one
+manifest loses no other manifest's MatchClaims. A's `true` in `claim_1` on
+2026-11-22 against Bach answers a Parquet file of five rows, `claim_1` …
+`claim_5` in the file's order, every column but `provenance` equal to the
+posted file's (the columns compared whole). S can no longer be every
+row's, so the file states no `timetoshare:provenance` (its schema metadata
+is exactly the posted file's `timetoshare:type` and `timetoshare:version`)
+and every row holds its provenance as its own cell: `claim_1` S with the
+beliefs `[A true 2026-11-22]` (every other member of the cell null), the
+four others S itself, each cell's members S's and every other null. So
+Handel's rows read as they did: posted again with `handel.tts.yaml` to the
+table route, the answer equals, byte for byte, the answer to the posted
+file; with `bach.tts.yaml`, it is the Bach answer above but `actors` `[A]`,
+`belief_offsets` 0 1 1 1, `belief_actors` 0 and `belief_words` 0.
+
+Where the posted rows hold their own provenance (the fixture's file with
+S written into every row's cell and no `timetoshare:provenance`), the same
+belief answers a file whose rows 2 and 3 equal the posted file's rows 2
+and 3 in every column, `provenance` included, compared whole: a row passed
+over is written back as it was read. Against Bach, A's `true` in
+`claim_3` answers 422 at `["claim"]`, `the MatchClaim table has no
+MatchClaim 'claim_3'`.
+
+**A MatchClaim reaching outside the manifest.** The fixture's file with a
+sixth row, `claim_6`, from `clt_1` 0/1 to `dpt_9` 0 (a timeline no manifest
+of the package holds), posted with `bach.tts.yaml`: the table route answers
+422 at path `[]` with the one problem `unknown_timeline` at row 5, column
+`["timeline_b_id"]`, whose message is the answer's and quotes `'dpt_9'`,
+as TimeToShare's `match_claim_problems` refuses the rows `read_table`
+keeps for Bach's resource (the same problem, there at row 3 of the four
+rows kept); the events, provenance and belief routes answer the same
+refusal. Posted with `handel.tts.yaml`, the row is passed over with Bach's
+and the table route answers Handel's answer above.
+
 ## Files
 
 `GET /api/folders`, `GET /api/files` and `PUT /api/files` serve the user's

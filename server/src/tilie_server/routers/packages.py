@@ -75,6 +75,7 @@ from tilie_server.routers.match_claims import (
     PostedTableBounds,
     TableBounds,
     bounded_tables,
+    refused,
     split_parts,
 )
 from tilie_server.settings import API_PREFIX
@@ -739,19 +740,7 @@ def read(tables: Any, source: Source, index: int, target: str, **options: Any) -
     try:
         return tables.read_table(source.disk(target), **options)
     except tables.TableError as error:
-        problem = error.problem
-        raise Refusal(
-            [],
-            problem.message,
-            problems=[
-                {
-                    "code": problem.code,
-                    "row": problem.row,
-                    "column": list(problem.column),
-                    "message": problem.message,
-                }
-            ],
-        ) from error
+        raise refused([error.problem]) from error
     except (pyarrow.ArrowException, OSError, ValueError) as error:
         assert source.folder is not None
         reason = without_folder(str(error), source.folder)

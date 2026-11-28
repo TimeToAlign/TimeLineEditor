@@ -12,7 +12,9 @@ fixes both routes.
 Both requests are a JSON object of parameters behind its length, followed
 by the request of ``POST /api/match-claims`` unchanged: the manifest file
 and the Parquet file the editor holds. The table is checked against the
-manifest as that route checks it.
+manifest as that route checks it, of its rows those the manifest reads.
+A belief's table holds every posted row: the rows of other manifests of
+the package, passed over, are written back in their place.
 """
 
 from __future__ import annotations
@@ -28,9 +30,11 @@ from fastapi.responses import JSONResponse, Response
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.routers.match_claims import (
     PREFIX,
+    ManifestRows,
     PostedTableBounds,
     TableBounds,
-    checked_table,
+    checked_rows,
+    refused,
     split_body,
     table_reader,
 )
@@ -111,11 +115,11 @@ def split_parameters(
 
 def read_request(
     body: bytes, names: tuple[str, ...], bounds: TableBounds
-) -> tuple[dict[str, Any], Any, Mapping[str, Any], Any, Any, Any]:
-    """The parameters, the posted table (read within ``bounds``), the
-    manifest (file form), ``timetoshare.tables``, timetoalign's
-    ``MatchClaimField`` and the table as timetoalign gives it back, once the
-    table's checks accept the table.
+) -> tuple[dict[str, Any], ManifestRows, Mapping[str, Any], Any, Any]:
+    """The parameters, the posted table (read within ``bounds``) with the
+    manifest's rows of it once the table's checks accept them
+    (:func:`~tilie_server.routers.match_claims.checked_rows`), the manifest
+    (file form), ``timetoshare.tables`` and timetoalign's ``MatchClaimField``.
 
     Raises:
         Refusal: As :func:`split_parameters`, and as the table route for the
@@ -125,9 +129,8 @@ def read_request(
     parameters, rest = split_parameters(body, names)
     manifest_data, files = split_body(rest)
     manifest, _ = read_manifest(manifest_data, "the manifest")
-    table = read(files)
-    checked = checked_table(tables, field_class, table, manifest)
-    return parameters, table, manifest, tables, field_class, checked
+    rows = checked_rows(tables, field_class, read(files), manifest)
+    return parameters, rows, manifest, tables, field_class
 
 
 def claim_rows(table: Any) -> dict[str, int]:
@@ -167,9 +170,10 @@ def provenance_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     from tilie_server.claim_columns import manifest_bundle
 
     Provenance, actor_iri, belief_context = provenance_model()
-    parameters, table, manifest, tables, _, _ = read_request(
+    parameters, read, manifest, tables, _ = read_request(
         body, PROVENANCE_PARAMETERS, bounds
     )
+    table = read.rows
     claims = parameters["claims"]
     if not isinstance(claims, list):
         raise Refusal(["claims"], "the parameter 'claims' is no list of MatchClaim IDs")
@@ -246,32 +250,53 @@ def checked_belief(
     return claim, actor, belief, checked_date(parameters["date"])
 
 
-def believed_table(table: Any, believed: Any) -> Any:
+def believed_table(tables: Any, read: ManifestRows, believed: Any) -> Any:
     """The posted table with the provenance of the table timetoalign wrote.
 
-    ``believed`` is the posted table's MatchClaims as timetoalign holds them
-    after recording a belief: the same rows in the same order, the columns
-    the table type declares. Its provenance column replaces the posted
-    one, and the file's provenance for every row is the one ``believed``
-    states, if any (timetoalign keeps a shared entry only while it is every
-    row's). Every other column, the columns the table type does not declare
-    included, and the file's other metadata are kept.
+    ``believed`` is the manifest's MatchClaims (``read.rows``) as timetoalign
+    holds them after recording a belief: the same rows in the same order,
+    the columns the table type declares. Its provenance replaces the posted
+    provenance of those rows; the rows passed over, other manifests'
+    MatchClaims, keep theirs, and every row stays in its place. Every other
+    column, the columns the table type does not declare included, and the
+    file's other metadata are kept.
+
+    The file's provenance for every row is the one ``believed`` states, if
+    any (timetoalign keeps a shared entry only while it is every row's).
+    Where rows were passed over and the posted file or ``believed`` states a
+    shared entry, no entry can be every row's: each row then holds its
+    provenance as its own cell (TimeToShare's ``row_provenance``), so the
+    rows passed over read as they did.
     """
+    import pyarrow as pa
+    import pyarrow.compute as pc
     from timetoshare.tables import PROVENANCE_METADATA_KEY
 
+    posted = read.posted
     key = PROVENANCE_METADATA_KEY.encode()
-    index = table.schema.get_field_index("provenance")
-    field = table.schema.field(index)
-    column = believed.column("provenance").cast(field.type)
+    index = posted.schema.get_field_index("provenance")
+    field = posted.schema.field(index)
     metadata = {
         name: value
-        for name, value in (table.schema.metadata or {}).items()
+        for name, value in (posted.schema.metadata or {}).items()
         if name != key
     }
+    old = (posted.schema.metadata or {}).get(key)
     shared = (believed.schema.metadata or {}).get(key)
-    if shared is not None:
-        metadata[key] = shared
-    new = table.set_column(index, field, column)
+    if len(read.passed) == 0:
+        column = believed.column("provenance").cast(field.type)
+        if shared is not None:
+            metadata[key] = shared
+    else:
+        if old is None and shared is None:
+            kept = believed.column("provenance").cast(field.type).combine_chunks()
+            over = posted.column(index).take(read.passed).combine_chunks()
+        else:
+            kept = pa.array(tables.row_provenance(believed), field.type)
+            over = pa.array(tables.row_provenance(posted.take(read.passed)), field.type)
+        order = pc.sort_indices(pa.concat_arrays([read.positions, read.passed]))
+        column = pa.concat_arrays([kept, over]).take(order)
+    new = posted.set_column(index, field, column)
     return new.replace_schema_metadata(metadata or None)
 
 
@@ -288,16 +313,7 @@ def succeeding(tables: Any, old: Any, new: Any) -> None:
     """
     problems = tables.succession_problems(old, new)
     if problems:
-        listed = [
-            {
-                "code": problem.code,
-                "row": problem.row,
-                "column": list(problem.column),
-                "message": problem.message,
-            }
-            for problem in problems
-        ]
-        raise Refusal([], problems[0].message, problems=listed)
+        raise refused(problems)
 
 
 def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
@@ -305,12 +321,14 @@ def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
     the table read within ``bounds``.
 
     timetoalign records the belief: the manifest is read as an
-    ``AlignmentBundle``, the table's MatchClaims are added to it, and its
+    ``AlignmentBundle``, the manifest's MatchClaims of the table are added
+    to it, and its
     ``add_match_claim_belief`` replaces the actor's earlier belief in the
     MatchClaim, actors compared as IRIs under every prefix the manifest's
-    ``@context`` declares. The new table is checked against the manifest
-    as a posted one is, and against the posted table by the succession
-    rule, before it is written.
+    ``@context`` declares. The new table holds every posted row, those
+    passed over unchanged (:func:`believed_table`); it is checked against
+    the manifest as a posted one is, and against the posted table by the
+    succession rule, before it is written.
 
     Raises:
         Refusal: As :func:`read_request`, :func:`checked_belief` and
@@ -325,19 +343,19 @@ def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
     from tilie_server.claim_columns import manifest_bundle
 
     provenance_model()  # 501 before the body is split
-    parameters, table, manifest, tables, field_class, checked = read_request(
+    parameters, read, manifest, tables, field_class = read_request(
         body, BELIEF_PARAMETERS, bounds
     )
-    claim, actor, belief, date = checked_belief(parameters, claim_rows(table))
+    claim, actor, belief, date = checked_belief(parameters, claim_rows(read.rows))
     bundle = manifest_bundle(manifest)
     try:
-        bundle.add_match_claim_field(field_class.from_package_table(checked))
+        bundle.add_match_claim_field(field_class.from_package_table(read.checked))
         bundle.add_match_claim_belief(claim, actor=actor, belief=belief, date=date)
     except (KeyError, ValueError) as error:
         raise Refusal([], str(error.args[0] if error.args else error)) from error
-    new = believed_table(table, bundle.match_claim_table.package_table)
-    checked_table(tables, field_class, new, manifest)
-    succeeding(tables, table, new)
+    new = believed_table(tables, read, bundle.match_claim_table.package_table)
+    checked_rows(tables, field_class, new, manifest)
+    succeeding(tables, read.posted, new)
     sink = pa.BufferOutputStream()
     parquet.write_table(new, sink)
     return sink.getvalue().to_pybytes()
@@ -368,8 +386,8 @@ def match_claim_belief(body: PostedBody, bounds: PostedTableBounds) -> Response:
     integer), the parameters ``{"claim", "actor", "belief", "date"}`` as
     JSON, then the body ``POST /api/match-claims`` takes. The answer is the
     new ``match_claims.parquet``, one file also for a table posted as
-    several, holding their rows in the order posted; nothing is kept on the
-    server.
+    several, holding their rows in the order posted, those of other
+    manifests included; nothing is kept on the server.
     Refusals answer as that route's, the parameters' at their name.
     """
     try:

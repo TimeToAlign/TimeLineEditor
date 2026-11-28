@@ -10,7 +10,8 @@ and whether it states synchrony. The repository's
 The request is the parameters behind their length, as the provenance
 routes take them (``{"claims": [<MatchClaim ID>, …]}``), then the body of
 ``POST /api/match-claims`` unchanged. The table is checked against the
-manifest by TimeToShare's table checks; timetoalign reads it.
+manifest by TimeToShare's table checks, its rows the manifest reads
+(``checked_rows``); timetoalign reads them.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from tilie_server.routers.claim_provenance import claim_rows, row_of, split_para
 from tilie_server.routers.match_claims import (
     PostedTableBounds,
     TableBounds,
-    checked_table,
+    checked_rows,
     split_body,
     table_reader,
 )
@@ -70,7 +71,7 @@ def events_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     parameters, rest = split_parameters(body, EVENTS_PARAMETERS)
     manifest_data, files = split_body(rest)
     manifest, _ = read_manifest(manifest_data, "the manifest")
-    claimed = checked_table(tables, field_class, read(files), manifest)
+    claimed = checked_rows(tables, field_class, read(files), manifest).checked
     claims = parameters["claims"]
     if not isinstance(claims, list):
         raise Refusal(["claims"], "the parameter 'claims' is no list of MatchClaim IDs")

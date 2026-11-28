@@ -11,8 +11,14 @@ repository's ``decisions/0029-match-claim-columns.md`` fixes the arrays and
 their encoding, ``decisions/0030-match-claims-answer.md`` the
 bytes of the request and of the answer.
 
+A package's manifests may share one MatchClaim table, so every MatchClaim
+route reads of a posted table the manifest's rows alone, those either of
+whose timelines the manifest's MatchClaim resource lists, and passes over
+the others (:func:`checked_rows`), as TimeToShare's format reads a shared
+table.
+
 Besides the columns the answer holds every row's beliefs, from which the
-editor computes the belief filter's row mask; the route filters nothing.
+editor computes the belief filter's row mask; the route filters no belief.
 
 A server may bound the tables it reads (:class:`TableBounds`): a public
 server does, since a small Parquet file can decode to a table many times its
@@ -187,16 +193,7 @@ def folder_table(tables: Any, files: Sequence[bytes]) -> Any:
         try:
             return tables.read_table(folder, type="MatchClaim")
         except tables.TableError as error:
-            problem = error.problem
-            listed = [
-                {
-                    "code": problem.code,
-                    "row": problem.row,
-                    "column": list(problem.column),
-                    "message": problem.message,
-                }
-            ]
-            raise Refusal([], problem.message, problems=listed) from error
+            raise refused([error.problem]) from error
 
 
 def table_reader(
@@ -334,40 +331,144 @@ def split_body(body: bytes) -> tuple[bytes, list[bytes]]:
     return manifest, files
 
 
-def checked_table(
-    tables: Any, field_class: Any, table: Any, manifest: Mapping[str, Any]
-) -> Any:
-    """The table as timetoalign reads it, once TimeToShare's checks accept it.
+MATCH_CLAIM_TIMELINES = ("timeline_a_id", "timeline_b_id")
+"""The columns naming a MatchClaim's two timelines."""
 
-    The checks run on the file's table against the manifest; timetoalign
-    then reads the columns the table type declares (a table may hold others,
+
+def refused(problems: Sequence[Any], positions: Any = None) -> Refusal:
+    """The refusal of a table for TimeToShare's table problems: 422, the first
+    one's message, every problem listed as ``{code, row, column, message}``.
+
+    Args:
+        problems: The problems, at least one.
+        positions: Where given, the index in the table posted of each row
+            the problems count, so that a problem names the row of the
+            posted table.
+    """
+    listed = [
+        {
+            "code": problem.code,
+            "row": (
+                problem.row
+                if problem.row is None or positions is None
+                else positions[problem.row].as_py()
+            ),
+            "column": list(problem.column),
+            "message": problem.message,
+        }
+        for problem in problems
+    ]
+    return Refusal([], problems[0].message, problems=listed)
+
+
+def read_timelines(manifest: Mapping[str, Any]) -> list[str]:
+    """The timelines whose MatchClaims a manifest reads from its MatchClaim
+    table, IDs bare.
+
+    They are the timelines its first resource of type ``MatchClaim`` lists,
+    the resource whose table the editor loads; a manifest naming no such
+    resource reads the MatchClaims of its timelines, at any depth, and of
+    its virtual timelines.
+
+    Args:
+        manifest: The manifest as its file writes it (IDs ``#id``).
+    """
+    from timetoshare import with_bare_ids
+    from timetoshare.validation.diagnostics import axes_by_id
+
+    bare = with_bare_ids(manifest)
+    resources = bare.get("resources")
+    for resource in resources if isinstance(resources, list) else ():
+        if isinstance(resource, Mapping) and resource.get("type") == "MatchClaim":
+            listed = resource.get("timelines")
+            return [
+                timeline
+                for timeline in (listed if isinstance(listed, list) else ())
+                if isinstance(timeline, str)
+            ]
+    return [key for key in axes_by_id(bare) if isinstance(key, str)]
+
+
+@dataclass(frozen=True)
+class ManifestRows:
+    """A posted MatchClaim table and the manifest's rows of it.
+
+    Attributes:
+        posted: The table as posted, every row.
+        positions: The index in ``posted`` of each of the manifest's rows,
+            ascending (an Arrow ``int64`` array).
+        passed: The index in ``posted`` of each row passed over, ascending.
+        rows: The manifest's rows of ``posted``, as posted.
+        checked: Those rows as timetoalign gives them back, once the checks
+            accept them (:func:`checked_rows`).
+    """
+
+    posted: Any
+    positions: Any
+    passed: Any
+    rows: Any
+    checked: Any
+
+
+def checked_rows(
+    tables: Any, field_class: Any, posted: Any, manifest: Mapping[str, Any]
+) -> ManifestRows:
+    """The manifest's rows of a posted table, as timetoalign reads them once
+    TimeToShare's checks accept them.
+
+    A package's manifests may share one MatchClaim table: a reader of a
+    manifest keeps the MatchClaims either of whose timelines its resource
+    lists (:func:`read_timelines`) and passes over the others, as
+    TimeToShare's ``read_table`` with ``timelines`` does; a MatchClaim with
+    one timeline listed and the other not is kept, so the checks refuse it.
+    A table lacking a timeline column, or holding one that is no string
+    column, keeps every row, so that the checks report its schema.
+
+    The checks run on the kept rows against the manifest; timetoalign then
+    reads the columns the table type declares (a table may hold others,
     which are no part of a MatchClaim) in the package form, each coordinate
     cell's number written once as its ``number_type`` says, and gives back
     the same rows in that form.
 
     Raises:
-        Refusal: 422 with every problem the checks find, or with
-            timetoalign's message if it refuses a table the checks accept.
+        Refusal: 422 with every problem the checks find, each at the row's
+            index in the table posted, or with timetoalign's message if it
+            refuses a table the checks accept.
     """
-    problems = tables.match_claim_problems(table, manifest)
+    import pyarrow as pa
+    import pyarrow.compute as pc
+
+    names = posted.schema.names
+    filtered = all(
+        column in names
+        and (
+            pa.types.is_string(posted.schema.field(column).type)
+            or pa.types.is_large_string(posted.schema.field(column).type)
+        )
+        for column in MATCH_CLAIM_TIMELINES
+    )
+    if filtered:
+        listed = pa.array(read_timelines(manifest), pa.string())
+        a, b = (
+            pc.is_in(posted.column(column).combine_chunks(), value_set=listed)
+            for column in MATCH_CLAIM_TIMELINES
+        )
+        kept = pc.or_(a, b)
+    else:
+        kept = pa.repeat(pa.scalar(True), posted.num_rows)
+    positions = pc.indices_nonzero(kept)
+    passed = pc.indices_nonzero(pc.invert(kept))
+    rows = posted if len(passed) == 0 else posted.filter(kept)
+    problems = tables.match_claim_problems(rows, manifest)
     if problems:
-        listed = [
-            {
-                "code": problem.code,
-                "row": problem.row,
-                "column": list(problem.column),
-                "message": problem.message,
-            }
-            for problem in problems
-        ]
-        raise Refusal([], problems[0].message, problems=listed)
+        raise refused(problems, positions)
     try:
         field = field_class.from_package_table(
-            table.select(list(tables.MATCH_CLAIM_COLUMNS))
+            rows.select(list(tables.MATCH_CLAIM_COLUMNS))
         )
     except ValueError as error:
         raise Refusal([], str(error)) from error
-    return field.package_table
+    return ManifestRows(posted, positions, passed, rows, field.package_table)
 
 
 def answer_bytes(header: dict[str, Any], arrays: list[tuple[str, bytes, int]]) -> bytes:
@@ -405,13 +506,13 @@ def match_claims_answer(body: bytes, bounds: TableBounds) -> bytes:
     Raises:
         Refusal: As :func:`table_reader`, its reader, :func:`split_body`,
             :func:`tilie_server.manifests.read_manifest` and
-            :func:`checked_table`.
+            :func:`checked_rows`.
     """
     read, tables, field_class, columns_of = table_reader(bounds)
     manifest_data, files = split_body(body)
     manifest, bare = read_manifest(manifest_data, "the manifest")
-    table = checked_table(tables, field_class, read(files), manifest)
-    return answer_bytes(*columns_of(table, bare))
+    read_rows = checked_rows(tables, field_class, read(files), manifest)
+    return answer_bytes(*columns_of(read_rows.checked, bare))
 
 
 @router.post(f"{API_PREFIX}match-claims")
@@ -422,10 +523,13 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     The body is the manifest file's text in any serialization, then each
     Parquet file of the MatchClaim table, one or more, each part behind its
     length in bytes (a little-endian 32-bit integer); several files are read
-    as one table, as a folder is. A body that cannot be split or read, or a table the
-    checks refuse, is answered 422 with ``{"detail": {"path", "message"}}``,
-    a refused table with ``problems`` besides (each ``{code, row, column,
-    message}``, the checks' own); a table beyond the server's bounds 413 in
+    as one table, as a folder is. The answer holds the manifest's
+    MatchClaims, those either of whose timelines its MatchClaim resource
+    lists (:func:`checked_rows`). A body that cannot be split or read, or a
+    table the checks refuse, is answered 422 with ``{"detail": {"path",
+    "message"}}``, a refused table with ``problems`` besides (each ``{code,
+    row, column, message}``, the checks' own, ``row`` counted in the table
+    posted); a table beyond the server's bounds 413 in
     the same form; a server that cannot read or check MatchClaim tables, or
     read manifest files, 501.
     """
