@@ -649,6 +649,32 @@ to open them.", `drop` removes it and opens the same dialog, every row
 already open; Cancel leaves the journal as it was. State is read through
 the hook, the canvas's nodes by their `data-id`, never pixels.
 
+**`export.spec.ts`** (Chromium) proves that a package exported unchanged
+is its own files. The page's server is stubbed (`tablesServer.ts`
+`openPage`: health answered) and its package route records the request
+and answers the client's recording `packages.answer.bin`, which the
+server's recording script made from one fixed request: TimeToShare's
+package fixture `shared` exported whole, the header `{name: null,
+manifests: [bach.tts.yaml as part 1, handel.tts.yaml as part 2, each of
+source 0 at its own path], sources: [{files: package.yaml 3,
+registry.parquet 4, tables/MatchClaim/part_a.parquet 5,
+tables/Note/part_a.parquet 6, tables/Note/part_b.parquet 7,
+tables/parses.parquet 8}]}` and each part the bytes of that file, every
+part behind its 32-bit little-endian length. The spec copies `shared`
+into its output folder, opens it with Open folder… and imports both
+manifests; Export package… opens "Export package" with "The whole
+workspace (2 manifests)" checked and "The selected blocks (2 manifests)"
+enabled (both blocks are selected after the import); Export posts
+exactly that request, byte for byte (rebuilt in the spec as the script
+builds it), so the recorded answer is the server's answer to it. The
+download is offered as `untitled.zip`, its bytes the answer's, its
+entries `package.yaml`, `bach.tts.yaml`, `handel.tts.yaml`,
+`registry.parquet`, `tables/MatchClaim/part_a.parquet`,
+`tables/Note/part_a.parquet`, `tables/Note/part_b.parquet`,
+`tables/parses.parquet` in that order (read with fflate), the SHA-256 of
+each equal to that of the source file of its path. `bach/alignment.csv`,
+a parse's source and no table, is not sent and not in the zip.
+
 **`matchclaim-loading.spec.ts`** (Chromium) proves that Show matches loads
 the MatchClaim table a manifest names while a server answers, and asks
 nothing while none does. The stubbed server is `tablesServer.ts`'s,
