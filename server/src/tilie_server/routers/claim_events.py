@@ -22,7 +22,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
-from tilie_server.routers.claim_provenance import claim_rows, row_of, split_parameters
+from tilie_server.routers.claim_provenance import claim_rows, split_parameters
 from tilie_server.routers.match_claims import (
     PostedTableBounds,
     TableBounds,
@@ -65,18 +65,20 @@ def events_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     Raises:
         Refusal: As :func:`split_parameters` and the table route for the
             rest of the body; 422 if ``claims`` is no list, or names a
-            MatchClaim the table lacks (at ``["claims", index]``).
+            MatchClaim the table lacks or passes over
+            (at ``["claims", index]``).
     """
     read, tables, field_class, _ = table_reader(bounds)
     parameters, rest = split_parameters(body, EVENTS_PARAMETERS)
     manifest_data, files = split_body(rest)
     manifest, _ = read_manifest(manifest_data, "the manifest")
-    claimed = checked_rows(tables, field_class, read(files), manifest).checked
+    read_rows = checked_rows(tables, field_class, read(files), manifest)
+    claimed = read_rows.checked
     claims = parameters["claims"]
     if not isinstance(claims, list):
         raise Refusal(["claims"], "the parameter 'claims' is no list of MatchClaim IDs")
-    rows = claim_rows(claimed)
-    found = [row_of(rows, claim, ["claims", at]) for at, claim in enumerate(claims)]
+    rows = claim_rows(read_rows)
+    found = [rows.row_of(claim, ["claims", at]) for at, claim in enumerate(claims)]
     import pyarrow as pa
 
     taken = pa.array(found, pa.int64())

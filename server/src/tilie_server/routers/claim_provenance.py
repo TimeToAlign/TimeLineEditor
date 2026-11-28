@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from importlib.metadata import version
 from typing import Any
 
@@ -133,21 +134,48 @@ def read_request(
     return parameters, rows, manifest, tables, field_class
 
 
-def claim_rows(table: Any) -> dict[str, int]:
-    """Each MatchClaim's row, by its ID (the checks hold every ID once)."""
-    return {claim: row for row, claim in enumerate(table.column("id").to_pylist())}
+@dataclass(frozen=True)
+class ClaimRows:
+    """The manifest's MatchClaims of a posted table, by ID.
 
-
-def row_of(rows: Mapping[str, int], claim: Any, path: list[str | int]) -> int:
-    """The row of the MatchClaim ``claim``.
-
-    Raises:
-        Refusal: 422 at ``path`` if ``claim`` is no ID of the table.
+    Attributes:
+        rows: Each of the manifest's MatchClaims' row among its rows, by its
+            ID (the checks hold every ID once).
+        passed: The IDs of the rows passed over, other manifests'
+            MatchClaims.
     """
-    if not isinstance(claim, str) or claim not in rows:
+
+    rows: Mapping[str, int]
+    passed: frozenset[str]
+
+    def row_of(self, claim: Any, path: list[str | int]) -> int:
+        """The row of the MatchClaim ``claim`` among the manifest's rows.
+
+        Raises:
+            Refusal: 422 at ``path`` if ``claim`` is no MatchClaim of the
+                manifest: one the table holds in a row passed over, or one
+                the table lacks, each said so.
+        """
+        if isinstance(claim, str) and claim in self.rows:
+            return self.rows[claim]
+        if isinstance(claim, str) and claim in self.passed:
+            raise Refusal(
+                path,
+                f"the MatchClaim '{claim}' is no MatchClaim of the manifest: "
+                "its MatchClaim resource lists neither of its timelines",
+            )
         shown = claim if isinstance(claim, str) else json.dumps(claim)
         raise Refusal(path, f"the MatchClaim table has no MatchClaim '{shown}'")
-    return rows[claim]
+
+
+def claim_rows(read: ManifestRows) -> ClaimRows:
+    """The manifest's MatchClaims of the table ``read`` holds, by ID."""
+    ids = read.rows.column("id").to_pylist()
+    passed = read.posted.column("id").take(read.passed).to_pylist()
+    return ClaimRows(
+        {claim: row for row, claim in enumerate(ids)},
+        frozenset(claim for claim in passed if isinstance(claim, str)),
+    )
 
 
 def provenance_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
@@ -164,7 +192,8 @@ def provenance_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
 
     Raises:
         Refusal: As :func:`read_request`; 422 if ``claims`` is no list, or
-            names a MatchClaim the table lacks (at ``["claims", index]``);
+            names a MatchClaim the table lacks or passes over
+            (at ``["claims", index]``, :meth:`ClaimRows.row_of`);
             as :func:`tilie_server.claim_columns.manifest_bundle`.
     """
     from tilie_server.claim_columns import manifest_bundle
@@ -177,8 +206,8 @@ def provenance_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     claims = parameters["claims"]
     if not isinstance(claims, list):
         raise Refusal(["claims"], "the parameter 'claims' is no list of MatchClaim IDs")
-    rows = claim_rows(table)
-    found = [row_of(rows, claim, ["claims", at]) for at, claim in enumerate(claims)]
+    rows = claim_rows(read)
+    found = [rows.row_of(claim, ["claims", at]) for at, claim in enumerate(claims)]
     context = belief_context(manifest_bundle(manifest))
     cells = tables.row_provenance(table)
 
@@ -228,20 +257,20 @@ def checked_date(date: Any) -> str:
 
 
 def checked_belief(
-    parameters: Mapping[str, Any], rows: Mapping[str, int]
+    parameters: Mapping[str, Any], rows: ClaimRows
 ) -> tuple[str, str, str, str]:
     """The believed MatchClaim's ID, the actor, the belief and its date.
 
     Raises:
         Refusal: 422 at the parameter at fault: a MatchClaim the table
-            lacks, an actor that is no non-empty string, a belief that is
+            lacks or passes over, an actor that is no non-empty string, a belief that is
             none of TimeToShare's three words, a date that is no calendar
             date written ``YYYY-MM-DD``.
     """
     from timetoshare import BELIEFS
 
     claim = parameters["claim"]
-    row_of(rows, claim, ["claim"])
+    rows.row_of(claim, ["claim"])
     actor = checked_actor(parameters["actor"])
     belief = parameters["belief"]
     if not isinstance(belief, str) or belief not in BELIEFS:
@@ -346,7 +375,7 @@ def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
     parameters, read, manifest, tables, field_class = read_request(
         body, BELIEF_PARAMETERS, bounds
     )
-    claim, actor, belief, date = checked_belief(parameters, claim_rows(read.rows))
+    claim, actor, belief, date = checked_belief(parameters, claim_rows(read))
     bundle = manifest_bundle(manifest)
     try:
         bundle.add_match_claim_field(field_class.from_package_table(read.checked))

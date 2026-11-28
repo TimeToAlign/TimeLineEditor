@@ -10,7 +10,9 @@
  * server also reads the provenance of given MatchClaims of the file and
  * records the user's belief in one, answering the new file
  * (`decisions/0031-match-claim-provenance.md`): the block then holds the
- * new file, marked changed until the user saves it. Whatever replaces a
+ * new file, marked changed until the user saves it, and so does every block
+ * holding the same table (`TablePlace`: the manifests of a package may
+ * share one), each reading its own rows of it. Whatever replaces a
  * changed table asks first (`unsavedQuestion`). The server reads the
  * events on both sides of given MatchClaims of the file too (`events`;
  * `decisions/0032-match-claim-events.md`).
@@ -45,11 +47,30 @@ import type { FolderSource } from "./sources.ts";
 import { baseName, folderOf, isTablePart, resolveIn } from "./sources.ts";
 
 /**
+ * Where a table was read: at `path` in the folder `source` (a folder
+ * table's folder, or the file), or at the absolute URL `url`. Blocks
+ * holding tables of one place hold one table: the manifests of a package
+ * may share it, each reading its rows of it.
+ */
+export type TablePlace =
+  | { readonly source: FolderSource; readonly path: string }
+  | { readonly url: string };
+
+/** Whether `a` and `b` are one place: the same folder (the same source) and path, or the same URL. */
+function samePlace(a: TablePlace | undefined, b: TablePlace | undefined): boolean {
+  if (a === undefined || b === undefined) return false;
+  if ("url" in a || "url" in b) return "url" in a && "url" in b && a.url === b.url;
+  return a.source === b.source && a.path === b.path;
+}
+
+/**
  * What a block's table is read from: its name (its file's, or a folder
  * table's location), the server's answer and the files.
  */
 export interface LoadedTable {
   readonly name: string;
+  /** Where it was read (`TablePlace`); absent for a file picked in the browser, which no other block holds. */
+  readonly place?: TablePlace | undefined;
   readonly table: MatchClaimTable;
   /**
    * The Parquet files the table was read from, in the order they are sent:
@@ -144,10 +165,11 @@ export function namedTable(manifest: Manifest): string | null {
   return manifest.resources?.find((resource) => resource.type === "MatchClaim")?.url ?? null;
 }
 
-/** A table the user chose or the manifest's source gave: its name and its files. */
+/** A table the user chose or the manifest's source gave: its name, its files and where they were read. */
 interface TableFile {
   readonly name: string;
   readonly files: readonly Blob[];
+  readonly place?: TablePlace | undefined;
 }
 
 /** The last part of a location: the file name a picker gives for it. */
@@ -205,7 +227,8 @@ async function fetched(text: string): Promise<TableFile> {
       `${url.href} could not be read: ${response.status} ${response.statusText}`.trim(),
     );
   }
-  return { name: fileNameOf(url.pathname), files: [await response.blob()] };
+  const files = [await response.blob()];
+  return { name: fileNameOf(url.pathname), files, place: { url: url.href } };
 }
 
 /** The first sentence of `HOW_TO_START_A_SERVER`: why matches cannot be shown. */
@@ -327,6 +350,12 @@ export interface TablesOptions {
   readonly grant?: ((source: FolderSource, name: string) => void) | undefined;
   /** Why the server's health check failed now, `null` while it has not. Without it, never. */
   readonly failure?: (() => string | null) | undefined;
+  /**
+   * Block `block`'s manifest now (`undefined`: the block is gone), with
+   * which the table another block replaced is read again for it. Without
+   * it no other block's table is read again.
+   */
+  readonly manifestOf?: ((block: string) => Manifest | undefined) | undefined;
 }
 
 /** The MatchClaim tables held for the open workspace's blocks, one per block, read through a server. */
@@ -351,6 +380,7 @@ export class MatchClaimTables {
   readonly #place: (block: string) => BlockPlace | null;
   readonly #grant: (source: FolderSource, name: string) => void;
   readonly #failure: () => string | null;
+  readonly #manifestOf: (block: string) => Manifest | undefined;
 
   /**
    * The tables read through `server` (`null`: no server, so no table is
@@ -365,6 +395,7 @@ export class MatchClaimTables {
     this.#place = options.place ?? (() => null);
     this.#grant = options.grant ?? (() => undefined);
     this.#failure = options.failure ?? (() => null);
+    this.#manifestOf = options.manifestOf ?? (() => undefined);
   }
 
   /**
@@ -555,7 +586,9 @@ export class MatchClaimTables {
     try {
       if (!url.endsWith("/")) {
         const file = await source.read(path);
-        return file === null ? null : { name: fileNameOf(url), files: [file] };
+        return file === null
+          ? null
+          : { name: fileNameOf(url), files: [file], place: { source, path } };
       }
       const parts = (await source.files()).filter(
         (file) => folderOf(file) === path && isTablePart(baseName(file)),
@@ -566,7 +599,7 @@ export class MatchClaimTables {
         if (file === null) return null;
         files.push(file);
       }
-      return files.length === 0 ? null : { name: url, files };
+      return files.length === 0 ? null : { name: url, files, place: { source, path } };
     } catch (error) {
       failed.push(`${url} could not be read from the manifest's folder: ${messageOf(error)}`);
       return null;
@@ -621,7 +654,7 @@ export class MatchClaimTables {
     failed: readonly string[],
   ): Promise<TableMessages> {
     if (taken === null) return { informed: [], failed };
-    const failure = await this.load(block, manifest, taken.files, taken.name);
+    const failure = await this.load(block, manifest, taken.files, taken.name, taken.place);
     return failure === null
       ? { informed: [`Loaded the MatchClaims of ${taken.name}.`], failed }
       : { informed: [], failed: [...failed, failure] };
@@ -629,22 +662,29 @@ export class MatchClaimTables {
 
   /**
    * Read the MatchClaim table of the Parquet files `files` (one, or a
-   * folder table's), called `name`, through the server,
+   * folder table's), called `name`, read at `place`, through the server,
    * checked against `manifest` (written as its file writes it), as the
    * table of block `block`: `null` once it is held, else why not
    * (`HOW_TO_START_A_SERVER` without a server, `loadFailure` when the
-   * server refuses it or fails).
+   * server refuses it or fails). Where another block holds the table of
+   * that place, the block reads the files held, changed or not, so that
+   * blocks sharing a table hold one copy of it.
    */
   async load(
     block: string,
     manifest: Manifest,
     files: readonly Blob[],
     name: string,
+    place?: TablePlace,
   ): Promise<string | null> {
     if (this.#server === null) return HOW_TO_START_A_SERVER;
+    const held = [...this.#tables].find(
+      ([other, loaded]) => other !== block && samePlace(loaded.place, place),
+    )?.[1];
+    const read = held?.files ?? files;
     try {
-      const table = await this.#server.matchClaims(saveManifest(manifest), files);
-      this.hold(block, { name, table, files, changed: false });
+      const table = await this.#server.matchClaims(saveManifest(manifest), read);
+      this.hold(block, { name, place, table, files: read, changed: held?.changed ?? false });
       return null;
     } catch (error) {
       return loadFailure(name, error);
@@ -722,9 +762,9 @@ export class MatchClaimTables {
   /**
    * Record `belief` in block `block`'s table through the server, checked
    * against `manifest`: the server answers the new file, which is read again
-   * and held as the block's table, marked changed. `null` once it is held,
-   * else why not (the table is kept): while no server reads tables, asking
-   * nothing, `unavailable`.
+   * and held as the block's table, marked changed (`#replace`). `null` once
+   * it is held, else why not (the table is kept): while no server reads
+   * tables, asking nothing, `unavailable`.
    */
   async believe(block: string, manifest: Manifest, belief: StatedBelief): Promise<string | null> {
     const loaded = this.of(block);
@@ -732,15 +772,52 @@ export class MatchClaimTables {
     if (server === null) return this.#why();
     if (loaded === null)
       return `Your belief in ${belief.claim} was not recorded: no table is loaded.`;
-    const text = saveManifest(manifest);
     try {
+      const text = saveManifest(manifest);
       const files = [await server.believeMatchClaim(text, loaded.files, belief)];
-      const table = await server.matchClaims(text, files);
-      this.#tables.set(block, { name: loaded.name, table, files, changed: true });
+      await this.#replace(server, block, manifest, files);
       return null;
     } catch (error) {
       return beliefFailure(belief.claim, error);
     }
+  }
+
+  /**
+   * The blocks holding the table block `block` holds: those holding a
+   * table of its place (`TablePlace`), the block first; the block alone
+   * where its table was picked.
+   */
+  #sharing(block: string): readonly [string, LoadedTable][] {
+    const loaded = this.of(block);
+    if (loaded === null) return [];
+    const others = [...this.#tables].filter(
+      ([other, held]) => other !== block && samePlace(held.place, loaded.place),
+    );
+    return [[block, loaded], ...others];
+  }
+
+  /**
+   * Replace block `block`'s table by the files `files`, changed, read
+   * through `server` against `manifest`; every other block holding the
+   * same table (`#sharing`) takes them too, read against its own manifest
+   * (`manifestOf`; a block gone is left). Nothing is held until every
+   * block's table is read, so a failure (thrown) leaves every table as it
+   * was.
+   */
+  async #replace(
+    server: MatchClaimServer,
+    block: string,
+    manifest: Manifest,
+    files: readonly Blob[],
+  ): Promise<void> {
+    const replaced: [string, LoadedTable][] = [];
+    for (const [each, loaded] of this.#sharing(block)) {
+      const read = each === block ? manifest : this.#manifestOf(each);
+      if (read === undefined) continue;
+      const table = await server.matchClaims(saveManifest(read), files);
+      replaced.push([each, { ...loaded, table, files, changed: true }]);
+    }
+    for (const [each, loaded] of replaced) this.#tables.set(each, loaded);
   }
 
   /**
@@ -765,14 +842,21 @@ export class MatchClaimTables {
     return saved.name;
   }
 
-  /** The table `loaded` of block `block` was saved: it is no longer changed, if still held. */
+  /**
+   * The table `loaded` of block `block` was saved: it is no longer
+   * changed, if still held, nor in any block holding the same files
+   * (`#sharing`).
+   */
   #saved(block: string, loaded: LoadedTable): void {
     if (this.of(block) !== loaded) return;
-    const kept = { ...loaded, changed: false };
-    const asked = this.#provenance.get(loaded);
-    if (asked !== undefined) this.#provenance.set(kept, asked);
-    const events = this.#events.get(loaded);
-    if (events !== undefined) this.#events.set(kept, events);
-    this.#tables.set(block, kept);
+    for (const [each, held] of this.#sharing(block)) {
+      if (held.files !== loaded.files) continue;
+      const kept = { ...held, changed: false };
+      const asked = this.#provenance.get(held);
+      if (asked !== undefined) this.#provenance.set(kept, asked);
+      const events = this.#events.get(held);
+      if (events !== undefined) this.#events.set(kept, events);
+      this.#tables.set(each, kept);
+    }
   }
 }

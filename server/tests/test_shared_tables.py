@@ -254,20 +254,34 @@ def test_the_events_route_answers_the_manifests_rows(
     assert response.json() == {"claims": [events(claim) for claim in claims]}
 
 
+def passed_over(claim: str) -> str:
+    """The refusal of an ID the table holds in a row Bach passes over."""
+    return (
+        f"the MatchClaim '{claim}' is no MatchClaim of the manifest: "
+        "its MatchClaim resource lists neither of its timelines"
+    )
+
+
+def lacked(claim: str) -> str:
+    """The refusal of an ID the table lacks."""
+    return f"the MatchClaim table has no MatchClaim '{claim}'"
+
+
 @pytest.mark.parametrize(
-    ("route", "claim"), [(EVENTS, "claim_3"), (PROVENANCE, "claim_4")]
+    ("route", "claim", "message"),
+    [
+        (EVENTS, "claim_3", passed_over("claim_3")),
+        (PROVENANCE, "claim_4", passed_over("claim_4")),
+        (EVENTS, "claim_99", lacked("claim_99")),
+        (PROVENANCE, "claim_99", lacked("claim_99")),
+    ],
 )
 def test_a_row_passed_over_is_no_row_of_the_manifests_table(
-    server: TestClient, route: str, claim: str
+    server: TestClient, route: str, claim: str, message: str
 ) -> None:
     response = post(server, route, body({"claims": [claim]}, "bach"))
     assert response.status_code == 422
-    assert response.json() == {
-        "detail": {
-            "path": ["claims", 0],
-            "message": f"the MatchClaim table has no MatchClaim '{claim}'",
-        }
-    }
+    assert response.json() == {"detail": {"path": ["claims", 0], "message": message}}
 
 
 @pytest.mark.parametrize(("name", "claims"), [("bach", BACH), ("handel", HANDEL)])
@@ -336,15 +350,16 @@ def test_rows_holding_their_own_provenance_are_written_back_as_read(
     assert new.slice(2, 2).equals(own.slice(2, 2))
 
 
-def test_a_belief_in_a_row_passed_over_is_refused(server: TestClient) -> None:
-    response = post(server, BELIEF, body(believed("claim_3"), "bach"))
+@pytest.mark.parametrize(
+    ("claim", "message"),
+    [("claim_3", passed_over("claim_3")), ("claim_99", lacked("claim_99"))],
+)
+def test_a_belief_in_a_row_passed_over_is_refused(
+    server: TestClient, claim: str, message: str
+) -> None:
+    response = post(server, BELIEF, body(believed(claim), "bach"))
     assert response.status_code == 422
-    assert response.json() == {
-        "detail": {
-            "path": ["claim"],
-            "message": "the MatchClaim table has no MatchClaim 'claim_3'",
-        }
-    }
+    assert response.json() == {"detail": {"path": ["claim"], "message": message}}
 
 
 def reaching_out() -> bytes:
@@ -401,3 +416,51 @@ def test_a_matchclaim_reaching_outside_bach_is_passed_over_for_handel(
     server: TestClient,
 ) -> None:
     assert_handel(answer(server, "handel", reaching_out()))
+
+
+def alone(name: str) -> bytes:
+    """The manifest ``name`` with its ``resources`` left out, as JSON: a
+    manifest alone, naming no MatchClaim resource."""
+    read = loads(manifest(name).decode())
+    del read["resources"]
+    return json.dumps(read).encode("utf-8")
+
+
+def unknown(row: int, column: str, timeline: str) -> dict[str, Any]:
+    return {
+        "code": "unknown_timeline",
+        "row": row,
+        "column": [column],
+        "message": f"the manifest has no timeline '{timeline}'",
+    }
+
+
+@pytest.mark.parametrize(
+    ("route", "parameters"),
+    [
+        (TABLE, None),
+        (EVENTS, {"claims": []}),
+        (PROVENANCE, {"claims": []}),
+        (BELIEF, believed("claim_1")),
+    ],
+)
+def test_a_manifest_naming_no_matchclaim_resource_reads_every_row(
+    server: TestClient, route: str, parameters: Any
+) -> None:
+    content = prefixed(alone("bach")) + prefixed(table_file())
+    if parameters is not None:
+        content = prefixed(json.dumps(parameters).encode("utf-8")) + content
+    response = post(server, route, content)
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": {
+            "path": [],
+            "message": "the manifest has no timeline 'clt_2'",
+            "problems": [
+                unknown(2, "timeline_a_id", "clt_2"),
+                unknown(2, "timeline_b_id", "dpt_2"),
+                unknown(3, "timeline_a_id", "clt_2"),
+                unknown(3, "timeline_b_id", "dpt_2"),
+            ],
+        }
+    }

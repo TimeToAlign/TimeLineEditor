@@ -478,6 +478,7 @@ export class WorkspaceSession {
       place: (block) => this.#placeOf(block),
       grant: (source, name) => this.grant(source, name),
       failure: options.healthFailure,
+      manifestOf: (block) => this.store.view.blocks[block]?.manifest,
     });
     this.store.setAuthor(options.author());
     this.#unsubscribe = this.store.subscribe(() => this.#changed());

@@ -361,23 +361,21 @@ def refused(problems: Sequence[Any], positions: Any = None) -> Refusal:
     return Refusal([], problems[0].message, problems=listed)
 
 
-def read_timelines(manifest: Mapping[str, Any]) -> list[str]:
-    """The timelines whose MatchClaims a manifest reads from its MatchClaim
-    table, IDs bare.
+def read_timelines(manifest: Mapping[str, Any]) -> list[str] | None:
+    """The timelines whose MatchClaims a manifest reads from a MatchClaim
+    table its package shares, IDs bare.
 
     They are the timelines its first resource of type ``MatchClaim`` lists,
-    the resource whose table the editor loads; a manifest naming no such
-    resource reads the MatchClaims of its timelines, at any depth, and of
-    its virtual timelines.
+    the resource whose table the editor loads. A manifest naming no such
+    resource reads its table alone: ``None``, every row is the manifest's,
+    and a row of a timeline it does not hold is refused.
 
     Args:
         manifest: The manifest as its file writes it (IDs ``#id``).
     """
     from timetoshare import with_bare_ids
-    from timetoshare.validation.diagnostics import axes_by_id
 
-    bare = with_bare_ids(manifest)
-    resources = bare.get("resources")
+    resources = with_bare_ids(manifest).get("resources")
     for resource in resources if isinstance(resources, list) else ():
         if isinstance(resource, Mapping) and resource.get("type") == "MatchClaim":
             listed = resource.get("timelines")
@@ -386,7 +384,7 @@ def read_timelines(manifest: Mapping[str, Any]) -> list[str]:
                 for timeline in (listed if isinstance(listed, list) else ())
                 if isinstance(timeline, str)
             ]
-    return [key for key in axes_by_id(bare) if isinstance(key, str)]
+    return None
 
 
 @dataclass(frozen=True)
@@ -421,8 +419,10 @@ def checked_rows(
     lists (:func:`read_timelines`) and passes over the others, as
     TimeToShare's ``read_table`` with ``timelines`` does; a MatchClaim with
     one timeline listed and the other not is kept, so the checks refuse it.
-    A table lacking a timeline column, or holding one that is no string
-    column, keeps every row, so that the checks report its schema.
+    A manifest naming no ``MatchClaim`` resource keeps every row, so that a
+    row of a timeline it does not hold is refused; so does a table lacking
+    a timeline column, or holding one that is no string column, so that the
+    checks report its schema.
 
     The checks run on the kept rows against the manifest; timetoalign then
     reads the columns the table type declares (a table may hold others,
@@ -439,7 +439,8 @@ def checked_rows(
     import pyarrow.compute as pc
 
     names = posted.schema.names
-    filtered = all(
+    listed = read_timelines(manifest)
+    filtered = listed is not None and all(
         column in names
         and (
             pa.types.is_string(posted.schema.field(column).type)
@@ -448,9 +449,9 @@ def checked_rows(
         for column in MATCH_CLAIM_TIMELINES
     )
     if filtered:
-        listed = pa.array(read_timelines(manifest), pa.string())
+        value_set = pa.array(listed, pa.string())
         a, b = (
-            pc.is_in(posted.column(column).combine_chunks(), value_set=listed)
+            pc.is_in(posted.column(column).combine_chunks(), value_set=value_set)
             for column in MATCH_CLAIM_TIMELINES
         )
         kept = pc.or_(a, b)

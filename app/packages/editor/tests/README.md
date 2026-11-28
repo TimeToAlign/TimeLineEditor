@@ -5124,6 +5124,27 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
     changed, New asks the table's question and Discard opens the empty
     workspace without asking again.
 
+13. **A table two blocks share** (`matchclaim-beliefs.test.ts`, the
+    session built directly with TimeToShare's package fixture `shared`
+    imported whole, never copied: Bach and Handel, each manifest's
+    resource naming the folder table `tables/MatchClaim/` of the one file
+    `part_a.parquet`; the server stubbed so that a belief answers the
+    posted file's bytes followed by the line `<claim> <belief>`, and the
+    table route answers every request alike and records it). What proves
+    one copy is the bytes the server is posted and the blocks then hold,
+    never the stub's table. Show matches loads both blocks' tables from
+    the folder: Bach's request posts `part_a.parquet`; Handel, loading the
+    table Bach holds, posts the very files Bach holds (the same `Blob`).
+    The user's `true` in Bach's `claim_1` posts Bach's manifest text and
+    `part_a.parquet`; its answer F1 (the file's bytes, then
+    `claim_1 true`) is read through the table route with Bach's manifest
+    and then with Handel's, and both blocks hold exactly `[F1]`, changed.
+    Then the user's `false` in Handel's `claim_3` posts Handel's text and
+    `[F1]`, so the answer F2 is the file's bytes followed by `claim_1
+    true` and `claim_3 false`: both blocks hold exactly `[F2]`, changed,
+    which carries both beliefs. Saving Bach's table writes F2 and leaves
+    neither table changed.
+
 The Timestamp tab lists, for a match timestamp, the MatchStamps naming it
 in a list "MatchStamps" ("Downbeat" and the MatchStamp's ID for its match
 timestamp on `clt_1`); an

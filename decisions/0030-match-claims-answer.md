@@ -82,8 +82,9 @@ rows it reads (TimeToShare's README, "Resources"). Of the table posted the
 server keeps, before the checks, the rows either of whose timelines the
 manifest's first `MatchClaim` resource lists, the one whose table the
 editor loads, and passes over the others, as `read_table` with
-`timelines` does; a manifest naming no such resource keeps the rows of its
-timelines, at any depth, and its virtual timelines. A MatchClaim with one
+`timelines` does. A manifest naming no such resource is a manifest alone:
+the server keeps every row, so a row of a timeline the manifest does not
+hold is refused (TimeToShare's README, "Packages"). A MatchClaim with one
 timeline listed and the other not is kept, so the checks refuse it. The
 answer holds the rows kept, so `rows` counts the manifest's MatchClaims; a
 refused row is named by its index in the table posted.

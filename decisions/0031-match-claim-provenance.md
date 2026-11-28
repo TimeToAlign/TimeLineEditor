@@ -100,7 +100,8 @@ is written; nothing is stored on the server.
 
 **Refusals** answer as decision 0030's: 422 `{"detail": {"path",
 "message", "problems"?}}`, a parameter's at its name (`["claims", 1]`, a
-MatchClaim the table lacks; `["belief"]`, a word that is no belief), a
+MatchClaim the table lacks or one of a row passed over, each
+refused in its own words; `["belief"]`, a word that is no belief), a
 table the checks or the succession rule refuse with every problem, a
 manifest or a belief timetoalign refuses with its message; 501 when the
 installed timetoalign cannot record provenance.

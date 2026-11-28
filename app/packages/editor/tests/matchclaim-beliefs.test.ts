@@ -1,5 +1,7 @@
 /** Events and provenance on demand, the user's belief and the unsaved table in the Matchstamp tab; derived in `README.md` ("MatchClaims and the Matchstamp tab", items 5a, 10 to 12). */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { liveStore } from "@timetoalign/tilie-arranger";
 import type {
   ClaimEvents,
@@ -15,6 +17,7 @@ import {
   DEFAULT_USER,
   saveManifest,
 } from "@timetoalign/tilie-core";
+import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MatchstampPanel from "../src/inspector/MatchstampPanel.svelte";
@@ -25,7 +28,17 @@ import { MatchClaimTables } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";
-import { BELIEFS_BY_ROW, indexesOver, ME, matchTable, OTHER, q, tableManifest } from "./matches.ts";
+import {
+  BELIEFS_BY_ROW,
+  indexesOver,
+  ME,
+  matchTable,
+  OTHER,
+  q,
+  SHARED,
+  sharedFolder,
+  tableManifest,
+} from "./matches.ts";
 import {
   answer,
   interceptDownloads,
@@ -739,5 +752,123 @@ describe("an unsaved table", () => {
     ]);
     expect(calls.tables.map(([, [file]]) => file)).toEqual([chosen]);
     expect(picker.mock.calls.length).toBe(0);
+  });
+});
+
+describe("a table two blocks share", () => {
+  /** The fixture `shared`'s one table file, `tables/MatchClaim/part_a.parquet`. */
+  const PART = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
+
+  /** The bytes of `blobs`, each `Blob`'s in turn. */
+  async function bytesOf(blobs: readonly Blob[] | undefined): Promise<number[][]> {
+    return Promise.all(
+      (blobs ?? []).map(async (blob) => [...new Uint8Array(await blob.arrayBuffer())]),
+    );
+  }
+
+  /** `PART`'s bytes followed by the stubbed server's line of each belief. */
+  function beliefBytes(...lines: string[]): number[] {
+    return [...PART, ...new TextEncoder().encode(lines.map((line) => `${line}\n`).join(""))];
+  }
+
+  /**
+   * A server whose belief route answers the posted file's bytes followed by
+   * the line `<claim> <belief>`; the table route answers every request
+   * alike. Every request is recorded.
+   */
+  function appending() {
+    const calls: Calls = { events: [], provenance: [], beliefs: [], tables: [] };
+    const server: MatchClaimServer = {
+      matchClaims: async (manifest, files) => {
+        calls.tables.push([manifest, files]);
+        return matchTable();
+      },
+      matchClaimProvenance: async () => {
+        throw new Error("no provenance is asked");
+      },
+      believeMatchClaim: async (manifest, files, belief) => {
+        calls.beliefs.push([manifest, files, belief]);
+        const line = new TextEncoder().encode(`${belief.claim} ${belief.belief}\n`);
+        return new Blob([...files, line], { type: "application/vnd.apache.parquet" });
+      },
+      matchClaimEvents: async () => {
+        throw new Error("no events are asked");
+      },
+    };
+    return { server, calls };
+  }
+
+  const canvas = {
+    visible: () => ({ x: 0, y: 0, zoom: 1, width: 0, height: 0 }),
+    focus: () => undefined,
+  };
+
+  it("holds one copy: a belief in each block, the table carries both", async () => {
+    const { server, calls } = appending();
+    const session = new WorkspaceSession({
+      post: () => undefined,
+      author: () => DEFAULT_USER.name,
+      matchClaims: server,
+      computes: () => true,
+    });
+    const choice = await session.scan([sharedFolder()], []);
+    const all = choice.packages.flatMap(({ manifests }) => manifests);
+    const [bach = "", handel = ""] = await session.importChosen(
+      choice,
+      new Set(all),
+      canvas,
+      fontMetrics,
+    );
+    const textOf = (block: string) => {
+      const manifest = session.store.view.blocks[block]?.manifest;
+      if (manifest === undefined) throw new Error(`no block ${block}`);
+      return saveManifest(manifest);
+    };
+    const { tables } = session;
+    await session.loadNamedTables();
+    expect(calls.tables.map(([text]) => text)).toEqual([textOf(bach), textOf(handel)]);
+    expect(await bytesOf(calls.tables[0]?.[1])).toEqual([[...PART]]);
+    expect(calls.tables[1]?.[1]).toBe(tables.of(bach)?.files);
+
+    const day = "2026-11-22";
+    const one = { claim: "claim_1", actor: ME, belief: "true", date: day } as const;
+    const bachManifest = session.store.view.blocks[bach]?.manifest;
+    const handelManifest = session.store.view.blocks[handel]?.manifest;
+    if (bachManifest === undefined || handelManifest === undefined) throw new Error("no blocks");
+    expect(await tables.believe(bach, bachManifest, one)).toBeNull();
+    expect(calls.beliefs.map(([text, , belief]) => [text, belief])).toEqual([[textOf(bach), one]]);
+    expect(await bytesOf(calls.beliefs[0]?.[1])).toEqual([[...PART]]);
+    expect(calls.tables.slice(2).map(([text]) => text)).toEqual([textOf(bach), textOf(handel)]);
+    const first = [beliefBytes("claim_1 true")];
+    for (const block of [bach, handel]) {
+      expect(await bytesOf(tables.of(block)?.files)).toEqual(first);
+      expect(tables.of(block)?.changed).toBe(true);
+    }
+
+    const three = { claim: "claim_3", actor: ME, belief: "false", date: day } as const;
+    expect(await tables.believe(handel, handelManifest, three)).toBeNull();
+    expect(calls.beliefs[1]?.[0]).toBe(textOf(handel));
+    expect(await bytesOf(calls.beliefs[1]?.[1])).toEqual(first);
+    expect(calls.tables.slice(4).map(([text]) => text)).toEqual([textOf(handel), textOf(bach)]);
+    const both = [beliefBytes("claim_1 true", "claim_3 false")];
+    for (const block of [bach, handel]) {
+      expect(await bytesOf(tables.of(block)?.files)).toEqual(both);
+      expect(tables.of(block)?.changed).toBe(true);
+    }
+
+    const written: Blob[] = [];
+    vi.stubGlobal(
+      "showSaveFilePicker",
+      vi.fn(async (options: { suggestedName: string }) => ({
+        name: options.suggestedName,
+        createWritable: async () => ({
+          write: async (data: Blob) => void written.push(data),
+          close: async () => undefined,
+        }),
+      })),
+    );
+    expect(await tables.save(bach)).toBe("MatchClaim.parquet");
+    expect(await bytesOf(written)).toEqual(both);
+    expect(tables.changed).toEqual([]);
   });
 });

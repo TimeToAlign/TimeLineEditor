@@ -925,10 +925,11 @@ resource lists and passes over the others (TimeToShare's README,
 "Resources"; `timetoshare.tables.read_table` with `timelines`). The four
 MatchClaim routes read a posted table so: before the checks, they keep the
 rows either of whose timelines the manifest's first `MatchClaim` resource
-lists, the one whose table the editor loads; a manifest naming no such
-resource reads the rows of its timelines, at any depth, and its virtual
-timelines. A MatchClaim with one timeline listed and the other not is
-kept, so the checks still refuse it. A problem's `row` is the row's index
+lists, the one whose table the editor loads. A manifest naming no such
+resource is a manifest alone and reads every row, so a row of a timeline
+it does not hold is refused, as it was before tables were shared
+(TimeToShare's README, "Packages"). A MatchClaim with one timeline listed
+and the other not is kept, so the checks still refuse it. A problem's `row` is the row's index
 in the table posted, so it names the row in the file the user holds.
 
 The oracle is TimeToShare's package fixture `packages/0.2.0/shared`
@@ -974,17 +975,22 @@ answer's `rows`, so it counts the manifest's MatchClaims alone.
 "claim_5"]` answers rows 0, 1 and 4 above, each of exactly the route's
 nine members, `event_*_name` `null`; against Handel, `["claim_3",
 "claim_4"]` answers rows 2 and 3. Against Bach, `["claim_3"]` answers 422
-`{"detail": {"path": ["claims", 0], "message": "the MatchClaim table has
-no MatchClaim 'claim_3'"}}`: a row passed over is no row of the table the
-manifest reads.
+`{"detail": {"path": ["claims", 0], "message": "the MatchClaim 'claim_3'
+is no MatchClaim of the manifest: its MatchClaim resource lists neither of
+its timelines"}}`: a row passed over is no row of the table the manifest
+reads, and the refusal says so, apart from an ID the table lacks:
+`["claim_99"]` answers 422 at `["claims", 0]` with `the MatchClaim table
+has no MatchClaim 'claim_99'`.
 
 **The provenance route.** Against Bach, `claims` `["claim_1", "claim_2",
 "claim_5"]` answers each with S as its provenance (`{"date":
 "2026-11-20", "method": "imported", "service":
 "https://example.org/aligner"}`, the absent members left out); against
 Handel, `["claim_3", "claim_4"]` likewise; against Bach, `["claim_4"]`
-answers 422 at `["claims", 0]` with `the MatchClaim table has no
-MatchClaim 'claim_4'`.
+answers 422 at `["claims", 0]` with `the MatchClaim 'claim_4' is no
+MatchClaim of the manifest: its MatchClaim resource lists neither of its
+timelines`, and `["claim_99"]` with `the MatchClaim table has no
+MatchClaim 'claim_99'`.
 
 **The belief route** writes the whole table: the rows it passed over
 stay in the file it answers, in their place, so saving a belief in one
@@ -1007,8 +1013,10 @@ S written into every row's cell and no `timetoshare:provenance`), the same
 belief answers a file whose rows 2 and 3 equal the posted file's rows 2
 and 3 in every column, `provenance` included, compared whole: a row passed
 over is written back as it was read. Against Bach, A's `true` in
-`claim_3` answers 422 at `["claim"]`, `the MatchClaim table has no
-MatchClaim 'claim_3'`.
+`claim_3` answers 422 at `["claim"]`, `the MatchClaim 'claim_3' is no
+MatchClaim of the manifest: its MatchClaim resource lists neither of its
+timelines`; in `claim_99`, `the MatchClaim table has no MatchClaim
+'claim_99'`.
 
 **A MatchClaim reaching outside the manifest.** The fixture's file with a
 sixth row, `claim_6`, from `clt_1` 0/1 to `dpt_9` 0 (a timeline no manifest
@@ -1020,6 +1028,16 @@ keeps for Bach's resource (the same problem, there at row 3 of the four
 rows kept); the events, provenance and belief routes answer the same
 refusal. Posted with `handel.tts.yaml`, the row is passed over with Bach's
 and the table route answers Handel's answer above.
+
+**A manifest naming no MatchClaim resource.** `bach.tts.yaml` with its
+`resources` left out (posted as JSON), with the fixture's file: every
+route answers 422 at path `[]`, message `the manifest has no timeline
+'clt_2'`, and exactly the four problems `unknown_timeline` at row 2
+column `["timeline_a_id"]`, row 2 `["timeline_b_id"]`, row 3
+`["timeline_a_id"]` and row 3 `["timeline_b_id"]`, their messages `the
+manifest has no timeline 'clt_2'`, `… 'dpt_2'`, `… 'clt_2'`, `…
+'dpt_2'`: Handel's rows are refused, never passed over, as TimeToShare's
+`match_claim_problems` refuses them for the whole table.
 
 ## Files
 

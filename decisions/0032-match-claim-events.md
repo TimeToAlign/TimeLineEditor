@@ -65,7 +65,8 @@ without a name).
 
 **Refusals** answer as decisions 0030 and 0031: 422 `{"detail": {"path",
 "message", "problems"?}}`, a parameter's at its name (`["claims", 1]`, a
-MatchClaim the table lacks), a table the checks refuse with every problem;
+MatchClaim the table lacks or one of a row passed over, each
+refused in its own words), a table the checks refuse with every problem;
 501 as the table route answers it.
 
 The client (`@timetoalign/tilie-client`'s `matchClaimEvents(manifest,
