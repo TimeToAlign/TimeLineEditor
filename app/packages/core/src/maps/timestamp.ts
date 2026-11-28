@@ -35,10 +35,11 @@ import type { Real } from "../number/real.ts";
 import { compareReal, fromFloat, realOf, toRational } from "../number/real.ts";
 import type { BlockId } from "../workspace/blocks.ts";
 import type { Granularity } from "../workspace/view.ts";
-import type { CompileContext } from "./compile.ts";
+import type { CompileContext, MapEvaluator } from "./compile.ts";
 import { compileMap } from "./compile.ts";
 import type { Expressed } from "./express.ts";
 import { express, expressAs } from "./express.ts";
+import type { InversionContext } from "./invert.ts";
 import { invert, invertible } from "./invert.ts";
 import type { MapResult, MapValue, MeasureKnot, MeasureKnots } from "./values.ts";
 import { addValues, floatOf, isMapValue, kindOf } from "./values.ts";
@@ -302,6 +303,49 @@ function settled(value: Real, numberType: NumberType, granularity: Granularity):
   return exact;
 }
 
+/**
+ * How `member` reads its map `map` with `reading`'s rows: the map compiled,
+ * the offset an inherited map reads the member's coordinate at on its
+ * holder's axis (none for a map of its own), and the member's coordinate
+ * `x` as the map takes it, `x` plus that offset.
+ */
+function mapReaderOf(
+  member: CrossSectionMember,
+  map: ConversionMap,
+  reading: Reading,
+): {
+  readonly evaluator: MapEvaluator;
+  readonly offset: Real | undefined;
+  readonly read: (x: CoordinateValue) => MapValue;
+} {
+  const evaluator = compileMap(map, reading.context);
+  const offset = member.mapOffsets?.get(map.id);
+  const shift = offset === undefined ? undefined : expressAs(toRational(offset), member.numberType);
+  return { evaluator, offset, read: shift === undefined ? (x) => x : (x) => addValues(x, shift) };
+}
+
+/**
+ * What `member`'s map, read at `offset` on its holder's axis (none for a
+ * map of its own), is inverted over: the member's span `[0, length]`
+ * shifted by the offset, with `reading`'s rows.
+ */
+function inversionIn(
+  member: CrossSectionMember,
+  offset: Real | undefined,
+  reading: Reading,
+): InversionContext {
+  return {
+    ...reading.context,
+    span: {
+      start: offset ?? ZERO,
+      end:
+        member.length === null || offset === undefined
+          ? member.length
+          : toRational(member.length).add(toRational(offset)),
+    },
+  };
+}
+
 function axisOf(
   spec: CrossSectionSpec,
   member: CrossSectionMember,
@@ -337,26 +381,18 @@ function axisOf(
       positionOf: (value) => onAnchor(toRational(value)),
     };
   }
-  const evaluator = compileMap(map, reading.context);
+  const { evaluator, offset, read } = mapReaderOf(member, map, reading);
   const { targetUnit } = evaluator;
-  // An inherited map reads the coordinate at its offset on its holder's axis.
-  const offset = member.mapOffsets?.get(map.id);
-  const shift = offset === undefined ? undefined : expressAs(toRational(offset), member.numberType);
-  const read = (x: CoordinateValue): MapValue => (shift === undefined ? x : addValues(x, shift));
   const unread = (x: Real): Real => {
     if (offset === undefined) return x;
     if (typeof x === "number") return x - floatOf(offset);
     return x.subtract(toRational(offset));
   };
-  const inversion = {
-    ...reading.context,
-    span: {
-      start: offset ?? ZERO,
-      end:
-        member.length === null || offset === undefined
-          ? member.length
-          : toRational(member.length).add(toRational(offset)),
-    },
+  // Only an inverse reads the span, so it is settled on the first one asked.
+  let inversion: InversionContext | undefined;
+  const inversionOf = (): InversionContext => {
+    inversion ??= inversionIn(member, offset, reading);
+    return inversion;
   };
   const valueAt = (position: Rational): MapResult | undefined => {
     const x = coordinate(position);
@@ -370,7 +406,7 @@ function axisOf(
     unit: targetUnit,
     numberType: targetUnit === null ? null : numberTypeOf({ unit: targetUnit }),
     get invertible() {
-      solvable ??= invertible(map, inversion);
+      solvable ??= invertible(map, inversionOf());
       return solvable;
     },
     missingKnots: evaluator.missingKnots ? reading.absence : null,
@@ -380,7 +416,7 @@ function axisOf(
       return result === undefined ? null : (express(result, targetUnit) ?? null);
     },
     positionOf: (value) => {
-      const x = invert(map, value, inversion);
+      const x = invert(map, value, inversionOf());
       return x === null ? null : onAnchor(unread(x));
     },
   };
@@ -392,6 +428,14 @@ function axisIn(spec: CrossSectionSpec, row: Row, reading: Reading): RowAxis | n
   if (row.map === null) return axisOf(spec, member, null, reading);
   const map = member.maps.find((item) => item.id === row.map);
   return map === undefined ? null : axisOf(spec, member, map, reading);
+}
+
+/** Whether `row` of `spec`, a map's, is invertible (`RowAxis.invertible`), without reading it. */
+function rowInvertible(spec: CrossSectionSpec, row: Row, reading: Reading): boolean {
+  const member = memberOf(spec, row.timeline);
+  const map = member?.maps.find((item) => item.id === row.map);
+  if (member === undefined || map === undefined) return false;
+  return invertible(map, inversionIn(member, member.mapOffsets?.get(map.id), reading));
 }
 
 /**
@@ -432,14 +476,17 @@ function partOf(
   if (value === undefined || !isMapValue(value)) {
     throw new RangeError(`${position} is no ${member.numberType} value`);
   }
+  // Every map reads the one coordinate (`RowAxis.expressedAt` of its row).
   const maps = member.maps.map((map): TimestampMap => {
-    const axis = axisOf(spec, member, map, reading);
+    const { evaluator, read } = mapReaderOf(member, map, reading);
+    const { targetUnit } = evaluator;
+    const result = evaluator.evaluate(read(value));
     return {
       id: map.id,
       name: map.name ?? null,
-      targetUnit: axis.unit,
-      value: axis.expressedAt(position),
-      missingKnots: axis.missingKnots,
+      targetUnit,
+      value: result === undefined ? null : (express(result, targetUnit) ?? null),
+      missingKnots: evaluator.missingKnots ? reading.absence : null,
     };
   });
   return {
@@ -733,7 +780,7 @@ export function timestampRows(pin: Pin): TimestampRow[] {
         label: map.name ?? map.id,
         value: map.value,
         missing: map.value === null ? missingValueText(map) : null,
-        editable: axisIn(pin.spec, row, reading)?.invertible ?? false,
+        editable: rowInvertible(pin.spec, row, reading),
       };
     });
     const ordinateOf = (item: TimestampRow): number | undefined =>
