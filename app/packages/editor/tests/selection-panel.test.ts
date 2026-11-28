@@ -12,6 +12,7 @@ import { findTimeline, manifestFileOf } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ExportSettings } from "../src/inspector/export/settings.svelte.ts";
 import { ManifestText } from "../src/inspector/manifestText.svelte.ts";
 import SelectionPanel from "../src/inspector/SelectionPanel.svelte";
 import { effectiveSelection } from "../src/inspector/selection.ts";
@@ -46,6 +47,7 @@ function show(
       live,
       manifest,
       locked,
+      exportSettings: new ExportSettings(),
       get selection() {
         return held.value;
       },
@@ -114,6 +116,7 @@ describe("what the tab shows", () => {
   const TITLE = "selection-title";
   const ARRANGEMENT = "selection-arrangement";
   const FILE = "selection-manifest-file";
+  const EXPORT = "export";
 
   /** [title line, areas, toolbar] of the panel over `store`, `opened` editors open and `selected` selected. */
   function seen(store: Store, selected: readonly Address[]): unknown[] {
@@ -127,27 +130,31 @@ describe("what the tab shows", () => {
     [
       "nothing selected",
       [],
-      ["Arranger untitled", [TITLE, ARRANGEMENT, "selection-blocks"], "Arrange the blocks"],
+      ["Arranger untitled", [TITLE, ARRANGEMENT, EXPORT, "selection-blocks"], "Arrange the blocks"],
     ],
-    ["block A", [{ block: MA }], ["Bundle Mixed", [TITLE, ARRANGEMENT, FILE], "Arrange the items"]],
+    [
+      "block A",
+      [{ block: MA }],
+      ["Bundle Mixed", [TITLE, ARRANGEMENT, EXPORT, FILE], "Arrange the items"],
+    ],
     [
       "blocks A and B",
       [{ block: MA }, { block: MB }],
-      ["Selection 2 selected", [TITLE, ARRANGEMENT], "Arrange the blocks"],
+      ["Selection 2 selected", [TITLE, ARRANGEMENT, EXPORT], "Arrange the blocks"],
     ],
-    ["frame group_1", [{ block: MA, id: "group_1" }], ["Group Performance", [TITLE], null]],
-    ["the card of score", [SCORE_CARD], ["Timeline Score", [TITLE], null]],
-    ["the timeline score", [{ block: MA, id: "score" }], ["Timeline Score", [TITLE], null]],
+    ["frame group_1", [{ block: MA, id: "group_1" }], ["Group Performance", [TITLE, EXPORT], null]],
+    ["the card of score", [SCORE_CARD], ["Timeline Score", [TITLE, EXPORT], null]],
+    ["the timeline score", [{ block: MA, id: "score" }], ["Timeline Score", [TITLE, EXPORT], null]],
     [
       "the markers band of score",
       [{ block: MA, id: "score", facet: "markers" }],
-      ["Band Score", [TITLE], null],
+      ["Band Score", [TITLE, EXPORT], null],
     ],
-    ["timestamp_9", [{ block: MA, id: "timestamp_9" }], ["Element origin", [TITLE], null]],
+    ["timestamp_9", [{ block: MA, id: "timestamp_9" }], ["Element origin", [TITLE, EXPORT], null]],
     [
       "block A and the card of score",
       [{ block: MA }, SCORE_CARD],
-      ["Selection 2 selected", [TITLE], null],
+      ["Selection 2 selected", [TITLE, EXPORT], null],
     ],
   ] as const)("with no editor open and %s", (_case, selected, expected) => {
     expect(seen(mixedStore(), selected)).toEqual(expected);
@@ -161,18 +168,18 @@ describe("what the tab shows", () => {
       seen(store, [{ block: MA }]),
       seen(store, [{ block: MA, id: "group_1" }]),
     ]).toEqual([
-      ["Bundle Mixed", [TITLE, ARRANGEMENT, FILE], "Arrange the items"],
-      ["Bundle Mixed", [TITLE, ARRANGEMENT, FILE], "Arrange the items"],
-      ["Group Performance", [TITLE], null],
+      ["Bundle Mixed", [TITLE, ARRANGEMENT, EXPORT, FILE], "Arrange the items"],
+      ["Bundle Mixed", [TITLE, ARRANGEMENT, EXPORT, FILE], "Arrange the items"],
+      ["Group Performance", [TITLE, EXPORT], null],
     ]);
     expect(store.open({ block: MA, id: "group_1" })).toBeNull();
-    expect(seen(store, [])).toEqual(["Group Performance", [TITLE], null]);
+    expect(seen(store, [])).toEqual(["Group Performance", [TITLE, EXPORT], null]);
   });
 
   it("in a children or flow-control editor, whose list stays whatever is selected", () => {
     const nested = storeOf("nested");
     expect(nested.open({ block: A, id: "clt_1" }, "children")).toBeNull();
-    const children = [TITLE, "selection-children"];
+    const children = [TITLE, EXPORT, "selection-children"];
     expect([
       seen(nested, []),
       seen(nested, [{ block: A, id: "clt_1" }]),
@@ -186,7 +193,7 @@ describe("what the tab shows", () => {
     expect(flow.open({ block: A, id: "allegro" }, "flow")).toBeNull();
     expect(seen(flow, [])).toEqual([
       "Flow control Allegro",
-      [TITLE, "flow-control-add", "flow-control-elements"],
+      [TITLE, EXPORT, "flow-control-add", "flow-control-elements"],
       null,
     ]);
   });
@@ -208,7 +215,7 @@ describe("what the tab shows", () => {
     ]).toEqual([
       [{ block: A, id: "clt_3" }],
       "Timeline clt_3",
-      [TITLE, "selection-children"],
+      [TITLE, EXPORT, "selection-children"],
       "true",
     ]);
   });
@@ -218,7 +225,12 @@ describe("the Arranger tab", () => {
   it("holds the canvas's arrangement and stores each choice", () => {
     const store = storeOf("bare", "bundles/bundle_arranged_roots");
     show(store);
-    expect(contents()).toEqual(["selection-title", "selection-arrangement", "selection-blocks"]);
+    expect(contents()).toEqual([
+      "selection-title",
+      "selection-arrangement",
+      "export",
+      "selection-blocks",
+    ]);
     expect(document.querySelector('[role="toolbar"]')?.getAttribute("aria-label")).toBe(
       "Arrange the blocks",
     );
@@ -319,6 +331,7 @@ describe("the Bundle tab", () => {
     expect(contents()).toEqual([
       "selection-title",
       "selection-arrangement",
+      "export",
       "selection-manifest-file",
     ]);
     expect(document.querySelector('[role="toolbar"]')?.getAttribute("aria-label")).toBe(
@@ -382,7 +395,7 @@ describe("a selected block", () => {
     const store = storeOf("bundles/bundle_arranged_conflict");
     show(store, new ManifestText(), posting(), false, selectionOf([{ block: A }]));
     expect([contents(), toolbar(), choices(), text("arrange-refused")]).toEqual([
-      ["selection-title", "selection-arrangement", "selection-manifest-file"],
+      ["selection-title", "selection-arrangement", "export", "selection-manifest-file"],
       "Arrange the items",
       [
         ["Free", "true", false],
@@ -395,14 +408,14 @@ describe("a selected block", () => {
 });
 
 describe("the Group and Timeline tabs", () => {
-  it("hold the title line alone", () => {
+  it("hold the title line and the export alone", () => {
     const store = mixedStore();
     expect(store.open({ block: MIXED.A, id: "group_1" })).toBeNull();
     show(store);
-    expect(contents()).toEqual(["selection-title"]);
+    expect(contents()).toEqual(["selection-title", "export"]);
     expect(store.open({ block: MIXED.A, id: "score" })).toBeNull();
     flushSync();
-    expect(contents()).toEqual(["selection-title"]);
+    expect(contents()).toEqual(["selection-title", "export"]);
   });
 });
 
@@ -481,6 +494,7 @@ describe("a refused choice", () => {
           live: liveStore(storeOf("bare")),
           manifest: new ManifestText(),
           locked: false,
+          exportSettings: new ExportSettings(),
           selection: NOTHING_SELECTED,
           effective: { subjects: [], editor: null },
         },
@@ -495,7 +509,7 @@ describe("the Children tab", () => {
     expect(store.open({ block: A, id: "clt_1" }, "children")).toBeNull();
     const pressed: (readonly Address[])[] = [];
     show(store, undefined, undefined, false, NOTHING_SELECTED, (next) => pressed.push(next));
-    expect(contents()).toEqual(["selection-title", "selection-children"]);
+    expect(contents()).toEqual(["selection-title", "export", "selection-children"]);
     expect(text("selection-title")).toBe("Children clt_1");
     const rows = [...document.querySelectorAll('[data-testid="child-row"]')];
     expect(rows.map((row) => row.textContent?.replace(/\s+/g, " ").trim())).toEqual([
@@ -571,7 +585,12 @@ describe("the Flow control tab", () => {
 
   it("offers the kinds and lists the tree's flow control", () => {
     show(flowStore());
-    expect(contents()).toEqual(["selection-title", "flow-control-add", "flow-control-elements"]);
+    expect(contents()).toEqual([
+      "selection-title",
+      "export",
+      "flow-control-add",
+      "flow-control-elements",
+    ]);
     const options = [...document.querySelectorAll('[data-testid="flow-control-add"] option')];
     expect(options.map((option) => option.textContent)).toEqual([
       "Repeat start",

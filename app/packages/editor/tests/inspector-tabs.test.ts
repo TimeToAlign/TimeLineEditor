@@ -156,11 +156,11 @@ function titleLine(name: string): unknown[] {
 
 /** How many elements the selection tab's panel holds: the title line, then its areas. */
 const CONTENTS: { readonly [word: string]: number } = {
-  Arranger: 3,
-  Bundle: 3,
-  Group: 1,
-  Timeline: 1,
-  Selection: 1,
+  Arranger: 4,
+  Bundle: 4,
+  Group: 2,
+  Timeline: 2,
+  Selection: 2,
 };
 
 /** The title line `word name`, as `titleLine` reads it. */

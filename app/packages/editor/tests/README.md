@@ -3400,10 +3400,12 @@ closing and reopening, nothing journalled.
    of `bundle_mixed`, whose workspace has the default name), in an editor
    the editor's word and the edited element's name as "Words" gives it
    ("Group Performance", "Timeline Score", "Bundle Mixed"). The Group and
-   Timeline panels then hold the title line and nothing else; the Arranger
-   panel holds it, the Arrangement area and the Blocks area (three
-   elements), the Bundle panel it, the Arrangement area and the Manifest
-   file area (three), as "The selection tab" derives. With block `A`
+   Timeline panels then hold the title line and the Export section (two
+   elements), the Selection panel of block `A` and `score`'s card the
+   same two; the Arranger panel holds the title line, the Arrangement
+   area, the Export section and the Blocks area (four elements), the
+   Bundle panel the title line, the Arrangement area, the Export section
+   and the Manifest file area (four), as "The selection tab" derives. With block `A`
    selected and no editor open (the tab set's cases) the tab reads
    "Bundle".
 3. **Following the editing path while shown**, nothing selected (the
@@ -3493,34 +3495,37 @@ or is exactly what entering that editor selected (the arranger's
 target instead; with no editor open and nothing selected, the workspace
 (no subjects). What it shows names the tab and its title line and decides
 its areas, in this order from the top: the title line; the Arrangement
-area where one applies; the Blocks area for the workspace alone; the
-Manifest file area for exactly one block, selected or a bundle editor's;
+area where one applies; the Export section (`export`, whose contents
+"Graphic export" proves) in every case; the Blocks area for the workspace
+alone; the Manifest file area for exactly one block, selected or a bundle editor's;
 then, whenever a children or flow-control editor is open whatever is
 selected, its Children area or its flow-control panel. The rule is proven
 as a table over `bundle_mixed` (block `A` "Mixed" holding group `group_1`
 "Performance", timeline `score` "Score" and the timestamp `timestamp_9`
 "origin"; block `B` beside it) and `nested` (the children of `clt_1`),
-each case the title line's text and the panel's areas (test IDs):
+each case the title line's text and the panel's areas (test IDs). The
+panel is mounted with one set of export choices (`new ExportSettings()`),
+as the inspector hands it the drawer's:
 
 | Shown | Title line | Areas after the title line |
 |---|---|---|
-| nothing selected, no editor | Arranger untitled | Arrangement ("Arrange the blocks"), Blocks |
-| block `A` | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
-| blocks `A` and `B` | Selection 2 selected | Arrangement ("Arrange the blocks") |
-| frame `group_1` (`{block: A, id: group_1}`) | Group Performance | none |
-| the card of `score` (`part: [card]`) | Timeline Score | none |
-| the timeline `score` itself | Timeline Score | none |
-| the markers band of `score` | Band Score | none |
-| `timestamp_9` | Element origin | none |
-| block `A` and the card of `score` | Selection 2 selected | none |
-| bundle editor of `A`, nothing selected | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
-| bundle editor of `A`, `A` selected (as entering it selects) | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
-| bundle editor of `A`, `group_1` selected | Group Performance | none |
-| group editor of `group_1`, nothing selected | Group Performance | none |
-| children editor of `clt_1`, nothing selected | Children clt_1 | Children |
-| children editor of `clt_1`, `clt_1` selected (as entering it selects) | Children clt_1 | Children |
-| children editor of `clt_1`, child `clt_3` selected | Timeline clt_3 | Children |
-| flow-control editor of `allegro` ("Allegro"), nothing selected | Flow control Allegro | the flow-control panel's two areas |
+| nothing selected, no editor | Arranger untitled | Arrangement ("Arrange the blocks"), Export, Blocks |
+| block `A` | Bundle Mixed | Arrangement ("Arrange the items"), Export, Manifest file |
+| blocks `A` and `B` | Selection 2 selected | Arrangement ("Arrange the blocks"), Export |
+| frame `group_1` (`{block: A, id: group_1}`) | Group Performance | Export |
+| the card of `score` (`part: [card]`) | Timeline Score | Export |
+| the timeline `score` itself | Timeline Score | Export |
+| the markers band of `score` | Band Score | Export |
+| `timestamp_9` | Element origin | Export |
+| block `A` and the card of `score` | Selection 2 selected | Export |
+| bundle editor of `A`, nothing selected | Bundle Mixed | Arrangement ("Arrange the items"), Export, Manifest file |
+| bundle editor of `A`, `A` selected (as entering it selects) | Bundle Mixed | Arrangement ("Arrange the items"), Export, Manifest file |
+| bundle editor of `A`, `group_1` selected | Group Performance | Export |
+| group editor of `group_1`, nothing selected | Group Performance | Export |
+| children editor of `clt_1`, nothing selected | Children clt_1 | Export, Children |
+| children editor of `clt_1`, `clt_1` selected (as entering it selects) | Children clt_1 | Export, Children |
+| children editor of `clt_1`, child `clt_3` selected | Timeline clt_3 | Export, Children |
+| flow-control editor of `allegro` ("Allegro"), nothing selected | Flow control Allegro | Export, the flow-control panel's two areas |
 
 A word follows the container the one subject names (block Bundle, frame
 Group, card Timeline, band Band, anything else Element), a timeline or
@@ -3556,7 +3561,8 @@ real store (`storeOf`), its editors opened through the store.
    columns stores 3 and shows "Columns 3"; the store's undo shows "Columns
    2" again, Matrix still pressed; a press of the pressed Matrix stores
    nothing (the journal keeps its length); Free deletes the arrangement.
-   After the arrangement, the area "Blocks" (`selection-blocks`) lists every
+   After the arrangement and the Export section, the area "Blocks"
+   (`selection-blocks`) lists every
    block in the canvas's order (`blocksInOrder`), each row its manifest's
    name, else its block's ID, and one checkbox "Shown" named "<name>
    shown": `[A, true]`, `["Arranged", true]` (`bare` is unnamed).
@@ -3570,7 +3576,7 @@ real store (`storeOf`), its editors opened through the store.
    open, which shows the same areas and the same refusal): the title line, the area "Arrangement"
    holding the toolbar "Arrange the items" of Free, Vertical and Horizontal,
    Horizontal disabled with the reason `Horizontal: "Theme A" and "Theme B"
-   overlap on "Score" (8–16 ♩)` (core's), then the area "Manifest file"
+   overlap on "Score" (8–16 ♩)` (core's), then the Export section and the area "Manifest file"
    with Include styling and Minimal, both checked: a block no file wrote is
    written minimal with its styling. Vertical pressed adds one entry to the
    editor's session and gives the block `{direction: "vertical", order:
@@ -3584,8 +3590,8 @@ real store (`storeOf`), its editors opened through the store.
    switch".
 3. **Group and Timeline**: in the group editor of `group_1` and the
    timeline editor of `score` of `bundle_mixed`, nothing selected, the
-   panel holds the title line alone; the Children and Flow control tabs
-   are 6 and 7.
+   panel holds the title line and the Export section alone; the Children
+   and Flow control tabs are 6 and 7.
 4. **The canvas lock.** The panel's arrangement follows the canvas's lock,
    as the canvas's Arrange menu does: one setting, two controls, one rule.
    Mounted with `locked` true over `bundles/bundle_arranged_roots` with
@@ -3609,8 +3615,8 @@ real store (`storeOf`), its editors opened through the store.
    post".
 6. **Children** (the children editor of `clt_1` of `nested`, whose one
    child `clt_3` lies at offset 4 on its quarter axis, 8 quarters long): the
-   title line "Children" with the name `clt_1` goes by, then the area
-   "Children" (`selection-children`) with one row: `clt_3`, "at 4 ♩, 8 ♩ long"
+   title line "Children" with the name `clt_1` goes by, then the Export
+   section and the area "Children" (`selection-children`) with one row: `clt_3`, "at 4 ♩, 8 ♩ long"
    (the offset on the parent's axis and the length on the child's, as Copy
    writes them, each with its pretty unit). A press on the row calls
    `onselect` with `[{block, id: "clt_3"}]`; mounted with that address
@@ -3621,7 +3627,7 @@ real store (`storeOf`), its editors opened through the store.
 7. **Flow control** (the flow-control editor of `allegro` of
    `flow/virtual_cards`, a root with no children, whose flow control is
    `volta_jump` at 953/2, `repeat_end` at 500, `second_ending` and
-   `volta_break` at 500, in the manifest's order): the title line, the area
+   `volta_break` at 500, in the manifest's order): the title line, the Export section, the area
    "Add flow control" (`flow-control-add`) with the select "Element"
    offering the twenty-four kinds in order, in five groups (`optgroup`
    labels "Repeats and endings", "Jumps", "Signs", "Sections and barlines",
