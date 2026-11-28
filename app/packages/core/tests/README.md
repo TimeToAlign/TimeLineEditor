@@ -2385,8 +2385,10 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    no key before (the block and the whole ancestor card, `second-half`'s
    row in it included); `{within: G}` matches exactly the frame and every
    key after it, and `{element: "band", facet: "regions", within: G}`
-   exactly the regions bands of `second-half` and `recording` in their
-   cards (`[block, frame, timeline]` each), never `second-half`'s regions
+   exactly, in drawing order, `piece`'s regions band on the ancestor line
+   in `second-half`'s card (`[block, frame, timeline, ancestor]`) and the
+   regions bands of `second-half` and `recording` in their cards
+   (`[block, frame, timeline]` each), never `second-half`'s regions
    band in `piece`'s ancestor card (`[block, timeline, band, child]`),
    which `{element: "band", facet: "regions", within: "second-half"}`
    matches beside the frame's. The index knows the group's ID as a group
@@ -4983,8 +4985,6 @@ block alone).
     `matchstamps` compared to `[]`, every first band press in an editor of
     such a manifest would be refused at `["bundle0001", "manifest",
     "graphical", "matchstamps"]`.
-
-**Editors of a timeline and of the bundle:**
     **A rule within a group** lies inside that group by definition: a
     selector's `within` naming a group (`indexOf(manifest).groups`)
     matches only what the group's frame holds (drawing.md §2.3), so the
@@ -5003,6 +5003,8 @@ block alone).
     and fails for it at `excerpt`; `{within: "excerpt"}` keeps its
     verdict by its matches (inside `excerpt` and `group_2`, outside
     `page`).
+
+**Editors of a timeline and of the bundle:**
 
 23. **A child's editor.** In the editor of `excerpt`, `set
     recording name "R"` → at `[recording]`; `set excerpt name

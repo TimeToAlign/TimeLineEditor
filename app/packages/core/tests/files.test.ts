@@ -347,7 +347,10 @@ describe("the elements of a group manifest", () => {
         key.address,
         key.inside.join(" "),
       ]);
+    // The frame holds `second-half`'s card, which draws `piece`'s ancestor line with its
+    // regions band before the member's own line, then `recording`'s card.
     expect(regions(group)).toEqual([
+      [bandOf("piece", "regions"), "block frame timeline ancestor"],
       [bandOf("second-half", "regions"), "block frame timeline"],
       [bandOf("recording", "regions"), "block frame timeline"],
     ]);
