@@ -23,11 +23,11 @@
 }
 
 /*
- * The tokens the canvas reads, `--tilie-flag-background` and
- * `--tilie-flag-border` (a flag's opaque face and its edge) and
- * `--tilie-selection` (the selection's colour), are defined by the element
- * the canvas is mounted in (the editor's); each use here states the value a
- * canvas mounted alone takes as its fallback.
+ * The tokens the canvas reads, `--tilie-selection` (the selection's colour)
+ * here and `--tilie-flag-background` and `--tilie-flag-border` (a flag's
+ * opaque face and its edge) in the flow editor's pane, are defined by the
+ * element the canvas is mounted in (the editor's); each use states the value
+ * a canvas mounted alone takes as its fallback.
  */
 .tilie-canvas {
   position: relative;
@@ -391,16 +391,4 @@
 .tilie-canvas .tilie-coordinates-foot {
   margin-top: 4px;
   font-size: 10.5px;
-}
-
-/*
- * A cut name shown whole under the pointer (`NameFlag.svelte`), in the
- * drawing's units over its block's drawing: an opaque box covering what
- * lies behind, edged one pixel wide at every zoom.
- */
-.tilie-canvas .tilie-name-flag-box {
-  fill: var(--tilie-flag-background, #fff);
-  stroke: var(--tilie-flag-border, #c8c8c8);
-  stroke-width: calc(1px / var(--tilie-zoom, 1));
-  rx: calc(2px / var(--tilie-zoom, 1));
 }

@@ -5565,19 +5565,48 @@ span's width at `t` over `to`'s; a text moves by its span's middle; at
 ## A cut name's flag (`name-flag.test.ts`)
 
 A name the drawing cuts carries its whole text (layout, "A cut name keeps
-its whole text"); under the pointer the block shows it whole on an opaque
-box (`nameFlagOf`, drawing.md section 6.6: an overlay of the app's, no
-element of the drawing). On `flow/virtual_cards` drawn by layout with
-`allegro_default` placed at the defaults, the name of `{id:
-"allegro_default", part: ["name"]}` reads `Allegro, default · unfolded …`
-and its flag shows `Allegro, default · unfolded from Allegro` (sum 39961,
-`39961 × 11 / 2048 = 214.63427734375` wide at size 11) with the attributes
-it is given, unchanged; its box is padded by a quarter of the font size,
-2.75, on every side: x `16 − 2.75 = 13.25`, y the name's baseline less
-`a(11) = 1901 × 11 / 2048 = 10.21044921875` less 2.75, width
-`214.63427734375 + 5.5 = 220.13427734375`, height `h(11) + 5.5 = 12.8046875
-+ 5.5 = 18.3046875`. A name drawn whole (`allegro`'s "Allegro"), a label
-(the card's first label, its first chunk's `A`) and no element at all give no flag.
+its whole text"); under the pointer the block shows it whole as if the
+name grew in place over its neighbours (`nameFlagOf`, drawing.md section
+6.6: an overlay of the app's, no element of the drawing): the whole text
+where the name is, on a box that starts at the name's start, reaches a
+quarter of the font size beyond the whole text to the right, above and
+below, and is filled with the cascaded `fill` of the box holding the name,
+read from the drawing: the innermost frame, card or ancestor card drawn
+before the name whose rectangle holds the name's start and baseline,
+displayed and not filled `none`, else the block. The box has no stroke and
+no rounded corners (`NameFlag.svelte` writes no `stroke` and no `rx`, and
+the canvas's stylesheet styles it not at all), so the flag reads as the
+name itself, not as a tooltip.
+
+On `flow/virtual_cards` drawn by layout with `allegro_default` placed at
+the defaults, the name of `{id: "allegro_default", part: ["name"]}` reads
+`Allegro, default · unfolded …` and its flag shows `Allegro, default ·
+unfolded from Allegro` (sum 39961, `39961 × 11 / 2048 = 214.63427734375`
+wide at size 11) with the attributes it is given, unchanged; its box: x the
+name's 16, y the name's baseline less `a(11) = 1901 × 11 / 2048 =
+10.21044921875` less 2.75, width `214.63427734375 + 2.75 =
+217.38427734375`, height `h(11) + 5.5 = 12.8046875 + 5.5 = 18.3046875`,
+fill `#FFFFFF` (the defaults' `card`, the ungrouped virtual card's). A
+name drawn whole (`allegro`'s "Allegro"), a label (the card's first label,
+its first chunk's `A`) and no element at all give no flag.
+
+**Every cut name, filled as its holder.** On `groups/group_child_member`
+with the defaults, the manifest's layer, and a later layer giving
+`second-half`'s and `piece`'s names the `content` "The second half of the
+piece, its performance, and the recording that the performance was taken
+from" (advance sum 105401), `piece`'s ancestor card the fill `#E8F5E9`,
+`second-half`'s card (`{id: "second-half", part: ["card"]}`) `#FFF8E1`
+and the frame `#E3F2FD`: each of the four cut names gets a flag, its box
+at the name's own x and its fill its holder's: `piece`'s row name in its
+ancestor card (size 11) and `second-half`'s name there (11) `#E8F5E9`;
+`second-half`'s row name in its card (11) and `piece`'s
+ancestor line's name in that card (size 9, the defaults' `{element: name,
+inside: ancestor}`) `#FFF8E1`. The width at size 11 is `105401 × 11 /
+2048 + 2.75 = 568.86865234375`, at size 9 `105401 × 9 / 2048 + 2.25 =
+465.43798828125`, height `h(9) + 4.5 = 10.4765625 + 4.5 = 14.9765625`
+(at size 11 18.3046875, as above). Hiding the
+member's card (`display: none`) or filling it `none` gives its names the
+frame's `#E3F2FD`, the box the card's place lies in.
 
 ## Package (`name.test.ts`)
 
@@ -5824,6 +5853,17 @@ screen position chosen for the case or a value derived above.
     change reached the parts that read it). What would be wrong: every
     drawn element reading the paint, which makes every command mark every
     element of the node dirty.
+11. **A cut name's flag at the drawing hovered.** A name is drawn more than
+    once at one address where a root is drawn in its ancestor card and as
+    an ancestor line in its member's card, or a member's row name in both;
+    the flag is shown at the drawing under the pointer, never at the first
+    drawing of that address. On `groups/group_child_member` with
+    `second-half`'s and `piece`'s names given the long `content` of "A cut
+    name's flag", the pointer moved onto each drawn name element of either
+    (four in all, each found by its descriptor's source) shows exactly one
+    flag (`data-testid="name-flag"`), its box's `x` that element's own `x`
+    attribute and its text that element's `font-size`; the pointer moved
+    off every name shows none.
 
 ### The canvas in an editor (`canvas-editors.test.ts`)
 

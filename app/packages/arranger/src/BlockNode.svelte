@@ -286,7 +286,7 @@ function onpointermove(event: PointerEvent & { currentTarget: SVGSVGElement }) {
   show(hoverOf(hit, inside ? bandUnder(data.drawing, hit, point, data.editing) : null));
   named =
     source !== null && !isAffordance(source) && source.type === "name"
-      ? addressKey(source.address)
+      ? { key: addressKey(source.address), element: source.element }
       : null;
   const chunk =
     source === null || isAffordance(source) ? null : chunkOf(data.block.manifest, source.address);
@@ -303,22 +303,28 @@ function onpointerleave() {
   hoverChunks([]);
 }
 
-/** The key (`addressKey`) of the name under the pointer, held by address so a redraw keeps it; `null` off every name. */
-let named: string | null = $state.raw(null);
+/**
+ * The name under the pointer: its address's key (`addressKey`) and the index of the element
+ * drawn there, which tells apart the drawings of one name (a root's row in its ancestor card and
+ * its ancestor line in a member's card); `null` off every name.
+ */
+let named: { readonly key: string; readonly element: number } | null = $state.raw(null);
 
 /**
  * The flag of the name under the pointer where the drawing cuts it
- * (`nameFlagOf`): its whole text, found through its address's element, over
- * what lies behind; `null` off a cut name.
+ * (`nameFlagOf`): its whole text, found through its element, over what lies
+ * behind; `null` off a cut name.
  */
 const nameFlag = $derived.by(() => {
   if (named === null) return null;
+  const { key, element } = named;
   const entry = entries.find(
-    (item) => item.addressKey === named && item.descriptor.source.type === "name",
+    (item) =>
+      item.addressKey === key &&
+      item.descriptor.source.type === "name" &&
+      item.descriptor.source.element === element,
   );
-  return entry === undefined
-    ? null
-    : nameFlagOf(data.drawing.elements[entry.descriptor.source.element], shapeOf(entry), measure);
+  return entry === undefined ? null : nameFlagOf(data.drawing, element, shapeOf(entry), measure);
 });
 
 /** Where the pointer shows a chunk (`chunkZones`), read once per drawing. */
@@ -989,9 +995,6 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         aria-hidden="true"
       />
     {/each}
-    {#if nameFlag !== null}
-      <NameFlag flag={nameFlag} />
-    {/if}
     {#if ghost !== null}
       <g
         class="tilie-dragged"
@@ -1006,6 +1009,9 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
           >
         {/each}
       </g>
+    {/if}
+    {#if nameFlag !== null}
+      <NameFlag flag={nameFlag} />
     {/if}
   </svg>
 </div>

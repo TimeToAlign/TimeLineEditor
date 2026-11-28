@@ -2482,13 +2482,16 @@ unfolded …" from 16, 157.65771484375 wide, its line from
 widest cut name, so the name ends `G'` = 8 before its line); no name
 flag is shown. With the pointer 20 px into `allegro_default`'s name,
 exactly one flag shows, its text the whole name `Allegro, default · unfolded
-from Allegro con brio, …` and its box filled opaque white (the canvas's
-token `--tilie-flag-background`); the box holds the whole text (486.041015625
-wide at size 11), padded `11 / 4 = 2.75` on every side, its text from the
-name's 16: the box's attributes `x` 13.25, `y` `232.28466796875 −
-10.21044921875 − 2.75 = 219.32421875` (the name's baseline less `a(11)`
-and the padding), `width` 491.541015625 and `height` `12.8046875 + 5.5 =
-18.3046875`, so it reaches right to 504.791015625, past the line's start
+from Allegro con brio, …`, the name grown in place: its box filled as
+the virtual card holding the name (`fill` `#FFFFFF`, the defaults' card,
+computed `rgb(255, 255, 255)`), with no stroke (computed `none`) and no
+`rx`; the box holds the whole text (486.041015625 wide at size 11) from
+the name's start, padded `11 / 4 = 2.75` to the right, above and below,
+its text from the name's 16: the box's attributes `x` 16, `y`
+`232.28466796875 − 10.21044921875 − 2.75 = 219.32421875` (the name's
+baseline less `a(11)` and the padding), `width` `486.041015625 + 2.75 =
+488.791015625` and `height` `12.8046875 + 5.5 = 18.3046875`, so it
+reaches right to 504.791015625, past the line's start
 181.65771484375, and covers what lies behind; the topmost
 element at the pointer is still the drawn name (the flag lets the pointer
 through). With the pointer off the block the flag is gone. **The flow

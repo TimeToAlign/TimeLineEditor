@@ -2,7 +2,7 @@
  * Cut names in the app, on TimeToShare's `flow/virtual_cards` with
  * `allegro_default` placed: a card's name and a virtual card's name are cut
  * to their `max-width` and end left of their lines, and the pointer on a cut
- * name shows it whole on an opaque box over what lies behind; with the flow
+ * name shows it whole in place, on its card's fill over what lies behind; with the flow
  * editor open, the rows' names are cut the same way in the pane's own name
  * column, end left of their rows' lines, and show whole on hover. The
  * expected values are derived in `README.md` ("names.spec.ts").
@@ -133,10 +133,16 @@ test("a cut name ends before its line and shows whole under the pointer", async 
   await expect(flag).toHaveCount(1);
   await expect(flag.locator("text")).toHaveText(`Allegro, default · unfolded from ${LONG_ROOT}`);
   const box = flag.locator("rect");
-  expect(await box.evaluate((found) => getComputedStyle(found).fill)).toBe(OPAQUE);
-  // The box holds the whole text, padded 11 / 4 = 2.75 on every side, and reaches over the line
-  // the cut name ends before: from 16 − 2.75 to 16 + 486.041015625 + 2.75 = 504.791015625, past
-  // the line's start 181.65771484375; the text where the name's is.
+  // The name grows in place: the box filled as the card holding the name, without an edge.
+  expect(
+    await box.evaluate((found) => {
+      const style = getComputedStyle(found);
+      return [found.getAttribute("fill"), style.fill, style.stroke, found.getAttribute("rx")];
+    }),
+  ).toEqual(["#FFFFFF", OPAQUE, "none", null]);
+  // The box holds the whole text from the name's start, padded 11 / 4 = 2.75 to the right, above
+  // and below, and reaches over the line the cut name ends before: from 16 to 16 + 486.041015625 +
+  // 2.75 = 504.791015625, past the line's start 181.65771484375; the text where the name's is.
   const whole = nameOf(drawing, "allegro_default").whole ?? "";
   expect(measure.width(whole, 11)).toBe(486.041015625);
   expect(await flag.locator("text").getAttribute("x")).toBe(attributeText(16));
@@ -144,7 +150,7 @@ test("a cut name ends before its line and shows whole under the pointer", async 
     await box.evaluate((found) =>
       ["x", "y", "width", "height"].map((name) => found.getAttribute(name)),
     ),
-  ).toEqual([13.25, 219.32421875, 491.541015625, 18.3046875].map(attributeText));
+  ).toEqual([16, 219.32421875, 488.791015625, 18.3046875].map(attributeText));
   // The flag lets the pointer through: the name under it is still what the pointer is on.
   const centre = { x: Math.round(drawn.x + 20), y: Math.round(drawn.y + drawn.height / 2) };
   expect(

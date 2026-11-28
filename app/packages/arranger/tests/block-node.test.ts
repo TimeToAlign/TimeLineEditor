@@ -472,6 +472,61 @@ describe("the hover marks", () => {
   });
 });
 
+describe("a cut name's flag", () => {
+  const LONG =
+    "The second half of the piece, its performance, and the recording that the performance was taken from";
+
+  it("shows at the drawing of a name under the pointer, never at the first of its address", () => {
+    const loaded = viewOf({ id: A, fixture: CHILD_MEMBER });
+    const view = changed(loaded, {
+      type: "set",
+      changes: [
+        {
+          target: WORKSPACE,
+          values: {
+            graphical: {
+              ...loaded.graphical,
+              rules: [
+                ...(loaded.graphical.rules ?? []),
+                {
+                  select: { addresses: [part("second-half", "name"), part("piece", "name")] },
+                  set: { content: LONG },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const { svg } = mountOn(view, A, null);
+    const flags = () => Array.from(svg.querySelectorAll('[data-testid="name-flag"]'));
+    const names = [
+      ...addressed(svg, part("piece", "name")),
+      ...addressed(svg, part("second-half", "name")),
+    ];
+    expect(names.map((name) => name.localName)).toEqual(["text", "text", "text", "text"]);
+    expect(flags()).toHaveLength(0);
+    const shown = names.map((name) => {
+      const x = Number(name.getAttribute("x"));
+      const y = Number(name.getAttribute("y"));
+      pointer(name, "pointermove", x + 1, y - 1);
+      const [flag, ...others] = flags();
+      expect(others).toHaveLength(0);
+      return [
+        flag?.querySelector("rect")?.getAttribute("x") === name.getAttribute("x"),
+        flag?.querySelector("text")?.getAttribute("font-size") === name.getAttribute("font-size"),
+        flag?.querySelector("text")?.textContent === LONG,
+      ];
+    });
+    expect(shown).toEqual(names.map(() => [true, true, true]));
+    // The two drawings of each address lie at different abscissae, so the first would not do.
+    const x = names.map((name) => name.getAttribute("x"));
+    expect([x[0] === x[1], x[2] === x[3]]).toEqual([false, false]);
+    pointer(svg, "pointermove", 0, 0);
+    expect(flags()).toHaveLength(0);
+  });
+});
+
 describe("the selection marks", () => {
   it("marks both cards of a member of two groups, which share one address", () => {
     // `t` is a member of `g1` and of `g2`: a card in each frame, both `{id: "t", part: ["card"]}`.
