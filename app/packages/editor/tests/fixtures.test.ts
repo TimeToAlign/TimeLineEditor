@@ -81,7 +81,9 @@ describe("the fixture menu", () => {
     const fetched = vi.fn(async () => new Response("fetched"));
     vi.stubGlobal("fetch", fetched);
     const source = FIXTURES.find(({ label }) => label === "tables/tables")?.source;
-    expect(await source?.read("registry.parquet")).toBe(null);
+    expect([source?.folder.name, source?.path]).toEqual(["tables", "tables.tts.yaml"]);
+    expect(await source?.folder.files()).toEqual(["match_claims.parquet"]);
+    expect(await source?.folder.read("registry.parquet")).toBe(null);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

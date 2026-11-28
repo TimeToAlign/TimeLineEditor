@@ -5,9 +5,9 @@
  * the top of `fixtures/<version>/` or below it, corpus fixtures and minimal
  * twins included, the manifest of each warning case of that version and
  * the manifest of the table fixture (`tables/<version>/tables.tts.yaml`), whose
- * MatchClaim table is served beside it, so it can be read from where the
- * manifest came from (the other resources it names are not served: the
- * editor reads none), each imported as one more block; and the
+ * MatchClaim table is served beside it in a folder of its own (`servedSource`),
+ * so it is read from the manifest's folder (the other resources it names
+ * are not served: the editor reads none), each imported as one more block; and the
  * end-to-end workspaces
  * (`app/e2e/fixtures/*.tle.json`), each opened as the workspace. The
  * rejection cases, refused by design, and the drawings, which are no
@@ -21,9 +21,10 @@
  * end-to-end workspace.
  */
 
+import { compareCodePoints } from "@timetoalign/tilie-core";
 import { dumps, loads, SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import type { Example } from "./examples.ts";
-import type { ManifestSource } from "./matchClaims.svelte.ts";
+import type { FolderSource } from "./sources.ts";
 
 /** The files a glob found: path → their text, loaded on demand. */
 type Files = Record<string, () => Promise<string>>;
@@ -34,21 +35,35 @@ const FIXTURE_ROOT = "/timetoshare/fixtures/";
 /** The table fixture's directory below the fixtures' root. */
 const TABLES = `tables/${SCHEMA_VERSION}`;
 
+/** The name of the folder the table fixture's files are served in (`servedSource`). */
+export const SERVED_FOLDER = "tables";
+
+/** The path of the table fixture's manifest in that folder. */
+export const SERVED_MANIFEST = "tables.tts.yaml";
+
 /**
- * Where the table fixture's files are served: the location `url` resolved
- * against the fixture's directory, read from the one of `served` (path →
- * the URL it is served at) whose path is that file's; `null` for a file
- * that is not served.
+ * The folder the table fixture's files are served in, named
+ * `SERVED_FOLDER`: the files of `served` (path → the URL it is served at)
+ * below the fixture's directory, by their path relative to it, each read by
+ * fetching its URL; `null` for a file that is not served.
  */
-export function servedSource(served: Files): ManifestSource {
+export function servedSource(served: Files): FolderSource {
+  const below = `${FIXTURE_ROOT}${TABLES}/`;
+  const byPath = new Map(
+    Object.entries(served).flatMap(([path, url]) => {
+      const at = path.indexOf(below);
+      return at < 0 ? [] : [[path.slice(at + below.length), url] as const];
+    }),
+  );
+  const paths = [...byPath.keys()].sort(compareCodePoints);
   return {
-    async read(url) {
-      const name = new URL(url, `file:///${TABLES}/`).pathname.slice(1);
-      const entry = Object.entries(served).find(([path]) =>
-        path.endsWith(`${FIXTURE_ROOT}${name}`),
-      );
-      if (entry === undefined) return null;
-      const response = await fetch(await entry[1]());
+    name: SERVED_FOLDER,
+    kind: "folder",
+    files: async () => paths,
+    async read(path) {
+      const url = byPath.get(path);
+      if (url === undefined) return null;
+      const response = await fetch(await url());
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
       return response.blob();
     },
@@ -93,7 +108,7 @@ export function fixtures(workspaces: Files, manifests: Files, tables: Files): Ex
         label: "tables/tables",
         kind: "manifest",
         text,
-        source: servedSource(tables),
+        source: { folder: servedSource(tables), path: SERVED_MANIFEST },
       });
     } else if (below.startsWith(warnings)) {
       const label = `warnings/${below.slice(warnings.length)}`;

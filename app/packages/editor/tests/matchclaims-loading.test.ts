@@ -12,22 +12,17 @@ import {
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  folderOf,
   isMatchClaimTable,
   MANIFEST_FILE,
   MATCH_CLAIM_TABLE,
   openFiles,
-  relativePath,
-  resolvedPath,
-  serverSource,
   WORKSPACE_FILE,
   withMatchClaimTable,
 } from "../src/files.ts";
 import { servedSource } from "../src/fixtures.ts";
 import type {
   AskTables,
-  ManifestPlaces,
-  ManifestSource,
+  BlockPlace,
   MatchClaimServer,
   TableChoice,
   TableRequest,
@@ -42,9 +37,9 @@ import {
   namedTable,
 } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
-import type { FileHost } from "../src/workspaceSession.svelte.ts";
+import type { FolderSource } from "../src/sources.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
-import { matchTable, TABLE_MANIFEST_TEXT, tableManifest } from "./matches.ts";
+import { heldFolder, matchTable, TABLE_MANIFEST_TEXT, tableManifest } from "./matches.ts";
 import { fixtureText, importedAs, workspaceOf } from "./support.ts";
 
 /** The short sentence, written out (README 9e). */
@@ -305,53 +300,8 @@ describe("the manifest naming the tables", () => {
   });
 });
 
-/** An in-memory server holding `files` by path, recording each path read; any other path is 404. */
-function files(held: Record<string, Blob>) {
-  const read: string[] = [];
-  return {
-    read,
-    server: {
-      async readFile(path: string) {
-        read.push(path);
-        const found = held[path];
-        if (found === undefined) throw new ServerError("status", 404, "no such file");
-        return found;
-      },
-    },
-  };
-}
-
-/** The places over `held`, the manifest of block `b` at `path`, the file dialog answering `answers`. */
-function places(held: Record<string, Blob>, path: string | null, answers: (string | null)[] = []) {
-  const { read, server } = files(held);
-  const located: [string, string][] = [];
-  const chosen: [string[], string | null][] = [];
-  const place: ManifestPlaces = {
-    files: server,
-    pathOf: (block) => (block === "b" ? path : null),
-    located: (block, at) => {
-      located.push([block, at]);
-    },
-    choose: async (kinds, near) => {
-      chosen.push([kinds.map((kind) => kind.description), near]);
-      return answers.shift() ?? null;
-    },
-  };
-  return { place, read, located, chosen };
-}
-
 const MATCH_CLAIMS = new Blob([PARQUET, "m"]);
 const REGISTRY = new Blob([PARQUET, "r"]);
-
-/** A source reaching the files of `files` by location, recording every location read; any other is not reached. */
-function source(files: Record<string, Blob>, read: string[] = []): ManifestSource {
-  return {
-    read: async (url) => {
-      read.push(url);
-      return files[url] ?? null;
-    },
-  };
-}
 
 /** The user's answers: `choice` for every question, each question recorded. */
 function answering(choice: TableChoice | null) {
@@ -368,29 +318,27 @@ const NAMED = loadNamedManifest();
 /** The question for the table's file, missing beside no path: what Load MatchClaims… asks. */
 const TABLE = { kind: "table", missing: null, locate: expect.any(Function) };
 
-/** Tables read through `server`, the user asked through `ask`, the server's files (answered) holding `held`. */
+/**
+ * Tables read through `server`, answered, the user asked through `ask`,
+ * block `b`'s manifest file lying at `place` (`null`: in no folder; every
+ * other block's in none).
+ */
 function answered(
   server: MatchClaimServer | null,
   ask: AskTables | null,
-  held: Record<string, Blob> = {},
+  place: BlockPlace | null = null,
 ): MatchClaimTables {
-  const { place } = places(held, null);
-  return new MatchClaimTables(server, { ask, computes: () => true, places: () => place });
+  return new MatchClaimTables(server, {
+    ask,
+    computes: () => true,
+    place: (block) => (block === "b" ? place : null),
+  });
 }
 
-/** The server's files as the session reaches them once the health check answered: holding nothing. */
-const HOST: FileHost = {
-  server: {
-    readFile: async () => {
-      throw new ServerError("status", 404, "no such file");
-    },
-    writeFile: async () => {
-      throw new Error("loading writes nothing");
-    },
-  },
-  open: async () => null,
-  save: async () => null,
-};
+/** The table fixture's manifest at `tables.tts.yaml` in a folder holding `held`, each path read recorded in `read`. */
+function inFolder(held: Record<string, Blob>, read: string[] = []): BlockPlace {
+  return { source: heldFolder("tables", held, read), path: "tables.tts.yaml" };
+}
 
 function loadNamedManifest() {
   const manifest = tableManifest();
@@ -405,14 +353,14 @@ describe("the table a manifest names", () => {
     expect(namedTable(bare)).toBe(null);
   });
 
-  it("is the one file read from a source reaching every file, without a question", async () => {
+  it("is the one file read from a folder holding every file, without a question", async () => {
     const { server, requests } = serving();
     const { ask, questions } = answering(null);
-    const tables = answered(server, ask);
     const read: string[] = [];
-    tables.locate(
-      "b",
-      source({ "match_claims.parquet": MATCH_CLAIMS, "registry.parquet": REGISTRY }, read),
+    const tables = answered(
+      server,
+      ask,
+      inFolder({ "match_claims.parquet": MATCH_CLAIMS, "registry.parquet": REGISTRY }, read),
     );
     expect(await tables.loadNamed("b", NAMED)).toEqual({
       informed: ["Loaded the MatchClaims of match_claims.parquet."],
@@ -425,18 +373,21 @@ describe("the table a manifest names", () => {
     expect(tables.of("b")?.name).toBe("match_claims.parquet");
   });
 
-  it("is asked for once where the source does not reach it, a file located taken", async () => {
+  it("is asked for once where the folder lacks it, a file picked taken", async () => {
     const { server, requests } = serving();
-    const file = new Blob([PARQUET, "mine"]);
-    const { ask, questions } = answering({ path: "mine.parquet" });
-    const tables = answered(server, ask, { "mine.parquet": file });
-    tables.locate("b", source({ "registry.parquet": REGISTRY }));
+    const file = new File([PARQUET, "mine"], "mine.parquet");
+    const { ask, questions } = answering({ file });
+    const tables = answered(server, ask, inFolder({ "registry.parquet": REGISTRY }));
     expect(await tables.loadNamed("b", NAMED)).toEqual({
       informed: ["Loaded the MatchClaims of mine.parquet."],
       failed: [],
     });
     expect(questions).toEqual([
-      { manifest: "Tables", table: { url: "match_claims.parquet" }, question: TABLE },
+      {
+        manifest: "Tables",
+        table: { url: "match_claims.parquet" },
+        question: { ...TABLE, missing: "tables.tts.yaml" },
+      },
     ]);
     expect(requests.map(([, sent]) => sent)).toEqual([file]);
   });
@@ -483,21 +434,26 @@ describe("the table a manifest names", () => {
     expect([requests, tables.of("b")]).toEqual([[], null]);
   });
 
-  it("is asked for where a failing source did not give it, saying why", async () => {
+  it("is asked for where a failing folder did not give it, saying why", async () => {
     const { server } = serving();
     const { ask, questions } = answering(null);
-    const tables = answered(server, ask);
-    tables.locate("b", {
+    const failing: FolderSource = {
+      ...heldFolder("tables", {}),
       read: async () => {
         throw new Error("offline");
       },
-    });
+    };
+    const tables = answered(server, ask, { source: failing, path: "tables.tts.yaml" });
     expect(await tables.loadNamed("b", NAMED)).toEqual({
       informed: [],
-      failed: ["match_claims.parquet could not be read from where the manifest came from: offline"],
+      failed: ["match_claims.parquet could not be read from the manifest's folder: offline"],
     });
     expect(questions).toEqual([
-      { manifest: "Tables", table: { url: "match_claims.parquet" }, question: TABLE },
+      {
+        manifest: "Tables",
+        table: { url: "match_claims.parquet" },
+        question: { ...TABLE, missing: "tables.tts.yaml" },
+      },
     ]);
   });
 
@@ -548,11 +504,10 @@ describe("the table a manifest names", () => {
       matchClaims: server,
       askTables: ask,
       computes: () => true,
-      files: () => HOST,
     });
     expect(opened.open(workspaceOf(tableManifest()))).toBe(null);
     await opened.loadNamedTables();
-    expect(questions.map(({ question }) => question.kind)).toEqual(["manifest"]);
+    expect(questions.map(({ question }) => question.kind)).toEqual(["table"]);
     expect(opened.tables.of("0000000000")?.name).toBe("m.parquet");
     expect(posted).toEqual([["info", "Loaded the MatchClaims of m.parquet."]]);
   });
@@ -566,7 +521,6 @@ describe("the table a manifest names", () => {
       matchClaims: server,
       askTables: ask,
       computes: () => true,
-      files: () => HOST,
     });
     const placed: [string, string, number, number, string][] = [
       ["000000000a", "A", 0, 200, "a2"],
@@ -583,7 +537,7 @@ describe("the table a manifest names", () => {
     expect(questions.map(({ manifest }) => manifest)).toEqual(["B", "C", "A"]);
   });
 
-  it("is served beside the Fixture menu's table fixture, the registry not", async () => {
+  it("is served in the Fixture menu's table fixture's folder, the registry not", async () => {
     const served = {
       "/x/@timetoalign/timetoshare/fixtures/tables/0.2.0/match_claims.parquet": async () =>
         "/assets/m.parquet",
@@ -591,6 +545,7 @@ describe("the table a manifest names", () => {
     const fetched = vi.fn(async (input: string) => new Response(input));
     vi.stubGlobal("fetch", fetched);
     const read = servedSource(served);
+    expect([read.name, await read.files()]).toEqual(["tables", ["match_claims.parquet"]]);
     expect(await (await read.read("match_claims.parquet"))?.text()).toBe("/assets/m.parquet");
     expect(await read.read("registry.parquet")).toBe(null);
     expect(await read.read("other.parquet")).toBe(null);
@@ -614,14 +569,12 @@ describe("no server reading a table", () => {
   /**
    * A session without blocks, the server given or not, its health check
    * failed with what `failure()` gives (`null`: not, or not yet), answered
-   * while `computes()` (by default while `host()` gives its files) and its
-   * files reached once `host()` gives them; its questions and messages.
+   * while `computes()`; its questions and messages.
    */
   function sessionIn(
     given: boolean,
     failure: () => string | null,
-    host: () => FileHost | null = () => null,
-    computes: () => boolean = () => host() !== null,
+    computes: () => boolean = () => false,
   ) {
     const { server, requests } = serving();
     const { ask, questions } = answering(null);
@@ -633,7 +586,6 @@ describe("no server reading a table", () => {
       askTables: ask,
       computes,
       healthFailure: failure,
-      files: host,
     });
     return { opened, questions, requests, posted };
   }
@@ -702,8 +654,8 @@ describe("no server reading a table", () => {
       const tables = new MatchClaimTables(given ? server : null, {
         ask,
         failure: () => failure,
+        place: () => inFolder({}),
       });
-      tables.locate("b", source({}));
       expect([tables.unavailable, tables.waiting]).toEqual([text, waiting]);
       expect(await tables.loadNamed("b", NAMED)).toEqual({ informed: [], failed: [] });
       expect(questions).toEqual([]);
@@ -753,11 +705,11 @@ describe("no server reading a table", () => {
   });
 
   it("follows the health check: a server answering later reads tables", async () => {
-    let host: FileHost | null = null;
+    let answeredYet = false;
     const { opened, questions, posted } = sessionIn(
       true,
       () => null,
-      () => host,
+      () => answeredYet,
     );
     addTwoBlocks(opened);
     await opened.loadNamedTables();
@@ -766,12 +718,12 @@ describe("no server reading a table", () => {
       informed: [],
       failed: [NO_SERVER],
     });
-    host = HOST;
+    answeredYet = true;
     expect([opened.tables.unavailable, opened.tables.waiting]).toEqual([null, false]);
     await opened.loadNamedTables();
     expect(questions.map(({ manifest, question }) => [manifest, question.kind])).toEqual([
-      ["A", "manifest"],
-      ["B", "manifest"],
+      ["A", "table"],
+      ["B", "table"],
     ]);
     // Both questions cancelled: no block holds a table, which is said.
     expect(posted).toEqual([["info", NO_MATCHES]]);
@@ -821,10 +773,10 @@ describe("no server reading a table", () => {
   );
 });
 
-describe("a server that offers no files", () => {
-  /** Tables read through `server`, which answered and offers no files; the user asked through `ask`. */
+describe("a manifest in no folder", () => {
+  /** Tables read through `server`, which answered, every block's manifest in no folder; the user asked through `ask`. */
   function filesless(server: MatchClaimServer, ask: AskTables | null) {
-    return new MatchClaimTables(server, { ask, computes: () => true, places: () => null });
+    return answered(server, ask);
   }
 
   /** The file input waiting for the browser's picker. */
@@ -877,17 +829,10 @@ describe("a server that offers no files", () => {
     expect(await picking).toBe(null);
   });
 
-  it("loads from a source or a URL without a question, and Load MatchClaims… asks the same", async () => {
+  it("loads from a URL without a question, and Load MatchClaims… asks for the file", async () => {
     const { server, requests } = serving();
     const { ask, questions } = answering({ file: MINE });
     const tables = filesless(server, ask);
-    const read: string[] = [];
-    tables.locate("b", source({ "match_claims.parquet": MATCH_CLAIMS }, read));
-    expect((await tables.loadNamed("b", NAMED)).informed).toEqual([
-      "Loaded the MatchClaims of match_claims.parquet.",
-    ]);
-    expect(read).toEqual(["match_claims.parquet"]);
-
     const url = "https://example.org/p/m.parquet";
     const fetched = vi.fn(async (_input: URL) => new Response("served claims"));
     vi.stubGlobal("fetch", fetched);
@@ -961,7 +906,6 @@ describe("a server that offers no files", () => {
       matchClaims: server,
       askTables: ask,
       computes: () => true,
-      files: () => null,
     });
     expect(opened.open(workspaceOf(tableManifest()))).toBe(null);
     const before = opened.text();
@@ -1027,58 +971,34 @@ describe("events on demand", () => {
   });
 });
 
-describe("beside the manifest's file on the server", () => {
+describe("in the manifest's folder", () => {
   const MANIFEST_PATH = "story/step1.yaml";
   const TABLE_PATH = "story/step1.match_claims.parquet";
   const STEP = { ...tableManifest(), name: "LayerIt" };
-  const LAYERIT = {
-    ...STEP,
-    resources: (STEP.resources ?? []).map((resource) =>
-      resource.type === "MatchClaim"
-        ? { ...resource, url: "step1.match_claims.parquet" }
-        : resource,
-    ),
-  };
 
-  it("resolves, relates and reads paths from the server's root", async () => {
-    expect([
-      resolvedPath("story", "step1.match_claims.parquet"),
-      resolvedPath("work", "../story/a.yaml"),
-      resolvedPath("", "./a/../b.yaml"),
-      resolvedPath("", "../x"),
-      resolvedPath("story", "/x"),
-      resolvedPath("story", "https://h/x"),
-    ]).toEqual(["story/step1.match_claims.parquet", "story/a.yaml", "b.yaml", null, null, null]);
-    expect([
-      relativePath("work", MANIFEST_PATH),
-      relativePath("", MANIFEST_PATH),
-      relativePath("story", MANIFEST_PATH),
-    ]).toEqual(["../story/step1.yaml", MANIFEST_PATH, "step1.yaml"]);
-    expect([folderOf(MANIFEST_PATH), folderOf("w.tle.json")]).toEqual(["story", ""]);
+  /** The LayerIt manifest naming its MatchClaim table by `url`. */
+  function naming(url: string) {
+    return {
+      ...STEP,
+      resources: (STEP.resources ?? []).map((resource) =>
+        resource.type === "MatchClaim" ? { ...resource, url } : resource,
+      ),
+    };
+  }
+  const LAYERIT = naming("step1.match_claims.parquet");
 
-    const { read, server } = files({ [TABLE_PATH]: MATCH_CLAIMS });
-    const beside = serverSource(server, "story");
-    expect(await beside.read("step1.match_claims.parquet?x#y")).toBe(MATCH_CLAIMS);
-    expect(await beside.read("other.parquet")).toBe(null);
-    expect(await beside.read("../../x.parquet")).toBe(null);
-    expect(await beside.read("https://h/x.parquet")).toBe(null);
-    expect(read).toEqual([TABLE_PATH, "story/other.parquet"]);
-    const failing = serverSource(
-      {
-        readFile: async () => {
-          throw new ServerError("unreachable", null, "Failed to fetch");
-        },
-      },
-      "",
-    );
-    await expect(failing.read("a.parquet")).rejects.toThrow("Failed to fetch");
-  });
+  /** The manifest at `story/step1.yaml` in the granted folder `LayerIt` holding `held`, each read recorded. */
+  function granted(held: Record<string, Blob>) {
+    const read: string[] = [];
+    const place: BlockPlace = { source: heldFolder("LayerIt", held, read), path: MANIFEST_PATH };
+    return { place, read };
+  }
 
   it("loads the table beside the manifest's file without a question", async () => {
     const { server, requests } = serving();
     const { ask, questions } = answering(null);
-    const { place, read } = places({ [TABLE_PATH]: MATCH_CLAIMS }, MANIFEST_PATH);
-    const tables = new MatchClaimTables(server, { ask, computes: () => true, places: () => place });
+    const { place, read } = granted({ [TABLE_PATH]: MATCH_CLAIMS });
+    const tables = answered(server, ask, place);
     expect(await tables.loadNamed("b", LAYERIT)).toEqual({
       informed: ["Loaded the MatchClaims of step1.match_claims.parquet."],
       failed: [],
@@ -1087,79 +1007,133 @@ describe("beside the manifest's file on the server", () => {
     expect(requests.map(([, file]) => file)).toEqual([MATCH_CLAIMS]);
   });
 
-  it("asks once for the table where it is not beside the manifest, and reads the file located", async () => {
+  it("asks once for the table where the folder lacks it, and loads the file picked", async () => {
     const { server, requests } = serving();
-    const { ask, questions } = answering({ path: "other/claims.parquet" });
-    const { place, read, chosen } = places({ "other/claims.parquet": MATCH_CLAIMS }, MANIFEST_PATH);
-    const tables = new MatchClaimTables(server, { ask, computes: () => true, places: () => place });
+    const picked = new File([PARQUET, "c"], "claims.parquet");
+    const { ask, questions } = answering({ file: picked });
+    const { place } = granted({});
+    const tables = answered(server, ask, place);
     expect(await tables.loadNamed("b", LAYERIT)).toEqual({
       informed: ["Loaded the MatchClaims of claims.parquet."],
       failed: [],
     });
-    expect(questions.map(({ question }) => question.kind)).toEqual(["table"]);
-    const [question] = questions.map((request) => request.question);
-    if (question?.kind !== "table") throw new Error("not the table's question");
-    expect(question.missing).toBe(MANIFEST_PATH);
-    expect(await question.locate()).toBe(null);
-    expect(chosen).toEqual([[["MatchClaim table"], MANIFEST_PATH]]);
-    expect(read).toEqual([TABLE_PATH, "other/claims.parquet"]);
-    expect(requests.map(([, file]) => file)).toEqual([MATCH_CLAIMS]);
+    expect(questions.map(({ question }) => question)).toEqual([
+      { kind: "table", missing: MANIFEST_PATH, locate: expect.any(Function) },
+    ]);
+    expect(requests.map(([, file]) => file)).toEqual([picked]);
   });
 
-  it("asks where the manifest lies when the workspace does not say, and keeps the answer", async () => {
+  it("asks for a folder not granted, grants the folder chosen and reads the table in it", async () => {
     const { server, requests } = serving();
-    const { ask, questions } = answering({ path: MANIFEST_PATH });
-    const { place, read, located, chosen } = places({ [TABLE_PATH]: MATCH_CLAIMS }, null);
-    const tables = new MatchClaimTables(server, { ask, computes: () => true, places: () => place });
+    const read: string[] = [];
+    const chosen = heldFolder("other name", { [TABLE_PATH]: MATCH_CLAIMS }, read);
+    const { ask, questions } = answering({ folder: chosen });
+    const grants: [FolderSource, string][] = [];
+    const tables = new MatchClaimTables(server, {
+      ask,
+      computes: () => true,
+      place: () => ({ missing: "LayerIt", path: MANIFEST_PATH }),
+      grant: (source, name) => void grants.push([source, name]),
+    });
     expect(await tables.loadNamed("b", LAYERIT)).toEqual({
       informed: ["Loaded the MatchClaims of step1.match_claims.parquet."],
       failed: [],
     });
-    const [question] = questions.map((request) => request.question);
-    if (question?.kind !== "manifest") throw new Error("not the manifest's question");
-    await question.locate();
-    expect(chosen).toEqual([[["TimeToShare manifest"], null]]);
-    expect(located).toEqual([["b", MANIFEST_PATH]]);
+    expect(questions.map(({ question }) => question)).toEqual([
+      { kind: "folder", name: "LayerIt", locate: expect.any(Function) },
+    ]);
+    expect(grants).toEqual([[chosen, "LayerIt"]]);
+    expect(grants[0]?.[0]).toBe(chosen);
     expect(read).toEqual([TABLE_PATH]);
     expect(requests.map(([, file]) => file)).toEqual([MATCH_CLAIMS]);
 
-    const empty = places({}, null);
-    const nothing = new MatchClaimTables(server, {
-      ask: answering({ path: MANIFEST_PATH }).ask,
+    const empty = new MatchClaimTables(server, {
+      ask: answering({ folder: heldFolder("LayerIt", {}) }).ask,
       computes: () => true,
-      places: () => empty.place,
+      place: () => ({ missing: "LayerIt", path: MANIFEST_PATH }),
     });
-    expect(await nothing.loadNamed("b", LAYERIT)).toEqual({
+    expect(await empty.loadNamed("b", LAYERIT)).toEqual({
       informed: [],
       failed: ["step1.match_claims.parquet is not beside step1.yaml."],
     });
-    expect(empty.located).toEqual([["b", MANIFEST_PATH]]);
+  });
+
+  it("asks once per missing folder in a round, and loads what waited once it is granted", async () => {
+    const { server, requests } = serving();
+    const { ask, questions } = answering(null);
+    let place: BlockPlace = { missing: "LayerIt", path: MANIFEST_PATH };
+    const tables = new MatchClaimTables(server, { ask, computes: () => true, place: () => place });
+    const asked = new Set<string>();
+    const none = { informed: [], failed: [] };
+    expect(await tables.loadNamed("b", LAYERIT, asked)).toEqual(none);
+    expect(await tables.loadNamed("c", LAYERIT, asked)).toEqual(none);
+    expect(questions.map(({ question }) => question.kind)).toEqual(["folder"]);
+    const manifests = { b: LAYERIT, c: LAYERIT };
+    const manifestOf = (block: string) => manifests[block as keyof typeof manifests];
+    expect(await tables.loadWaiting("Other", manifestOf)).toEqual(none);
+    const read: string[] = [];
+    place = {
+      source: heldFolder("LayerIt", { [TABLE_PATH]: MATCH_CLAIMS }, read),
+      path: MANIFEST_PATH,
+    };
+    expect(await tables.loadWaiting("LayerIt", manifestOf)).toEqual({
+      informed: [
+        "Loaded the MatchClaims of step1.match_claims.parquet.",
+        "Loaded the MatchClaims of step1.match_claims.parquet.",
+      ],
+      failed: [],
+    });
+    expect([questions.length, read, requests.length]).toEqual([1, [TABLE_PATH, TABLE_PATH], 2]);
+    expect([tables.of("b")?.name, tables.of("c")?.name]).toEqual([
+      "step1.match_claims.parquet",
+      "step1.match_claims.parquet",
+    ]);
+  });
+
+  it("reads a folder table from its one Parquet file, and refuses one of several", async () => {
+    // A folder has no size and no integrity.
+    const folderTable = {
+      ...STEP,
+      resources: (STEP.resources ?? []).map(({ size: _, integrity: __, ...resource }) =>
+        resource.type === "MatchClaim" ? { ...resource, url: "tables/MatchClaim/" } : resource,
+      ),
+    };
+    const part = new Blob([PARQUET, "a"]);
+    const { server, requests } = serving();
+    const one = granted({
+      "story/tables/MatchClaim/part_a.parquet": part,
+      "story/tables/MatchClaim/_meta.parquet": REGISTRY,
+      "story/tables/MatchClaim/.hidden.parquet": REGISTRY,
+      "story/tables/MatchClaim/sub/z.parquet": REGISTRY,
+    });
+    expect(await answered(server, null, one.place).loadNamed("b", folderTable)).toEqual({
+      informed: ["Loaded the MatchClaims of part_a.parquet."],
+      failed: [],
+    });
+    expect(requests.map(([, file]) => file)).toEqual([part]);
+    const two = granted({
+      "story/tables/MatchClaim/part_a.parquet": part,
+      "story/tables/MatchClaim/part_b.parquet": part,
+    });
+    expect(await answered(server, null, two.place).loadNamed("b", folderTable)).toEqual({
+      informed: [],
+      failed: [
+        "tables/MatchClaim/ holds 2 Parquet files: the server reads a MatchClaim table from one file.",
+      ],
+    });
+    expect(requests.length).toBe(1);
   });
 
   const WEB_TABLE = "https://example.org/p/step1.match_claims.parquet";
 
-  /** The LayerIt manifest naming its MatchClaim table by `url`. */
-  function naming(url: string) {
-    return {
-      ...LAYERIT,
-      resources: (LAYERIT.resources ?? []).map((resource) =>
-        resource.type === "MatchClaim" ? { ...resource, url } : resource,
-      ),
-    };
-  }
-
-  it("fetches a table named by an absolute URL, reading nothing through the server or a source", async () => {
+  it("fetches a table named by an absolute URL, reading nothing in the folder", async () => {
     for (const url of [WEB_TABLE, WEB_TABLE.replace("https:", "http:")]) {
       const { server, requests } = serving();
       const { ask, questions } = answering(null);
-      const { place, read } = places({ [TABLE_PATH]: MATCH_CLAIMS }, MANIFEST_PATH);
+      const { place, read } = granted({ [TABLE_PATH]: MATCH_CLAIMS });
       const fetching = vi.fn(async (_input: URL) => new Response("served claims"));
       vi.stubGlobal("fetch", fetching);
-      const tables = new MatchClaimTables(server, {
-        ask,
-        computes: () => true,
-        places: () => place,
-      });
+      const tables = answered(server, ask, place);
       expect(await tables.loadNamed("b", naming(url))).toEqual({
         informed: ["Loaded the MatchClaims of step1.match_claims.parquet."],
         failed: [],
@@ -1169,27 +1143,17 @@ describe("beside the manifest's file on the server", () => {
       expect(await requests[0]?.[1].text()).toBe("served claims");
       expect(tables.of("b")?.name).toBe("step1.match_claims.parquet");
     }
-
-    const fromSource: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("served claims")),
-    );
-    const located = answered(serving().server, answering(null).ask);
-    located.locate("b", source({ "step1.match_claims.parquet": MATCH_CLAIMS }, fromSource));
-    expect((await located.loadNamed("b", naming(WEB_TABLE))).failed).toEqual([]);
-    expect(fromSource).toEqual([]);
   });
 
   it("asks as Load MatchClaims… asks where the URL cannot be fetched, saying why", async () => {
     const { server, requests } = serving();
     const { ask, questions } = answering(null);
-    const { place, read } = places({ [TABLE_PATH]: MATCH_CLAIMS }, MANIFEST_PATH);
+    const { place, read } = granted({ [TABLE_PATH]: MATCH_CLAIMS });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("", { status: 404, statusText: "Not Found" })),
     );
-    const tables = new MatchClaimTables(server, { ask, computes: () => true, places: () => place });
+    const tables = answered(server, ask, place);
     expect(await tables.loadNamed("b", naming(WEB_TABLE))).toEqual({
       informed: [],
       failed: [`${WEB_TABLE} could not be read: 404 Not Found`],
@@ -1203,20 +1167,5 @@ describe("beside the manifest's file on the server", () => {
       ]),
     ).toEqual([["LayerIt", { url: WEB_TABLE }, "table", null]]);
     expect([read, requests, tables.of("b")]).toEqual([[], [], null]);
-  });
-
-  it("says why a located file the server refuses was not read", async () => {
-    const { server, requests } = serving();
-    const { place } = places({}, MANIFEST_PATH);
-    const tables = new MatchClaimTables(server, {
-      ask: answering({ path: "gone.parquet" }).ask,
-      computes: () => true,
-      places: () => place,
-    });
-    expect(await tables.loadNamed("b", LAYERIT)).toEqual({
-      informed: [],
-      failed: ["gone.parquet could not be read: no such file"],
-    });
-    expect(requests).toEqual([]);
   });
 });

@@ -25,16 +25,7 @@ import { MatchClaimTables } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";
-import {
-  answeredPlaces,
-  BELIEFS_BY_ROW,
-  indexesOver,
-  ME,
-  matchTable,
-  OTHER,
-  q,
-  tableManifest,
-} from "./matches.ts";
+import { BELIEFS_BY_ROW, indexesOver, ME, matchTable, OTHER, q, tableManifest } from "./matches.ts";
 import {
   answer,
   interceptDownloads,
@@ -157,20 +148,15 @@ function serving(
 
 /**
  * Block A's table `table`, picked from `PICKED`, read through `server`,
- * which answered its health check (its files holding `held`); the user
- * asked for tables through `ask`, never asked without it.
+ * which answered its health check; the user asked for tables through
+ * `ask`, never asked without it.
  */
 function tablesOf(
   server: MatchClaimServer | null,
   table = matchTable(),
   ask: AskTables | null = null,
-  held: Readonly<Record<string, Blob>> = {},
 ): MatchClaimTables {
-  const tables = new MatchClaimTables(server, {
-    ask,
-    computes: () => true,
-    places: () => answeredPlaces(held),
-  });
+  const tables = new MatchClaimTables(server, { ask, computes: () => true });
   tables.hold(A, { name: NAME, table, file: PICKED, changed: false });
   return tables;
 }
@@ -714,15 +700,15 @@ describe("an unsaved table", () => {
     stubEditor();
     const picker = cancelPicker();
     vi.stubGlobal("showOpenFilePicker", picker);
-    const chosen = new Blob([PICKED, "m"]);
+    const chosen = new File([PICKED, "m"], "m.parquet");
     const questions: TableRequest[] = [];
-    const answers = [null, { path: "m.parquet" }];
+    const answers = [null, { file: chosen }];
     const ask: AskTables = async (request) => {
       questions.push(request);
       return answers.shift() ?? null;
     };
     const { server, calls } = serving();
-    const tables = tablesOf(server, matchTable(), ask, { "m.parquet": chosen });
+    const tables = tablesOf(server, matchTable(), ask);
     const { informed, warned, failed } = show(storeOf(tableManifest()), null, tables);
     const asked = {
       manifest: "The manifest",

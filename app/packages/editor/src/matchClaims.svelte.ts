@@ -15,18 +15,14 @@
  * events on both sides of given MatchClaims of the file too (`events`;
  * `decisions/0032-match-claim-events.md`).
  *
- * The MatchClaim table a manifest names is loaded from where the manifest
- * came from (its `ManifestSource`) when it can be reached from there: a
- * served example, or, with a server that offers the user's files, the
- * folder of the manifest's file, which the workspace states
- * (`ManifestPlaces`). Otherwise the user is asked once (`AskTables`):
- * where the manifest lies, which the workspace then keeps (a block whose
- * manifest's file it does not state), or the table's file (a folder that
- * does not hold it), each located in the editor's file dialog, or a URL.
- * A server that offers no files gives no folder to look in: the user is
- * asked for the table's file, picked in the browser's picker, or a URL,
- * and nothing is kept of where a picked file lies. Nothing is asked while
- * no server can read a table (`unavailable`). The
+ * The MatchClaim table a manifest names is loaded from the folder the
+ * manifest's file lies in (`BlockPlace`: the folder the user granted, the
+ * file's path in it, `sources.ts`), resolved against that path, when the
+ * folder holds it: no question is asked then. Otherwise the user is asked
+ * once (`AskTables`): for the folder, where it is not granted (choosing
+ * it grants it), or for the table's file, picked in the browser's picker,
+ * or for its URL. Nothing is kept of where a picked file lies. Nothing is
+ * asked while no server can read a table (`unavailable`). The
  * editor reads no other resource a manifest names: it implements no event
  * resource, and the MatchClaim table alone carries what the match display
  * needs.
@@ -43,17 +39,10 @@ import { ServerError } from "@timetoalign/tilie-client";
 import type { Manifest } from "@timetoalign/tilie-core";
 import { saveManifest } from "@timetoalign/tilie-core";
 import { SvelteMap } from "svelte/reactivity";
-import type { FileKind, FileReader } from "./files.ts";
-import {
-  baseName,
-  folderOf,
-  MANIFEST_FILE,
-  MATCH_CLAIM_TABLE,
-  openFiles,
-  saveFile,
-  serverSource,
-} from "./files.ts";
+import { MATCH_CLAIM_TABLE, openFiles, openFolder, saveFile } from "./files.ts";
 import { messageOf } from "./messages.svelte.ts";
+import type { FolderSource } from "./sources.ts";
+import { baseName, folderOf, resolveIn } from "./sources.ts";
 
 /** What a block's table is read from: its file's name, the server's answer and the file. */
 export interface LoadedTable {
@@ -83,59 +72,37 @@ export interface NamedTable {
 }
 
 /**
- * Where a block's manifest came from, as far as the files it names can be
- * read from there: a served example, or the folder of its file on the
- * server. A manifest picked from the user's system has none.
+ * Where a block's manifest file lies: at `path` in a folder the user
+ * granted (`source`), or in a folder not granted now, named `missing` (`""`
+ * the workspace's own folder). A block whose file lies in no folder (picked
+ * alone, or added by a command) has none (`null`).
  */
-export interface ManifestSource {
-  /**
-   * The file at `url`, a location as the manifest's `resources` state it
-   * (relative to the manifest); `null` when it cannot be reached from
-   * there. Rejects when reading it failed.
-   */
-  read(url: string): Promise<Blob | null>;
-}
+export type BlockPlace =
+  | { readonly source: FolderSource; readonly path: string }
+  | { readonly missing: string; readonly path: string };
 
-/**
- * A file the user located: the path of a file on the server, the
- * manifest's or the table's as the question asked (`TableQuestion`), or a
- * table's file picked in the browser, which has no path.
- */
-export type Located = { readonly path: string } | { readonly file: File };
+/** A file the user located: a table's file picked in the browser, or a folder chosen (`TableQuestion`). */
+export type Located = { readonly file: File } | { readonly folder: FolderSource };
 
-/** What the user chose: a URL of the table, or a file located (`Located`). */
+/** What the user chose: a URL of the table, or what they located (`Located`). */
 export type TableChoice = { readonly url: string } | Located;
 
 /**
- * The user's files on the server, as the tables reach them: read by path
- * from the server's root, the path of the file each block's manifest came
- * from (the workspace states it), and the editor's file dialog.
- */
-export interface ManifestPlaces {
-  readonly files: FileReader;
-  /** The path of the file block `block`'s manifest came from; `null` where the workspace states none. */
-  pathOf(block: string): string | null;
-  /** The user located block `block`'s manifest at the file `path`: the workspace keeps it. */
-  located(block: string, path: string): void;
-  /**
-   * Let the user choose a file of one of `kinds` in the editor's file
-   * dialog, starting in the folder of the file `near` (else where the
-   * dialog starts); its path, `null` when they cancel.
-   */
-  choose(kinds: readonly FileKind[], near: string | null): Promise<string | null>;
-}
-
-/**
- * The question the user is asked: where the manifest lies (`manifest`, for
- * a block whose manifest's file the workspace does not state), or the
- * table's file (`table`; `missing` the manifest's path where the table is
- * not beside it, `null` when the user asked to load one or no path is
- * known). `locate` lets the user locate the file asked for: in the
- * editor's file dialog where the server offers the user's files, else, for
- * a table, in the browser's picker; `null` when they cancel.
+ * The question the user is asked: for the folder named `name` where the
+ * manifest's file lies and which is not granted (`folder`; `""` the
+ * workspace's own folder), or for the table's file (`table`; `missing` the
+ * manifest's path in its folder where the folder does not hold the table,
+ * `null` when the user asked to load one or the manifest lies in no
+ * folder). `locate` lets the user locate what is asked for: the folder in
+ * the system's folder dialog (`openFolder`), the table's file in the
+ * browser's picker; `null` when they cancel.
  */
 export type TableQuestion =
-  | { readonly kind: "manifest"; readonly locate: () => Promise<Located | null> }
+  | {
+      readonly kind: "folder";
+      readonly name: string;
+      readonly locate: () => Promise<Located | null>;
+    }
   | {
       readonly kind: "table";
       readonly missing: string | null;
@@ -192,19 +159,21 @@ function isWebUrl(url: string): boolean {
   return /^https?:\/\//iu.test(url);
 }
 
-/** The path `path` chosen in the file dialog as a file located; `null` when it was cancelled. */
-function locatedAt(path: string | null): Located | null {
-  return path === null ? null : { path };
-}
-
-/**
- * Let the user pick one MatchClaim table in the browser's picker
- * (`openFiles`), where the server offers no files: the file picked, `null`
- * when they cancel.
- */
+/** Let the user pick one MatchClaim table in the browser's picker (`openFiles`): the file picked, `null` when they cancel. */
 async function pickedTable(): Promise<Located | null> {
   const [opened] = await openFiles(MATCH_CLAIM_TABLE);
   return opened === undefined ? null : { file: opened.file };
+}
+
+/** Let the user choose a folder in the system's folder dialog (`openFolder`): the folder chosen, `null` when they cancel. */
+async function chosenFolder(): Promise<Located | null> {
+  const folder = await openFolder();
+  return folder === null ? null : { folder };
+}
+
+/** Whether the file named `name` belongs to a folder table: a Parquet file whose name starts with neither `.` nor `_`. */
+function isTablePart(name: string): boolean {
+  return name.endsWith(".parquet") && !name.startsWith(".") && !name.startsWith("_");
 }
 
 /** The file at the URL `text` (absolute, or relative to the page), named by its last part. */
@@ -335,11 +304,14 @@ export interface TablesOptions {
    * table is read through it only then. Without it, never.
    */
   readonly computes?: (() => boolean) | undefined;
+  /** Where block `block`'s manifest file lies now (`BlockPlace`); without it, in no folder. */
+  readonly place?: ((block: string) => BlockPlace | null) | undefined;
   /**
-   * The user's files on the server as far as it offers them now (`null`:
-   * it offers none, or has not answered yet). Without it, never.
+   * The user chose `source` for the folder named `name` a question asked
+   * for: grant it under that name (`WorkspaceSession.grant`). Without it the
+   * folder is read for this table alone.
    */
-  readonly places?: (() => ManifestPlaces | null) | undefined;
+  readonly grant?: ((source: FolderSource, name: string) => void) | undefined;
   /** Why the server's health check failed now, `null` while it has not. Without it, never. */
   readonly failure?: (() => string | null) | undefined;
 }
@@ -359,34 +331,34 @@ export class MatchClaimTables {
   >();
   /** The events asked of each table, as `#provenance`. */
   readonly #events = new WeakMap<LoadedTable, Map<string, Promise<readonly ClaimEvents[]>>>();
-  /** Where the manifests of examples came from, by block: their files are read from there. */
-  readonly #sources = new Map<string, ManifestSource>();
+  /** The blocks whose table waits for a folder not granted, by block: the folder's name. */
+  readonly #waiting = new Map<string, string>();
   readonly #ask: AskTables | null;
   readonly #computes: () => boolean;
-  readonly #places: () => ManifestPlaces | null;
+  readonly #place: (block: string) => BlockPlace | null;
+  readonly #grant: (source: FolderSource, name: string) => void;
   readonly #failure: () => string | null;
 
   /**
    * The tables read through `server` (`null`: no server, so no table is
    * ever read), as `options` say what is known of it now: whether it
-   * computes, the user's files it offers, why its health check failed.
-   * A table is read only through a server that computes; where it offers
-   * no files, the files a manifest names are not looked for beside it.
+   * computes, where each block's manifest file lies, why its health check
+   * failed. A table is read only through a server that computes.
    */
   constructor(server: MatchClaimServer | null, options: TablesOptions = {}) {
     this.#server = server;
     this.#ask = options.ask ?? null;
     this.#computes = options.computes ?? (() => false);
-    this.#places = options.places ?? (() => null);
+    this.#place = options.place ?? (() => null);
+    this.#grant = options.grant ?? (() => undefined);
     this.#failure = options.failure ?? (() => null);
   }
 
   /**
    * Why no server can read a table now, `HOW_TO_START_A_SERVER` after the
    * failure of the server's health check where it failed: no server is
-   * given, or it has not answered its health check; `null` while one can,
-   * whether or not it offers the user's files. Nothing asks the user for a
-   * table then.
+   * given, or it has not answered its health check; `null` while one can.
+   * Nothing asks the user for a table then.
    */
   get unavailable(): string | null {
     return this.#ready() === null ? this.#why() : null;
@@ -437,116 +409,103 @@ export class MatchClaimTables {
     this.#tables.set(block, loaded);
   }
 
-  /** Block `block`'s manifest came from `source` (an example): the files it names are read from there. */
-  locate(block: string, source: ManifestSource): void {
-    this.#sources.set(block, source);
+  /** The question for a table that is missing from no place: its file, picked in the browser's picker. */
+  #tableQuestion(missing: string | null = null): TableQuestion {
+    return { kind: "table", missing, locate: pickedTable };
   }
 
-  /**
-   * Where block `block`'s manifest came from: located this session (an
-   * example), else the folder of its file on the server (`places`, where
-   * the server offers files), else `null`.
-   */
-  #sourceOf(block: string, places: ManifestPlaces | null): ManifestSource | null {
-    const located = this.#sources.get(block);
-    if (located !== undefined) return located;
-    if (places === null) return null;
-    const path = places.pathOf(block);
-    return path === null ? null : serverSource(places.files, folderOf(path));
-  }
-
-  /**
-   * The question for the table of block `block`, located through `places`:
-   * with a `source` of its manifest, its table's file, missing beside it;
-   * without one, where the manifest lies. Where the server offers no files
-   * there is no place to look beside: the table's file (`#tableQuestion`).
-   */
-  #question(
-    block: string,
-    places: ManifestPlaces | null,
-    source: ManifestSource | null,
-  ): TableQuestion {
-    if (places === null) return this.#tableQuestion(block, null);
-    if (source === null) {
-      return {
-        kind: "manifest",
-        locate: async () => locatedAt(await places.choose([MANIFEST_FILE], null)),
-      };
-    }
-    const path = places.pathOf(block);
-    return {
-      kind: "table",
-      missing: path,
-      locate: async () => locatedAt(await places.choose([MATCH_CLAIM_TABLE], path)),
-    };
-  }
-
-  /**
-   * The question for the table of block `block` that is missing from no
-   * place: its file, located in the file dialog near the manifest, or,
-   * where the server offers no files, picked in the browser's picker.
-   */
-  #tableQuestion(block: string, places: ManifestPlaces | null): TableQuestion {
-    return {
-      kind: "table",
-      missing: null,
-      locate:
-        places === null
-          ? pickedTable
-          : async () => locatedAt(await places.choose([MATCH_CLAIM_TABLE], places.pathOf(block))),
-    };
-  }
-
-  /** Forget every table and where every manifest came from: another workspace was opened. */
+  /** Forget every table and every table waiting for a folder: another workspace was opened. */
   clear(): void {
     this.#tables.clear();
-    this.#sources.clear();
+    this.#waiting.clear();
   }
 
   /**
    * Load the MatchClaim table block `block`'s manifest `manifest` names,
    * when it names one and the block holds none (what Show matches asks):
    * named by an absolute `http` or `https` URL, fetched from there;
-   * otherwise from where the manifest came from (`#sourceOf`) where it lies
-   * there; either silently, else as the user chooses it in one question
-   * (`#tableQuestion` after a URL, else `#question`; cancelled, it is
-   * left), read through the server (`load`). While no server can read a
-   * table (`unavailable`) nothing is asked and nothing said: the caller
-   * says it once (`WorkspaceSession.loadNamedTables`).
+   * otherwise read in the folder of the manifest's file (`BlockPlace`),
+   * resolved against the file's path, where the folder is granted and
+   * holds it; either silently, else as the user chooses it in one question
+   * (cancelled, it is left). Where the folder is not granted the question
+   * asks for it, once per folder among `asked` (the folders asked for in
+   * this round, which the call adds to): a block whose folder was asked
+   * for already, or whose question was cancelled, waits for it
+   * (`loadWaiting`). The table is read through the server (`load`). While
+   * no server can read a table (`unavailable`) nothing is asked and
+   * nothing said: the caller says it once
+   * (`WorkspaceSession.loadNamedTables`).
    */
-  async loadNamed(block: string, manifest: Manifest): Promise<TableMessages> {
+  async loadNamed(
+    block: string,
+    manifest: Manifest,
+    asked: Set<string> = new Set(),
+  ): Promise<TableMessages> {
     const url = namedTable(manifest);
     if (this.#ready() === null || this.of(block) !== null || url === null) return NO_MESSAGES;
-    const places = this.#places();
+    this.#waiting.delete(block);
     const failed: string[] = [];
-    let reached: TableFile | null;
+    let reached: TableFile | null = null;
     let question: TableQuestion;
+    const place = this.#place(block);
     if (isWebUrl(url)) {
       reached = await this.#fetchedTable(url, failed);
-      question = this.#tableQuestion(block, places);
+      question = this.#tableQuestion();
+    } else if (place === null) {
+      question = this.#tableQuestion();
+    } else if ("missing" in place) {
+      if (asked.has(place.missing)) {
+        this.#waiting.set(block, place.missing);
+        return NO_MESSAGES;
+      }
+      asked.add(place.missing);
+      question = { kind: "folder", name: place.missing, locate: chosenFolder };
     } else {
-      const source = this.#sourceOf(block, places);
-      reached = source === null ? null : await this.#read(source, url, failed);
-      question = this.#question(block, places, source);
+      reached = await this.#read(place.source, place.path, url, failed);
+      question = this.#tableQuestion(place.path);
     }
-    const taken = reached ?? (await this.#chosen(block, manifest, url, question, places, failed));
+    const from = place?.path ?? null;
+    const taken = reached ?? (await this.#chosen(manifest, url, question, from, failed));
+    const now = this.#place(block);
+    if (taken === null && now !== null && "missing" in now) this.#waiting.set(block, now.missing);
     return this.#take(block, manifest, taken, failed);
   }
 
   /**
+   * Load, silently, the tables waiting for the folder named `folder`
+   * (`loadNamed`), now that it is granted: each block's manifest as
+   * `manifestOf` gives it (a block gone is let go). The messages of every
+   * load, in the order the blocks began to wait.
+   */
+  async loadWaiting(
+    folder: string,
+    manifestOf: (block: string) => Manifest | undefined,
+  ): Promise<TableMessages> {
+    const informed: string[] = [];
+    const failed: string[] = [];
+    for (const [block, name] of [...this.#waiting]) {
+      if (name !== folder) continue;
+      this.#waiting.delete(block);
+      const manifest = manifestOf(block);
+      if (manifest === undefined) continue;
+      const messages = await this.loadNamed(block, manifest, new Set([folder]));
+      informed.push(...messages.informed);
+      failed.push(...messages.failed);
+    }
+    return { informed, failed };
+  }
+
+  /**
    * Let the user choose the MatchClaim table of block `block`'s manifest
-   * `manifest` (Load MatchClaims…): its file, located in the file dialog
-   * (picked in the browser's picker where the server offers no files), or
-   * a URL; then load it as `loadNamed` loads it. While no server can read
-   * a table nothing is asked and `unavailable` is the failure.
+   * `manifest` (Load MatchClaims…): its file, picked in the browser's
+   * picker, or a URL; then load it as `loadNamed` loads it. While no server
+   * can read a table nothing is asked and `unavailable` is the failure.
    */
   async choose(block: string, manifest: Manifest): Promise<TableMessages> {
     if (this.#ready() === null) return { informed: [], failed: [this.#why()] };
     const failed: string[] = [];
-    const places = this.#places();
-    const question = this.#tableQuestion(block, places);
     const url = namedTable(manifest);
-    const chosen = await this.#chosen(block, manifest, url, question, places, failed);
+    const chosen = await this.#chosen(manifest, url, this.#tableQuestion(), null, failed);
     return this.#take(block, manifest, chosen, failed);
   }
 
@@ -560,55 +519,73 @@ export class MatchClaimTables {
     }
   }
 
-  /** The table at `url` from `source`; `null` where it holds none, or (said in `failed`) cannot be read. */
-  async #read(source: ManifestSource, url: string, failed: string[]): Promise<TableFile | null> {
+  /**
+   * The table at `url`, relative to the file `from` of `source`; `null`
+   * where the folder holds none, or (said in `failed`) where it cannot be
+   * read. A `url` ending in `/` names a folder table: the Parquet files
+   * directly in that folder (`isTablePart`), of which the table route
+   * reads one; a folder of several is said in `failed`.
+   */
+  async #read(
+    source: FolderSource,
+    from: string,
+    url: string,
+    failed: string[],
+  ): Promise<TableFile | null> {
+    const path = resolveIn(from, url);
+    if (path === null) return null;
     try {
-      const file = await source.read(url);
-      return file === null ? null : { name: fileNameOf(url), file };
-    } catch (error) {
-      failed.push(
-        `${url} could not be read from where the manifest came from: ${messageOf(error)}`,
+      if (!url.endsWith("/")) {
+        const file = await source.read(path);
+        return file === null ? null : { name: fileNameOf(url), file };
+      }
+      const parts = (await source.files()).filter(
+        (file) => folderOf(file) === path && isTablePart(baseName(file)),
       );
+      const [only] = parts;
+      if (parts.length > 1) {
+        failed.push(
+          `${url} holds ${parts.length} Parquet files: the server reads a MatchClaim table from one file.`,
+        );
+        return null;
+      }
+      const file = only === undefined ? null : await source.read(only);
+      return only === undefined || file === null ? null : { name: baseName(only), file };
+    } catch (error) {
+      failed.push(`${url} could not be read from the manifest's folder: ${messageOf(error)}`);
       return null;
     }
   }
 
   /**
-   * The file the user chooses for the table `url` of block `block`'s
-   * manifest `manifest`, asked `question`; `null` when they cancel (or
-   * nobody can be asked). A URL, or a path on the server (`places`), that
-   * cannot be read adds its failure to `failed` and gives `null`. The
-   * manifest's file located on the server becomes the block's
-   * (`ManifestPlaces.located`) and the table is read beside it; a folder
-   * not holding it is said in `failed`. A file picked in the browser is
-   * the table as it stands, and nothing is kept of where it lies.
+   * The file the user chooses for the table `url` of the manifest
+   * `manifest`, asked `question`; `null` when they cancel (or nobody can be
+   * asked). A URL that cannot be fetched adds its failure to `failed` and
+   * gives `null`. A folder chosen is granted under the name asked for, and
+   * the table read in it beside the manifest's file, at `from` in it; a
+   * folder not holding it is said in `failed`. A file picked in the browser
+   * is the table as it stands, and nothing is kept of where it lies.
    */
   async #chosen(
-    block: string,
     manifest: Manifest,
     url: string | null,
     question: TableQuestion,
-    places: ManifestPlaces | null,
+    from: string | null,
     failed: string[],
   ): Promise<TableFile | null> {
     const request = { manifest: manifestTitle(manifest), table: { url }, question };
     const choice = this.#ask === null ? null : await this.#ask(request);
     if (choice === null) return null;
     if ("file" in choice) return { name: choice.file.name, file: choice.file };
-    if ("path" in choice) {
-      if (places === null) {
-        throw new Error(`${choice.path} was chosen on a server that offers no files`);
+    if ("folder" in choice) {
+      if (question.kind !== "folder") {
+        throw new Error(`a folder was chosen where the question asked for a ${question.kind}`);
       }
-      if (question.kind !== "manifest") return this.#atPath(places, choice.path, failed);
-      places.located(block, choice.path);
-      if (url === null) return null;
-      const reached = await this.#read(
-        serverSource(places.files, folderOf(choice.path)),
-        url,
-        failed,
-      );
+      this.#grant(choice.folder, question.name);
+      if (url === null || from === null) return null;
+      const reached = await this.#read(choice.folder, from, url, failed);
       if (reached === null && failed.length === 0) {
-        failed.push(`${url} is not beside ${baseName(choice.path)}.`);
+        failed.push(`${url} is not beside ${baseName(from)}.`);
       }
       return reached;
     }
@@ -616,16 +593,6 @@ export class MatchClaimTables {
       return await fetched(choice.url);
     } catch (error) {
       failed.push(`The MatchClaim table was not loaded: ${messageOf(error)}`);
-      return null;
-    }
-  }
-
-  /** The file `path` on the server; `null`, said in `failed`, where it cannot be read. */
-  async #atPath(places: ManifestPlaces, path: string, failed: string[]): Promise<TableFile | null> {
-    try {
-      return { name: baseName(path), file: await places.files.readFile(path) };
-    } catch (error) {
-      failed.push(`${path} could not be read: ${messageOf(error)}`);
       return null;
     }
   }

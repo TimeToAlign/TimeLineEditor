@@ -2,16 +2,16 @@
  * Opening and saving files: through the File System Access API where the
  * browser has it (a save writes back to the file it opened or last saved,
  * once the browser lets it write there), otherwise through a file input and
- * a download. A cancelled picker is `null`, never an error. With a
- * server, files are named by their path from the server's root folder
- * (POSIX, `""` the root) and read and written through it; the paths' own
- * arithmetic and the reading of the files a manifest names are here too.
+ * a download; a whole folder through the system's folder dialog (a file
+ * input with `webkitdirectory`, `sources.ts`). A cancelled picker is
+ * `null`, never an error.
  */
 
-import { ServerError } from "@timetoalign/tilie-client";
 import type { Entry, Manifest } from "@timetoalign/tilie-core";
-import { isRelativeLocation, UNTITLED_WORKSPACE } from "@timetoalign/tilie-core";
+import { UNTITLED_WORKSPACE } from "@timetoalign/tilie-core";
 import type { Serialization } from "@timetoalign/timetoshare";
+import type { FolderSource } from "./sources.ts";
+import { fromFileList } from "./sources.ts";
 
 /** What a picker offers: a description and the extensions it filters on, by media type. */
 export interface FileKind {
@@ -195,14 +195,17 @@ export async function openFile(kind: FileKind): Promise<OpenedText | null> {
   return { name: opened.name, text: await opened.file.text(), handle: opened.handle };
 }
 
-/** The fallback picker: a file input, clicked once, resolved on its `change` or `cancel`. */
-function chooseFiles(kind: FileKind, multiple: boolean): Promise<File[]> {
+/**
+ * A hidden file input, set up by `prepare`, clicked once and resolved on its
+ * `change` with the files chosen, or on its `cancel` with none; it leaves
+ * the page once settled.
+ */
+function chosenIn(prepare: (input: HTMLInputElement) => void): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = Object.values(kind.accept).flat().join(",");
-    input.multiple = multiple;
     input.hidden = true;
+    prepare(input);
     const settle = (files: File[]) => {
       input.remove();
       resolve(files);
@@ -212,6 +215,27 @@ function chooseFiles(kind: FileKind, multiple: boolean): Promise<File[]> {
     document.body.append(input);
     input.click();
   });
+}
+
+/** The fallback picker: a file input of `kind`'s extensions. */
+function chooseFiles(kind: FileKind, multiple: boolean): Promise<File[]> {
+  return chosenIn((input) => {
+    input.accept = Object.values(kind.accept).flat().join(",");
+    input.multiple = multiple;
+  });
+}
+
+/**
+ * Let the viewer choose a folder in the system's folder dialog (a file
+ * input with `webkitdirectory`): every file below it, as one source
+ * (`fromFileList`); `null` when they cancel, and for a folder holding no
+ * file, whose name the browser does not tell.
+ */
+export async function openFolder(): Promise<FolderSource | null> {
+  const files = await chosenIn((input) => {
+    input.webkitdirectory = true;
+  });
+  return files.length === 0 ? null : fromFileList(files);
 }
 
 /** How a handle is used: read, or read and written. */
@@ -303,96 +327,6 @@ function download(text: string | Blob, name: string, type: string): void {
 /** Whether a save without a server downloads the file: the browser has no save picker. */
 export function savesByDownload(): boolean {
   return pickers().showSaveFilePicker === undefined;
-}
-
-// --- Paths on the server -------------------------------------------------------------
-
-/**
- * The segments of `path`, a location relative to `folder` (itself a path
- * from the server's root, `""` the root): `.` and empty segments dropped,
- * `..` leading up; `null` where it leads above the root or is no relative
- * location (core's `isRelativeLocation`: it starts with `/`, names a scheme
- * or holds a backslash).
- */
-function segmentsOf(folder: string, path: string): string[] | null {
-  if (!isRelativeLocation(path)) return null;
-  const segments: string[] = [];
-  for (const part of [...folder.split("/"), ...path.split("/")]) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (segments.pop() === undefined) return null;
-      continue;
-    }
-    segments.push(part);
-  }
-  return segments;
-}
-
-/**
- * The path from the server's root of `path`, relative to the folder
- * `folder` (a path from the root, `""` the root); `null` where it leads
- * above the root or is no relative location (`isRelativeLocation`).
- */
-export function resolvedPath(folder: string, path: string): string | null {
-  return segmentsOf(folder, path)?.join("/") ?? null;
-}
-
-/** The folder of the file `path` (a path from the root): `""` for a file in the root. */
-export function folderOf(path: string): string {
-  const at = path.lastIndexOf("/");
-  return at < 0 ? "" : path.slice(0, at);
-}
-
-/** The last segment of `path`: the file's name. */
-export function baseName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-
-/**
- * The path of the file `path` relative to the folder `folder`, both from
- * the root: `..` for every folder left, then the rest of `path`
- * (`relativePath("work", "story/a.yaml")` is `../story/a.yaml`).
- */
-export function relativePath(folder: string, path: string): string {
-  const from = folder === "" ? [] : folder.split("/");
-  const to = path.split("/");
-  let shared = 0;
-  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared += 1;
-  return [...from.slice(shared).map(() => ".."), ...to.slice(shared)].join("/");
-}
-
-/** What a server needs to read a file by its path from the root. */
-export interface FileReader {
-  readFile(path: string): Promise<Blob>;
-}
-
-/** HTTP 404: the server holds no such file. */
-const NOT_FOUND = 404;
-
-/**
- * The files a manifest in the server's folder `folder` names: `read(url)`
- * reads the location `url` relative to that folder through `server`
- * (`readFile`); `null` where the server holds no file there (it answers
- * 404) or the location leads out of the root or is a URL. Rejects when the
- * server fails otherwise.
- */
-export function serverSource(
-  server: FileReader,
-  folder: string,
-): { read(url: string): Promise<Blob | null> } {
-  return {
-    async read(url) {
-      const [location = ""] = url.split(/[?#]/u, 1);
-      const path = resolvedPath(folder, location);
-      if (path === null || path === "") return null;
-      try {
-        return await server.readFile(path);
-      } catch (error) {
-        if (error instanceof ServerError && error.status === NOT_FOUND) return null;
-        throw error;
-      }
-    },
-  };
 }
 
 /**

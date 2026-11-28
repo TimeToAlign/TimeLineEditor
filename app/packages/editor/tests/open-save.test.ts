@@ -1,5 +1,6 @@
 /** Open… with a manifest, and Save into the opened file; derived in `README.md` ("Files"). */
 
+import { createHash } from "node:crypto";
 import { ServerError } from "@timetoalign/tilie-client";
 import {
   createStore,
@@ -16,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import type { Snapshot } from "../src/autosave.ts";
 import type { TableRequest } from "../src/matchClaims.svelte.ts";
-import type { FileHost } from "../src/workspaceSession.svelte.ts";
+import type { SessionFiles } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";
 import { matchTable, TABLE_MANIFEST_TEXT, tableManifest } from "./matches.ts";
@@ -169,15 +170,11 @@ describe("Open… with a manifest", () => {
     await vi.waitFor(() => expect(openDialog()).toEqual(QUESTION));
     answer("Add");
     await vi.waitFor(() => expect(hook().selection()).toEqual([{ block: added }]));
+    await vi.waitFor(() => expect(shownMessages()).toHaveLength(1));
     expect([blocks(), hook().store().journal.length, shownMessages()]).toEqual([
       2,
       2,
-      [
-        [
-          "warning",
-          'bare.yaml was not imported: the workspace holds it already, in the block "Anonymous bundle", which is now selected.',
-        ],
-      ],
+      [["warning", 'bare.yaml is already open as "Anonymous bundle", which is now selected.']],
     ]);
 
     const downloads = interceptDownloads();
@@ -232,12 +229,7 @@ describe("Open… with a manifest", () => {
       [{ block: added }],
       2,
       2,
-      [
-        [
-          "warning",
-          'bare.yaml was not imported: the workspace holds it already, in the block "Anonymous bundle", which is now selected.',
-        ],
-      ],
+      [["warning", 'bare.yaml is already open as "Anonymous bundle", which is now selected.']],
     ]);
     dismiss();
     hook().done();
@@ -262,12 +254,7 @@ describe("Open… with a manifest", () => {
       [{ block: nested }],
       2,
       2,
-      [
-        [
-          "warning",
-          'bare.yaml was not imported: the workspace holds it already, in the block "Anonymous bundle".',
-        ],
-      ],
+      [["warning", 'bare.yaml is already open as "Anonymous bundle".']],
     ]);
   });
 
@@ -489,12 +476,12 @@ describe("Open… once the server answered", () => {
   it.each([
     ["true", { ...HEALTH, files: true }],
     ["not named", HEALTH],
-  ])("opens the editor's file dialog where files is %s", async (_case, health) => {
+  ])("uses the browser's picker where files is %s", async (_case, health) => {
     const asked = await startAnswering(health);
-    choose("Open…");
-    await vi.waitFor(() => expect(openTitles()).toEqual(["Open"]));
-    await vi.waitFor(() => expect(asked).toEqual(["api/health", "api/folders?path="]));
-    expect(document.querySelector("input[type=file]")).toBe(null);
+    const input = await openBare();
+    expect(input.accept).toBe(".tle.json,.json,.yaml,.yml,.parquet");
+    await vi.waitFor(() => expect(blocks()).toBe(1));
+    expect([openTitles(), asked]).toEqual([[], ["api/health"]]);
     expect(document.querySelectorAll("header .offline").length).toBe(0);
   });
 });
@@ -586,10 +573,10 @@ describe("MatchClaim tables through a server that offers no files", () => {
   });
 });
 
-describe("through the server", () => {
+describe("a folder the server was started on", () => {
   const MANIFEST = "story/step1.yaml";
   const TABLE = "story/step1.match_claims.parquet";
-  const SAVED = "work/layerit.tle.json";
+  const SAVED = "layerit.tle.json";
   const STEP_TEXT = TABLE_MANIFEST_TEXT.replace(
     "url: match_claims.parquet",
     "url: step1.match_claims.parquet",
@@ -600,54 +587,55 @@ describe("through the server", () => {
   };
 
   /**
-   * A server holding `story/step1.yaml` and its table, recording every read
-   * and write, and a file dialog answering the paths queued in `answers`,
-   * recording every call; `refuse` makes the next writes fail.
+   * A server whose root, the folder `LayerIt`, holds `story/step1.yaml` and
+   * its table, listing folders first, recording every read and write;
+   * `refuse` makes the next writes fail.
    */
   function hosting() {
     const held = new Map<string, Blob>([
       [MANIFEST, new Blob([STEP_TEXT])],
       [TABLE, new Blob(["PAR1"])],
     ]);
-    const record = {
-      held,
-      reads: [] as string[],
-      writes: [] as [string, string][],
-      opens: [] as [string[], string][],
-      saves: [] as [string, string, string][],
-      answers: [] as (string | null)[],
-      refuse: false,
+    const record = { held, reads: [] as string[], writes: [] as [string, string][], refuse: false };
+    const server: SessionFiles = {
+      async listFolder(path) {
+        const inside = path === "" ? "" : `${path}/`;
+        const below = [...held.keys()]
+          .filter((key) => key.startsWith(inside))
+          .map((key) => key.slice(inside.length));
+        const folders = [
+          ...new Set(
+            below.filter((rest) => rest.includes("/")).map((rest) => rest.split("/")[0] ?? ""),
+          ),
+        ];
+        const files = below.filter((rest) => !rest.includes("/"));
+        return {
+          path,
+          entries: [
+            ...folders.sort().map((name) => ({ name, kind: "folder" as const })),
+            ...files.sort().map((name) => ({ name, kind: "file" as const })),
+          ],
+        };
+      },
+      async readFile(path) {
+        record.reads.push(path);
+        const found = held.get(path);
+        if (found === undefined) throw new ServerError("status", 404, "no such file");
+        return found;
+      },
+      async writeFile(path, content) {
+        if (record.refuse) throw new ServerError("status", 404, "no such folder");
+        const text = typeof content === "string" ? content : await content.text();
+        record.writes.push([path, text]);
+        held.set(path, new Blob([text]));
+        return { path, size: text.length };
+      },
     };
-    const host: FileHost = {
-      server: {
-        async readFile(path) {
-          record.reads.push(path);
-          const found = held.get(path);
-          if (found === undefined) throw new ServerError("status", 404, "no such file");
-          return found;
-        },
-        async writeFile(path, content) {
-          if (record.refuse) throw new ServerError("status", 404, "no such folder");
-          const text = typeof content === "string" ? content : await content.text();
-          record.writes.push([path, text]);
-          held.set(path, new Blob([text]));
-          return { path, size: text.length };
-        },
-      },
-      open: async (kinds, start) => {
-        record.opens.push([kinds.map((kind) => kind.description), start]);
-        return record.answers.shift() ?? null;
-      },
-      save: async (kind, start, suggested) => {
-        record.saves.push([kind.description, start, suggested]);
-        return record.answers.shift() ?? null;
-      },
-    };
-    return { host, record };
+    return { server, record };
   }
 
-  /** A session over `host`, its tables read by a stubbed table route, its questions and messages recorded. */
-  function session(host: FileHost) {
+  /** A session over `server`, its tables read by a stubbed table route, its questions and messages recorded. */
+  function session(server: SessionFiles) {
     const said = { info: [] as string[], warning: [] as string[], error: [] as string[] };
     const questions: TableRequest[] = [];
     const opened = new WorkspaceSession({
@@ -664,153 +652,150 @@ describe("through the server", () => {
         return null;
       },
       computes: () => true,
-      files: () => host,
+      files: () => server,
     });
     return { opened, said, questions };
   }
 
-  /** The location the text `text` states for block `block`. */
-  function locationIn(text: string, block: string): unknown {
-    const value = JSON.parse(text) as {
-      settings: { manifests: { [block: string]: { location?: string } } };
-    };
-    return value.settings.manifests[block]?.location;
+  /** Move the session's one block to `x` 64: a command, so the workspace holds unsaved changes. */
+  function moved(opened: WorkspaceSession): void {
+    const [block = ""] = Object.keys(opened.store.view.blocks);
+    const values = { x: 64 };
+    expect(opened.store.dispatch({ type: "set", changes: [{ target: { block }, values }] })).toBe(
+      null,
+    );
   }
 
-  /** Import the manifest into a new session's unsaved workspace and save it as `work/layerit.tle.json`. */
+  /** The SHA-256 digest of `text`'s UTF-8 bytes, as Node computes it. */
+  function digest(text: string): string {
+    return createHash("sha256").update(text, "utf8").digest("hex");
+  }
+
+  /** Import the manifest found in the server's folder and write the workspace to the server as `layerit.tle.json`. */
   async function savedLayerIt() {
-    const { host, record } = hosting();
-    const { opened, said } = session(host);
-    record.answers.push(MANIFEST);
-    await opened.importManifest(canvas, fontMetrics);
-    const [block = ""] = Object.keys(opened.store.view.blocks);
-    record.answers.push(SAVED);
-    await opened.save(false);
-    return { host, record, opened, said, block };
+    const { server, record } = hosting();
+    const { opened } = session(server);
+    const opening = await opened.openServerPath("", "LayerIt");
+    if (opening.kind !== "folder") throw new Error("not a folder");
+    const [candidate] = opening.choice.loose;
+    if (candidate === undefined) throw new Error("no candidate");
+    const [block = ""] = await opened.importChosen(
+      opening.choice,
+      new Set([candidate]),
+      canvas,
+      fontMetrics,
+    );
+    record.held.set(SAVED, new Blob([opened.text()]));
+    return { server, record, opened, block };
   }
 
-  it("keeps where an imported manifest lies, relative to the workspace's folder", async () => {
-    const { host, record } = hosting();
-    const { opened } = session(host);
-    record.answers.push(MANIFEST);
-    await opened.importManifest(canvas, fontMetrics);
-    const [block = ""] = Object.keys(opened.store.view.blocks);
-    expect(record.opens).toEqual([[["TimeToShare manifest"], ""]]);
-    expect(record.reads).toEqual([MANIFEST]);
+  it("offers the manifest it finds, and imports it as a file of the folder", async () => {
+    const { server } = hosting();
+    const { opened } = session(server);
+    const whole = await opened.openServerPath("", "LayerIt");
+    const one = await opened.openServerPath(MANIFEST, "LayerIt");
+    for (const opening of [whole, one]) {
+      if (opening.kind !== "folder") throw new Error("not a folder");
+      expect(opening.choice.packages).toEqual([]);
+      expect(opening.choice.problems).toEqual([]);
+      expect(
+        opening.choice.loose.map(({ source, path, label, openAs }) => [
+          source?.name,
+          path,
+          label,
+          openAs,
+        ]),
+      ).toEqual([["LayerIt", MANIFEST, "LayerIt", null]]);
+    }
+    const { opened: imported, block } = await savedLayerIt();
     const read = readManifestFile(STEP_TEXT);
     if (isLoadError(read)) throw new Error("refused");
-    expect(opened.store.view.settings.manifests[block]).toEqual({
+    expect(imported.store.view.settings.manifests[block]).toEqual({
       ...read.file,
-      location: MANIFEST,
+      folder: "LayerIt",
+      path: MANIFEST,
+      sha256: digest(STEP_TEXT),
     });
-    expect(opened.store.journal.length).toBe(1);
   });
 
-  it("saves as a path chosen, the locations relative to its folder", async () => {
-    const { record, opened, block } = await savedLayerIt();
-    expect(record.saves).toEqual([["TimeLineEditor workspace", "story", "untitled.tle.json"]]);
-    expect(record.writes.map(([path]) => path)).toEqual([SAVED]);
-    const [[, text] = ["", ""]] = record.writes;
-    expect(locationIn(text, block)).toBe("../story/step1.yaml");
-    expect(text).toBe(opened.text());
-    expect([opened.path, opened.fileName, opened.dirty]).toEqual([
-      SAVED,
-      "layerit.tle.json",
-      false,
-    ]);
-  });
-
-  it("loads the table beside the manifest when the saved workspace is opened again", async () => {
-    const { host, record } = await savedLayerIt();
-    const again = session(host);
-    expect(await again.opened.openPath(host, SAVED)).toBe(null);
-    expect([again.opened.path, again.opened.fileName]).toEqual([SAVED, "layerit.tle.json"]);
+  it("opens a workspace of the folder and loads its tables from it", async () => {
+    const { server, record } = await savedLayerIt();
+    const { opened, said, questions } = session(server);
+    expect(await opened.openServerPath(SAVED, "LayerIt")).toEqual({
+      kind: "workspace",
+      refusal: null,
+    });
+    expect([opened.path, opened.fileName, opened.missingFolders()]).toEqual([SAVED, SAVED, []]);
     record.reads.length = 0;
-    await again.opened.loadNamedTables();
-    expect(record.reads).toEqual([TABLE]);
-    expect(again.questions).toEqual([]);
-    expect(again.said).toEqual({
+    await opened.loadNamedTables();
+    expect([record.reads, questions]).toEqual([[TABLE], []]);
+    expect(said).toEqual({
       info: ["Loaded the MatchClaims of step1.match_claims.parquet."],
       warning: [],
       error: [],
     });
+  });
 
-    record.held.delete(TABLE);
-    const missing = session(host);
-    expect(await missing.opened.openPath(host, SAVED)).toBe(null);
-    await missing.opened.loadNamedTables();
-    expect(
-      missing.questions.map(({ manifest, table, question }) => [
-        manifest,
-        table.url,
-        question.kind,
-        question.kind === "table" ? question.missing : undefined,
-      ]),
-    ).toEqual([["LayerIt", "step1.match_claims.parquet", "table", MANIFEST]]);
+  it("saves back in place, Save as in the browser", async () => {
+    const { server, record } = await savedLayerIt();
+    const { opened } = session(server);
+    await opened.openServerPath(SAVED, "LayerIt");
+    record.writes.length = 0;
+    moved(opened);
+    expect(opened.dirty).toBe(true);
+    await opened.save(false);
+    expect(record.writes).toEqual([[SAVED, opened.text()]]);
+    expect(opened.dirty).toBe(false);
+
+    const picked = vi.fn(async () => {
+      throw new DOMException("cancelled", "AbortError");
+    });
+    vi.stubGlobal("showSaveFilePicker", picked);
+    await opened.save(true);
+    expect([picked.mock.calls.length, record.writes.length]).toEqual([1, 1]);
   });
 
   it("asks where to save after a rename, and writes in place once it is undone", async () => {
-    const { host, record } = await savedLayerIt();
-    const { opened } = session(host);
-    expect(await opened.openPath(host, SAVED)).toBe(null);
-    record.saves.length = 0;
+    const { server, record } = await savedLayerIt();
+    const { opened } = session(server);
+    await opened.openServerPath(SAVED, "LayerIt");
     record.writes.length = 0;
+    const offered: string[] = [];
+    vi.stubGlobal(
+      "showSaveFilePicker",
+      vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
+        offered.push(suggestedName);
+        throw new DOMException("cancelled", "AbortError");
+      }),
+    );
     expect(opened.rename("LayerIt")).toBe(null);
-    record.answers.push(null);
     await opened.save(false);
-    expect([record.saves, record.writes]).toEqual([
-      [["TimeLineEditor workspace", "work", "LayerIt.tle.json"]],
-      [],
-    ]);
+    expect([offered, record.writes]).toEqual([["LayerIt.tle.json"], []]);
     opened.step(true);
     await opened.save(false);
     expect(record.writes.map(([path]) => path)).toEqual([SAVED]);
-    expect(record.saves.length).toBe(1);
-    // The store's refusal, as the store words it.
-    expect(opened.rename("")).toBe("a name is a non-empty string");
+    expect(offered.length).toBe(1);
   });
 
   it("saves a restored workspace back to the path its snapshot kept", async () => {
-    const { host, record, opened } = await savedLayerIt();
-    const restored = session(host).opened;
+    const { server, record, opened } = await savedLayerIt();
+    const restored = session(server).opened;
     const workspace = readWorkspace(opened.text());
     if (isLoadError(workspace)) throw new Error("refused");
-    expect(restored.replace(workspace, "layerit.tle.json", null, false, SAVED)).toBe(null);
-    record.saves.length = 0;
+    expect(restored.replace(workspace, SAVED, null, false, SAVED)).toBe(null);
     record.writes.length = 0;
     await restored.save(false);
-    expect([record.saves, record.writes.map(([path]) => path)]).toEqual([[], [SAVED]]);
+    expect(record.writes.map(([path]) => path)).toEqual([SAVED]);
   });
 
-  it("rewrites the locations for another folder, and changes nothing when the write fails", async () => {
-    const { record, opened, said, block } = await savedLayerIt();
+  it("changes nothing when the write fails", async () => {
+    const { server, record } = await savedLayerIt();
+    const { opened, said } = session(server);
+    await opened.openServerPath(SAVED, "LayerIt");
+    moved(opened);
     record.refuse = true;
-    record.answers.push("layerit.tle.json");
-    await opened.save(true);
+    await opened.save(false);
     expect(said.error).toEqual(["The workspace could not be saved: no such folder"]);
-    expect([
-      opened.store.view.settings.manifests[block]?.location,
-      opened.path,
-      opened.dirty,
-    ]).toEqual(["../story/step1.yaml", SAVED, false]);
-
-    record.refuse = false;
-    record.answers.push("layerit.tle.json");
-    await opened.save(true);
-    const [path, text = ""] = record.writes.at(-1) ?? [];
-    expect([path, locationIn(text, block)]).toEqual(["layerit.tle.json", MANIFEST]);
-    expect([opened.store.view.settings.manifests[block]?.location, opened.dirty]).toEqual([
-      MANIFEST,
-      false,
-    ]);
-  });
-
-  it("opens a workspace or a manifest chosen in the dialog", async () => {
-    const { host, record } = await savedLayerIt();
-    const { opened } = session(host);
-    record.opens.length = 0;
-    record.answers.push(SAVED);
-    expect(await opened.chooseOpened(host)).toBe(SAVED);
-    expect(record.opens).toEqual([[["TimeLineEditor workspace", "TimeToShare manifest"], ""]]);
+    expect([opened.path, opened.dirty]).toEqual([SAVED, true]);
   });
 });

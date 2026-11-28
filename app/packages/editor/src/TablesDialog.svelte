@@ -1,10 +1,10 @@
 <script lang="ts">
 /**
  * A native modal dialog asking, once, for what the MatchClaim table a
- * manifest names is read from, as the question says (`TableQuestion`):
- * where the manifest lies or the table's file, located by the question
- * (Locate…), which answers at once: in the editor's file dialog where the
- * server offers the user's files, else the table's file in the browser's
+ * manifest names is read from, as the question says (`TableQuestion`): the
+ * folder the manifest's file lies in, where it is not granted, or the
+ * table's file, located by the question (Locate…), which answers at once:
+ * the folder in the system's folder dialog, the file in the browser's
  * picker. A URL of the table may be entered instead (a relative URL is read
  * relative to the page). `ask` resolves what they chose, or `null` when the dialog is
  * dismissed (Cancel, Escape). It is the editor's one dialog shell
@@ -34,7 +34,7 @@ let named: string | null = $state(null);
 let question = $state.raw<TableQuestion | null>(null);
 /** The URL entered. */
 let url = $state("");
-/** Why the file dialog failed; empty while it has not. */
+/** Why locating failed; empty while it has not. */
 let problem = $state("");
 /** What answered the question shown. */
 let answer: TableChoice | null = null;
@@ -47,7 +47,11 @@ const choice: TableChoice | null = $derived.by(() => {
 
 /** The dialog's title, which names what is asked for. */
 const title = $derived.by(() => {
-  if (question?.kind === "manifest") return `Where is ${manifest}?`;
+  if (question?.kind === "folder") {
+    return question.name === ""
+      ? "Choose the workspace's folder"
+      : `Choose the folder ${question.name}`;
+  }
   if (question?.kind === "table" && question.missing !== null && named !== null) {
     return `${named} is not beside ${manifest}, at ${question.missing}`;
   }
@@ -56,8 +60,8 @@ const title = $derived.by(() => {
 
 /** What the hint says the dialog wants. */
 const hint = $derived(
-  question?.kind === "manifest"
-    ? "Locate the manifest's file: its MatchClaim table is read from beside it, now and whenever the workspace is opened again. Or enter the table's URL; a relative URL is read relative to this page."
+  question?.kind === "folder"
+    ? `Locate the folder ${manifest}'s file lies in: its MatchClaim table is read from beside it, and so is every file of the workspace's blocks in that folder. Or enter the table's URL; a relative URL is read relative to this page.`
     : "Locate the MatchClaim table's file, or enter its URL; a relative URL is read relative to this page.",
 );
 

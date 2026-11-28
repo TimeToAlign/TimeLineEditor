@@ -32,18 +32,10 @@ import { startAutosave } from "./autosaving.ts";
 import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
 import type { Example } from "./examples.ts";
 import { EXAMPLES } from "./examples.ts";
-import FileDialog from "./FileDialog.svelte";
 import type { MenuItem } from "./FileMenu.svelte";
 import FileMenu from "./FileMenu.svelte";
 import type { Opened } from "./files.ts";
-import {
-  baseName,
-  isMatchClaimTable,
-  isWorkspaceFile,
-  OPENABLE_FILE,
-  openFiles,
-  UNTITLED,
-} from "./files.ts";
+import { isMatchClaimTable, isWorkspaceFile, OPENABLE_FILE, openFiles, UNTITLED } from "./files.ts";
 import { flowServerOf } from "./flowServer.ts";
 import InspectorDrawer from "./InspectorDrawer.svelte";
 import { readingOf } from "./inspector/flow.ts";
@@ -65,7 +57,7 @@ import { provideTransient } from "./transient.ts";
 import UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
-import type { FileHost } from "./workspaceSession.svelte.ts";
+import type { SessionFiles } from "./workspaceSession.svelte.ts";
 import { WorkspaceRefusedError, WorkspaceSession } from "./workspaceSession.svelte.ts";
 
 type Props = TimeLineEditorOptions & {
@@ -104,7 +96,6 @@ let arranger: HTMLElement | undefined = $state();
 let canvas: ReturnType<typeof Canvas> | undefined = $state();
 let confirm: ReturnType<typeof ConfirmDialog> | undefined = $state();
 let tablesDialog: ReturnType<typeof TablesDialog> | undefined = $state();
-let fileDialog: ReturnType<typeof FileDialog> | undefined = $state();
 let about: ReturnType<typeof AboutDialog> | undefined = $state();
 let drawer: ReturnType<typeof InspectorDrawer> | undefined = $state();
 let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
@@ -179,26 +170,17 @@ const client = untrack(() => (server === null ? null : connect(server)));
 
 /**
  * The server's health, kept for the About pane, the MatchClaim tables (the
- * server computes once it answered) and `fileHost`; `null` until it answers.
+ * server computes once it answered) and `serverFiles`; `null` until it answers.
  */
 let health = $state.raw<Health | null>(null);
 
 /**
- * The user's files through the server, once it answered its health check
- * without saying `files: false`: from then on Open…, Import manifest… and
- * Save as… use the editor's file dialog; before, without a server, and with
- * a server that offers no files, the browser's pickers. An answer that does
- * not name `files` offers them.
+ * The server's file routes, once it answered its health check without
+ * saying `files: false` (an answer that does not name `files` offers them):
+ * a workspace opened from the server's folder is saved back through them.
  */
-const fileHost: FileHost | null = $derived(
-  client === null || health === null || health.files === false
-    ? null
-    : {
-        server: client,
-        open: async (kinds, start) => (await fileDialog?.open(kinds, start)) ?? null,
-        save: async (kind, start, suggested) =>
-          (await fileDialog?.save(kind, start, suggested)) ?? null,
-      },
+const serverFiles: SessionFiles | null = $derived(
+  client === null || health === null || health.files === false ? null : client,
 );
 
 const session = new WorkspaceSession({
@@ -207,11 +189,10 @@ const session = new WorkspaceSession({
   matchClaims: client,
   askTables: (request) => tablesDialog?.ask(request) ?? Promise.resolve(null),
   // Read when matches are asked for, after the health check below was started:
-  // the tables read through the server once it answered, and look for a
-  // manifest's table beside its file only where `fileHost` is given.
+  // the tables read through the server once it answered.
   computes: () => health !== null,
   healthFailure: () => (offline === "" ? null : offline),
-  files: () => fileHost,
+  files: () => serverFiles,
   pane,
   // Never take the focus from the host page: only the page asks for it, or
   // a viewer already working in the editor.
@@ -323,16 +304,10 @@ async function openExample(example: Example): Promise<void> {
 /**
  * Open the files the viewer picks: a workspace file replaces the open
  * workspace (`openWorkspace`), manifest files are imported (`openManifests`),
- * each with the MatchClaim tables picked beside it. Through the server the
- * viewer chooses one file in the file dialog (`openOnServer`).
+ * each with the MatchClaim tables picked beside it.
  */
 async function openFromFile(): Promise<void> {
   try {
-    const host = session.files;
-    if (host !== null) {
-      await openOnServer(host);
-      return;
-    }
     const picked = await openFiles(OPENABLE_FILE, true);
     if (picked.length === 0) return;
     if (picked.some(({ name }) => isWorkspaceFile(name))) await openWorkspace(picked);
@@ -345,26 +320,6 @@ async function openFromFile(): Promise<void> {
   } catch (error) {
     post("error", `The file could not be opened: ${messageOf(error)}`);
   }
-}
-
-/**
- * Open the file the viewer chooses in the file dialog: a workspace replaces
- * the open one (`mayReplace`); a manifest is imported as Import manifest…
- * imports it, after the question `openManifests` asks.
- */
-async function openOnServer(host: FileHost): Promise<void> {
-  const path = await session.chooseOpened(host);
-  if (path === null) return;
-  const name = baseName(path);
-  if (isWorkspaceFile(name)) {
-    if (!(await mayReplace())) return;
-    const refusal = await session.openPath(host, path);
-    if (refusal !== null)
-      post("error", `${name} is not a workspace file TimeLineEditor can open.`, refusal.problems);
-    return;
-  }
-  if (canvas === undefined || !(await mayAdd([name]))) return;
-  await session.importPath(host, path, canvas, fontMetrics);
 }
 
 /** Replace the open workspace (`mayReplace`) by the workspace file among `picked`. */
@@ -765,7 +720,6 @@ if (withTestHook) {
 
   <ConfirmDialog bind:this={confirm} />
   <TablesDialog bind:this={tablesDialog} />
-  {#if client !== null}<FileDialog bind:this={fileDialog} server={client} />{/if}
   <UserDialog bind:this={userDialog} />
   <ProfilesDialog bind:this={profilesDialog} />
   <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />

@@ -10,7 +10,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { LiveStore } from "@timetoalign/tilie-arranger";
 import type { MatchClaimTable } from "@timetoalign/tilie-client";
-import { ServerError } from "@timetoalign/tilie-client";
 import type { ClaimTimeline, Manifest } from "@timetoalign/tilie-core";
 import {
   BELIEFS,
@@ -25,7 +24,8 @@ import type { Belief } from "@timetoalign/timetoshare";
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import type { MatchIndexes } from "../src/inspector/matchstamps.ts";
 import { blockIndexes } from "../src/inspector/matchstamps.ts";
-import type { ManifestPlaces, MatchClaimTables } from "../src/matchClaims.svelte.ts";
+import type { MatchClaimTables } from "../src/matchClaims.svelte.ts";
+import type { FolderSource } from "../src/sources.ts";
 
 export const q = (n: number, d = 1) => Rational.fromParts(BigInt(n), BigInt(d));
 
@@ -104,22 +104,21 @@ export function matchTable(beliefs: Beliefs = BELIEFS_BY_ROW): MatchClaimTable {
 }
 
 /**
- * The server's files as the tables reach them once the server answered its
- * health check (`MatchClaimTables`'s `places`): an in-memory server holding
- * `held` by path (any other path 404), no manifest's file stated, the file
- * dialog cancelled.
+ * A folder held in memory, called `name`, holding `held` by path (any other
+ * path `null`), recording each path read in `read`.
  */
-export function answeredPlaces(held: Readonly<Record<string, Blob>> = {}): ManifestPlaces {
+export function heldFolder(
+  name: string,
+  held: Readonly<Record<string, Blob>>,
+  read: string[] = [],
+): FolderSource {
   return {
-    files: {
-      readFile: async (path) => {
-        const found = held[path];
-        if (found === undefined) throw new ServerError("status", 404, "no such file");
-        return found;
-      },
+    name,
+    kind: "folder",
+    files: async () => Object.keys(held).sort(),
+    read: async (path) => {
+      read.push(path);
+      return held[path] ?? null;
     },
-    pathOf: () => null,
-    located: () => undefined,
-    choose: async () => null,
   };
 }

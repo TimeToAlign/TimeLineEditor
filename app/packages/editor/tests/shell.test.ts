@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -886,7 +887,10 @@ describe("manifests", () => {
       await vi.waitFor(() => expect(hook().store().journal.length).toBe(index + 1));
       const [selected] = hook().selection();
       if (selected?.block === undefined) throw new Error("the imported block is not selected");
-      expect(manifestFileOf(hook().store().view.settings, selected.block)).toEqual(file);
+      expect(manifestFileOf(hook().store().view.settings, selected.block)).toEqual({
+        ...file,
+        sha256: createHash("sha256").update(text, "utf8").digest("hex"),
+      });
       flushSync();
       choose("Export manifest…");
       await vi.waitFor(() => expect(downloads).toHaveLength(index + 1));

@@ -100,6 +100,12 @@ export const ATTRIBUTIONS: readonly Attribution[] = [
     ],
     package: true,
   },
+  {
+    name: "fflate",
+    licence: "MIT",
+    copyright: ["Copyright (c) 2026 Arjun Barrett"],
+    package: true,
+  },
   { name: "json-schema-traverse", licence: "MIT", copyright: [POBEREZKIN], package: true },
   {
     name: "svelte",

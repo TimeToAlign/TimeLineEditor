@@ -23,6 +23,7 @@
     "@timetoalign/tilie-layout": "workspace:*",
     "@timetoalign/tilie-writers": "workspace:*",
     "@timetoalign/timetoshare": "link:../../../../TimeToShare/js",
+    "fflate": "^0.8.3",
     "svelte": "^5.57.1",
     "yaml": "^2.9.1"
   },

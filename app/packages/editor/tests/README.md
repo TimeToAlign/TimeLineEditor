@@ -52,7 +52,7 @@ the drawing's record, read in the test itself.
 The page is one caller of the editor: the page's one level-1 heading
 "TimeLineEditor", given to the editor's header as its title, the
 level-2 headings of the drawer, the tables dialog (closed, so naming no
-manifest: "Load the MatchClaim table of "), the file dialog ("Open"), the
+manifest: "Load the MatchClaim table of "), the
 "Your name" dialog, the "Type profiles" dialog and About, no
 footer, and the focused canvas (`application`
 "Arranger"). With `#token=abc` in the address, the one health request is
@@ -227,13 +227,12 @@ minimal twin, `with_region` written in pretty JSON and `nested` without its
 `graphical` written in RFC 8785 JSON, imported through the picker into one
 workspace and exported unchanged, the download is exactly the imported
 text, under `bundle.tts.yaml`, `bundle.tts.yaml`, `bundle.tts.json` and `bundle.tts.json`
-(no manifest has an id or a name). Four manifests, since the workspace
-refuses to import one a block holds already, whatever form its file
-takes ("Open… takes a manifest"); the settings
+(no manifest has an id or a name), one block each; the settings
 hold `{minimal: false, styling: true, serialization: "yaml"}`, `{minimal:
 true, styling: true, serialization: "yaml"}`, `{minimal: false, styling:
 true, serialization: "json"}` and `{minimal: false, styling: false,
-serialization: "jcs"}` for the four blocks, though the last holds its
+serialization: "jcs"}` for the four blocks, each with the `sha256` of the
+text imported (Node's `createHash`), though the last holds its
 roots' default timestamps in a `graphical` of its own. A block no file
 wrote (added by a command) is exported as a new manifest: minimal, with
 its styling, in canonical YAML, under `.yaml`.
@@ -311,11 +310,12 @@ one question is asked, "Add bare.yaml to the open workspace, or open it in
 a new, empty workspace?", answers Add, New workspace and Cancel, the focus
 on Add: Cancel (and Escape) changes nothing; Add imports it beside the
 block (two blocks). Opened and added once more, nothing is selected, it is
-refused, since a block holds it already (core's `blockHolding`, "A
-manifest held already" there): still two blocks and a journal of two
-entries (the load and the add), the block added before selected and one
-warning shown, "bare.yaml was not imported: the workspace holds it
-already, in the block "Anonymous bundle", which is now selected."
+refused, since a block holds it already (a file picked alone is the same
+manifest as a block's where its bytes are: their SHA-256 digests, the
+block's manifest file's `sha256`, are equal; "Opening folders and
+packages"): still two blocks and a journal of two entries (the load and
+the add), the block added before selected and one warning shown,
+"bare.yaml is already open as "Anonymous bundle", which is now selected."
 (`bare` has neither `name` nor `id`). A refused import leaves every open
 editor open, since it is decided before any editor is left: with the added
 block's bundle editor open and nothing selected, the same file refused
@@ -324,7 +324,7 @@ block selected, two blocks and two journal entries, and the same warning;
 with the other block's bundle editor open instead, the editor stays open,
 its block stays selected (the editor does not keep a block it does not
 edit, so the holder is not selected) and the warning ends at the block's
-name, "… in the block "Anonymous bundle"." A manifest that is added leaves
+name, "bare.yaml is already open as "Anonymous bundle"." A manifest that is added leaves
 the open editors first, as before. New workspace on a saved workspace replaces it at once by a
 new one holding the manifest's block alone, named `untitled`, under
 `untitled.tle.json`; on an unsaved one it first saves it (the download
@@ -341,26 +341,21 @@ workspace then belongs to the picked one. Ctrl+Shift+S always picks. A
 workspace restored from an autosave that kept its file's handle saves
 back into that handle on Ctrl+S.
 
-**Which dialog Open… uses once the server answered** (`open-save.test.ts`,
-the App mounted over a stubbed server whose health answers `{name, version,
-timetoalign}` with or without a `files` member, and whose folder route
-answers an empty root; every requested address recorded). In each case the
-health check answers (the hook's health equals the answer) and the header
-shows no "offline" mark. An answer saying `"files": false` is a server
-that offers no files: Open… uses the browser's picker exactly as without a
-server, the fallback input waits and, answered with `bare.yaml`, imports
-one block; the editor's file dialog never opens and the only request is
-`api/health`. An answer saying `"files": true`, and one that does not name
-`files` (read as `true`), opens the editor's file dialog, titled "Open",
-which asks for the root (`api/folders?path=`, the second and last
-request); no file input waits. Where the answer says `"files": false`,
-Import manifest… and Save as… use the browser's path as well: Import
-manifest… waits on the fallback input, answered with `bare.yaml` it adds
-one block and opens no dialog; Save as… (after a block was added) calls
-`showSaveFilePicker` once, writes exactly the workspace's text into the
-handle it returns, names the workspace after it and opens no dialog. In
-both cases the only request is `api/health`, never `api/folders` nor
-`api/files`.
+**Open… once the server answered** (`open-save.test.ts`, the App mounted
+over a stubbed server whose health answers `{name, version, timetoalign}`
+with `files` `false`, `true` or not named; every requested address
+recorded). In each case the health check answers (the hook's health equals
+the answer) and the header shows no "offline" mark. Open… always uses the
+browser's picker, whatever the server offers: the fallback input waits
+(`accept` `.tle.json,.json,.yaml,.yml,.parquet`) and, answered with
+`bare.yaml`, imports one block; no dialog opens and the only request is
+`api/health`. Where the answer says `"files": false`, Import manifest…
+and Save as… use the browser's path as well: Import manifest… waits on
+the fallback input, answered with `bare.yaml` it adds one block and opens
+no dialog; Save as… (after a block was added) calls `showSaveFilePicker`
+once, writes exactly the workspace's text into the handle it returns,
+names the workspace after it and opens no dialog. In both cases the only
+request is `api/health`, never `api/folders` nor `api/files`.
 
 **MatchClaim tables through a server that offers no files**
 (`open-save.test.ts`, the App mounted as above over a health answer saying
@@ -388,92 +383,167 @@ and `api/match-claims`, never `api/folders` nor `api/files`.
   table's bytes), and the message is exactly the error for
   `match_claims.parquet`.
 
-**Through the server** (`open-save.test.ts`, the session alone, its
-`FileHost` stubbed: a server holding files by path from its root, which
-records every `readFile` and `writeFile`, and a file dialog answering the
-paths the test queues, recording each `open` and `save` with its kinds,
-start folder and suggested name). The server holds
-`story/step1.yaml` (the table fixture's manifest named "LayerIt", naming
-`step1.match_claims.parquet`), `story/step1.match_claims.parquet` and the
-folder `work/`. Each value below is derived from the paths alone: a
-location is the manifest's path relative to the workspace file's folder.
-- Import manifest… answered `story/step1.yaml` into an unsaved workspace
-  (no file: the root is its folder) reads that path once and gives the
-  block the location `"story/step1.yaml"` (its form as `readManifestFile`
-  infers it, nothing journalled but the `add`).
-- Save (no file yet) asks the dialog once, in the root, offering
-  `untitled.tle.json`; answered `work/layerit.tle.json`, it writes there
-  exactly once, and the written text's `settings.manifests[block]` holds
-  `location` `"../story/step1.yaml"`; the session's `path` is
-  `work/layerit.tle.json`, its file name `layerit.tle.json`, the mark gone.
-- That text opened anew (`openPath`), Show matches (`loadNamedTables`)
-  reads exactly one file, `story/step1.match_claims.parquet`, asks no
-  question, and the messages are exactly `{informed: ["Loaded the
-  MatchClaims of step1.match_claims.parquet."], warned: []}`.
-- With the Parquet file removed from the server, the same asks exactly one
-  question, of kind `table`, its `missing` the manifest's path
-  `story/step1.yaml`; the dialog shows it titled
-  "step1.match_claims.parquet is not beside LayerIt, at story/step1.yaml"
-  (item 9b).
-- Renamed "LayerIt" (`rename`), Save opens the save dialog offering
-  `LayerIt.tle.json`, in `work`, and writes nothing while it is
-  cancelled; with the rename undone, Save writes `work/layerit.tle.json`
-  without opening the dialog.
+**A folder the server was started on** (`open-save.test.ts`, the session
+alone over a stubbed server holding files by path from its root, the
+folder named "LayerIt": `story/step1.yaml`, the table fixture's manifest
+named "LayerIt" naming `step1.match_claims.parquet`, and
+`story/step1.match_claims.parquet`; `listFolder` lists a folder's entries,
+folders first, as the server does; every `readFile` and `writeFile`
+recorded; the table route stubbed). Each value below is derived from the
+paths alone: a block's manifest file names the folder `LayerIt` and the
+path `story/step1.yaml`, and the table is `step1.match_claims.parquet`
+resolved against that path.
+- `openServerPath("", "LayerIt")` answers `{kind: "folder"}` with one
+  loose candidate, `story/step1.yaml` labelled "LayerIt" (the folder holds
+  no file named `.tts.yaml`, so a manifest is found by its content), no
+  package, no problem; `openServerPath("story/step1.yaml", "LayerIt")` the
+  same candidate alone. Imported (`importChosen`, checked), the block's
+  manifest file is `readManifestFile`'s form of the text with `folder`
+  "LayerIt", `path` "story/step1.yaml" and `sha256` the digest of its
+  bytes (Node's `createHash("sha256")`); the workspace's text is then
+  written to the server as `layerit.tle.json` by the test.
+- `openServerPath("layerit.tle.json", "LayerIt")` in a new session
+  answers `{kind: "workspace", refusal: null}`: the session's `path` is
+  `layerit.tle.json`, its file name `layerit.tle.json`, nothing is
+  missing (`missingFolders()` `[]`), and Show matches
+  (`loadNamedTables`) reads exactly `story/step1.match_claims.parquet`,
+  asks nothing and posts exactly `["info", "Loaded the MatchClaims of
+  step1.match_claims.parquet."]`.
+- After a command, Save writes the text (`text()`) back to
+  `layerit.tle.json` exactly once, through the server, and the mark is
+  gone; Save as picks a file in the browser (`showSaveFilePicker` called
+  once, the server writing nothing).
+- Renamed "LayerIt" (`rename`), Save is Save as: the picker is offered
+  `LayerIt.tle.json`, and cancelled, nothing is written; with the rename
+  undone, Save writes `layerit.tle.json` through the server, no picker.
 - A snapshot restored as `{text, name: "layerit.tle.json", path:
-  "work/layerit.tle.json"}` (`replace` with that path, unsaved) saves on
-  Save into `work/layerit.tle.json`, no dialog.
-- Save as into the root (`layerit.tle.json`) rewrites the location to
-  `"story/step1.yaml"` before writing, and the written text holds it; a
-  write the server refuses leaves the locations as they were
-  (`"../story/step1.yaml"`), the mark and the path unchanged, and warns
-  "The workspace could not be saved: <the server's message>".
-- Open… through the dialog offers workspaces and manifests (the kinds
-  `WORKSPACE_FILE`, `MANIFEST_FILE`); a workspace path opens it under its
-  base name with that `path`.
+  "layerit.tle.json"}` (`replace` with that path, unsaved) saves on Save
+  into `layerit.tle.json` through the server.
+- A write the server refuses (404 "no such folder") leaves the mark and
+  the path unchanged and posts the error "The workspace could not be
+  saved: no such folder".
 
-## The editor's file dialog (`file-dialog.test.ts`)
+## Folders (`sources.test.ts`)
 
-The dialog is mounted alone over a stubbed `listFolder` holding, at the
-root, the folders `archive.tle.json`, `story` and `work` and the files
-`a.tle.json`, `b.yaml`, `c.parquet`, `d.json` (in that order, as the
-server lists them), and in `story` the file `step1.yaml`; every call is
-recorded. It
-is read by role and name, and driven by keys as a keyboard user would:
-- `open([MANIFEST_FILE], "")` lists the root once (`listFolder("")`),
-  titled "Open"; its list box "Contents of the root folder" shows
-  `archive.tle.json/`, `story/`, `work/`, `b.yaml`, `d.json` (folders,
-  then the manifests;
-  no workspace, since workspaces were not asked for, no table); the
-  breadcrumb holds "Root" alone, `aria-current="location"`.
-- In the list box, ArrowDown twice chooses `story/` (`aria-selected`, the list's
-  `aria-activedescendant` its option), Enter opens it (`listFolder("story")`;
-  breadcrumb "Root", "story"), ArrowDown and Enter take `step1.yaml`: the
-  dialog resolves `"story/step1.yaml"`. Backspace in a folder goes up;
-  "Root" in the breadcrumb lists the root again.
-- A double-click on `b.yaml` resolves `"b.yaml"`; Cancel resolves `null`.
-- `open(…, "gone")` on a folder the server refuses (404 "no such folder")
-  shows the root instead and says "The folder gone could not be shown:
-  no such folder".
-- `save(WORKSPACE_FILE, "", "untitled.tle.json")` titled "Save as" shows
-  `archive.tle.json/`, `story/`, `work/`, `a.tle.json` and the name field
-  "File name" holding
-  `untitled.tle.json`; Save resolves `"untitled.tle.json"`. The name
-  `layerit` resolves `"layerit.tle.json"` (the kind's extension added).
-  The name `a.tle.json` asks "Replace a.tle.json?" (Replace, Cancel, the
-  focus on Cancel): Cancel keeps the dialog open, Replace resolves
-  `"a.tle.json"`. A click on `a.tle.json` in the list fills the field. The
-  name `archive` refuses "archive.tle.json is a folder." and a name
-  holding `/` "A file name holds no /.", the dialog staying open.
-- The list box owns options only (`aria-required-children`): what stands
-  in for its entries is a note beside it, a polite status (`role="status"`)
-  that describes the list after the hint. `open(…, "work")` (an empty
-  folder) shows while it is asked for a list box with no child,
-  `aria-busy="true"`, the note "Loading…"; then no child, not busy, the
-  note "Nothing to show here.", described by the hint ("TimeToShare
-  manifest: the files on the server.") and the note. ArrowDown, ArrowUp,
-  Home, End and Enter there choose and open nothing (no
-  `aria-activedescendant`, no other listing); Backspace goes up, and the
-  root's five entries are five options with the note empty.
+A folder the user granted is read through one interface whatever it came
+from (`sources.ts`). The oracle is the list of files each test builds:
+the exact paths `files()` lists and the exact bytes `read` gives.
+- **A file list** (`fromFileList`, the folder dialog's): the files
+  `work/a.tts.yaml`, `work/Z.json`, `work/sub/b.yaml`, `work/.git/config`,
+  `work/sub/.hidden.yaml` and `work/node_modules/x/y.json` (each a `File`
+  whose `webkitRelativePath` is that path) give the source named `work`,
+  kind `folder`, whose `files()` are exactly `["Z.json", "a.tts.yaml",
+  "sub/b.yaml"]` (by code point: `Z` before `a`; hidden segments and the
+  `node_modules` folder left out); `read("sub/b.yaml")` is that very
+  `File`, `read("missing.yaml")`, `read(".git/config")` and
+  `read("node_modules/x/y.json")` are `null`. Refused with a
+  `FolderSourceError`: a file whose relative path is empty (code
+  `no_folder`), files below `one/` and `two/` (code `several_folders`),
+  and an empty list (code `no_folder`).
+- **The folder dialog** (`openFolder`): a hidden file input with
+  `webkitdirectory` waits; answered with those files it resolves the
+  source named `work`, cancelled (`cancel`) it resolves `null`, and no
+  input is left behind.
+- **A zip** (`fromZip`), built in the test by `fflate`'s `zipSync`:
+  `release-1.0.zip` holding `release-1.0/package.yaml` (`"p"`),
+  `release-1.0/m/a.tts.yaml` (`"a"`), `release-1.0/.github/x.yml` and
+  `release-1.0/node_modules/q/r.json` is the source named `release-1.0`,
+  kind `zip`, its common folder the root: `files()` exactly
+  `["m/a.tts.yaml", "package.yaml"]`, `read("m/a.tts.yaml")` the bytes
+  `"a"`, `read("package.yaml")` `"p"`, `read("release-1.0/package.yaml")`
+  and `read(".github/x.yml")` `null`. `flat.zip` holding `a.yaml` and
+  `b/c.yaml` (no common folder) lists exactly `["a.yaml", "b/c.yaml"]`.
+- **The server's folder** (`fromServer`, over a stubbed `listFolder` and
+  `readFile`): the root lists the folder `story` and the file `w.tle.json`,
+  `story` lists the folder `deep` and the file `a.yaml`, `deep` the file
+  `b.parquet`; `files()` is exactly `["story/a.yaml",
+  "story/deep/b.parquet", "w.tle.json"]`, listing `""`, `story` and
+  `story/deep` once each; `read("story/a.yaml")` is the stub's bytes, a path
+  the server answers 404 is `null`, and any other failure (unreachable)
+  rejects with it.
+- **A drop** (`fromDroppedEntries`, over stubbed entries): a dropped folder
+  `drop` whose reader answers `[a.tts.yaml, sub]` and then `[]`, `sub`'s
+  answering `[b.yaml]` then `[]`, a dropped file `loose.tts.yaml` and a
+  dropped `bundle.zip` (holding `x.yaml`) give the sources `drop` (files
+  `["a.tts.yaml", "sub/b.yaml"]`) and `bundle` (kind `zip`, `["x.yaml"]`),
+  and the one file `loose.tts.yaml`; an item that is no file (a dragged
+  text) is passed over.
+- **Resolving a location** (`resolveIn(from, url)`): from
+  `pkg/package.yaml`, `a.tts.yaml` is `pkg/a.tts.yaml`; from `a.yaml`,
+  `./x/../b.parquet` is `b.parquet`; from `s/m.yaml`, `../t.parquet` is
+  `t.parquet`, `t.parquet?v=1#f` `s/t.parquet` and `tables/MatchClaim/`
+  `s/tables/MatchClaim` (a folder); from `m.yaml`, `./` is `""`; `null`
+  for `../x` from `m.yaml`, `/x`, `https://h/x` and `a\b`.
+- **The digest** (`sha256Of`): of the bytes `abc` it is exactly
+  `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
+  (FIPS 180-2's example).
+
+## Opening folders and packages (`import.test.ts`)
+
+The session scans what the user handed it (`scan`) and imports what they
+chose (`importChosen`); the oracles are the schema package's package
+fixture `packages/0.2.0/shared` (read from disk into a folder source
+named `shared`: `package.yaml` named "Two manifests sharing their
+registry and tables" listing `bach.tts.yaml` (named "Bach") and
+`handel.tts.yaml` ("Handel"), both naming the folder table
+`tables/MatchClaim/`, which holds `part_a.parquet` alone) and folders the
+test builds. Digests are computed in the test by Node's
+`createHash("sha256")`, never by the code under test.
+1. **A package.** `scan([shared], [])` gives exactly one package
+   `{path: "package.yaml", name: "Two manifests sharing their registry
+   and tables"}` whose manifests are `bach.tts.yaml` "Bach" and
+   `handel.tts.yaml` "Handel", in that order, each `openAs` `null`; no
+   loose candidate (both manifest files are listed), no problem. A
+   package listing `gone.tts.yaml` and `../out.tts.yaml` beside
+   `bach.tts.yaml` keeps `bach.tts.yaml` alone and says "gone.tts.yaml,
+   listed by p/package.yaml, is not in the folder p." and the same for
+   `../out.tts.yaml`; a `package.yaml` without `timetoshare` is the problem
+   "p/package.yaml is not a package TimeLineEditor can read: #: not a
+   TimeToShare package" (the schema package's message).
+2. **Hidden import.** `importChosen` with only Bach checked adds two blocks
+   in one journal entry each, Bach's shown and Handel's `hidden: true`;
+   their manifest files are `readManifestFile`'s form of each text with
+   `folder` "shared", the path, and the digest of the file's bytes; the
+   selection is Bach's block alone; `missingFolders()` is `[]` (the folder
+   is granted).
+3. **No manifest twice.** Scanned again, both candidates name their blocks
+   (`openAs`); `importChosen` adds nothing and warns, in order, "Bach is
+   already open as "Bach", which is now selected." and "Handel is already
+   open as "Handel"." (a hidden block is never selected). Loose
+   candidates: in a folder `loose` holding `a.tts.yaml` (`bare`'s text),
+   `b.yaml` (`bare`'s text too) and `notes.txt`, only `a.tts.yaml` is a
+   candidate (the folder names its manifests `.tts.*`); in a folder
+   `plain` holding no such file, `x.yaml` (`bare`'s text), `y.json`
+   (`{"timetoshare": "0.2.0"}`, no `timelines`) and `big.yaml` (`bare`'s
+   text and a comment of 1 MiB) only `x.yaml`; the file given alone,
+   `bare.yaml` (`bare`'s text), is a candidate without source; each is
+   labelled by its file name (`bare` has no name). All three checked:
+   `a.tts.yaml` and `x.yaml` are imported (another folder or another
+   path: another manifest, though their bytes are equal), `bare.yaml` is
+   refused, its bytes those of `a.tts.yaml`'s block: "bare.yaml is already
+   open as "Anonymous bundle", which is now selected." Unchecked loose
+   candidates are not imported. Picked alone (`importPicked`): two files
+   both named `m.yaml`, one holding `bare`'s text and one `with_region`'s,
+   give two blocks (the same name, other bytes); `bare`'s text picked
+   again is refused.
+4. **Missing folders.** The workspace of item 2 written and opened in a
+   new session names the folder `shared` that is not granted:
+   `missingFolders()` is `["shared"]`; a block whose manifest file states
+   a `path` but no `folder` (a file of a version before folders) adds
+   `""`, the workspace's own folder: `["", "shared"]`. `grant(shared)`
+   leaves `[""]`; `grant(other, "")` leaves `[]` (a folder granted under
+   another name stands for it).
+5. **Tables wait for their folder.** In that new session over a server
+   (the table route stubbed, recording each file sent), Show matches
+   (`loadNamedTables`) asks one question for both blocks, `{kind: "folder",
+   name: "shared"}` for Bach (Handel's folder was asked for already in
+   this round); cancelled, nothing is read, both wait, and the round ends
+   with the information "No MatchClaim table loaded.". `grant(shared)`
+   then reads both tables silently, each the folder table's one file
+   `part_a.parquet` (the bytes of the fixture's file), and posts
+   "Loaded the MatchClaims of part_a.parquet." twice. A folder chosen in
+   answer to the question (`{folder}`) is granted under the name asked
+   for (`missingFolders()` `[]` afterwards) and the table read in it.
 
 ## The workspace's title (`workspace-title.test.ts`)
 
@@ -619,9 +689,11 @@ path below that directory without `.yaml` (`bare`, `bare.minimal`,
 `groups/corpus_tilia`, `bundles/corpus_tilia`), every warning case of
 `fixtures/warnings/<SCHEMA_VERSION>/` as `warnings/<name>`, the table
 fixture's manifest (`fixtures/tables/<SCHEMA_VERSION>/tables.tts.yaml`) as
-`tables/tables`, the one option carrying a source of the files served
-beside it, which serves its MatchClaim table alone (reading
-`registry.parquet` from it gives `null`, nothing fetched), and every
+`tables/tables`, the one option carrying a folder of the files served
+beside it (named `tables`, the manifest at `tables.tts.yaml` in it), which
+serves its MatchClaim table alone (it lists exactly
+`["match_claims.parquet"]`; reading `registry.parquet` from it gives
+`null`, nothing fetched), and every
 end-to-end workspace as `e2e/<name>`; no label
 repeats and the list is in code-unit order. For the installed package that
 is 214 manifest fixtures (107 and their minimal twins: 52 at the top
@@ -4316,11 +4388,10 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    the manifest names, and for nothing else (the table manifest, which has
    no name and names its registry too: `{manifest: "The manifest",
    table: {url: "match_claims.parquet"}, question: {kind: "table",
-   missing: null}}`, the tables given the server's files as an answered
-   health check gives them), opens no file picker of its own, and posts
-   what the load says: a file located on the server (`{path:
-   "m.parquet"}`) is loaded ("Loaded the MatchClaims of m.parquet." posted as
-   information), a cancelled question says nothing. While no server can read a table "Load MatchClaims…" is
+   missing: null}}`), opens no file picker of its own, and posts
+   what the load says: a file picked (`{file}`, `m.parquet`) is loaded
+   ("Loaded the MatchClaims of m.parquet." posted as information), a
+   cancelled question says nothing. While no server can read a table "Load MatchClaims…" is
    disabled and described by `unavailable`'s text (9e): without a server,
    and with one whose health check is pending, `HOW_TO_START_A_SERVER`,
    with one whose health check failed the failure first.
@@ -4364,36 +4435,34 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
 
 9a. **The table a manifest names** (`matchclaims-loading.test.ts`, the
    server stubbed as above, the user's answer to the dialog stubbed as a
-   function recording each question, the server's files given as
-   `ManifestPlaces` over an in-memory server, the way they are given once
-   the health check answered: 9e). The table fixture's manifest names
+   function recording each question, the folder of block `b`'s manifest
+   file given as a `BlockPlace`: a folder source held in memory, recording
+   each path read, and the file's path in it). The table fixture's manifest names
    `match_claims.parquet` (MatchClaim) and `registry.parquet`
    (Registry); the table it names is the first resource of type
    MatchClaim, `match_claims.parquet` (`namedTable`), and a manifest naming
    none names `null`. Loading it for a block (`loadNamed`, what Show
    matches asks):
-   - from a source that reaches every file (`ManifestSource` answering
-     each location with a `Blob` of its own and recording each location
-     read), exactly one file is read, `match_claims.parquet`, without a
+   - from a folder holding every file, the manifest at `tables.tts.yaml`,
+     exactly one file is read, `match_claims.parquet`, without a
      question: the table route gets the manifest as its file writes it and
      exactly that file, and the messages are exactly `{informed: ["Loaded
-     the MatchClaims of match_claims.parquet."], warned: []}`;
-   - from a source that reaches nothing, the user is asked once, for the
-     MatchClaim table (`{manifest: "Tables", table: {url:
-     "match_claims.parquet"}, question: {kind: "table", missing: null,
-     locate}}`, the manifest named by its name; its source is known, the
-     path of its file is not, so no path is missing it); a file located on
-     the server (`{path: "mine.parquet"}`) is read through the places and
-     loaded as `mine.parquet`; the URL `https://example.org/p/m.parquet` is fetched
-     (`fetch` stubbed, called once with that URL) and loaded under
-     `m.parquet`; a URL answered 404 warns "The MatchClaim table was not
-     loaded: https://example.org/p/m.parquet could not be read: 404 Not
-     Found" and loads nothing; text that is no URL (`http://`) warns "The
-     MatchClaim table was not loaded: 'http://' is no URL";
+     the MatchClaims of match_claims.parquet."], failed: []}`;
+   - from a folder lacking it, the user is asked once, for the MatchClaim
+     table (`{manifest: "Tables", table: {url: "match_claims.parquet"},
+     question: {kind: "table", missing: "tables.tts.yaml", locate}}`, the
+     manifest named by its name, `missing` its path in the folder); a file
+     picked (`{file}`, `mine.parquet`) is loaded as `mine.parquet`; the URL
+     `https://example.org/p/m.parquet` is fetched (`fetch` stubbed, called
+     once with that URL) and loaded under `m.parquet`; a URL answered 404
+     warns "The MatchClaim table was not loaded:
+     https://example.org/p/m.parquet could not be read: 404 Not Found" and
+     loads nothing; text that is no URL (`http://`) warns "The MatchClaim
+     table was not loaded: 'http://' is no URL";
    - cancelled, nothing is loaded, nothing is said, and the table route is
-     not called; a source that rejects warns "match_claims.parquet could
-     not be read from where the manifest came from: <its message>" and
-     asks for it as if unreached;
+     not called; a folder whose read rejects warns "match_claims.parquet
+     could not be read from the manifest's folder: <its message>" and asks
+     for it as if missing;
    - a block already holding a MatchClaim table, a manifest naming no
      MatchClaim table and a session without a server ask nothing and say
      nothing (what no server reading a table says instead is 9e's).
@@ -4411,69 +4480,61 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    `x` 0, with the indexes `a2`, `a0`, `a1`, are asked for as B, C, A:
    neither the order they were added in nor where they lie), and posts
    the information
-   through `post` as information, the failures as errors (the session given the
-   server's files, a block's manifest file unstated, so it asks where the
-   manifest lies; a URL answered, fetched and loaded). Turning Show matches
+   through `post` as information, the failures as errors (a block whose
+   manifest file names no folder, so it asks for the table's file, of kind
+   `table`; a URL answered, fetched and loaded). Turning Show matches
    on, by its key or its button, is what calls it
    (`e2e/matchclaim-loading.spec.ts`). The manual route (`choose`, Load
    MatchClaims…) always asks, for the MatchClaim table (with `url` `null`
    where the manifest names none; `{kind: "table", missing: null}`), and
    loads what is chosen the same way; while no server can read a
    table it asks nothing and returns `unavailable` as its failure (9e). The Fixture menu's
-   `tables/tables` entry carries a source reading the files served
-   beside the fixture (`servedSource`): `match_claims.parquet` is served,
-   `registry.parquet` and `other.parquet` are not (`null`).
+   `tables/tables` entry carries its folder (`servedSource`, named
+   `tables`) and the manifest's path in it, `tables.tts.yaml`: the folder
+   lists exactly `["match_claims.parquet"]`, which is read by fetching the
+   URL it is served at; `registry.parquet` and `other.parquet` are not
+   served (`null`, nothing fetched).
 
-9d. **Beside the manifest's file on the server** (`matchclaims-loading.test.ts`,
-   the tables given `ManifestPlaces` over an in-memory server holding
-   files by path, recording each `readFile`, the manifest's path per block
-   and a stubbed file dialog recording each call and answering a queued
-   path). The paths: `resolvedPath("story", "step1.match_claims.parquet")`
-   is `story/step1.match_claims.parquet`, `resolvedPath("work",
-   "../story/a.yaml")` `story/a.yaml`, `resolvedPath("", "./a/../b.yaml")`
-   `b.yaml`; `null` for `../x` from the root, `/x` and `https://h/x`;
-   `relativePath("work", "story/step1.yaml")` is `../story/step1.yaml`,
-   `relativePath("", "story/step1.yaml")` `story/step1.yaml`,
-   `relativePath("story", "story/step1.yaml")` `step1.yaml`;
-   `folderOf("story/step1.yaml")` `story`, of `w.tle.json` `""`.
-   `serverSource(server, "story").read(url)` reads `story/<url>` (a query
-   or fragment dropped), answers `null` where the server answers 404 and
-   for a URL or a path above the root (nothing read), and rejects with
-   any other failure.
-   - A block whose manifest lies at `story/step1.yaml` loads
-     `story/step1.match_claims.parquet` with no question, its messages
-     exactly `{informed: ["Loaded the MatchClaims of
-     step1.match_claims.parquet."], warned: []}`.
-   - Where that file is missing: one question `{kind: "table", missing:
-     "story/step1.yaml"}`; Locate… (the question's `locate`) opens the
-     file dialog on MatchClaim tables near `story/step1.yaml`; answered
-     `{path: "other/claims.parquet"}`, that file is read and loaded as
-     `claims.parquet`.
-   - A block whose manifest's file is not stated: one question `{kind:
-     "manifest"}`, whose `locate` asks the dialog for manifests; answered
-     `{path: "story/step1.yaml"}`, the place records that path for the
-     block (`located`, once) and the table is read beside it,
-     `story/step1.match_claims.parquet`, loaded; located where the folder
-     holds no such table, nothing is loaded and the warning is
-     "step1.match_claims.parquet is not beside step1.yaml.".
-   - A path the server refuses (`{path: "gone.parquet"}`, 404 "no such
-     file") warns "gone.parquet could not be read: no such file".
+9d. **In the manifest's folder** (`matchclaims-loading.test.ts`, the
+   tables given block `b`'s `BlockPlace`: the manifest LayerIt at
+   `story/step1.yaml` in a folder held in memory, recording each path
+   read, its MatchClaim table named `step1.match_claims.parquet`).
+   - Granted and holding `story/step1.match_claims.parquet`, it is loaded
+     with no question, its messages exactly `{informed: ["Loaded the
+     MatchClaims of step1.match_claims.parquet."], failed: []}`.
+   - Where the folder lacks it: one question `{kind: "table", missing:
+     "story/step1.yaml"}`; answered with a picked file `claims.parquet`, it
+     is loaded as `claims.parquet`.
+   - Where the folder is not granted (`{missing: "LayerIt", path:
+     "story/step1.yaml"}`): one question `{kind: "folder", name: "LayerIt",
+     locate}`; answered with a folder (`{folder}`), the tables' `grant` is
+     called once with that folder and the name `LayerIt`, and the table is
+     read in it at `story/step1.match_claims.parquet` and loaded; a folder
+     not holding it loads nothing and warns "step1.match_claims.parquet is
+     not beside step1.yaml.". Two blocks in the same missing folder in one
+     round (`loadNamed` with the same `asked` set) ask once: the second
+     asks nothing and waits; cancelled, the first waits too. Once the
+     folder is granted, `loadWaiting("LayerIt", …)` loads both, silently,
+     each read in the folder; a folder of another name loads nothing.
+   - **A folder table** (`url` ending `/`, `tables/MatchClaim/`): the
+     Parquet files directly in that folder are its parts, a name starting
+     with `.` or `_` or a file in a folder below excluded. With one part,
+     `part_a.parquet`, beside `_meta.parquet` and `sub/z.parquet`, the
+     table is that file, loaded as `part_a.parquet`; with two parts it is
+     not loaded and the failure is "tables/MatchClaim/ holds 2 Parquet
+     files: the server reads a MatchClaim table from one file.".
    - A manifest naming its MatchClaim table by an absolute URL
      (`https://example.org/p/step1.match_claims.parquet`, and the same
-     with `http://`), its file located at `story/step1.yaml`: the URL is
-     fetched (`fetch` stubbed, called once with exactly that URL), the
-     server reads nothing, nothing is asked, and the table is loaded under
-     `step1.match_claims.parquet`, the messages exactly `{informed:
-     ["Loaded the MatchClaims of step1.match_claims.parquet."], warned:
-     []}`. The URL is fetched whatever the block's source: a block located
-     with a source (an example's) reads nothing from it either. A URL
-     answered 404 warns
+     with `http://`): the URL is fetched (`fetch` stubbed, called once with
+     exactly that URL), the folder reads nothing, nothing is asked, and the
+     table is loaded under `step1.match_claims.parquet`, the messages
+     exactly `{informed: ["Loaded the MatchClaims of
+     step1.match_claims.parquet."], failed: []}`. A URL answered 404 warns
      "https://example.org/p/step1.match_claims.parquet could not be read:
      404 Not Found" and asks once, as Load MatchClaims… asks (`{kind:
      "table", missing: null}`, so the dialog's title is the plain "Load
      the MatchClaim table of LayerIt", never "… is not beside …"); the
-     server still reads nothing, and cancelled, nothing is loaded. A
-     relative location is read beside the manifest as above.
+     folder still reads nothing, and cancelled, nothing is loaded.
 
 9e. **No server can read a table** (`matchclaims-loading.test.ts`, the
    server stubbed as above, the user's answer stubbed as a function
@@ -4492,12 +4553,7 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    states of the server: none given (no `matchClaims` option); given, its
    health check not answered yet; given, its health check failed (the
    failure the editor's offline mark reads, here "The server did not answer
-   the health check (Failed to fetch)."); given and answered (`computes`),
-   whether or not it offers the user's files. Answered and offering files
-   are two facts given to the tables apart: the server's files
-   (`ManifestPlaces`) are given only by a server that answered, and one
-   that answered without them reads tables all the same (9f); no files
-   given never stands for "not answered".
+   the health check (Failed to fetch)."); given and answered (`computes`).
    - In the first three, `unavailable` is `HOW_TO_START_A_SERVER`, the
      failed check's failure first ("The server did not answer the health
      check (Failed to fetch). Matches need a running tilie-server. To start
@@ -4534,10 +4590,11 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      nothing; the same call once the failure is given (what the editor
      makes itself when the check fails while Show matches is on) posts
      exactly that information, once, and asks and reads nothing.
-   - The check answering later (answered, and the places given, from then
-     on): the same
+   - The check answering later (answered from then on): the same
      tables ask once, `unavailable` is `null` and `waiting` false; the
-     session's call then asks once per block naming a table; both questions
+     session's call then asks once per block naming a table, each for the
+     table's file (`table`: the blocks' manifest files name no folder);
+     both questions
      cancelled, no block holds a table, so it posts exactly the
      information `NO_MATCHES`, "No MatchClaim table loaded." (what the
      canvas's grey status said before ADR 0037). The editor makes that
@@ -4556,46 +4613,41 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    bar gets exactly one message, that information, without M being
    pressed again, no dialog opens and no table is requested.
 
-9f. **A server that offers no files** (`matchclaims-loading.test.ts`, the
-   server stubbed as above, answered (`computes` true) and giving no
-   places, as after a health answer saying `"files": false`; the user's
-   answer stubbed as a function recording each question; the browser's
-   picker the fallback file input, answered in jsdom). It reads tables, but
-   the browser knows no path of a manifest, so nothing is looked for beside
-   one.
+9f. **A manifest in no folder** (`matchclaims-loading.test.ts`, the
+   server stubbed as above, answered (`computes` true), the block's
+   manifest file naming no folder (`BlockPlace` `null`, as for a file
+   picked alone); the user's answer stubbed as a function recording each
+   question; the browser's picker the fallback file input, answered in
+   jsdom). It reads tables, but there is no folder to look in.
    - `unavailable` is `null` and `waiting` false.
    - `loadNamed` for the table fixture's manifest named "Tables", which
-     names `match_claims.parquet` by a relative location, without a source:
-     exactly one question, `{manifest: "Tables", table: {url:
-     "match_claims.parquet"}, question: {kind: "table", missing: null,
-     locate}}`, never of kind `manifest` (a manifest picked in the browser
-     gives no folder to look beside). Its `locate` opens the browser's
-     picker: the fallback input waits, `accept` `.parquet`, not `multiple`;
-     answered with `mine.parquet` it resolves `{file}`, that very `File`;
-     cancelled (the input's `cancel`) it resolves `null`. The user's answer
-     `{file}` (`mine.parquet`) is loaded: the table route gets exactly that
-     file, the messages are exactly `{informed: ["Loaded the MatchClaims of
-     mine.parquet."], failed: []}`.
-   - A block located with a source reaching the table (an example's) loads
-     it from there with no question, reading exactly `match_claims.parquet`;
-     a manifest naming `https://example.org/p/m.parquet` has it fetched
-     (once, that URL) with no question; each loads as in 9a.
+     names `match_claims.parquet` by a relative location: exactly one
+     question, `{manifest: "Tables", table: {url: "match_claims.parquet"},
+     question: {kind: "table", missing: null, locate}}`. Its `locate` opens
+     the browser's picker: the fallback input waits, `accept` `.parquet`,
+     not `multiple`; answered with `mine.parquet` it resolves `{file}`,
+     that very `File`; cancelled (the input's `cancel`) it resolves `null`.
+     The user's answer `{file}` (`mine.parquet`) is loaded: the table route
+     gets exactly that file, the messages are exactly `{informed: ["Loaded
+     the MatchClaims of mine.parquet."], failed: []}`.
+   - A manifest naming `https://example.org/p/m.parquet` has it fetched
+     (once, that URL) with no question, and loads as in 9a.
    - `choose` (Load MatchClaims…) asks exactly the question above, and a
      file picked loads.
    - With a table held, `provenance` and `events` each ask the server once
      with the held file, and `believe` resolves `null`, the table now marked
-     changed: none is gated by the missing files.
-   - The session (`WorkspaceSession` given the server, `computes` true and
-     `files` giving `null`) over a workspace holding the manifest: Show
-     matches (`loadNamedTables`) asks the one question; answered `{file}`
+     changed.
+   - The session (`WorkspaceSession` given the server, `computes` true)
+     over a workspace holding the manifest: Show matches
+     (`loadNamedTables`) asks the one question; answered `{file}`
      (`mine.parquet`), it posts exactly `[["info", "Loaded the MatchClaims
      of mine.parquet."]]`, and nothing is kept of where the file lies: the
      workspace's text is the same before and after.
 
 9b. **The dialog** (`tables-dialog.test.ts`, the component mounted in
-   jsdom with `showModal` stubbed). Every question locates its file through
-   its own `locate`: in the editor's file dialog where the server offers the
-   user's files, in the browser's picker where it offers none (9f). Asked for the MatchClaim table of "Tables" with the question
+   jsdom with `showModal` stubbed). Every question locates what it asks for
+   through its own `locate`: a folder in the system's folder dialog, a
+   table's file in the browser's picker (9f). Asked for the MatchClaim table of "Tables" with the question
    `{kind: "table", missing: null, locate}`, it is titled "Load the
    MatchClaim table of Tables" and shows "Locate…" and one group,
    "MatchClaim table match_claims.parquet", holding one URL field labelled
@@ -4608,14 +4660,16 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    the new question answers as chosen. The dialog is the editor's one
    dialog shell, the question dialog's too. The URL field is a text field
    (`inputmode="url"`), so a relative URL (`match_claims.parquet`) is taken
-   as entered. Asked `{kind: "manifest", locate}` it is titled "Where is
-   Tables?"; asked `{kind: "table", missing: "story/step1.yaml", locate}`
-   "match_claims.parquet is not beside Tables, at story/step1.yaml".
-   Locate… calls `locate` once; a path answered resolves `{path}` at once,
-   `null` (the file dialog cancelled) keeps the dialog open, a rejection
-   shows "The file could not be located: <its message>". A file picked in
-   the browser (`locate` answering `{file}`) resolves `{file}` at once,
-   the very `File` answered.
+   as entered. Asked `{kind: "folder", name: "LayerIt", locate}` it is
+   titled "Choose the folder LayerIt", and `{kind: "folder", name: ""}`
+   "Choose the workspace's folder"; asked `{kind: "table", missing:
+   "story/step1.yaml", locate}` "match_claims.parquet is not beside Tables,
+   at story/step1.yaml". Locate… calls `locate` once; a folder answered
+   resolves `{folder}` at once, the very source answered, `null` (the
+   dialog cancelled) keeps the dialog open, a rejection shows "The file
+   could not be located: <its message>". A file picked in the browser
+   (`locate` answering `{file}`) resolves `{file}` at once, the very `File`
+   answered.
 
 9c. **Events on demand** (`matchclaims-loading.test.ts`). `events(block,
    manifest, claims)` asks the server's events route once per table and

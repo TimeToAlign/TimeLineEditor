@@ -6,13 +6,14 @@
  * state and call its methods, and the autosave and the host follow it
  * through `listen`.
  *
- * Where the server offers the user's files (`FileHost`), a file is named
- * by its path from the server's root, opened and saved through the
- * editor's file dialog, and the workspace keeps
- * where each block's manifest file lies (`ManifestFile.location`, relative
- * to the workspace file's folder), so the MatchClaim table a manifest
- * names is read from beside it. Otherwise the browser's pickers and
- * downloads serve (`files.ts`).
+ * Files come from the browser: picked, dropped, or a whole folder the user
+ * granted (`sources.ts`), by its name. The workspace keeps, for each block,
+ * which file its manifest came from (`ManifestFile`: the folder's name, the
+ * path in it, the digest of its bytes), so the MatchClaim table a manifest
+ * names is read from the same folder once it is granted again, and no
+ * manifest is imported twice. A workspace the local server was started on
+ * (`openServerPath`) is read through the server's file routes, and saved
+ * back there.
  */
 
 import type { LiveStore, Pane, Selection } from "@timetoalign/tilie-arranger";
@@ -29,6 +30,7 @@ import {
 import type { FileServer } from "@timetoalign/tilie-client";
 import type {
   Address,
+  BlockId,
   LoadError,
   ManifestFile,
   Problem,
@@ -37,7 +39,7 @@ import type {
   Workspace,
 } from "@timetoalign/tilie-core";
 import {
-  blockHolding,
+  compareCodePoints,
   createStore,
   ErrorCode,
   emptyWorkspace,
@@ -54,19 +56,18 @@ import {
   writeWorkspace,
 } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
+import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
+import { SvelteMap } from "svelte/reactivity";
 import type { Example } from "./examples.ts";
-import type { FileKind, Opened } from "./files.ts";
+import type { Opened } from "./files.ts";
 import {
-  baseName,
-  folderOf,
   isMatchClaimTable,
   isWorkspaceFile,
   MANIFEST_FILE,
   manifestFileKind,
   manifestFileName,
   openFiles,
-  relativePath,
-  resolvedPath,
+  openFolder,
   saveFile,
   savesByDownload,
   UNTITLED,
@@ -78,9 +79,9 @@ import { nameCommand } from "./inspector/properties.ts";
 import { editorName } from "./inspector/words.ts";
 import {
   type AskTables,
+  type BlockPlace,
   fileNameOf,
   HOW_TO_START_A_SERVER,
-  type ManifestPlaces,
   type MatchClaimServer,
   MatchClaimTables,
   NO_MATCHES,
@@ -90,6 +91,8 @@ import {
   unsavedQuestion,
 } from "./matchClaims.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
+import type { FolderSource, ServerFiles } from "./sources.ts";
+import { baseName, folderOf, fromServer, resolveIn, sha256Of } from "./sources.ts";
 
 /** A workspace file the reader refused, with its problems. */
 export class WorkspaceRefusedError extends Error {
@@ -114,21 +117,91 @@ export interface ImportTarget {
   focus(): void;
 }
 
+/** The local server's file routes, as the session uses them: read a folder and its files, write a workspace back. */
+export type SessionFiles = Pick<FileServer, "listFolder" | "readFile" | "writeFile">;
+
 /**
- * The user's files through the server, as the session uses them: read and
- * written by path from the server's root, and the editor's file dialog
- * choosing paths (`null` when the user cancels).
+ * A manifest found in a folder, or a file given alone (`source` `null`),
+ * offered for import (`scan`): its path in the folder (a file's name for a
+ * file given alone), what it is called (the manifest's `name`, else its
+ * file's name) and the block already holding the same manifest, if one
+ * does (`null` where none does).
  */
-export interface FileHost {
-  readonly server: Pick<FileServer, "readFile" | "writeFile">;
-  /** Let the user choose a file of one of `kinds`, starting in the folder `start`. */
-  open(kinds: readonly FileKind[], start: string): Promise<string | null>;
-  /** Let the user choose where to save a file of `kind`, starting in `start`, offered as `suggested`. */
-  save(kind: FileKind, start: string, suggested: string): Promise<string | null>;
+export interface Candidate {
+  readonly source: FolderSource | null;
+  readonly path: string;
+  readonly label: string;
+  readonly openAs: BlockId | null;
 }
 
-/** What Open… offers through the file dialog: workspaces and manifests. */
-const OPENED_KINDS: readonly FileKind[] = [WORKSPACE_FILE, MANIFEST_FILE];
+/** A package found in a folder: its `package.yaml`'s path, its name (`null` where it states none) and its manifests, in its order. */
+export interface PackageChoice {
+  readonly source: FolderSource;
+  readonly path: string;
+  readonly name: string | null;
+  readonly manifests: readonly Candidate[];
+}
+
+/**
+ * What a scan of folders and files offers for import: the packages found,
+ * the manifests outside any package, and what could not be read, in
+ * words.
+ */
+export interface ImportChoice {
+  readonly packages: readonly PackageChoice[];
+  readonly loose: readonly Candidate[];
+  readonly problems: readonly string[];
+}
+
+/** What starting the editor on a path of the server's folder opened (`openServerPath`). */
+export type ServerOpening =
+  | { readonly kind: "workspace"; readonly refusal: LoadError | null }
+  | { readonly kind: "folder"; readonly choice: ImportChoice };
+
+/** The file a package lists its manifests and tables in. */
+const PACKAGE_FILE = "package.yaml";
+
+/** The extensions of a manifest file named as TimeToShare names them. */
+const MANIFEST_EXTENSIONS = [".tts.yaml", ".tts.yml", ".tts.json"];
+
+/** The extensions of a file read by its content where a folder names no manifest file so. */
+const DATA_EXTENSIONS = [".yaml", ".yml", ".json"];
+
+/** The largest file read by its content to tell whether it holds a manifest: 1 MiB. */
+const LARGEST_SNIFFED = 1024 * 1024;
+
+/** Whether `path` ends with one of `extensions`, any case. */
+function endsWithOne(path: string, extensions: readonly string[]): boolean {
+  const lower = path.toLowerCase();
+  return extensions.some((extension) => lower.endsWith(extension));
+}
+
+/**
+ * The server's file routes below the folder `folder` of its root (`""` the
+ * root itself), as a source reads them: every path relative to that folder.
+ */
+function below(server: ServerFiles, folder: string): ServerFiles {
+  if (folder === "") return server;
+  const inside = (path: string) => (path === "" ? folder : `${folder}/${path}`);
+  return {
+    listFolder: (path) => server.listFolder(inside(path)),
+    readFile: (path) => server.readFile(inside(path)),
+  };
+}
+
+/** The value of the YAML or JSON text `text`; `undefined` where it cannot be read. */
+function parsed(text: string): unknown {
+  try {
+    return loads(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The `name` of the manifest or package `value`, where it states one as a string. */
+function statedName(value: unknown): string | null {
+  return isJsonObject(value) && typeof value.name === "string" ? value.name : null;
+}
 
 /** Said once, after the first save that downloaded the workspace. */
 const SAVED_AS_DOWNLOAD =
@@ -149,7 +222,7 @@ export interface SessionOptions {
   readonly author: () => string;
   /** The server MatchClaim tables are read through; without it (the default) none is read. */
   readonly matchClaims?: MatchClaimServer | null;
-  /** Ask the user for the files of tables a manifest names that cannot be reached; without it none is asked. */
+  /** Ask the user for the folders and files of tables a manifest names that cannot be reached; without it none is asked. */
   readonly askTables?: AskTables | null;
   /**
    * Whether the `matchClaims` server answered its health check now, so it
@@ -164,11 +237,12 @@ export interface SessionOptions {
    */
   readonly healthFailure?: () => string | null;
   /**
-   * The user's files through the server as far as it offers them now
-   * (`null`: it offers none, or has not answered its health check yet, and
-   * the browser's pickers serve); without it, never.
+   * The local server's file routes as far as it offers them now (`null`:
+   * it offers none, or has not answered its health check yet): a workspace
+   * opened from the server's folder (`openServerPath`) is saved back
+   * through them; without it, never.
    */
-  readonly files?: () => FileHost | null;
+  readonly files?: () => SessionFiles | null;
   /** The canvas's pane, which a new block is placed by as the canvas draws it; without it, layout's default view. */
   readonly pane?: Pane;
 }
@@ -196,6 +270,13 @@ export class WorkspaceSession {
   /** Where Save writes back to through the server: the workspace file's path from its root. */
   path: string | null = null;
   /**
+   * The folders the user granted, by the name the workspace's blocks name
+   * them by (`ManifestFile.folder`; `""` the workspace's own folder).
+   */
+  readonly #granted = new SvelteMap<string, FolderSource>();
+  /** What a scan read of each candidate: its bytes, so an import reads nothing twice. */
+  readonly #scanned = new WeakMap<Candidate, Blob>();
+  /**
    * Whether the workspace holds changes its file does not: the live view compared with the saved
    * one by content, since a view the store rebuilds (an undo past the views it keeps) is a new
    * object equal to the saved one.
@@ -209,8 +290,6 @@ export class WorkspaceSession {
   #openings = this.store.openings;
   /** The workspace's name at the last open, replace or save: a Save after a rename asks where (Save as). */
   #savedName = this.store.view.name;
-  /** The folder the file dialog was last used in this session; `null` before. */
-  #lastFolder: string | null = null;
   /** Whether the page said that a save downloads. */
   #toldDownload = false;
   #listeners = new Set<() => void>();
@@ -224,7 +303,8 @@ export class WorkspaceSession {
     this.tables = new MatchClaimTables(options.matchClaims ?? null, {
       ask: options.askTables ?? null,
       computes: options.computes,
-      places: () => this.#places(),
+      place: (block) => this.#placeOf(block),
+      grant: (source, name) => this.grant(source, name),
       failure: options.healthFailure,
     });
     this.store.setAuthor(options.author());
@@ -283,6 +363,8 @@ export class WorkspaceSession {
     this.#unsubscribe();
     this.selection = NOTHING_SELECTED;
     this.tables.clear();
+    // The workspace's own folder is the replaced workspace's; the others keep their names.
+    this.#granted.delete("");
     this.store = next;
     this.#openings = next.openings;
     this.#savedName = next.view.name;
@@ -308,61 +390,91 @@ export class WorkspaceSession {
     return this.replace(workspace, name, handle, true, path);
   }
 
-  /** The user's files through the server, where it offers them now; `null` where it does not. */
-  get files(): FileHost | null {
-    return this.#options.files?.() ?? null;
+  /**
+   * Open the file `path` of the folder the local server serves, named
+   * `name` (the server's root, its last segment), as the editor starts on
+   * it: that folder is granted under `name`. A workspace file
+   * (`isWorkspaceFile`) is opened as saved (`open`), Save writing it back
+   * there, and its own folder granted as the workspace's (`""`); any other
+   * path is scanned for import (`scan`): the whole folder for `""`, the
+   * package for a `package.yaml`, the one manifest for a manifest file. A
+   * read the server refuses rejects.
+   */
+  async openServerPath(path: string, name: string): Promise<ServerOpening> {
+    const server = this.#options.files?.() ?? null;
+    if (server === null) throw new Error(`${path} was asked of a server that offers no files`);
+    const source = fromServer(server, name);
+    this.grant(source);
+    if (isWorkspaceFile(path)) {
+      const text = await (await server.readFile(path)).text();
+      const refusal = this.open(text, baseName(path), null, path);
+      if (refusal === null) this.grant(fromServer(below(server, folderOf(path)), name), "");
+      return { kind: "workspace", refusal };
+    }
+    const choice = await this.scan([source], []);
+    if (path === "") return { kind: "folder", choice };
+    const packages = choice.packages.filter((found) => found.path === path);
+    const loose = [...choice.loose, ...choice.packages.flatMap((found) => found.manifests)].filter(
+      (candidate) => packages.length === 0 && candidate.path === path,
+    );
+    return { kind: "folder", choice: { packages, loose, problems: choice.problems } };
   }
 
-  /** The folder of the workspace's file on the server, `""` (the root) for a workspace without one. */
-  get #folder(): string {
-    return this.path === null ? "" : folderOf(this.path);
-  }
-
-  /** Where the file dialog starts: where it was last used, else the workspace file's folder. */
-  get #start(): string {
-    return this.#lastFolder ?? this.#folder;
-  }
-
-  /** Let the user choose a file of one of `kinds` in the file dialog of `host`; its path, `null` when cancelled. */
-  async #chosen(
-    host: FileHost,
-    kinds: readonly FileKind[],
-    near: string | null,
-  ): Promise<string | null> {
-    const path = await host.open(kinds, near === null ? this.#start : folderOf(near));
-    if (path !== null) this.#lastFolder = folderOf(path);
-    return path;
+  /** Let the user choose a folder in the system's folder dialog (`openFolder`); `null` when they cancel. */
+  chooseFolder(): Promise<FolderSource | null> {
+    return openFolder();
   }
 
   /**
-   * The path from the server's root of the file block `block`'s manifest
-   * came from, as the workspace states it (`location`, relative to the
-   * workspace file's folder); `null` where it states none.
+   * Grant `source` under the name `as` (its own name by default): the
+   * blocks whose manifest files name that folder read their files through
+   * it from now on, and the MatchClaim tables that were waiting for it
+   * are read (`MatchClaimTables.loadWaiting`), what they say posted
+   * (`report`). A folder granted under a name stands for the folder of that
+   * name, whatever its own; the workspace's own folder is granted as `""`.
    */
-  manifestPath(block: string): string | null {
-    const location = this.store.view.settings.manifests[block]?.location;
-    return location === undefined ? null : resolvedPath(this.#folder, location);
+  grant(source: FolderSource, as: string = source.name): void {
+    this.#granted.set(as, source);
+    void this.tables
+      .loadWaiting(as, (block) => this.store.view.blocks[block]?.manifest)
+      .then((messages) => this.report(messages));
   }
 
-  /** Keep `path` as where block `block`'s manifest file lies, relative to the workspace file's folder. */
-  #locate(block: string, path: string): void {
-    const file = manifestFileOf(this.store.view.settings, block);
-    const configured = this.store.configure({
-      manifests: { [block]: { ...file, location: relativePath(this.#folder, path) } },
-    });
-    if (configured !== null) throw new Error(`a location is refused: ${configured.message}`);
+  /**
+   * The names of the folders the open workspace's blocks name that are not
+   * granted, by code point: a block's manifest file stating a `path` names
+   * its `folder`, or, without one, the workspace's own folder, `""`.
+   */
+  missingFolders(): readonly string[] {
+    const { view } = this.store;
+    const names = new Set<string>();
+    for (const block of Object.keys(view.blocks)) {
+      const file = view.settings.manifests[block];
+      if (file?.path === undefined) continue;
+      const name = file.folder ?? "";
+      if (!this.#granted.has(name)) names.add(name);
+    }
+    return [...names].sort(compareCodePoints);
   }
 
-  /** The server's files as the MatchClaim tables reach them; `null` where it offers none now. */
-  #places(): ManifestPlaces | null {
-    const host = this.files;
-    if (host === null) return null;
-    return {
-      files: host.server,
-      pathOf: (block) => this.manifestPath(block),
-      located: (block, path) => this.#locate(block, path),
-      choose: (kinds, near) => this.#chosen(host, kinds, near),
-    };
+  /** Where block `block`'s manifest file lies (`BlockPlace`): `null` where its file states no path. */
+  #placeOf(block: string): BlockPlace | null {
+    const file = this.store.view.settings.manifests[block];
+    if (file?.path === undefined) return null;
+    const name = file.folder ?? "";
+    const source = this.#granted.get(name);
+    return source === undefined ? { missing: name, path: file.path } : { source, path: file.path };
+  }
+
+  /** The name `source` is granted under, else its own: the folder its candidates name. */
+  #folderName(source: FolderSource): string {
+    return this.#grantedAs(source) ?? source.name;
+  }
+
+  /** The name `source` itself is granted under; `null` where it is not granted. */
+  #grantedAs(source: FolderSource): string | null {
+    for (const [name, granted] of this.#granted) if (granted === source) return name;
+    return null;
   }
 
   /**
@@ -393,11 +505,11 @@ export class WorkspaceSession {
    * a rename since it was last opened or saved (until the rename is
    * undone), to a file the user chooses now, offered under the workspace's
    * file name: the one its name gives for a new or renamed workspace, else
-   * its file's. Through the server (`FileHost`) the file is a path chosen in
-   * the file dialog, and a save into another folder first rewrites every
-   * block's manifest location relative to that folder; otherwise it is
-   * the browser's (`saveFile`), and where that downloads, the page says so
-   * once. A save requested while one is under way is ignored.
+   * its file's. A workspace opened from the server's folder
+   * (`openServerPath`, or restored with its path) is written back there
+   * through the server's file routes unless the file is chosen anew; every
+   * other save is the browser's (`saveFile`), and where that downloads, the
+   * page says so once. A save requested while one is under way is ignored.
    */
   async save(as: boolean): Promise<void> {
     if (this.#saving) return;
@@ -408,9 +520,11 @@ export class WorkspaceSession {
         ? workspaceFileName(this.store.view.name)
         : this.fileName;
     try {
-      const host = this.files;
-      if (host === null) await this.#saveInBrowser(as || renamed, offered);
-      else await this.#saveOnServer(host, as || renamed, offered);
+      const server = this.#options.files?.() ?? null;
+      const asking = as || renamed;
+      if (server !== null && this.path !== null && !asking)
+        await this.#saveOnServer(server, this.path);
+      else await this.#saveInBrowser(asking, offered);
     } catch (error) {
       this.#options.post("error", `The workspace could not be saved: ${messageOf(error)}`);
     } finally {
@@ -434,68 +548,14 @@ export class WorkspaceSession {
     }
   }
 
-  /**
-   * Save through the server: at `path` unless `asking` or without one, else
-   * at the path chosen in the file dialog. The text written holds every
-   * block's manifest location relative to the folder it is written into
-   * (`#relocated`); the settings take those locations once it is written,
-   * and nothing changes when the write fails.
-   */
-  async #saveOnServer(host: FileHost, asking: boolean, offered: string): Promise<void> {
-    const target =
-      !asking && this.path !== null
-        ? this.path
-        : await host.save(WORKSPACE_FILE, this.#start, offered);
-    if (target === null) return;
-    this.#lastFolder = folderOf(target);
+  /** Save through the server, back into its file `path`; nothing changes when the write fails. */
+  async #saveOnServer(server: SessionFiles, path: string): Promise<void> {
     const current = this.store.view;
-    const snapshot = this.store.snapshot();
-    const moved = this.#relocated(snapshot.view.settings.manifests, folderOf(target));
-    const written =
-      moved === null
-        ? snapshot
-        : {
-            ...snapshot,
-            view: {
-              ...snapshot.view,
-              settings: {
-                ...snapshot.view.settings,
-                manifests: { ...snapshot.view.settings.manifests, ...moved },
-              },
-            },
-          };
-    await host.server.writeFile(target, writeWorkspace(written));
-    const unchanged = this.store.view === current;
-    if (moved !== null) {
-      const configured = this.store.configure({ manifests: moved });
-      if (configured !== null) throw new Error(`a location is refused: ${configured.message}`);
-    }
-    this.fileName = baseName(target);
+    await server.writeFile(path, this.text());
+    this.fileName = baseName(path);
     this.handle = null;
-    this.path = target;
     // Changes made while the file was written are not in it, so they stay unsaved.
-    this.#saved(unchanged ? this.store.view : current);
-  }
-
-  /**
-   * The entries of `manifests` whose stated location changes when the
-   * workspace file lies in `folder` instead of its own folder, each with
-   * the location relative to `folder` (one leading out of the root is
-   * kept as it is); `null` when none changes.
-   */
-  #relocated(
-    manifests: View["settings"]["manifests"],
-    folder: string,
-  ): { [block: string]: ManifestFile } | null {
-    const changed: { [block: string]: ManifestFile } = {};
-    for (const [block, file] of Object.entries(manifests)) {
-      if (file.location === undefined) continue;
-      const path = resolvedPath(this.#folder, file.location);
-      if (path === null) continue;
-      const location = relativePath(folder, path);
-      if (location !== file.location) changed[block] = { ...file, location };
-    }
-    return Object.keys(changed).length === 0 ? null : changed;
+    this.#saved(current);
   }
 
   /** The view `current` is now the file's: no changes are unsaved, and its name is the saved one. */
@@ -537,77 +597,212 @@ export class WorkspaceSession {
   }
 
   /**
-   * Import the manifest files the viewer picks, each as one new block: one
-   * chosen in the file dialog through the server (`importPath`), else those
-   * picked in the browser, with the MatchClaim tables picked beside them
+   * Import the manifest files the viewer picks in the browser's picker,
+   * each as one new block, with the MatchClaim tables picked beside them
    * (`importPicked`).
    */
   async importManifest(canvas: ImportTarget, metrics: FontMetrics): Promise<void> {
     try {
-      const host = this.files;
-      if (host === null) {
-        await this.importPicked(
-          await openFiles(withMatchClaimTable(MANIFEST_FILE), true),
-          canvas,
-          metrics,
-        );
-        return;
-      }
-      const path = await this.#chosen(host, [MANIFEST_FILE], null);
-      if (path !== null) await this.importPath(host, path, canvas, metrics);
+      await this.importPicked(
+        await openFiles(withMatchClaimTable(MANIFEST_FILE), true),
+        canvas,
+        metrics,
+      );
     } catch (error) {
       this.#options.post("error", `The file could not be imported: ${messageOf(error)}`);
     }
   }
 
   /**
-   * Import the manifest file at `path` on the server as one new block
-   * (`#add`), the workspace keeping where it lies (`location`); the new
-   * block, `null` when the file is no manifest.
-   */
-  async importPath(
-    host: FileHost,
-    path: string,
-    canvas: ImportTarget,
-    metrics: FontMetrics,
-  ): Promise<string | null> {
-    const text = await (await host.server.readFile(path)).text();
-    const block = this.#add(baseName(path), text, canvas, metrics);
-    if (block !== null) this.#locate(block, path);
-    return block;
-  }
-
-  /**
-   * Let the user choose a workspace or a manifest file in the file dialog
-   * (Open… through the server); its path, `null` when cancelled.
-   */
-  async chooseOpened(host: FileHost): Promise<string | null> {
-    return this.#chosen(host, OPENED_KINDS, null);
-  }
-
-  /** Open the workspace file at `path` on the server as saved; the reader's refusal, or `null` when it opened. */
-  async openPath(host: FileHost, path: string): Promise<LoadError | null> {
-    const text = await (await host.server.readFile(path)).text();
-    return this.open(text, baseName(path), null, path);
-  }
-
-  /**
-   * Import the manifest files among `picked`, each as one new block
-   * (`#add`), with the MatchClaim tables among them (`readTables`); the new
-   * blocks.
+   * Import the manifest files among `picked`, each as one new block of a
+   * file without folder (`#import`), a file holding the same bytes as a
+   * block's skipped, with the MatchClaim tables among them (`readTables`);
+   * the new blocks.
    */
   async importPicked(
     picked: readonly Opened[],
     canvas: ImportTarget,
     metrics: FontMetrics,
   ): Promise<string[]> {
+    const visible = canvas.visible();
     const blocks: string[] = [];
     for (const opened of picked) {
       if (isMatchClaimTable(opened.name)) continue;
-      const block = this.#add(opened.name, await opened.file.text(), canvas, metrics);
+      const block = await this.#import(null, opened.name, opened.name, opened.file, false, {
+        canvas,
+        metrics,
+        visible,
+      });
       if (block !== null) blocks.push(block);
     }
+    if (blocks.length > 1) this.selection = selectionOf(blocks.map((block) => ({ block })));
     await this.readTables(picked, blocks);
+    return blocks;
+  }
+
+  /**
+   * What the folders `sources` and the files `files` (given alone, with no
+   * folder) offer for import. In each folder: every `package.yaml` is a
+   * package, read and checked as TimeToShare checks one (`validatePackage`;
+   * one it refuses is a problem), its manifests in its order, each resolved
+   * against the package's root (`resolveIn`; one outside the folder or
+   * missing is a problem); the manifest files outside the packages, named
+   * `.tts.yaml`, `.tts.yml` or `.tts.json`, are loose; a folder holding no
+   * file named so offers instead every `.yaml`, `.yml` or `.json` file of at
+   * most 1 MiB whose value is an object with the keys `timetoshare` and
+   * `timelines`. Every file given alone is loose. A candidate is called by
+   * its manifest's `name`, else its file's name, and names the block
+   * holding the same manifest already (`openAs`, `#holder`).
+   */
+  async scan(sources: readonly FolderSource[], files: readonly File[]): Promise<ImportChoice> {
+    const packages: PackageChoice[] = [];
+    const loose: Candidate[] = [];
+    const problems: string[] = [];
+    for (const source of sources) {
+      const paths = await source.files();
+      const listed = new Set<string>();
+      for (const path of paths.filter((item) => baseName(item) === PACKAGE_FILE)) {
+        const found = await this.#package(source, path, problems);
+        if (found === null) continue;
+        packages.push(found);
+        for (const candidate of found.manifests) listed.add(candidate.path);
+      }
+      const named = paths.filter((path) => endsWithOne(path, MANIFEST_EXTENSIONS));
+      const outside = (
+        named.length > 0 ? named : paths.filter((path) => endsWithOne(path, DATA_EXTENSIONS))
+      ).filter((path) => !listed.has(path));
+      for (const path of outside) {
+        const bytes = await source.read(path);
+        if (bytes === null) continue;
+        if (named.length === 0) {
+          if (bytes.size > LARGEST_SNIFFED) continue;
+          const value = parsed(await bytes.text());
+          if (!isJsonObject(value) || !("timetoshare" in value) || !("timelines" in value))
+            continue;
+        }
+        loose.push(await this.#candidate(source, path, bytes));
+      }
+    }
+    for (const file of files) loose.push(await this.#candidate(null, file.name, file));
+    return { packages, loose, problems };
+  }
+
+  /**
+   * The package `path` of `source` (`scan`): `null`, its problem pushed to
+   * `problems`, where it cannot be read or TimeToShare refuses it; a
+   * manifest it lists that lies outside the folder or is missing is a
+   * problem, and left out.
+   */
+  async #package(
+    source: FolderSource,
+    path: string,
+    problems: string[],
+  ): Promise<PackageChoice | null> {
+    const where = `${source.name}/${path}`;
+    const bytes = await source.read(path);
+    if (bytes === null) return null;
+    let value: unknown;
+    try {
+      value = loads(await bytes.text());
+      validatePackage(value);
+    } catch (error) {
+      problems.push(`${where} is not a package TimeLineEditor can read: ${messageOf(error)}`);
+      return null;
+    }
+    const entries = isJsonObject(value) && Array.isArray(value.manifests) ? value.manifests : [];
+    const manifests: Candidate[] = [];
+    for (const entry of entries) {
+      const url = isJsonObject(entry) && typeof entry.url === "string" ? entry.url : null;
+      if (url === null) continue;
+      const at = resolveIn(path, url);
+      const file = at === null ? null : await source.read(at);
+      if (at === null || file === null) {
+        problems.push(`${url}, listed by ${where}, is not in the folder ${source.name}.`);
+        continue;
+      }
+      manifests.push(await this.#candidate(source, at, file));
+    }
+    return { source, path, name: statedName(value), manifests };
+  }
+
+  /** The candidate of the file `path` of `source` (a file given alone without one), whose bytes are `bytes`. */
+  async #candidate(source: FolderSource | null, path: string, bytes: Blob): Promise<Candidate> {
+    const label = statedName(parsed(await bytes.text())) ?? baseName(path);
+    const candidate: Candidate = {
+      source,
+      path,
+      label,
+      openAs: this.#holder(source, path, await sha256Of(bytes)),
+    };
+    this.#scanned.set(candidate, bytes);
+    return candidate;
+  }
+
+  /**
+   * The block of the open workspace holding the same manifest as the file
+   * `path` of `source` whose bytes' digest is `digest`, `null` where none
+   * does: for a file of a folder, the block whose manifest file names the
+   * same path in the same folder (by the name it is granted under,
+   * `#folderName`); for a file given alone, the block whose manifest file's
+   * digest is the bytes'.
+   */
+  #holder(source: FolderSource | null, path: string, digest: string): BlockId | null {
+    const { view } = this.store;
+    const folder = source === null ? null : this.#folderName(source);
+    for (const block of Object.keys(view.blocks)) {
+      const file = view.settings.manifests[block];
+      if (file === undefined) continue;
+      const same =
+        folder === null
+          ? file.sha256 === digest
+          : (file.folder ?? "") === folder && file.path === path;
+      if (same) return block;
+    }
+    return null;
+  }
+
+  /**
+   * Import what the user chose of `choice` (`scan`): every manifest of a
+   * package, those not among `checked` as hidden blocks; a loose
+   * candidate only where checked; a candidate the workspace holds already
+   * (`openAs`, or found so now: the same manifest imported earlier in this
+   * call) never, each said once as a warning. Each new block's manifest
+   * file records its folder (the name its source is granted under), its
+   * path and the digest of its bytes; the folders of the blocks imported
+   * are granted. The new blocks, in the order imported; the shown ones are
+   * selected.
+   */
+  async importChosen(
+    choice: ImportChoice,
+    checked: ReadonlySet<Candidate>,
+    canvas: ImportTarget,
+    metrics: FontMetrics,
+  ): Promise<readonly BlockId[]> {
+    const chosen = [
+      ...choice.packages.flatMap(({ manifests }) =>
+        manifests.map((candidate) => ({ candidate, hidden: !checked.has(candidate) })),
+      ),
+      ...choice.loose
+        .filter((candidate) => checked.has(candidate))
+        .map((candidate) => ({ candidate, hidden: false })),
+    ];
+    const placing = { canvas, metrics, visible: canvas.visible() };
+    const blocks: BlockId[] = [];
+    const shown: BlockId[] = [];
+    for (const { candidate, hidden } of chosen) {
+      const { source, path, label } = candidate;
+      if (source !== null && this.#grantedAs(source) === null) this.grant(source);
+      const bytes = this.#scanned.get(candidate) ?? (await source?.read(path)) ?? null;
+      if (bytes === null) {
+        this.#options.post("error", `${label} could not be read from the folder ${source?.name}.`);
+        continue;
+      }
+      const block = await this.#import(source, path, label, bytes, hidden, placing);
+      if (block === null) continue;
+      blocks.push(block);
+      if (!hidden) shown.push(block);
+    }
+    if (shown.length > 1) this.selection = selectionOf(shown.map((block) => ({ block })));
     return blocks;
   }
 
@@ -647,17 +842,15 @@ export class WorkspaceSession {
    * Load the MatchClaim table every block's manifest names where it is not
    * loaded (what turning Show matches on asks), block after block in
    * the canvas's one order of blocks (the arranger's `blocksInOrder`): from
-   * beside the manifest's file (or where an example came from), silently,
-   * else as the user chooses it (`MatchClaimTables.loadNamed`); what each
+   * the manifest's folder, silently, else as the user chooses it
+   * (`MatchClaimTables.loadNamed`), a folder not granted asked for once
+   * (the other blocks in it wait for it, `grant`); what each
    * load says is posted (`report`). Where no block holds a table then, the
    * message bar says so as information (`NO_MATCHES`). While no server can
    * read a table nothing is asked: where no block holds a table or a
    * block's manifest names one the block does not hold, the message bar
    * says as information that matches need a running server and how to
-   * start one (`HOW_TO_START_A_SERVER`), in place of every question. A
-   * server that answered reads tables whether or not it offers the user's
-   * files; where it offers none, a table is looked for beside an example
-   * alone, else asked for (`MatchClaimTables.loadNamed`). While the
+   * start one (`HOW_TO_START_A_SERVER`), in place of every question. While the
    * server given has not answered its health check yet
    * (`MatchClaimTables.waiting`) nothing is said: it may be slow rather
    * than missing, and the editor calls this again once it answers. A call
@@ -672,10 +865,12 @@ export class WorkspaceSession {
     if (this.#loadingTables) return;
     this.#loadingTables = true;
     try {
+      // One question per folder not granted: the blocks after the first in it wait for it.
+      const asked = new Set<string>();
       for (const { id } of blocksInOrder(this.store.view)) {
         const manifest = this.store.view.blocks[id]?.manifest;
         if (manifest === undefined) continue;
-        this.report(await this.tables.loadNamed(id, manifest));
+        this.report(await this.tables.loadNamed(id, manifest, asked));
       }
     } finally {
       this.#loadingTables = false;
@@ -733,77 +928,115 @@ export class WorkspaceSession {
 
   /**
    * Add the manifest of the manifest example `example` as one new block
-   * (`#add`); the files it names are read from where the example lies, when
-   * it says where (`Example.source`).
+   * (`#import`, refused as a duplicate as any import is): where it says
+   * which folder it is served in (`Example.source`), as a file of that
+   * folder, which is granted, so the files it names are read from there;
+   * else as a file without folder.
    */
   async importExample(example: Example, canvas: ImportTarget, metrics: FontMetrics): Promise<void> {
     try {
-      const block = this.#add(example.label, await example.text(), canvas, metrics);
-      if (block !== null && example.source !== undefined) this.tables.locate(block, example.source);
+      const text = await example.text();
+      const served = example.source;
+      if (served !== undefined && this.#grantedAs(served.folder) === null)
+        this.grant(served.folder);
+      await this.#import(
+        served?.folder ?? null,
+        served?.path ?? example.label,
+        example.label,
+        new Blob([text]),
+        false,
+        { canvas, metrics, visible: canvas.visible() },
+      );
     } catch (error) {
       this.#options.post("error", `The example could not be added: ${messageOf(error)}`);
     }
   }
 
   /**
-   * Add the manifest `text`, in any of TimeToShare's serializations and
-   * called `name` in messages, as one new block, its top-left at the centre
-   * of the view, moved right past every block it would overlap (`metrics`
-   * measure the drawings); the block is selected. How the text writes the
-   * manifest (its form, its styling, its serialization) becomes the block's
-   * manifest file in the settings, so Export writes it back as it came. A
-   * manifest without a `graphical` object is given its roots' default
-   * timestamps (`importedManifest`). A manifest a block holds already
-   * (`blockHolding`: the same `id`, or for one without an `id` the same
-   * content) is not added again: a warning names that block, which is
-   * selected instead where the innermost open editor keeps it (`existing`),
-   * and every open editor stays open. An editor changes only what it edits,
-   * so for a manifest that is added every open editor is left first (Done);
-   * the view the block is placed in is the one shown before, since leaving
-   * moves the view back over a while.
+   * Import the file `path` of `source` (a file given alone without one,
+   * `path` then its name), called `label` in messages, whose bytes are
+   * `bytes`, as one new block, hidden where `hidden`; the new block, `null`
+   * where nothing was added. A manifest the workspace holds already (the
+   * same path in the same folder, or for a file without folder the same
+   * bytes: `#holder`) is not added: a warning says which block holds it,
+   * which is selected where it is shown and the innermost open editor
+   * keeps it (`existing`).
+   * Otherwise the text, in any of TimeToShare's serializations, is placed
+   * in `placing.visible` (the view shown before any editor was left), its
+   * top-left at the centre, moved right past every block it would overlap
+   * (`metrics` measure the drawings), selected unless hidden, and
+   * `placing.canvas` takes the focus.
+   * How the text writes the manifest (its form, its styling, its
+   * serialization) and which file it came from (`folder`, `path`, `sha256`)
+   * become the block's manifest file in the settings, so Export writes it
+   * back as it came and its folder's files are found again. A manifest
+   * without a `graphical` object is given its roots' default timestamps
+   * (`importedManifest`). An editor changes only what it edits, so for a
+   * manifest that is added every open editor is left first (Done); a
+   * duplicate or a refused file leaves them open.
    */
-  #add(name: string, text: string, canvas: ImportTarget, metrics: FontMetrics): string | null {
+  async #import(
+    source: FolderSource | null,
+    path: string,
+    label: string,
+    bytes: Blob,
+    hidden: boolean,
+    placing: { canvas: ImportTarget; metrics: FontMetrics; visible: Visible },
+  ): Promise<BlockId | null> {
+    const digest = await sha256Of(bytes);
+    const text = await bytes.text();
+    const held = this.#holder(source, path, digest);
+    if (held !== null) {
+      const { view } = this.store;
+      const holder = editorName(view, { block: held });
+      const shown =
+        view.blocks[held]?.hidden === true
+          ? NOTHING_SELECTED
+          : existing(view, selectionOf([{ block: held }]), this.store.editing.at(-1) ?? null);
+      if (shown.size > 0) this.selection = shown;
+      this.#options.post(
+        "warning",
+        `${label} is already open as "${holder}"${shown.size > 0 ? ", which is now selected" : ""}.`,
+      );
+      placing.canvas.focus();
+      return null;
+    }
     const read = readManifestFile(text);
     if (isLoadError(read)) {
       this.#options.post(
         "error",
-        `${name} is not a manifest TimeLineEditor can import.`,
+        `${label} is not a manifest TimeLineEditor can import.`,
         read.problems,
       );
       return null;
     }
-    const held = blockHolding(this.store.view, read.manifest);
-    if (held !== null) {
-      const { view } = this.store;
-      const holder = editorName(view, { block: held });
-      const shown = existing(
-        view,
-        selectionOf([{ block: held }]),
-        this.store.editing.at(-1) ?? null,
-      );
-      if (shown.size > 0) this.selection = shown;
-      this.#options.post(
-        "warning",
-        `${name} was not imported: the workspace holds it already, in the block "${holder}"${shown.size > 0 ? ", which is now selected" : ""}.`,
-      );
-      canvas.focus();
-      return null;
-    }
-    const visible = canvas.visible();
     while (this.store.editing.length > 0) this.store.done();
     const id = mintBlockId();
     const manifest = importedManifest(read.manifest);
+    const command = addCommand(
+      this.store.view,
+      id,
+      manifest,
+      placing.visible,
+      placing.metrics,
+      this.#options.pane,
+    );
     const refusal = this.store.dispatch(
-      addCommand(this.store.view, id, manifest, visible, metrics, this.#options.pane),
+      hidden ? { ...command, block: { ...(command.block as object), hidden: true } } : command,
     );
     if (refusal !== null) {
-      this.#options.post("error", `${name} could not be added.`, [refusal]);
+      this.#options.post("error", `${label} could not be added.`, [refusal]);
       return null;
     }
-    const configured = this.store.configure({ manifests: { [id]: read.file } });
+    const file: ManifestFile = {
+      ...read.file,
+      ...(source === null ? {} : { folder: this.#folderName(source), path }),
+      sha256: digest,
+    };
+    const configured = this.store.configure({ manifests: { [id]: file } });
     if (configured !== null) throw new Error(`a manifest file is refused: ${configured.message}`);
-    this.selection = selectionOf([{ block: id }]);
-    canvas.focus();
+    if (!hidden) this.selection = selectionOf([{ block: id }]);
+    placing.canvas.focus();
     return id;
   }
 

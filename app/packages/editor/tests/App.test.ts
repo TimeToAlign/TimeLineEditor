@@ -58,7 +58,6 @@ describe("App", () => {
     expect(text("h2")).toEqual([
       "Inspector",
       "Load the MatchClaim table of ",
-      "Open",
       "Your name",
       "Type profiles",
       "About TimeLineEditor",

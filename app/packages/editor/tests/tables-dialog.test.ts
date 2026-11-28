@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Located, TableChoice, TableRequest } from "../src/matchClaims.svelte.ts";
 import TablesDialog from "../src/TablesDialog.svelte";
 import { stubEditor } from "./dom.ts";
+import { heldFolder } from "./matches.ts";
 
 const REQUEST: TableRequest = {
   manifest: "Tables",
@@ -121,9 +122,10 @@ describe("the tables dialog", () => {
     expect(await answer).toEqual({ url: "match_claims.parquet" });
   });
 
-  it("locates the file asked for in the file dialog", async () => {
+  it("locates the folder asked for in the folder dialog", async () => {
     if (dialog === undefined) throw new Error("not mounted");
-    const answers: (Located | null)[] = [null, { path: "story/step1.yaml" }];
+    const folder = heldFolder("LayerIt", {});
+    const answers: (Located | null)[] = [null, { folder }];
     const locate = vi.fn(async () => answers.shift() ?? null);
     const titled = (question: TableRequest["question"]) => {
       void dialog?.ask({ ...REQUEST, question });
@@ -138,10 +140,14 @@ describe("the tables dialog", () => {
     expect(titled({ kind: "table", missing: null, locate })).toBe(
       "Load the MatchClaim table of Tables",
     );
+    expect(titled({ kind: "folder", name: "", locate })).toBe("Choose the workspace's folder");
 
-    const answer = dialog.ask({ ...REQUEST, question: { kind: "manifest", locate } });
+    const answer = dialog.ask({
+      ...REQUEST,
+      question: { kind: "folder", name: "LayerIt", locate },
+    });
     flushSync();
-    expect(shown().querySelector("h2")?.textContent).toBe("Where is Tables?");
+    expect(shown().querySelector("h2")?.textContent).toBe("Choose the folder LayerIt");
     expect(
       [...shown().querySelectorAll("input")].map((input) => input.getAttribute("aria-label")),
     ).toEqual(["URL of the MatchClaim table"]);
@@ -150,7 +156,8 @@ describe("the tables dialog", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(shown().open).toBe(true);
     button("Locate…").click();
-    expect(await answer).toEqual({ path: "story/step1.yaml" });
+    const answered = await answer;
+    expect(answered !== null && "folder" in answered && answered.folder === folder).toBe(true);
     expect(locate).toHaveBeenCalledTimes(2);
     expect(shown().open).toBe(false);
 

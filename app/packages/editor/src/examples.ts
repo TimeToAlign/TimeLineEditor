@@ -7,7 +7,7 @@
  */
 
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
-import type { ManifestSource } from "./matchClaims.svelte.ts";
+import type { FolderSource } from "./sources.ts";
 
 /** How an example is read: a manifest imported as a block, or a workspace opened. */
 export type ExampleKind = "manifest" | "workspace";
@@ -19,8 +19,12 @@ export interface Example {
   readonly kind: ExampleKind;
   /** The file's text, fetched on first use. */
   readonly text: () => Promise<string>;
-  /** Where a manifest's files are read from: those served beside it; absent where none are. */
-  readonly source?: ManifestSource;
+  /**
+   * The folder a manifest's file is served in and its path there: the
+   * files it names are read from that folder, which importing the example
+   * grants; absent where none are served.
+   */
+  readonly source?: { readonly folder: FolderSource; readonly path: string };
 }
 
 /** The files a glob found: path → their text, loaded on demand. */
