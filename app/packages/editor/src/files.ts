@@ -334,7 +334,8 @@ export async function saveFile(
   }
 }
 
-function download(text: string | Blob, name: string, type: string): void {
+/** Download `text` as a file named `name` of media type `type`, through a link clicked at once. */
+export function download(text: string | Blob, name: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
   link.href = url;

@@ -6279,3 +6279,136 @@ makes the lookup `[wikidata, service:mbz]` (its place kept) and Save
 stores it; deleting the service makes it `[wikidata]` and Save stores it.
 A helper alone (`withServiceLookup`): renaming or removing a service the
 profile does not look up in gives the profile itself.
+
+## Graphic export (`export-size.test.ts`, `export-scope.test.ts`, `export-output.test.ts`, `export-section.test.ts`)
+
+The export section writes what is selected, or the whole canvas, as an SVG
+file, a PNG image or TikZ, in the browser alone. The writers own the bytes
+(their own tests pin `writeSvg`, `writeTikz` and the cut); these tests prove
+what the editor gives them and what it does with their output. A drawing is
+in canvas units, CSS pixels at 96 per inch.
+
+**PNG size** (`export-size.test.ts`, pure arithmetic). `pngSize(PW, PH, s)`
+is `{width: round(PW × s), height: round(PH × s), dpi: 96 × s}`, `round`
+being `Math.round`: `(400, 300, 2)` → `800 × 600`, 192 dpi; `(400, 300,
+0.25)` → `100 × 75`, 24 dpi; `bare`'s page `(508.5771484375, 99.37890625,
+2)` → `1017 × 199` (`1017.154296875` and `198.7578125` rounded), 192 dpi.
+The linked fields go back to a scale: `scaleForWidth(400, 1000) = 2.5`
+(then `1000 × 750`, 240 dpi), `scaleForHeight(300, 450) = 1.5` (then `600 ×
+450`), `scaleForDpi(300) = 3.125` (then `1250 × 938`, `937.5` rounding up,
+300 dpi), and each round trip gives back the value typed: the width typed
+is the width shown, the height typed the height, the dpi typed the dpi. A
+scale must be finite and above 0: `scaleForWidth(400, 0)`, `(400, −5)`,
+`(400, NaN)`, `scaleForHeight(300, Infinity)`, `scaleForDpi(0)` and
+`scaleForDpi(−96)` are `null`, and `isScale` holds for `2` and `0.001`, not
+for `0`, `−1`, `NaN` or `Infinity`. The verdict on a size
+(`sizeVerdict`): up to `SAFE_AREA` = 16,777,216 pixels in all it is fine
+(`4096 × 4096` exactly); above it a warning, "Safari cannot draw an image
+this large." (`4097 × 4096`, and `16384 × 16384`, exactly `MAX_AREA`); a
+side above `MAX_SIDE` = 16384 is refused, "The image would be 16385 × 1
+pixels; browsers draw at most 16384 pixels a side."; more than `MAX_AREA` =
+268,435,456 pixels in all is refused, "The image would be … pixels;
+browsers draw at most 268435456 pixels in all." (since `MAX_AREA` is
+`MAX_SIDE²`, only a size whose side is already refused exceeds it, so the
+side's wording wins, `16385 × 16385`); and a side of 0 pixels (`(400, 300,
+0.001)` → `0 × 0`) is refused, "The image would be 0 × 0 pixels; it needs
+at least one pixel a side."
+
+**What is exported** (`export-scope.test.ts`). `exportScope(view,
+subjects, metrics, pane)` takes the selection resolved by the arranger
+(`resolveSelection`) and the font metrics and pane the canvas draws with
+(none in jsdom: layout's default view). The oracle of every drawing and
+position is the canvas's own: `drawingOf(block, view.graphical, metrics,
+undefined, pane)` and `nodePosition(block, drawing)`, and of a subject's
+rectangle the arranger's `boxOf`; the test proves the assembly. Store:
+`bare` as block `A` and `bundles/bundle_arranged_roots` as block `B`.
+- Nothing selected: both blocks, `A` then `B` (`blocksInOrder`), each
+  `{drawing, x, y, scale}` as above, no cut; the stem is the workspace's
+  name, `untitled`. `B` hidden: `A` alone. Both hidden: `null`, nothing to
+  draw.
+- `{block: B}` selected: `B` alone, no cut, stem `Arranged` (the
+  manifest's name). `{block: B}` and `{block: A}`: both, in canvas order
+  `A`, `B`, no cut, stem `selection`.
+- The card of `bare`, `{block: A, id: bare, part: [card]}`: `A` alone, and
+  the cut is the card's rectangle on the canvas: with `node` `A`'s node
+  position and `box` its card's box, `(node.x + box.x × s, node.y + box.y ×
+  s, box.width × s, box.height × s)`, `s` `A`'s scale. At scale 1 the size
+  is the card's, `458.5771484375 × 49.37890625` (the layout's derivation of
+  `bare`); with `A` set to scale 2 it is `917.154296875 × 98.7578125`. The
+  stem is the timeline's name, `Bare`.
+- The timestamp `origin` of `bare` (its ID read from the manifest), whose
+  resolved subject has no box: the cut is `A`'s whole drawing, `(node.x,
+  node.y, W × s, H × s)`; stem `origin`.
+- The card of `bare` and `{block: B}`: both blocks, and the cut is the
+  union of the card's rectangle and `B`'s whole drawing: left and top the
+  smaller, right and bottom the larger of the two; stem `selection`.
+- File stems (`fileStem`): letters, digits, `-`, `_` and `.` are kept,
+  every other run becomes one `-`, and `-` and `.` are trimmed from both
+  ends: `Op. 106 / sketch` → `Op.-106-sketch`, `Anonymous bundle` →
+  `Anonymous-bundle`, `Étude Nr. 3` → `Étude-Nr.-3`, `  ..a//b..  ` →
+  `a-b`, `///` and the empty text → `export`.
+
+**What is written** (`export-output.test.ts`). The fonts are stubbed:
+base64 `VA==` and `TQ==` for the SVG, and the four files the ZIP holds as
+the bytes of their own names. Each output is compared with the writers'
+own call on the same placed drawings and cut, so these tests prove the
+choices, names and packaging, not the bytes. With `bare` alone and the
+card cut above, whose derived stem is `Bare`:
+- SVG: `Bare.svg`, `image/svg+xml`, text equal to `writeSvg(placed,
+  {cut})`; with Embed fonts, `writeSvg(placed, {cut, fonts})`. A stem typed
+  by the user (`My figure`) names the file `My-figure.svg`; a blank one
+  falls back to the derived stem.
+- TikZ, standalone with the fonts: `Bare.zip`, `application/zip`, its
+  entries exactly `Bare.tex`, `DejaVuSans.ttf`, `NotoMusic-Regular.ttf`,
+  `DejaVuSans-LICENSE`, `NotoMusic-LICENSE` in this order, the `.tex` equal
+  to `writeTikz(placed, {cut, fontDirectory: "."})` and each font file
+  byte for byte the stub's. Standalone without the fonts and the font
+  directory `/usr/share/fonts`: `Bare.tex`, equal to `writeTikz(placed,
+  {cut, fontDirectory: "/usr/share/fonts"})`. The picture alone:
+  `Bare.tex`, `writeTikz(placed, {cut, standalone: false})`. A font
+  directory holding `%` is not thrown: the result is the refusal carrying
+  the writer's message, "the font directory "a%b" holds '%', which a TikZ
+  document cannot carry".
+- PNG: `Bare.png`, the blob the stubbed rasteriser returned, which was
+  called once with `writeSvg(placed, {cut, fonts})` (fonts always
+  embedded), the size `pngSize` gives for the page at the chosen scale,
+  and the chosen background.
+- Copying: the SVG and the TikZ copy their text (`navigator.clipboard`
+  stubbed, the text recorded), the TikZ of the ZIP case the `.tex` it
+  holds; the PNG copies a `ClipboardItem` of type `image/png` holding the
+  rasterised blob. Without a clipboard the copy resolves to "This browser
+  offers no clipboard here."; a refused write resolves to "The browser
+  refused to copy: <its message>."; without `ClipboardItem` an image copy
+  resolves to "This browser cannot copy an image.".
+- `base64Of` writes standard padded base64: `[]` → ``, `"M"` → `TQ==`,
+  `"Ma"` → `TWE=`, `"Man"` → `TWFu`, and 100,000 bytes of 255 (more than one
+  chunk of the encoder) → `/` repeated 133,332 times then `/w==`. The
+  bundled fonts are fetched once however often they are asked for: two
+  requests for the embedded fonts and the files fetch each of the four
+  URLs exactly once (`fetch` stubbed).
+
+**The section** (`export-section.test.ts`), mounted alone in jsdom with a
+recording `post` in its context and the rasteriser and the bundled fonts
+replaced by stubs (jsdom decodes no image and has no canvas, so the
+rasterisation itself is left to the browser). The format switch is a
+radio group with SVG, PNG and TikZ, SVG checked; choosing PNG shows Scale,
+Width, Height and Resolution (dpi), all four linked inputs, prefilled for
+scale 2 from the page `page(placed, cut)` gives (`bare` alone, nothing
+selected, layout's default view: `1017 × 199`, 192 dpi), with the quick
+buttons 1×, 2×, 4× and the background radios, Transparent checked. Typing
+1000 into Width sets the scale to `1000 / 508.5771484375` and the other
+fields follow (Height `round(99.37890625 × s)` = 195, the dpi rounded to
+two decimals, 188.76), while the Width field keeps the text typed; 4×
+sets `2034 × 398`. Choosing SVG shows the checkbox "Embed fonts" and its
+hint; TikZ the two radios, the checkbox "Include the font files (ZIP)"
+checked and, once it is unchecked, the "Font directory" field. The File
+name field's placeholder is the derived stem `untitled`, the extension
+shown after it as text (`.svg`, `.png`, `.zip`, and `.tex` once the fonts
+are not included). Export writes the file through the download and posts
+nothing on success; a font directory holding `%` marks the field invalid
+(`aria-invalid="true"`), describes it by the writer's message and
+downloads nothing. With every block hidden Export and Copy are disabled
+and the reason, "Nothing to export: every block is hidden.", is shown. A
+PNG size refused (scale 100 on `bare`, `50858 × 9938`) disables Export
+and shows the refusal as status text. The settings object a host keeps
+survives a remount: PNG chosen and scale 4 stay chosen.
