@@ -847,7 +847,11 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    file and not the other), nine parts each the bytes of its file; the zip
    saved once, nothing posted. A route naming files needed in its answer to
    the second request too posts "The package was not exported: <its
-   message>" after two requests, and nothing is saved.
+   message>" after two requests, and nothing is saved. A needed file the
+   folder lists but cannot read (`shared` whose `read` answers nothing for
+   `bach/alignment.csv`) is never dropped: after the one request the error
+   is "The package was not exported: bach/alignment.csv could not be read
+   from the folder shared.", and nothing is saved.
    **The files a manifest names.** `shared` held in memory with Bach's
    file given a recording, a resource `{id: "#resource_3", media_type:
    audio/flac, timelines: ["#dpt_1"], type: Audio, url: take.flac}`, and
@@ -856,9 +860,29 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    part its file's bytes. Without `take.flac` in the folder nothing is
    posted, and the error is "The package was not exported: Bach names
    take.flac, which the folder shared does not hold."; with the URL
-   `../take.flac`, leading out of the folder, the same naming
-   `../take.flac`. With the URL `https://example.org/take.flac` the
-   request is item 1's: a remote file is no package's.
+   `../take.flac`, leading out of the folder, "The package was not
+   exported: Bach names ../take.flac, which leads outside its package.".
+   The package's root, not the folder, bounds what a manifest may name, as
+   the server finds it: a folder `loose` holding `pieces/solo.tts.yaml`
+   (`bare` named "Solo", given the recording with the URL
+   `../audio/take.flac`) and `audio/take.flac`, no `package.yaml`, so the
+   manifest's own folder `pieces` is its package's root, posts nothing,
+   the error "The package was not exported: Solo names ../audio/take.flac,
+   which leads outside its package.", though the folder holds the file.
+   With the URL `.hidden/take.flac` and the folder holding that file, the
+   error is "The package was not exported: Bach names .hidden/take.flac, a
+   hidden file no package holds.", nothing posted. With the URL
+   `https://example.org/take.flac` the request is item 1's: a remote file
+   is no package's.
+   **JSON stays JSON.** `shared` held in memory with `bach.tts.yaml`
+   replaced by `bach.tts.json`, Bach in pretty JSON stating the format's
+   whole `@context` and one prefix more, `ex: https://example.org/terms/`,
+   which nothing uses (its `package.yaml` entry `url: bach.tts.json`,
+   `media_type: application/json`): exported unchanged, the header names
+   `{file: "bach.tts.json", text: 1, source: 0, path: "bach.tts.json"}` and
+   part 1 is the file's bytes; Bach renamed "Bach edited", part 1 is JSON
+   (its first character `{`) whose value is the file's with `name` "Bach
+   edited", its `@context` the file's as stated, the unused prefix kept.
 2. **A selection from two folders.** Beside `shared`, a folder `story`
    holding the table fixture's manifest `tables.tts.yaml` (no name, no
    ID), its `match_claims.parquet` and its `registry.parquet`, imported
@@ -905,6 +929,8 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    `y.tts.json`, in RFC 8785 JSON too, and of `pieces/y.json` read as YAML
    `y.tts.yaml`; `packageFileNames(["a.tts.json", "a.tts.json",
    "a.tts.yaml"])` is `["a.tts.json", "a_2.tts.json", "a.tts.yaml"]`.
+   `fileStem` cuts the suffix that matched: `a.tts.json` and `a.tts.yaml`
+   give `a`, and `a.json`, which ends in neither, stays `a.json`.
 6. **The server's refusal.** The route refusing with 422, the message
    "registry.parquet: duplicate ID" and the problems `{code:
    "duplicate_id", file: "registry.parquet", row: 3, column: ["id"],

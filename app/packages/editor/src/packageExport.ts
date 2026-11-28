@@ -18,9 +18,10 @@
  * belongs to (the nearest folder above the manifest whose `package.yaml`
  * lists it, as the format finds it) with every file of every table it
  * lists, every file of every table a manifest's resources name, and every
- * other local file they name (a recording, an image, a score file); a
- * folder table is every Parquet file directly in its folder whose name
- * starts with neither `.` nor `_`. A MatchClaim table holding beliefs not
+ * other local file they name (a recording, an image, a score file), which
+ * lies below the package's root and is not hidden; a folder table is every
+ * Parquet file directly in its folder whose name starts with neither `.`
+ * nor `_`. No hidden file (a segment starting with `.`) is sent. A MatchClaim table holding beliefs not
  * saved yet is sent as the file the block holds, in the place of the
  * folder's. The source files of parses lie in tables the editor cannot
  * read; the files the server names as needed are sent with a second
@@ -126,9 +127,8 @@ export function wantedFileName(manifest: Manifest, file: ManifestFile): string {
 
 /** A package's manifest file name without its `.tts.yaml` or `.tts.json`. */
 export function fileStem(name: string): string {
-  return name.endsWith(YAML_SUFFIX) || name.endsWith(JSON_SUFFIX)
-    ? name.slice(0, -YAML_SUFFIX.length)
-    : name;
+  const suffix = [YAML_SUFFIX, JSON_SUFFIX].find((each) => name.endsWith(each));
+  return suffix === undefined ? name : name.slice(0, -suffix.length);
 }
 
 /**
@@ -156,6 +156,16 @@ export function numberedFileNames(wanted: readonly string[]): string[] {
 /** `path` below the folder `folder` (`""` the top). */
 function joined(folder: string, path: string): string {
   return folder === "" ? path : `${folder}/${path}`;
+}
+
+/** Whether `path` lies below the folder `root` (`""` the top). */
+function isBelow(root: string, path: string): boolean {
+  return root === "" || path.startsWith(`${root}/`);
+}
+
+/** Whether `path` is hidden: a segment of it starts with `.`, as `.git/config` does. No package holds such a file. */
+function isHidden(path: string): boolean {
+  return path.split("/").some((segment) => segment.startsWith("."));
 }
 
 /**
@@ -261,19 +271,37 @@ function sourcelessRefusal(labels: readonly string[]): ExportRefusal {
   };
 }
 
-/** A manifest naming files its folder does not hold: its label, the folder's name and the files. */
+/**
+ * The files a manifest names that cannot be sent, by why: those its folder
+ * does not hold, those leading outside its package (the URLs as stated),
+ * and the hidden ones.
+ */
 interface Lacking {
-  readonly label: string;
-  readonly folder: string;
-  readonly files: readonly string[];
+  readonly missing: string[];
+  readonly outside: string[];
+  readonly hidden: string[];
 }
 
-/** The refusal for manifests naming files their folders do not hold, each named with its files. */
-function lackingRefusal(lacking: readonly Lacking[]): ExportRefusal {
-  const sentences = lacking.map(
-    ({ label, folder, files }) =>
-      `${label} names ${inProse(files)}, which the folder ${folder} does not hold`,
-  );
+/** The sentences naming the files the manifest called `label`, of the folder `folder`, lacks. */
+function lackingSentences(label: string, folder: string, lacking: Lacking): string[] {
+  const { missing, outside, hidden } = lacking;
+  const sentences: string[] = [];
+  if (missing.length > 0) {
+    sentences.push(`${label} names ${inProse(missing)}, which the folder ${folder} does not hold`);
+  }
+  if (outside.length > 0) {
+    const leads = outside.length === 1 ? "leads" : "lead";
+    sentences.push(`${label} names ${inProse(outside)}, which ${leads} outside its package`);
+  }
+  if (hidden.length > 0) {
+    const what = hidden.length === 1 ? "a hidden file" : "hidden files";
+    sentences.push(`${label} names ${inProse(hidden)}, ${what} no package holds`);
+  }
+  return sentences;
+}
+
+/** The refusal stating `sentences`. */
+function refusalOf(sentences: readonly string[]): ExportRefusal {
   return { refused: `The package was not exported: ${sentences.join("; ")}.` };
 }
 
@@ -287,8 +315,11 @@ function lackingRefusal(lacking: readonly Lacking[]): ExportRefusal {
  * files the server named `needed` (each by the index of its folder in the
  * request), those a folder does not hold stated `absent`. Refused where a
  * block of no folder names a table or a local file, since none of them can
- * be sent, where a manifest names a local file its folder does not hold
- * (the zip would point at nothing), and where two blocks hold different
+ * be sent; where a manifest names a local file its folder does not hold
+ * (the zip would point at nothing), one leading outside its package (the
+ * folder of its `package.yaml`, or its own folder for a manifest of no
+ * package, as the server finds the root) or a hidden one; where a file the
+ * folder lists cannot be read from it; and where two blocks hold different
  * unsaved beliefs in one MatchClaim table.
  */
 export async function exportRequest(
@@ -312,7 +343,7 @@ export async function exportRequest(
   const changedBy = new Map<string, { readonly label: string; readonly file: Blob }>();
   const manifests: PackageHeader["manifests"][number][] = [];
   const listings = new Map<FolderSource, ReadonlySet<string>>();
-  const lacking: Lacking[] = [];
+  const lacking: string[] = [];
   for (const [at, block] of blocks.entries()) {
     const text = part(await manifestText(block));
     const file = files[at] ?? "";
@@ -339,7 +370,8 @@ export async function exportRequest(
         for (const each of tablePaths(listed, found.path, url)) reading.paths.add(each);
       }
     }
-    const missing: string[] = [];
+    const root = folderOf(found?.path ?? path);
+    const named: Lacking = { missing: [], outside: [], hidden: [] };
     for (const resource of block.manifest.resources ?? []) {
       if (isTableResource(resource)) {
         for (const each of tablePaths(listed, path, resource.url)) reading.paths.add(each);
@@ -347,12 +379,12 @@ export async function exportRequest(
       }
       if (isRemote(resource.url)) continue;
       const file = resolveIn(path, resource.url);
-      if (file !== null && holds.has(file)) reading.paths.add(file);
-      else missing.push(file ?? resource.url);
+      if (file === null || !isBelow(root, file)) named.outside.push(resource.url);
+      else if (isHidden(file)) named.hidden.push(file);
+      else if (holds.has(file)) reading.paths.add(file);
+      else named.missing.push(file);
     }
-    if (missing.length > 0) {
-      lacking.push({ label: manifestTitle(block.manifest), folder: source.name, files: missing });
-    }
+    lacking.push(...lackingSentences(manifestTitle(block.manifest), source.name, named));
     const url = namedTable(block.manifest);
     const changed = block.table?.changed === true ? block.table.files : [];
     const [held] = changed;
@@ -377,26 +409,34 @@ export async function exportRequest(
     for (const each of replaced) reading.replaced.add(each);
     reading.held.set(place, held);
   }
-  if (lacking.length > 0) return lackingRefusal(lacking);
+  if (lacking.length > 0) return refusalOf(lacking);
   const listing: PackageHeader["sources"][number][] = [];
+  const unreadable: string[] = [];
   for (const [index, source] of sources.entries()) {
     const reading = read.get(source);
     const held = listings.get(source) ?? new Set();
     const absent: string[] = [];
     for (const file of needed) {
       if (file.source !== index) continue;
-      if (held.has(file.path)) reading?.paths.add(file.path);
+      if (held.has(file.path) && !isHidden(file.path)) reading?.paths.add(file.path);
       else if (!absent.includes(file.path)) absent.push(file.path);
     }
     const entries: [string, number][] = [];
+    const failed: string[] = [];
     const kept = [...(reading?.paths ?? [])].filter((path) => !reading?.replaced.has(path));
     const paths = new Set([...kept, ...(reading?.held.keys() ?? [])]);
     for (const path of [...paths].sort(compareCodePoints)) {
+      if (isHidden(path)) continue;
       const bytes = reading?.held.get(path) ?? (await source.read(path));
       if (bytes !== null) entries.push([path, part(bytes)]);
+      else if (held.has(path)) failed.push(path);
+    }
+    if (failed.length > 0) {
+      unreadable.push(`${inProse(failed)} could not be read from the folder ${source.name}`);
     }
     const files = Object.fromEntries(entries);
     listing.push(absent.length > 0 ? { files, absent: absent.sort(compareCodePoints) } : { files });
   }
+  if (unreadable.length > 0) return refusalOf(unreadable);
   return { header: { name, manifests, sources: listing }, parts };
 }

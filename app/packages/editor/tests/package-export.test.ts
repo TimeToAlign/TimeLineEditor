@@ -13,13 +13,18 @@ import {
   manifestFileOf,
   saveManifest,
 } from "@timetoalign/tilie-core";
-import { fontMetrics } from "@timetoalign/timetoshare";
+import { fontMetrics, isJsonObject } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import ExportDialog from "../src/ExportDialog.svelte";
 import type { MessageLevel } from "../src/messages.svelte.ts";
-import { numberedFileNames, packageFileNames, wantedFileName } from "../src/packageExport.ts";
+import {
+  fileStem,
+  numberedFileNames,
+  packageFileNames,
+  wantedFileName,
+} from "../src/packageExport.ts";
 import type { FolderSource } from "../src/sources.ts";
 import type { PackageServer } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
@@ -396,6 +401,30 @@ describe("the files the server needs", () => {
     expect(saved.written).toHaveLength(1);
   });
 
+  it("refuses the export where a needed file the folder lists cannot be read", async () => {
+    const posted: Posted = [];
+    const asked: Asked[] = [];
+    const session = sessionOf(posted, asked, async () => {
+      throw neededRefusal([{ source: 0, path: "bach/alignment.csv" }]);
+    });
+    const shared = sharedFolder();
+    const failing: FolderSource = {
+      name: shared.name,
+      files: () => shared.files(),
+      read: async (file) => (file === "bach/alignment.csv" ? null : shared.read(file)),
+    };
+    await imported(session, [failing]);
+    await session.exportPackage("workspace");
+    expect(asked).toHaveLength(1);
+    expect(posted).toEqual([
+      [
+        "error",
+        "The package was not exported: bach/alignment.csv could not be read from the folder shared.",
+      ],
+    ]);
+    expect(saved.written).toEqual([]);
+  });
+
   it("posts the refusal of a second request naming files needed again", async () => {
     const posted: Posted = [];
     const asked: Asked[] = [];
@@ -429,23 +458,46 @@ describe("the files a manifest names", () => {
     expect(await textOf(request.parts[0])).toBe(await (await folder.read("bach.tts.yaml"))?.text());
   });
 
-  it.each(["take.flac", "../take.flac"])(
-    "refuse the export where the folder does not hold %s",
-    async (url) => {
-      const posted: Posted = [];
-      const asked: Asked[] = [];
-      const session = sessionOf(posted, asked);
-      await imported(session, [sharedWithRecording(url)]);
-      await session.exportPackage("workspace");
-      expect(asked).toEqual([]);
-      expect(posted).toEqual([
-        [
-          "error",
-          `The package was not exported: Bach names ${url}, which the folder shared does not hold.`,
-        ],
-      ]);
-    },
-  );
+  it.each([
+    ["take.flac", {}, "take.flac, which the folder shared does not hold"],
+    ["../take.flac", {}, "../take.flac, which leads outside its package"],
+    [
+      ".hidden/take.flac",
+      { ".hidden/take.flac": take() },
+      ".hidden/take.flac, a hidden file no package holds",
+    ],
+  ])("refuse the export where Bach names %s", async (url, extra, sentence) => {
+    const posted: Posted = [];
+    const asked: Asked[] = [];
+    const session = sessionOf(posted, asked);
+    await imported(session, [sharedWithRecording(url, extra)]);
+    await session.exportPackage("workspace");
+    expect(asked).toEqual([]);
+    expect(posted).toEqual([["error", `The package was not exported: Bach names ${sentence}.`]]);
+  });
+
+  it("refuse the export where a file the folder holds lies outside the package", async () => {
+    const posted: Posted = [];
+    const asked: Asked[] = [];
+    const session = sessionOf(posted, asked);
+    const solo = named(fixtureText("bare"), "Solo").replace(
+      /^resources: \[\]$/m,
+      `resources:\n${recording("../audio/take.flac", "bare")}`,
+    );
+    const loose = heldFolder("loose", {
+      "audio/take.flac": take(),
+      "pieces/solo.tts.yaml": new Blob([solo]),
+    });
+    await imported(session, [loose]);
+    await session.exportPackage("workspace");
+    expect(asked).toEqual([]);
+    expect(posted).toEqual([
+      [
+        "error",
+        "The package was not exported: Solo names ../audio/take.flac, which leads outside its package.",
+      ],
+    ]);
+  });
 
   it("leave a remote file out", async () => {
     const asked: Asked[] = [];
@@ -454,6 +506,70 @@ describe("the files a manifest names", () => {
     await session.exportPackage("workspace");
     expect(asked[0]?.header.sources).toEqual([{ files: sharedFiles(3) }]);
     expect(asked[0]?.parts).toHaveLength(8);
+  });
+});
+
+/** The format's prefix the JSON file states besides the whole context, which nothing uses. */
+const UNUSED_PREFIX = { ex: "https://example.org/terms/" };
+
+/** `shared` held in memory with Bach as `bach.tts.json`, in pretty JSON, stating the whole `@context` and `ex`. */
+function sharedInJson(): { readonly folder: FolderSource; readonly text: string } {
+  const files: Record<string, Blob> = {};
+  for (const relative of SHARED_FILES) {
+    files[relative] = new Blob([readFileSync(path.join(SHARED, relative))]);
+  }
+  delete files["bach.tts.yaml"];
+  const manifest = loadManifest(sharedText("bach.tts.yaml"));
+  if (isLoadError(manifest)) throw new Error("bach refused");
+  const value: unknown = JSON.parse(saveManifest(manifest, { serialization: "json" }));
+  if (!isJsonObject(value) || !isJsonObject(value["@context"])) throw new Error("no context");
+  const text = `${JSON.stringify(
+    { ...value, "@context": { ...value["@context"], ...UNUSED_PREFIX } },
+    null,
+    2,
+  )}\n`;
+  files["bach.tts.json"] = new Blob([text]);
+  files["package.yaml"] = new Blob([
+    sharedText("package.yaml").replace(
+      "    media_type: application/yaml\n    url: bach.tts.yaml\n",
+      "    media_type: application/json\n    url: bach.tts.json\n",
+    ),
+  ]);
+  return { folder: heldFolder("shared", files), text };
+}
+
+describe("a JSON manifest", () => {
+  it("is sent unchanged as its file's bytes under its own name", async () => {
+    const asked: Asked[] = [];
+    const session = sessionOf([], asked);
+    const { folder, text } = sharedInJson();
+    await imported(session, [folder]);
+    await session.exportPackage("workspace");
+    expect(asked[0]?.header.manifests[0]).toEqual({
+      file: "bach.tts.json",
+      text: 1,
+      source: 0,
+      path: "bach.tts.json",
+    });
+    expect(await textOf(asked[0]?.parts[0])).toBe(text);
+  });
+
+  it("is sent edited as JSON with the @context its file states", async () => {
+    const asked: Asked[] = [];
+    const session = sessionOf([], asked);
+    const { folder, text } = sharedInJson();
+    const [bach = ""] = await imported(session, [folder]);
+    session.store.dispatch({
+      type: "set",
+      changes: [{ target: { block: bach }, values: { name: "Bach edited" } }],
+    });
+    await session.exportPackage("workspace");
+    expect(asked[0]?.header.manifests[0]?.file).toBe("bach.tts.json");
+    const sent = (await textOf(asked[0]?.parts[0])) ?? "";
+    expect(sent.startsWith("{")).toBe(true);
+    const stated: unknown = JSON.parse(text);
+    if (!isJsonObject(stated)) throw new Error("no object");
+    expect(JSON.parse(sent)).toEqual({ ...stated, name: "Bach edited" });
   });
 });
 
@@ -615,6 +731,11 @@ describe("file names by serialization", () => {
       "a.tts.json",
       "a_2.tts.json",
       "a.tts.yaml",
+    ]);
+    expect([fileStem("a.tts.json"), fileStem("a.tts.yaml"), fileStem("a.json")]).toEqual([
+      "a",
+      "a",
+      "a.json",
     ]);
   });
 });
