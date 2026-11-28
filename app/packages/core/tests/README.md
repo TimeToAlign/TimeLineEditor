@@ -434,6 +434,33 @@ by its `dumps` in the other two serializations.
    refused exactly as `loadManifest` refuses it: `{"timetoshare": `
    (`invalid_json`), `timelines: [` (`invalid_yaml`) and `bare.yaml` with
    its version `0.6.0` (`schema_violation` at `["timetoshare"]`).
+8. **The context its file states.** Given the text of the file a manifest
+   was read from, `saveManifest(manifest, file, original)` writes the
+   `@context` that file states instead of the full one, so that an edited
+   manifest differs from its file only where it was edited; the oracle is
+   the file's own text again, and where the edit needs more, the context
+   the statement rules demand, compared with the full context
+   `saveManifest` writes without `original`. B is `bare.yaml`'s twin
+   (minimal, the format's 35 terms as its context), N its value without
+   `@context`, E its value with the context of the 35 terms and `ex:
+   "https://example.org/"`, a prefix nothing uses, each written by `dumps`
+   and read with `readManifestFile`:
+   - B with B as `original` gives B byte for byte.
+   - N with N gives N byte for byte (absent stays absent); without
+     `original`, B.
+   - E with E gives E byte for byte (an unused prefix the file states is
+     kept); without `original`, B (the full context names used prefixes
+     only).
+   - N's manifest given the bundle's statements `{"schema:about": [{id:
+     "wd:Q42"}]}` (read from N's value with them and a context declaring
+     `schema` and `wd`): with N as `original`, the text `saveManifest`
+     writes without `original`, whose context is the 35 terms and `schema`
+     and `wd` with the catalogue's namespaces, the smallest context the
+     statement rules accept; with E as `original`, E's value with those
+     statements and the context of E plus `schema` and `wd` with the
+     catalogue's namespaces.
+   - An `original` that cannot be read (`timelines: [`) gives the text
+     without `original`.
 
 ## IDs in a file and in memory (`ids.test.ts`)
 

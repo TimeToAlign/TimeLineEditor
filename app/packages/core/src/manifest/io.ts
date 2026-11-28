@@ -37,6 +37,7 @@ import {
   loads,
   SCHEMA_VERSION,
   SchemaValidationError,
+  statementProblems,
   toFileId,
   UnsupportedVersionError,
   validate,
@@ -580,16 +581,52 @@ export function readManifestFile(text: string): ReadManifestFile | LoadError {
 }
 
 /**
+ * The file value `value` (`manifestFileValue`, its full context) with the
+ * `@context` the file `original` states, as `saveManifest` writes it: that
+ * context kept as stated, each member of the full context it lacks added;
+ * where `original` states none, none, unless the statement rules then
+ * refuse the value (statements or provenance need the context, a compact
+ * IRI its prefix), when the full context, the smallest one they accept;
+ * `value` itself where `original` cannot be read or states a context that
+ * is no object.
+ */
+function withStatedContext<T>(value: T, original: string): T {
+  if (!isJsonObject(value)) return value;
+  let read: unknown;
+  try {
+    read = loads(original);
+  } catch {
+    return value;
+  }
+  if (!isJsonObject(read)) return value;
+  const stated = read["@context"];
+  const { "@context": full, ...rest } = value;
+  if (stated === undefined) return statementProblems(rest).length === 0 ? (rest as T) : value;
+  if (!isJsonObject(stated) || !isJsonObject(full)) return value;
+  const lacking = Object.entries(full).filter(([key]) => !Object.hasOwn(stated, key));
+  return { ...value, "@context": { ...stated, ...Object.fromEntries(lacking) } };
+}
+
+/**
  * A manifest's text as a file of the form `file` writes it (TimeToShare's
  * `dumpsFile`), each member not given as `NEW_MANIFEST_FILE` says, every ID
  * written `#id` (`withFileIds`) and the full context a file writes
  * (`withFullContext`): the format's terms and every prefix the statements
- * use.
+ * use. Given `original`, the text of the file the manifest was read from,
+ * the text states the `@context` that file states instead
+ * (`withStatedContext`), so that a manifest edited in canonical form is
+ * written back differing from its file only where it was edited.
  *
  * @throws {InvalidManifestError} for a manifest the schema or the invariants refuse.
  */
-export function saveManifest(manifest: Manifest, file: Partial<FileForm> = {}): string {
+export function saveManifest(
+  manifest: Manifest,
+  file: Partial<FileForm> = {},
+  original?: string,
+): string {
   const problems = manifestProblems(manifest);
   if (problems.length > 0) throw new InvalidManifestError(problems);
-  return dumpsFile(manifestFileValue(manifest), { ...NEW_MANIFEST_FILE, ...file });
+  const value = manifestFileValue(manifest);
+  const written = original === undefined ? value : withStatedContext(value, original);
+  return dumpsFile(written, { ...NEW_MANIFEST_FILE, ...file });
 }

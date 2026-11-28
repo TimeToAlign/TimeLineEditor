@@ -1,5 +1,11 @@
 import type { FileForm } from "@timetoalign/timetoshare";
-import { dumps, loads, SERIALIZATIONS } from "@timetoalign/timetoshare";
+import {
+  defaultCatalogue,
+  dumps,
+  FORMAT_CONTEXT,
+  loads,
+  SERIALIZATIONS,
+} from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { isLoadError } from "../src/errors.ts";
 import type { ReadManifestFile } from "../src/manifest/io.ts";
@@ -136,5 +142,57 @@ describe("a manifest file written back as it came", () => {
     const result = readManifestFile(text);
     expect(result).toEqual(loadManifest(text));
     expect(isLoadError(result) && result.problems.map((problem) => problem.code)).toEqual([code]);
+  });
+
+  describe("with the context its file states", () => {
+    type Value = { readonly [key: string]: unknown };
+    const twin = loads(fixture("bare.yaml").twin) as Value;
+    const { "@context": _, ...withoutContext } = twin;
+    const B = dumps(twin);
+    const N = dumps(withoutContext);
+    const ownContext = { ...FORMAT_CONTEXT, ex: "https://example.org/" };
+    const E = dumps({ ...withoutContext, "@context": ownContext });
+    const { schema, wd } = defaultCatalogue().prefixes;
+    const statements = { "schema:about": [{ id: "wd:Q42" }] };
+    const described = read(
+      dumps({
+        ...withoutContext,
+        "@context": { ...FORMAT_CONTEXT, schema, wd },
+        statements,
+      }),
+    );
+
+    it("writes each file back byte for byte with its own text", () => {
+      for (const text of [B, N, E]) {
+        const { manifest, file } = read(text);
+        expect(saveManifest(manifest, file, text)).toBe(text);
+      }
+    });
+
+    it("writes the full context, used prefixes only, without the file's text", () => {
+      for (const text of [N, E]) {
+        const { manifest, file } = read(text);
+        expect(saveManifest(manifest, file)).toBe(B);
+      }
+    });
+
+    it("adds the smallest context the statements demand to a file stating none", () => {
+      const { manifest, file } = described;
+      const full = saveManifest(manifest, file);
+      expect(saveManifest(manifest, file, N)).toBe(full);
+      expect((loads(full) as Value)["@context"]).toEqual({ ...FORMAT_CONTEXT, schema, wd });
+    });
+
+    it("adds the prefixes the statements use to the context a file states", () => {
+      const { manifest, file } = described;
+      expect(saveManifest(manifest, file, E)).toBe(
+        dumps({ ...withoutContext, "@context": { ...ownContext, schema, wd }, statements }),
+      );
+    });
+
+    it("writes the full context where the file's text cannot be read", () => {
+      const { manifest, file } = read(N);
+      expect(saveManifest(manifest, file, "timelines: [")).toBe(B);
+    });
   });
 });
