@@ -85,6 +85,7 @@ import {
   zipFileName,
 } from "./files.ts";
 import { nameCommand } from "./inspector/properties.ts";
+import { sameSelection } from "./inspector/selection.ts";
 import { editorName } from "./inspector/words.ts";
 import {
   type AskTables,
@@ -405,11 +406,6 @@ function shownAgain(before: View, after: View): readonly BlockId[] {
   return blocksInOrder(after)
     .filter(({ id, hidden }) => hidden !== true && before.blocks[id]?.hidden === true)
     .map(({ id }) => id);
-}
-
-/** Whether two selections name the same addresses. */
-function sameSelection(left: Selection, right: Selection): boolean {
-  return left.size === right.size && [...left.keys()].every((key) => right.has(key));
 }
 
 /**

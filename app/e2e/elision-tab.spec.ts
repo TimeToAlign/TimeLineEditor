@@ -310,7 +310,7 @@ test("an editor opened while the drawer is closed, then an elision selected", as
   const group = stored("elision_3");
   await expect(page.getByRole("button", { name: "Open inspector" })).toBeVisible();
 
-  // The first editor opens the drawer itself, on the level tab; the elision then brings Elisions.
+  // The first editor opens the drawer itself, on the selection tab; the elision then brings Elisions.
   await openEditor(page, { block, id: "group_1" });
   await expect(tab(page, "Group")).toHaveAttribute("aria-selected", "true");
   await press(page, block, stored("elision_3", "ellipsis"));
@@ -328,7 +328,7 @@ test("an editor opened while the drawer is closed, then an elision selected", as
   await expect(tab(page, "Elisions")).toHaveAttribute("aria-selected", "true");
 
   // Back on the arranger, closed: an elision selected leaves it closed, and an editor opened
-  // afterwards opens it on the level tab.
+  // afterwards opens it on the selection tab.
   await done(page);
   await done(page);
   await closeDrawer(page);

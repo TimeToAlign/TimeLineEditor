@@ -14,7 +14,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { manifestFixture } from "./schema.ts";
-import { chooseItem, journalLength, node, panel, tab } from "./support.ts";
+import { chooseItem, journalLength, node, panel, select, tab } from "./support.ts";
 
 /** fflate, the zip codec the editor reads zips with, from the editor's own dependencies. */
 const { zipSync } = createRequire(
@@ -139,7 +139,8 @@ test("a package's unchecked manifest is imported hidden, shown from the Arranger
     { block: await blockNamed(page, OP106) },
   ]);
 
-  // The Arranger tab lists every block; checking the hidden one draws it.
+  // With nothing selected the Arranger tab lists every block; checking the hidden one draws it.
+  await select(page, []);
   await page.getByRole("button", { name: "Open inspector" }).click();
   await tab(page, "Arranger").click();
   const shown = (await panel(page, "Arranger")).getByRole("checkbox", {

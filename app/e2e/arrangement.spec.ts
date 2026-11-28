@@ -105,7 +105,7 @@ async function arrangeMenu(page: Page): Promise<Locator> {
 
 /**
  * The canvas menu's button of the arrangement `choice` (the inspector's
- * level tab draws the same menu, its buttons under the same test IDs).
+ * selection tab draws the same menu, its buttons under the same test IDs).
  */
 function choice(page: Page, choice: "free" | "vertical" | "horizontal" | "matrix"): Locator {
   return page.getByTestId("arrange-menu").getByTestId(`arrange-${choice}`);

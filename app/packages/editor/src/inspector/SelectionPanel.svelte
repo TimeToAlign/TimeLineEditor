@@ -1,27 +1,27 @@
 <script lang="ts">
 /**
- * The level tab's panel: the title line (the level's word and the name of
- * what it shows), then the settings of the level. The Arranger tab holds
- * the arrangement of the canvas's blocks and every block with a Shown
- * checkbox (`set` of the block's `hidden`; a hidden block is kept in the
- * workspace and drawn nowhere), the Bundle tab the arrangement
- * of the edited block's items and how its manifest is written to a file;
- * the Group and Timeline tabs hold the title line alone. The Children tab
- * of a children editor lists the timeline's children (`children.ts`), each
- * row selecting its child on the canvas; the Flow control tab of a
- * flow-control editor adds flow-control elements and lists those of the
- * root's tree (`FlowControlPanel`). The arrangement
- * is the canvas's Arrange menu itself (`ArrangeMenu` over `arrangeMenuOf`),
- * so both controls show one stored state and send one command; the file's
- * switches are the Manifest tab's (`ManifestFileSwitches`), disabled, as
- * there, while that tab's text holds an unapplied edit. The arrangement
- * follows the canvas's lock as the canvas's menu does: disabled while the
- * canvas is locked. A choice the store
- * refuses is posted as information, as the canvas's Arrange menu posts its
- * refusals.
+ * The selection tab's panel: the title line (the word of what it shows and
+ * its name), then what applies to that. It shows the effective selection
+ * (`effectiveSelection`): the canvas's selection, else the innermost open
+ * editor's target, else the workspace, and changes with every change of
+ * the selection. From the top: the Arrangement area wherever one applies
+ * (`arrangementOf`: the canvas's for the workspace and for several blocks,
+ * one block's items, an open bundle editor's), the canvas's Arrange menu
+ * itself (`ArrangeMenu`), so both controls show one stored state and send
+ * one command, disabled while the canvas is locked as the canvas's menu
+ * is; for the workspace every block with a Shown checkbox (`set` of the
+ * block's `hidden`; a hidden block is kept in the workspace and drawn
+ * nowhere); for one block how its manifest is written to a file, the
+ * Manifest tab's switches (`ManifestFileSwitches`), disabled, as there,
+ * while that tab's text holds an unapplied edit. Below them, whatever is
+ * selected, a children editor's children (`children.ts`), each row
+ * selecting its child on the canvas, and a flow-control editor's panel,
+ * which adds flow-control elements and lists those of the root's tree
+ * (`FlowControlPanel`). A choice the store refuses is posted as
+ * information, as the canvas's Arrange menu posts its refusals.
  */
 import type { LiveStore, Selection } from "@timetoalign/tilie-arranger";
-import { ArrangeMenu, arrangeMenuOf, blocksInOrder } from "@timetoalign/tilie-arranger";
+import { ArrangeMenu, blocksInOrder } from "@timetoalign/tilie-arranger";
 import type { Address, Command } from "@timetoalign/tilie-core";
 import { addressKey } from "@timetoalign/tilie-core";
 import { postOf } from "../messages.svelte.ts";
@@ -30,19 +30,24 @@ import FlowControlPanel from "./FlowControlPanel.svelte";
 import { flowControlOf } from "./flowControl.ts";
 import ManifestFileSwitches from "./ManifestFileSwitches.svelte";
 import type { ManifestText } from "./manifestText.svelte.ts";
-import { levelTitle } from "./words.ts";
+import type { EffectiveSelection } from "./selection.ts";
+import { arrangementOf, shownBlock, showsWorkspace } from "./selection.ts";
+import { selectionTitle } from "./words.ts";
 
 let {
   live,
   manifest,
   locked,
   selection,
+  effective,
   onselect = () => {},
 }: {
   /** The open workspace's store, read as Svelte state. */
   live: LiveStore;
   /** The canvas's selection, whose rows are marked. */
   selection: Selection;
+  /** What the tab shows: the selection's subjects, or the editor standing in for them (`effectiveSelection`). */
+  effective: EffectiveSelection;
   /** Select `addresses` on the canvas: a listed child or flow-control element. */
   onselect?: (addresses: readonly Address[]) => void;
   /** The Manifest tab's text, whose unapplied edit holds the file's switches. */
@@ -54,9 +59,9 @@ let {
 const uid = $props.id();
 
 const view = $derived(live.view);
-/** The innermost open editor, whose level the tab shows. */
+/** The innermost open editor, whose children or flow control the tab lists. */
 const innermost = $derived(live.editing.at(-1));
-const title = $derived(levelTitle(view, innermost));
+const title = $derived(selectionTitle(view, effective));
 
 const post = postOf();
 
@@ -75,12 +80,12 @@ function send(command: Command): void {
   if (refusal !== null) post("info", refusal.message);
 }
 
-/** The Arrange menu of the level: the canvas's blocks, a bundle editor's items, or none. */
-const arrange = $derived(arrangeMenuOf(view, innermost ?? null, locked, send));
+/** The Arrange menu of what the tab shows: the canvas's blocks, one block's items, or none. */
+const arrange = $derived(arrangementOf(view, effective, locked, send));
 
-/** The Arranger tab's blocks, in the canvas's order, each named by its manifest's name, else its ID; none at other levels. */
+/** The workspace's blocks, in the canvas's order, each named by its manifest's name, else its ID; none for anything else. */
 const blocks = $derived(
-  innermost === undefined
+  showsWorkspace(effective)
     ? blocksInOrder(view).map((block) => ({
         id: block.id,
         name: block.manifest.name ?? block.id,
@@ -94,29 +99,27 @@ function setShown(block: string, shown: boolean): void {
   send({ type: "set", changes: [{ target: { block }, values: { hidden: !shown } }] });
 }
 
-/** The block a bundle editor edits, whose manifest file the Bundle tab states; `null` at other levels. */
-const bundle = $derived(
-  innermost?.kind === "bundle" && innermost.target.block !== undefined
-    ? (view.blocks[innermost.target.block] ?? null)
-    : null,
-);
+/** The one block shown, whose manifest file the tab states; `null` for anything else. */
+const bundle = $derived(shownBlock(view, effective));
 </script>
 
-<!-- A console field: the level's word, then the name of what it shows. -->
-<p class="title-line" data-testid="level-title">
+<!-- A console field: the word of what the tab shows, then its name. -->
+<p class="title-line" data-testid="selection-title">
   <span class="word">{title.word}</span>
   <span class="name">{title.name}</span>
 </p>
 
 {#if arrange !== null}
-  <section class="area" aria-labelledby="{uid}-arrangement" data-testid="level-arrangement">
+  <section class="area" aria-labelledby="{uid}-arrangement" data-testid="selection-arrangement">
     <h3 id="{uid}-arrangement">Arrangement</h3>
     <ArrangeMenu {...arrange} />
   </section>
 {/if}
 
+<!-- The export of what the tab shows (`effective.subjects`) is mounted here. -->
+
 {#if blocks.length > 0}
-  <section class="area" aria-labelledby="{uid}-blocks" data-testid="level-blocks">
+  <section class="area" aria-labelledby="{uid}-blocks" data-testid="selection-blocks">
     <h3 id="{uid}-blocks">Blocks</h3>
     <ul class="rows">
       {#each blocks as block (block.id)}
@@ -137,8 +140,24 @@ const bundle = $derived(
   </section>
 {/if}
 
+{#if bundle !== null}
+  <section class="area" aria-labelledby="{uid}-file" data-testid="selection-manifest-file">
+    <h3 id="{uid}-file">Manifest file</h3>
+    <ManifestFileSwitches
+      block={bundle}
+      {view}
+      store={live.store}
+      disabled={manifest.dirty}
+      describedby={manifest.dirty ? `${uid}-file-hint` : undefined}
+    />
+    {#if manifest.dirty}
+      <p class="hint" id="{uid}-file-hint">Apply or Revert the Manifest tab's text to switch</p>
+    {/if}
+  </section>
+{/if}
+
 {#if children !== null}
-  <section class="area" aria-labelledby="{uid}-children" data-testid="level-children">
+  <section class="area" aria-labelledby="{uid}-children" data-testid="selection-children">
     <h3 id="{uid}-children">Children</h3>
     {#if children.rows.length === 0}
       <p class="hint">No children.</p>
@@ -169,22 +188,6 @@ const bundle = $derived(
 
 {#if flow !== null}
   <FlowControlPanel store={live.store} shown={flow} {selected} {onselect} />
-{/if}
-
-{#if bundle !== null}
-  <section class="area" aria-labelledby="{uid}-file" data-testid="level-manifest-file">
-    <h3 id="{uid}-file">Manifest file</h3>
-    <ManifestFileSwitches
-      block={bundle}
-      {view}
-      store={live.store}
-      disabled={manifest.dirty}
-      describedby={manifest.dirty ? `${uid}-file-hint` : undefined}
-    />
-    {#if manifest.dirty}
-      <p class="hint" id="{uid}-file-hint">Apply or Revert the Manifest tab's text to switch</p>
-    {/if}
-  </section>
 {/if}
 
 <style>

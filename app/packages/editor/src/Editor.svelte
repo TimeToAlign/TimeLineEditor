@@ -244,7 +244,7 @@ let depth = followed.editing.length;
 /**
  * Open the drawer when the first editor opens (the viewer may close it
  * again while editing), tell it of every editor entered (a children or
- * flow-control editor shows its level tab, `editorEntered`), and after one
+ * flow-control editor shows the selection tab, `editorEntered`), and after one
  * closes give the focus back to the arranger when it was on a control that
  * went with the editor. The session keeps the selection to what the
  * innermost editor holds.

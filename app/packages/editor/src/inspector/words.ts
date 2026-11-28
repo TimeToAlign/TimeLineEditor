@@ -1,12 +1,13 @@
 /**
  * The words the editor names things with: the levels of the canvas, the
  * kinds of bands and listed elements, the name an editor's target goes by,
- * the level panel's title, and the subject the inspector names beside its
- * heading. Presentation only: what an
+ * the selection tab's word and title, and the subject the inspector names
+ * beside its heading. Presentation only: what an
  * address names is core's resolver's to decide; this module only words it.
  */
 
-import type { Level, Selection } from "@timetoalign/tilie-arranger";
+import type { Level, Selection, Subject } from "@timetoalign/tilie-arranger";
+import { selectionOf } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   EditorKind,
@@ -25,8 +26,9 @@ import {
   isCommandError,
   resolveAddress,
 } from "@timetoalign/tilie-core";
+import type { EffectiveSelection } from "./selection.ts";
 
-/** The word of each level of the canvas, on the level tab and its title line. */
+/** The word of each level of the canvas, on the selection tab while an editor's target stands in for the selection. */
 const LEVEL_WORDS: { readonly [level in Level]: string } = {
   arranger: "Arranger",
   bundle: "Bundle",
@@ -113,9 +115,9 @@ export function editorTitle(
     : name;
 }
 
-/** The level panel's title line: the level's word and the name of what the level shows. */
-interface LevelTitle {
-  /** `Arranger`, `Bundle`, `Group`, `Timeline`, `Children` or `Flow control`. */
+/** The selection tab's title line, and the word its tab is labelled by: what it shows, then its name. */
+interface SelectionTitle {
+  /** A level's word (`Arranger`, `Bundle`, `Children`, …), a subject's (`Group`, `Band`, `Element`, …) or `Selection`. */
   readonly word: string;
   readonly name: string;
 }
@@ -125,10 +127,43 @@ interface LevelTitle {
  * the top level (`undefined`) "Arranger" and the workspace's name, in an
  * editor its kind's word and the name its target goes by (`editorName`).
  */
-export function levelTitle(view: View, innermost: OpenEditor | undefined): LevelTitle {
+function levelTitle(view: View, innermost: OpenEditor | undefined): SelectionTitle {
   return innermost === undefined
     ? { word: levelWord("arranger"), name: view.name }
     : { word: levelWord(innermost.kind), name: editorName(view, innermost.target) };
+}
+
+/** The word of one selected subject by the container it names. */
+const SUBJECT_WORDS: { readonly [kind in Subject["kind"]]: string } = {
+  block: "Bundle",
+  frame: "Group",
+  card: "Timeline",
+  band: "Band",
+  element: "Element",
+};
+
+/** The word of one selected subject: its container's, `Timeline` for a timeline or a virtual timeline itself. */
+function subjectWord(subject: Subject): string {
+  const { kind } = subject.resolved;
+  return kind === "timeline" || kind === "virtual_timeline"
+    ? "Timeline"
+    : SUBJECT_WORDS[subject.kind];
+}
+
+/**
+ * The title of what the selection tab shows (`effective`): the workspace
+ * and an editor standing in for the selection as `levelTitle` words them;
+ * one subject by its word and the name the inspector's heading gives it
+ * (`inspectedSubject`: its name, else its id, else its words, as for an
+ * anonymous bundle); several as `Selection` and their count, "3 selected".
+ */
+export function selectionTitle(view: View, effective: EffectiveSelection): SelectionTitle {
+  const { subjects, editor } = effective;
+  const [only] = subjects;
+  if (editor !== null || only === undefined) return levelTitle(view, editor ?? undefined);
+  const named = inspectedSubject(view, selectionOf(subjects.map(({ address }) => address)));
+  const name = named === null ? "" : (named.name ?? named.id ?? named.words);
+  return { word: subjects.length > 1 ? "Selection" : subjectWord(only), name };
 }
 
 /**

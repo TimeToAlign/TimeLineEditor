@@ -1,9 +1,9 @@
 <script lang="ts">
 /**
  * The inspector: the editing bar, then a tab list over nine panels: the
- * level tab (named by the level: Arranger, Bundle, Group, Timeline,
- * Children or Flow control, its
- * panel the level's title line and settings, `LevelPanel`), Properties,
+ * selection tab (named by what it shows: the selection's subject, the
+ * innermost editor's level while nothing is selected inside it, Arranger
+ * for the workspace; its panel `SelectionPanel`), Properties,
  * Regions, Metadata, Manifest, Journal, Timestamp, Matchstamp and Elisions. The tabs that do
  * not fit the inspector's width start another row, so the tab list never
  * makes the inspector scroll sideways. Only the shown
@@ -29,7 +29,6 @@ import EditingBar from "./EditingBar.svelte";
 import ElisionsPanel from "./ElisionsPanel.svelte";
 import JournalPanel from "./JournalPanel.svelte";
 import { journalRows } from "./journal.ts";
-import LevelPanel from "./LevelPanel.svelte";
 import ManifestTextPanel from "./ManifestTextPanel.svelte";
 import MatchstampPanel from "./MatchstampPanel.svelte";
 import MetadataPanel from "./MetadataPanel.svelte";
@@ -38,7 +37,8 @@ import type { MatchIndexes } from "./matchstamps.ts";
 import PropertiesPanel from "./PropertiesPanel.svelte";
 import { PropertyDrafts } from "./propertyDrafts.svelte.ts";
 import RegionsPanel from "./RegionsPanel.svelte";
-import { selectedBlock } from "./selection.ts";
+import SelectionPanel from "./SelectionPanel.svelte";
+import { effectiveSelection, selectedBlock } from "./selection.ts";
 import TimestampPanel from "./TimestampPanel.svelte";
 import type { HeldMatch, Picked, ShownMatch, ShownPin, Tab } from "./tabs.ts";
 import {
@@ -51,6 +51,7 @@ import {
   TABS,
   tabLabel,
 } from "./tabs.ts";
+import { selectionTitle } from "./words.ts";
 
 let {
   live,
@@ -97,21 +98,20 @@ let {
   knotsOf?: KnotsOf | undefined;
   /** Select `addresses` on the canvas: a row of the Regions or Elisions tab, a jump's destination. */
   onselect?: ((addresses: readonly Address[]) => void) | undefined;
-  /** Whether the canvas is locked: the level tab's arrangement is then disabled, as the canvas's is. */
+  /** Whether the canvas is locked: the selection tab's arrangement is then disabled, as the canvas's is. */
   locked?: boolean;
 } = $props();
 
 const uid = $props.id();
 
 const view = $derived(live.view);
-/** The innermost open editor, whose level names the level tab. */
+/** The innermost open editor, whose target the selection tab shows while nothing is selected inside it. */
 const innermost = $derived(live.editing.at(-1));
-const level = $derived(innermost?.kind ?? "arranger");
 
 /** How many editors the store has opened. */
 const openings = $derived(live.openings);
 
-/** The tab shown: the one chosen; the drawer chooses the level tab when an editor opened while it was closed. */
+/** The tab shown: the one chosen; the drawer chooses the selection tab when an editor opened while it was closed. */
 const tab: Tab = $derived(picked.tab);
 
 /** Choose a tab; any but Timestamp clears the pin, any but Matchstamp the MatchStamp shown. */
@@ -161,10 +161,15 @@ function onTabKey(event: KeyboardEvent, from: Tab): void {
   tabButtons[next]?.focus();
 }
 
-/** The selection, resolved once for the panels. */
 /** The canvas's pane, which every drawing read here is drawn at. */
 const pane = paneOf();
+/** The selection, resolved once for the panels. */
 const subjects = $derived(resolveSelection(view, selection, innermost ?? null, fontMetrics, pane));
+/** What the selection tab shows, and the word its tab is named by. */
+const effective = $derived(
+  effectiveSelection(view, selection, subjects, innermost, fontMetrics, pane),
+);
+const shown = $derived(selectionTitle(view, effective).word);
 const block = $derived(selectedBlock(view, subjects));
 
 /** Without a block, and without unapplied text, the Manifest tab shows only a hint. */
@@ -186,7 +191,7 @@ const hinted = $derived(block === null && !manifest.dirty);
         tabindex={tab === item ? 0 : -1}
         {@attach registered(item)}
         onclick={() => choose(item)}
-        onkeydown={(event) => onTabKey(event, item)}>{tabLabel(item, level)}</button
+        onkeydown={(event) => onTabKey(event, item)}>{tabLabel(item, shown)}</button
       >
     {/each}
   </div>
@@ -203,8 +208,8 @@ const hinted = $derived(block === null && !manifest.dirty);
       >
         {#if tab !== item}
           <!-- A hidden panel renders nothing. -->
-        {:else if item === "level"}
-          <LevelPanel {live} {manifest} {locked} {selection} {onselect} />
+        {:else if item === "selection"}
+          <SelectionPanel {live} {manifest} {locked} {selection} {effective} {onselect} />
         {:else if item === "journal"}
           <JournalPanel rows={journalRows(live, view)} />
         {:else if item === "timestamp"}

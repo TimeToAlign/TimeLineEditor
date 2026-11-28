@@ -285,7 +285,7 @@ test.describe("on bundles", () => {
       const { x, y } = await point(page);
       await page.mouse.dblclick(x, y);
       await expect.poll(() => editing(page)).toEqual([{ target, kind }]);
-      // Opened while the drawer was closed: the drawer opens on the level tab.
+      // Opened while the drawer was closed: the drawer opens on the selection tab.
       await expect(tabs(page).getByRole("tab")).toHaveText([
         word,
         "Properties",

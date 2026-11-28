@@ -195,7 +195,7 @@ test("a press of several commands inside an open editor is one undo step", async
     }),
   ).toBeNull();
   await enter(page, { block, id: "score" }, { x: 40, y: 40, zoom: 1 });
-  // The editor opens the inspector on its level tab: Properties is one tab over.
+  // The editor opens the inspector on its selection tab: Properties is one tab over.
   await select(page, [{ block, id: "score" }]);
   await tab(page, "Properties").click();
   const list = (await panel(page, "Properties")).getByRole("table", { name: "Bands" });

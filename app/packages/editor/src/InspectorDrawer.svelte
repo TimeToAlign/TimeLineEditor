@@ -6,7 +6,7 @@
  * the inspector, rendered only while the drawer is open. What the inspector
  * holds between showings (unapplied text, drafts, open blocks, the tab
  * chosen, the pinned timestamp) is kept here, so closing the drawer loses
- * none of it; an editor opened while it is closed has the level tab shown
+ * none of it; an editor opened while it is closed has the selection tab shown
  * when it opens, and a timestamp pinned while it is closed opens it, as does
  * selecting exactly one named timestamp, or exactly one start or end mark
  * of a timeline, which pins that position. An unnamed pin is dropped, the
@@ -96,7 +96,7 @@ interface Props {
   indexesOf: (block: string) => MatchIndexes | null;
   /** Select `addresses` on the canvas: a row of the Elisions tab, a jump's destination. */
   onselect?: (addresses: readonly Address[]) => void;
-  /** Whether the canvas is locked: the level tab's arrangement is then disabled, as the canvas's is. */
+  /** Whether the canvas is locked: the selection tab's arrangement is then disabled, as the canvas's is. */
   locked?: boolean;
 }
 
@@ -198,7 +198,7 @@ export function isOpen(): boolean {
 
 /**
  * An editor of `kind` was entered: a children or flow-control editor shows
- * its level tab (`entered`), opening the drawer; a flow-control editor
+ * the selection tab (`entered`), opening the drawer; a flow-control editor
  * also moves the focus to that tab, where its controls are, while a
  * children editor keeps it on the canvas, with its children band in view.
  * Any other editor changes nothing here.
@@ -212,7 +212,7 @@ export async function editorEntered(kind: EditorKind): Promise<void> {
   heldMatch = null;
   if (kind !== "flow") return;
   await tick();
-  inspector?.focusTab("level");
+  inspector?.focusTab("selection");
 }
 
 /** Open or close the drawer and remember the choice; the focus stays where it is. */

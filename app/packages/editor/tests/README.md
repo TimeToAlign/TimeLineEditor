@@ -3312,24 +3312,26 @@ core's message, so the oracle is core's own nesting rule written out:
 ## The tabs and panels (`Inspector.test.ts`, `inspector-tabs.test.ts`)
 
 **The tab rule** is proven as a table on the rule alone. The nine tabs are
-always present, in this order: the level tab, Properties, Regions,
+always present, in this order: the selection tab, Properties, Regions,
 Metadata, Manifest, Journal, Timestamp, Matchstamp, Elisions (last, so End
-reaches it and ArrowRight from it wraps to the level tab). The level tab is labelled by the level's word: "Arranger" with no
-editor open, else "Bundle", "Group", "Timeline", "Children" or "Flow
-control" for the innermost editor's kind. The tab chosen is recorded with the store's count of editor
+reaches it and ArrowRight from it wraps to the selection tab). The
+selection tab is labelled by the word of what it shows, its title line's
+word (derived in "The selection tab"), passed to the rule as it is: with
+"Band" the nine labels read Band, then Properties, Regions, Metadata,
+Manifest, Journal, Timestamp, Matchstamp, Elisions. The tab chosen is recorded with the store's count of editor
 openings when it was chosen or when the inspector was last shown or
 hidden. While the inspector is shown the tab shown is the tab chosen,
 whatever editors open or close. Hiding the inspector records the count;
-showing it again shows the level tab when the count differs from the
+showing it again shows the selection tab when the count differs from the
 recorded one (an editor was entered while it was hidden), else the tab
 chosen. At mount the
-level tab is chosen while an editor is open, else Properties. On a focused
+selection tab is chosen while an editor is open, else Properties. On a focused
 tab the arrows move to the next or previous tab, wrapping, Home and End to
 the first and last; a key held with Alt, Ctrl or Meta is the browser's and
 is not prevented. **Entering an editor** (`entered`, the drawer's
 `editorEntered`): entering a children editor or a flow-control editor
-chooses the level tab, recorded with the openings given, whatever was
-chosen (Journal at 1 opening, entered at 2, gives the level tab at 2);
+chooses the selection tab, recorded with the openings given, whatever was
+chosen (Journal at 1 opening, entered at 2, gives the selection tab at 2);
 entering a bundle, group or timeline editor gives the pick passed in, the
 same object, so those editors keep the tab shown. That the drawer applies
 it, opening itself and giving the "Flow control" tab's button the focus,
@@ -3360,7 +3362,7 @@ always, remembering Elisions, and letting it go shows Elisions again.
 With the drawer hidden, Journal chosen at 1 opening: an editor opened (2
 openings) and then an elision selected at 2 gives Elisions when shown
 again (`toggled` at 2 keeps the tab: the choice came after the editor);
-an elision selected at 1 and then an editor opened gives the level tab
+an elision selected at 1 and then an editor opened gives the selection tab
 when shown at 2. In the drawer, told
 of every change of the selection as the editor tells it: open, with
 Properties chosen, `elision_5` selected shows Elisions with the form's
@@ -3391,36 +3393,47 @@ closing and reopening, nothing journalled.
    nothing. With nothing selected the tab list stays, Properties shows the
    properties panel without a block (no hint) and Manifest reads only
    "Select a block to inspect its manifest."
-2. **The level panel's title line** is one line, the level's word in one
-   element and the name in another, read together as "<word> <name>": at
-   the top level "Arranger" and the workspace's name ("Arranger untitled"
-   for the store of `bundle_mixed`, whose workspace has the default name),
-   in an editor the editor's word and the edited element's name as
-   "Words" gives it ("Group Performance", "Timeline Score", "Bundle
-   Mixed"). The Group and Timeline panels hold the title line and nothing
-   else; the Arranger panel holds it, the Arrangement area and the Blocks
-   area (three elements), the Bundle panel it, the Arrangement area and the Manifest
-   file area (three), as "The level tab's settings" derives.
-3. **Following the editing path while shown.** With Properties shown,
-   opening a group editor keeps Properties and relabels the level tab
+2. **The selection tab's title line** is one line, its word in one
+   element and the name in another, read together as "<word> <name>".
+   With nothing selected it follows the editing path: at the top level
+   "Arranger" and the workspace's name ("Arranger untitled" for the store
+   of `bundle_mixed`, whose workspace has the default name), in an editor
+   the editor's word and the edited element's name as "Words" gives it
+   ("Group Performance", "Timeline Score", "Bundle Mixed"). The Group and
+   Timeline panels then hold the title line and nothing else; the Arranger
+   panel holds it, the Arrangement area and the Blocks area (three
+   elements), the Bundle panel it, the Arrangement area and the Manifest
+   file area (three), as "The selection tab" derives. With block `A`
+   selected and no editor open (the tab set's cases) the tab reads
+   "Bundle".
+3. **Following the editing path while shown**, nothing selected (the
+   staged store's selection never changes). With Properties shown,
+   opening a group editor keeps Properties and relabels the selection tab
    "Group"; an inner timeline editor opened with Journal chosen keeps
-   Journal, the level tab "Timeline"; closing it gives "Group" again;
-   closing the last gives "Arranger", Journal still shown. With the level
-   tab shown, the same path keeps the level tab, its title line following
+   Journal, the selection tab "Timeline"; closing it gives "Group" again;
+   closing the last gives "Arranger", Journal still shown. With the
+   selection tab shown, the same path keeps it, its title line following
    the innermost editor ("Group Performance", "Timeline Score", "Group
    Performance", "Arranger untitled"). Mounted while a bundle editor is
-   open it shows the level tab, "Bundle Mixed". The editing bar precedes
+   open it shows the selection tab, "Bundle Mixed". The editing bar precedes
    the tab list while an editor is open. Through the real store, opening
    the group editor, renaming `score` and Done keep Properties and give a
    Journal of "Edited group Performance (1 change)" above the three `add`s.
-4. **Following the editing path while hidden** (the drawer): with Journal
-   chosen, a group editor opened while the drawer is closed shows the level
-   tab "Group" when it opens; closed and opened again with no editor opened
-   meanwhile, Journal chosen, it shows Journal; with Journal chosen, a
-   group editor opened while the drawer is open, the open drawer opened
-   again, then closed and opened, it still shows Journal.
-5. **The keys** move over the eight tabs, wrapping, at the top level and in
-   an editor, the focus with the selection; the block's fields follow the
+   **Following the selection**: mounted with nothing selected, Properties
+   shown, the tab reads "Arranger"; block `A` selected, "Bundle", Properties
+   still shown (a selection never chooses the tab); the card of `score`
+   with it, "Selection"; the selection tab chosen, its title line reads
+   "Selection 2 selected"; nothing selected again, "Arranger untitled",
+   the selection tab still shown.
+4. **Following the editing path while hidden** (the drawer, nothing
+   selected): with Journal chosen, a group editor opened while the drawer
+   is closed shows the selection tab "Group" when it opens; closed and
+   opened again with no editor opened meanwhile, Journal chosen, it shows
+   Journal; with Journal chosen, a group editor opened while the drawer is
+   open, the open drawer opened again, then closed and opened, it still
+   shows Journal.
+5. **The keys** move over the nine tabs, wrapping, at the top level and in
+   an editor, nothing selected, the focus with the selection; the block's fields follow the
    editing level as in "The Properties form".
 6. **The Manifest panel**, with `bare` and `styled__score`: it opens on
    YAML, chosen, and before its codec is loaded shows "Loading YAML…" and
@@ -3470,13 +3483,62 @@ has a disclosure button labelled by its text that lists its changes,
 newest first (one undo greys a session's whole run: "Edited bundle Mixed (3
 changes, 2 undone)"), and nothing of the expansion reaches the store.
 
-## The level tab's settings (`level-panel.test.ts`)
+## The selection tab (`selection-panel.test.ts`)
 
-The level tab's panel (`LevelPanel`) holds the settings of the level
-shown. Two controls stand on each setting and neither holds a copy of it:
+The selection tab's panel (`SelectionPanel`) shows the effective
+selection: the canvas's selection resolved as every panel reads it
+(`resolveSelection`); while an editor is open and the selection is empty
+or is exactly what entering that editor selected (the arranger's
+`editedSelection`, the edited element itself), the innermost editor's
+target instead; with no editor open and nothing selected, the workspace
+(no subjects). What it shows names the tab and its title line and decides
+its areas, in this order from the top: the title line; the Arrangement
+area where one applies; the Blocks area for the workspace alone; the
+Manifest file area for exactly one block, selected or a bundle editor's;
+then, whenever a children or flow-control editor is open whatever is
+selected, its Children area or its flow-control panel. The rule is proven
+as a table over `bundle_mixed` (block `A` "Mixed" holding group `group_1`
+"Performance", timeline `score` "Score" and the timestamp `timestamp_9`
+"origin"; block `B` beside it) and `nested` (the children of `clt_1`),
+each case the title line's text and the panel's areas (test IDs):
+
+| Shown | Title line | Areas after the title line |
+|---|---|---|
+| nothing selected, no editor | Arranger untitled | Arrangement ("Arrange the blocks"), Blocks |
+| block `A` | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
+| blocks `A` and `B` | Selection 2 selected | Arrangement ("Arrange the blocks") |
+| frame `group_1` (`{block: A, id: group_1}`) | Group Performance | none |
+| the card of `score` (`part: [card]`) | Timeline Score | none |
+| the timeline `score` itself | Timeline Score | none |
+| the markers band of `score` | Band Score | none |
+| `timestamp_9` | Element origin | none |
+| block `A` and the card of `score` | Selection 2 selected | none |
+| bundle editor of `A`, nothing selected | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
+| bundle editor of `A`, `A` selected (as entering it selects) | Bundle Mixed | Arrangement ("Arrange the items"), Manifest file |
+| bundle editor of `A`, `group_1` selected | Group Performance | none |
+| group editor of `group_1`, nothing selected | Group Performance | none |
+| children editor of `clt_1`, nothing selected | Children clt_1 | Children |
+| children editor of `clt_1`, `clt_1` selected (as entering it selects) | Children clt_1 | Children |
+| children editor of `clt_1`, child `clt_3` selected | Timeline clt_3 | Children |
+| flow-control editor of `allegro` ("Allegro"), nothing selected | Flow control Allegro | the flow-control panel's two areas |
+
+A word follows the container the one subject names (block Bundle, frame
+Group, card Timeline, band Band, anything else Element), a timeline or
+virtual timeline named by its own address Timeline as its card is; the
+name is the one the inspector's heading gives the subject (its name,
+else its ID); several subjects are "Selection" and their count. The
+panel is remounted for each case, so that a stale area could not survive
+from the case before. **A row keeps its list**: in the children editor
+of `clt_1`, with the selection held by the test and written by the
+panel's `onselect`, a press on `clt_3`'s row selects `{block, id: clt_3}`,
+the title line then reads "Timeline clt_3" and the Children area is
+still there, its row pressed.
+
+The settings themselves: two controls stand on each setting and neither holds a copy of it:
 the arrangement is the canvas's Arrange menu itself (the arranger's
 `ArrangeMenu` over `arrangeMenuOf`, whose own tests are the arranger's,
-"The Arrange menu's model"), and the manifest file's switches are the
+"The Arrange menu's model"; one block selected takes the bundle editing of
+that block, no editor opened), and the manifest file's switches are the
 Manifest tab's own component (`ManifestFileSwitches`). So what proves the
 panel is that each control shows the stored value it is mounted over, a
 press changes exactly that stored value (read back from the store, never
@@ -3494,16 +3556,18 @@ real store (`storeOf`), its editors opened through the store.
    columns stores 3 and shows "Columns 3"; the store's undo shows "Columns
    2" again, Matrix still pressed; a press of the pressed Matrix stores
    nothing (the journal keeps its length); Free deletes the arrangement.
-   After the arrangement, the area "Blocks" (`level-blocks`) lists every
+   After the arrangement, the area "Blocks" (`selection-blocks`) lists every
    block in the canvas's order (`blocksInOrder`), each row its manifest's
    name, else its block's ID, and one checkbox "Shown" named "<name>
    shown": `[A, true]`, `["Arranged", true]` (`bare` is unnamed).
    Unchecking `A`'s stores one journalled `set` of `{block: A}` giving it
    `hidden: true` and shows it unchecked; the store's undo deletes
    `hidden` and shows it checked again; checking it after a redo deletes
-   `hidden` in one more entry. The area is absent at every other level.
+   `hidden` in one more entry. The area is absent for anything else but
+   the workspace (the table above).
 2. **Bundle** (the bundle editor of `bundles/bundle_arranged_conflict`, its
-   items' stretches overlapping): the title line, the area "Arrangement"
+   items' stretches overlapping, and the same block selected with no editor
+   open, which shows the same areas and the same refusal): the title line, the area "Arrangement"
    holding the toolbar "Arrange the items" of Free, Vertical and Horizontal,
    Horizontal disabled with the reason `Horizontal: "Theme A" and "Theme B"
    overlap on "Score" (8–16 ♩)` (core's), then the area "Manifest file"
@@ -3519,8 +3583,9 @@ real store (`storeOf`), its editors opened through the store.
    are disabled and described by "Apply or Revert the Manifest tab's text to
    switch".
 3. **Group and Timeline**: in the group editor of `group_1` and the
-   timeline editor of `score` of `bundle_mixed` the panel holds the title
-   line alone; the Children and Flow control tabs are 6 and 7.
+   timeline editor of `score` of `bundle_mixed`, nothing selected, the
+   panel holds the title line alone; the Children and Flow control tabs
+   are 6 and 7.
 4. **The canvas lock.** The panel's arrangement follows the canvas's lock,
    as the canvas's Arrange menu does: one setting, two controls, one rule.
    Mounted with `locked` true over `bundles/bundle_arranged_roots` with
@@ -3529,7 +3594,7 @@ real store (`storeOf`), its editors opened through the store.
    journal keeps its length, the arrangement stays matrix). Mounted with
    `locked` false over the same store, the four buttons and More columns are
    enabled (Fewer too: two columns). That the editor hands the canvas's
-   lock to the panel is proven end to end (`e2e/level-tab.spec.ts`).
+   lock to the panel is proven end to end (`e2e/selection-tab.spec.ts`).
 5. **A refused choice is a message.** The panel shows no refusal of its
    own: a choice the store refuses is posted as information through the
    editor's one `post` (ADR 0037), as the canvas's Arrange menu's refusals
@@ -3545,14 +3610,14 @@ real store (`storeOf`), its editors opened through the store.
 6. **Children** (the children editor of `clt_1` of `nested`, whose one
    child `clt_3` lies at offset 4 on its quarter axis, 8 quarters long): the
    title line "Children" with the name `clt_1` goes by, then the area
-   "Children" (`level-children`) with one row: `clt_3`, "at 4 ♩, 8 ♩ long"
+   "Children" (`selection-children`) with one row: `clt_3`, "at 4 ♩, 8 ♩ long"
    (the offset on the parent's axis and the length on the child's, as Copy
    writes them, each with its pretty unit). A press on the row calls
    `onselect` with `[{block, id: "clt_3"}]`; mounted with that address
    selected, the row's button is pressed (`aria-pressed` "true"). The
    children editor of `clt_2`, which has none, shows "No children.". The
-   area is absent at every other level (Arranger, Bundle, Group, Timeline:
-   the cases above).
+   area is absent without a children editor (Arranger, Bundle, Group,
+   Timeline: the cases above).
 7. **Flow control** (the flow-control editor of `allegro` of
    `flow/virtual_cards`, a root with no children, whose flow control is
    `volta_jump` at 953/2, `repeat_end` at 500, `second_ending` and
@@ -5850,9 +5915,10 @@ name, and `timestamp_3` "Take 2, bar 2"; the ordinary timestamp
    view does not hold by its address's words (core's `addressWords`):
    `{block: A, id: "gone"}` "'gone' in bundle 'Mixed'", `{block:
    "0000000009", id: "score"}` "'score' in block '0000000009'", `{block:
-   "0000000009"}` "block '0000000009'". The editing bar, the level panel's
-   title line and the Journal use them. The level's word is "Arranger" at
-   the top level, else the editor's: "Bundle", "Group", "Timeline".
+   "0000000009"}` "block '0000000009'". The editing bar, the selection tab's
+   title line while an editor stands in for the selection, and the Journal
+   use them. The level's word is "Arranger" at the top level, else the
+   editor's: "Bundle", "Group", "Timeline".
 3. **Each journal entry is one sentence**, with the entry's UTC time as
    `HH:MM:SS` and its author, every address written as its words in the
    view the panel shows (`addressWords`; so a renamed element goes by its

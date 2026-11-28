@@ -83,7 +83,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(store: Store, selection: Address[] = [BLOCK]): void {
+function show(store: Store, selection: Address[] = [BLOCK]): { value: Selection } {
   const selected = holder<Selection>(selectionOf(selection));
   app = mount(providing(Inspector), {
     target: document.body,
@@ -96,6 +96,7 @@ function show(store: Store, selection: Address[] = [BLOCK]): void {
     },
   });
   flushSync();
+  return selected;
 }
 
 /** The tab named `name`. */
@@ -141,10 +142,10 @@ function click(name: string): void {
   flushSync();
 }
 
-/** The level panel's title line as [the word, the name], its whole text, and how many elements the panel holds. */
+/** The selection tab's title line as [the word, the name], its whole text, and how many elements the panel holds. */
 function titleLine(name: string): unknown[] {
   const panel = panelOf(name);
-  const line = panel?.querySelector('[data-testid="level-title"]');
+  const line = panel?.querySelector('[data-testid="selection-title"]');
   return [
     line?.querySelector(".word")?.textContent,
     line?.querySelector(".name")?.textContent,
@@ -153,21 +154,22 @@ function titleLine(name: string): unknown[] {
   ];
 }
 
-/** How many elements a level's panel holds: the title line, then its settings' areas. */
+/** How many elements the selection tab's panel holds: the title line, then its areas. */
 const CONTENTS: { readonly [word: string]: number } = {
   Arranger: 3,
   Bundle: 3,
   Group: 1,
   Timeline: 1,
+  Selection: 1,
 };
 
 /** The title line `word name`, as `titleLine` reads it. */
 const titled = (word: string, name: string) => [word, name, `${word} ${name}`, CONTENTS[word]];
 
 describe("the tab rule", () => {
-  it("has the nine tabs, the level tab first and named by its level", () => {
+  it("has the nine tabs, the selection tab first and named by what it shows", () => {
     expect(TABS).toEqual([
-      "level",
+      "selection",
       "properties",
       "regions",
       "metadata",
@@ -187,36 +189,25 @@ describe("the tab rule", () => {
       "Matchstamp",
       "Elisions",
     ];
-    expect(
-      (["arranger", "bundle", "group", "timeline", "children", "flow"] as const).map((level) =>
-        TABS.map((tab) => tabLabel(tab, level)),
-      ),
-    ).toEqual([
-      ["Arranger", ...OTHERS],
-      ["Bundle", ...OTHERS],
-      ["Group", ...OTHERS],
-      ["Timeline", ...OTHERS],
-      ["Children", ...OTHERS],
-      ["Flow control", ...OTHERS],
-    ]);
+    expect(TABS.map((tab) => tabLabel(tab, "Band"))).toEqual(["Band", ...OTHERS]);
     expect([initialPick(0, 3), initialPick(1, 3), initialPick(2, 0)]).toEqual([
       { tab: "properties", openings: 3 },
-      { tab: "level", openings: 3 },
-      { tab: "level", openings: 0 },
+      { tab: "selection", openings: 3 },
+      { tab: "selection", openings: 0 },
     ]);
   });
 
-  it("shows the level tab after an opening while hidden, the chosen tab otherwise", () => {
+  it("shows the selection tab after an opening while hidden, the chosen tab otherwise", () => {
     const cases: [Tab, number, number, boolean, Tab, number][] = [
       // [chosen, openings recorded, openings now, shown, tab after, openings after]
       ["properties", 0, 0, true, "properties", 0],
-      ["journal", 0, 1, true, "level", 1],
-      ["journal", 2, 5, true, "level", 5],
-      ["manifest", 3, 0, true, "level", 0],
-      ["level", 1, 2, true, "level", 2],
+      ["journal", 0, 1, true, "selection", 1],
+      ["journal", 2, 5, true, "selection", 5],
+      ["manifest", 3, 0, true, "selection", 0],
+      ["selection", 1, 2, true, "selection", 2],
       ["journal", 1, 1, true, "journal", 1],
       ["journal", 1, 4, false, "journal", 4],
-      ["level", 0, 0, false, "level", 0],
+      ["selection", 0, 0, false, "selection", 0],
       ["properties", 0, 2, false, "properties", 2],
     ];
     expect(
@@ -226,11 +217,11 @@ describe("the tab rule", () => {
     ).toEqual(cases.map(([, , , , tab, openings]) => ({ tab, openings })));
   });
 
-  it("shows the level tab on entering a children or flow-control editor, else keeps the pick", () => {
+  it("shows the selection tab on entering a children or flow-control editor, else keeps the pick", () => {
     const journal = { tab: "journal", openings: 1 } as const;
     expect([entered(journal, "children", 2), entered(journal, "flow", 2)]).toEqual([
-      { tab: "level", openings: 2 },
-      { tab: "level", openings: 2 },
+      { tab: "selection", openings: 2 },
+      { tab: "selection", openings: 2 },
     ]);
     for (const kind of ["bundle", "group", "timeline"] as const) {
       expect(entered(journal, kind, 2)).toBe(journal);
@@ -243,7 +234,7 @@ describe("the tab rule", () => {
     expect([hidden, toggled(hidden, 2, true), toggled(hidden, 3, true)]).toEqual([
       { tab: "journal", openings: 2 },
       { tab: "journal", openings: 2 },
-      { tab: "level", openings: 3 },
+      { tab: "selection", openings: 3 },
     ]);
   });
 
@@ -256,7 +247,7 @@ describe("the tab rule", () => {
       ...held,
     });
     expect([
-      nextTab("level", key("ArrowRight")),
+      nextTab("selection", key("ArrowRight")),
       nextTab("properties", key("ArrowRight")),
       nextTab("regions", key("ArrowRight")),
       nextTab("metadata", key("ArrowRight")),
@@ -265,13 +256,13 @@ describe("the tab rule", () => {
       nextTab("timestamp", key("ArrowRight")),
       nextTab("matchstamp", key("ArrowRight")),
       nextTab("elisions", key("ArrowRight")),
-      nextTab("level", key("ArrowLeft")),
+      nextTab("selection", key("ArrowLeft")),
       nextTab("properties", key("ArrowLeft")),
       nextTab("journal", key("ArrowLeft")),
       nextTab("manifest", key("ArrowLeft")),
       nextTab("manifest", key("Home")),
       nextTab("manifest", key("End")),
-      nextTab("level", key("Home")),
+      nextTab("selection", key("Home")),
       nextTab("journal", key("End")),
       nextTab("manifest", key("ArrowDown")),
       nextTab("manifest", key("ArrowRight", { altKey: true })),
@@ -286,14 +277,14 @@ describe("the tab rule", () => {
       "timestamp",
       "matchstamp",
       "elisions",
-      "level",
+      "selection",
       "elisions",
-      "level",
+      "selection",
       "manifest",
       "metadata",
-      "level",
+      "selection",
       "elisions",
-      "level",
+      "selection",
       "elisions",
       undefined,
       undefined,
@@ -307,7 +298,7 @@ describe("the tab set", () => {
   it("shows the nine tabs without an editor, each naming its panel", () => {
     show(mixedStore());
     expect(tabs()).toEqual([
-      off("Arranger"),
+      off("Bundle"),
       on("Properties"),
       off("Regions"),
       off("Metadata"),
@@ -339,7 +330,7 @@ describe("the tab set", () => {
   it("renders only the panel shown", () => {
     show(mixedStore());
     expect(panels()).toEqual([
-      ["Arranger", true],
+      ["Bundle", true],
       ["Properties", false],
       ["Regions", true],
       ["Metadata", true],
@@ -351,7 +342,7 @@ describe("the tab set", () => {
     ]);
     expect(
       [
-        "Arranger",
+        "Bundle",
         "Regions",
         "Metadata",
         "Manifest",
@@ -369,7 +360,7 @@ describe("the tab set", () => {
   });
 
   it("names the workspace on the Arranger tab's title line", () => {
-    show(mixedStore());
+    show(mixedStore(), []);
     click("Arranger");
     expect(titleLine("Arranger")).toEqual(titled("Arranger", "untitled"));
   });
@@ -411,9 +402,9 @@ describe("the tab set", () => {
     expect(panelOf("Journal")?.querySelectorAll("li")).toHaveLength(3);
   });
 
-  it("keeps the chosen tab while editors open and close, the level tab named by the innermost", () => {
+  it("keeps the chosen tab while editors open and close, the selection tab named by the innermost", () => {
     const { store, stage } = staged(mixedStore());
-    show(store);
+    show(store, []);
     stage({ editing: [GROUP] });
     expect(tabs()).toEqual([
       off("Group"),
@@ -465,9 +456,9 @@ describe("the tab set", () => {
     ]);
   });
 
-  it("keeps the level tab shown, its title line following the innermost editor", () => {
+  it("keeps the selection tab shown, its title line following the innermost editor", () => {
     const { store, stage } = staged(mixedStore());
-    show(store);
+    show(store, []);
     click("Arranger");
     const lines: unknown[] = [titleLine("Arranger")];
     stage({ editing: [GROUP] });
@@ -509,10 +500,10 @@ describe("the tab set", () => {
     ]);
   });
 
-  it("shows the level tab when mounted while an editor is open", () => {
+  it("shows the selection tab when mounted while an editor is open", () => {
     const { store, stage } = staged(mixedStore());
     stage({ editing: [editor(BLOCK, "bundle")] });
-    show(store);
+    show(store, []);
     expect(tabs()).toEqual([
       on("Bundle"),
       off("Properties"),
@@ -525,6 +516,32 @@ describe("the tab set", () => {
       off("Elisions"),
     ]);
     expect(titleLine("Bundle")).toEqual(titled("Bundle", "Mixed"));
+  });
+
+  it("follows the selection, which never chooses the tab", () => {
+    const selected = show(mixedStore(), []);
+    const first = () => tabs()[0];
+    const labels: unknown[] = [first()];
+    selected.value = selectionOf([BLOCK]);
+    flushSync();
+    labels.push(first(), tabNamed("Properties").getAttribute("aria-selected"));
+    selected.value = selectionOf([BLOCK, { block: A, id: "score", part: ["card"] }]);
+    flushSync();
+    labels.push(first());
+    click("Selection");
+    labels.push(titleLine("Selection"));
+    selected.value = selectionOf([]);
+    flushSync();
+    labels.push(first(), titleLine("Arranger"));
+    expect(labels).toEqual([
+      off("Arranger"),
+      off("Bundle"),
+      "true",
+      off("Selection"),
+      titled("Selection", "2 selected"),
+      on("Arranger"),
+      titled("Arranger", "untitled"),
+    ]);
   });
 
   it("places the editing bar above the tabs while an editor is open", () => {
@@ -543,7 +560,7 @@ describe("the tab set", () => {
 describe("with the store's own editors", () => {
   it("follows open, Done and the folded session", () => {
     const store = mixedStore();
-    show(store);
+    show(store, []);
     expect(store.open({ block: A, id: "group_1" })).toBe(null);
     flushSync();
     expect(tabs()).toEqual([
@@ -594,7 +611,7 @@ describe("in the drawer", () => {
       context: posting(),
       props: {
         live: liveStore(store),
-        selection: selectionOf([BLOCK]),
+        selection: selectionOf([]),
         placement: null,
         storageKey: null,
         ...noMatchClaims(),
@@ -610,7 +627,7 @@ describe("in the drawer", () => {
     };
   }
 
-  it("shows the level tab for an editor opened while it was closed", () => {
+  it("shows the selection tab for an editor opened while it was closed", () => {
     const store = mixedStore();
     const { setOpen } = drawer(store);
     setOpen(true);
@@ -756,7 +773,7 @@ describe("the keys", () => {
 
   it("move over the nine tabs, wrapping, at the top level and in an editor", () => {
     const { store, stage } = staged(mixedStore());
-    show(store);
+    show(store, []);
     expect(steps("Properties", ["ArrowLeft", "ArrowLeft", "ArrowRight", "End", "Home"])).toEqual([
       "Arranger",
       "Elisions",
@@ -1098,7 +1115,7 @@ describe("a selected elision", () => {
       expect([toggled(afterEditor.picked, 2, true), toggled(beforeEditor.picked, 2, true)]).toEqual(
         [
           { tab: "elisions", openings: 2 },
-          { tab: "level", openings: 2 },
+          { tab: "selection", openings: 2 },
         ],
       );
     });

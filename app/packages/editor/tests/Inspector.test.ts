@@ -467,7 +467,7 @@ describe("the inspector's tabs", () => {
 
   const PROPERTIES = [["true", "0"], ["false", "-1"], false, true];
   const MANIFEST = [["false", "-1"], ["true", "0"], true, false];
-  /** Another tab shown (the level tab, Regions, Metadata, Journal). */
+  /** Another tab shown (the selection tab, Regions, Metadata, Journal). */
   const NEITHER = [["false", "-1"], ["false", "-1"], true, true];
 
   it("shows the Properties tab at mount and swaps on a click", () => {
@@ -487,7 +487,7 @@ describe("the inspector's tabs", () => {
         ];
       }),
     ).toEqual([
-      ["BUTTON", "Arranger", "tabpanel", true, null],
+      ["BUTTON", "Bundle", "tabpanel", true, null],
       ["BUTTON", "Properties", "tabpanel", true, null],
       ["BUTTON", "Regions", "tabpanel", true, null],
       ["BUTTON", "Metadata", "tabpanel", true, null],
@@ -533,7 +533,7 @@ describe("the inspector's tabs", () => {
       ["ArrowLeft", NEITHER, "Metadata"],
       ["ArrowLeft", NEITHER, "Regions"],
       ["ArrowLeft", PROPERTIES, "Properties"],
-      ["Home", NEITHER, "Arranger"],
+      ["Home", NEITHER, "Bundle"],
       ["ArrowRight", PROPERTIES, "Properties"],
       ["End", NEITHER, "Elisions"],
       ["ArrowLeft", NEITHER, "Matchstamp"],

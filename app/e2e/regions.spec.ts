@@ -52,7 +52,7 @@ async function row(page: Page, id: string) {
 test("the Regions tab lists, selects, edits and removes regions", async ({ page }) => {
   const block = await start(page);
   await expect(tabs(page).getByRole("tab")).toHaveText([
-    "Arranger",
+    "Timeline",
     "Properties",
     "Regions",
     "Metadata",

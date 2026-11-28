@@ -1,6 +1,6 @@
 /**
  * The inspector's tab rule: which tabs there are, which one is shown and
- * where the keys move, which editors show their level tab when entered, how
+ * where the keys move, which editors show the selection tab when entered, how
  * a pinned timestamp selects the Timestamp tab, a pinned or selected
  * MatchStamp the Matchstamp tab and a selected elision the Elisions tab.
  * Pure: the component holds the tab last chosen and the pin, the drawer
@@ -9,7 +9,6 @@
  * count of editor openings.
  */
 
-import type { Level } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   AnchorIndex,
@@ -19,11 +18,10 @@ import type {
   View,
 } from "@timetoalign/tilie-core";
 import { assertNever, resolveAddress } from "@timetoalign/tilie-core";
-import { levelWord } from "./words.ts";
 
-/** The inspector's sections, in tab order: the level tab first, then Properties and Regions, then the six others, Elisions last. */
+/** The inspector's sections, in tab order: the selection tab first, then Properties and Regions, then the six others, Elisions last. */
 export const TABS = [
-  "level",
+  "selection",
   "properties",
   "regions",
   "metadata",
@@ -36,8 +34,8 @@ export const TABS = [
 /** One of the inspector's tabs. */
 export type Tab = (typeof TABS)[number];
 
-/** The word on each tab but the level tab, which is named by its level. */
-const TAB_LABELS: { readonly [tab in Exclude<Tab, "level">]: string } = {
+/** The word on each tab but the selection tab, which is named by what it shows. */
+const TAB_LABELS: { readonly [tab in Exclude<Tab, "selection">]: string } = {
   properties: "Properties",
   regions: "Regions",
   metadata: "Metadata",
@@ -48,9 +46,9 @@ const TAB_LABELS: { readonly [tab in Exclude<Tab, "level">]: string } = {
   elisions: "Elisions",
 };
 
-/** The word on tab `tab` at level `level`: the level's word on the level tab (`Arranger`, `Bundle`, …). */
-export function tabLabel(tab: Tab, level: Level): string {
-  return tab === "level" ? levelWord(level) : TAB_LABELS[tab];
+/** The word on tab `tab`: on the selection tab `shown`, the word of what it shows (`Arranger`, `Bundle`, `Band`, …). */
+export function tabLabel(tab: Tab, shown: string): string {
+  return tab === "selection" ? shown : TAB_LABELS[tab];
 }
 
 /**
@@ -62,29 +60,29 @@ export interface Picked {
   readonly openings: number;
 }
 
-/** What is chosen when the inspector is first made: the level tab while an editor is open, else Properties. */
+/** What is chosen when the inspector is first made: the selection tab while an editor is open, else Properties. */
 export function initialPick(depth: number, openings: number): Picked {
-  return { tab: depth > 0 ? "level" : "properties", openings };
+  return { tab: depth > 0 ? "selection" : "properties", openings };
 }
 
 /**
  * The pick once the inspector is shown (`shown` true) or hidden. Hiding it
- * records the count of openings; showing it again shows the level tab when
+ * records the count of openings; showing it again shows the selection tab when
  * an editor was opened while it was hidden (the count differs, as it does
  * for a store replaced meanwhile), else the tab chosen. While the inspector
- * is shown nothing but a choice and entering an editor whose level tab holds
+ * is shown nothing but a choice and entering an editor whose selection tab holds
  * its work (`entered`) changes the pick, so leaving an editor never
  * changes the tab shown.
  */
 export function toggled(picked: Picked, openings: number, shown: boolean): Picked {
-  const tab = shown && openings !== picked.openings ? "level" : picked.tab;
+  const tab = shown && openings !== picked.openings ? "selection" : picked.tab;
   return { tab, openings };
 }
 
 /**
  * The pick once an editor of `kind` is entered, the store having opened
- * `openings` editors: a children editor and a flow-control editor show their
- * level tab, which holds what they edit (the timeline's children, the
+ * `openings` editors: a children editor and a flow-control editor show the
+ * selection tab, which holds what they edit (the timeline's children, the
  * flow-control elements of the root's tree); entering any other editor
  * leaves the pick as it is.
  */
@@ -92,7 +90,7 @@ export function entered(picked: Picked, kind: EditorKind, openings: number): Pic
   switch (kind) {
     case "children":
     case "flow":
-      return { tab: "level", openings };
+      return { tab: "selection", openings };
     case "bundle":
     case "group":
     case "timeline":

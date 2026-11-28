@@ -1,7 +1,7 @@
 /**
  * What the Arrange menu shows and does at a level: the one reading of the
  * stated arrangement and the one place a choice becomes a command, shared
- * by every control on it (the canvas's menu and the inspector's level tab),
+ * by every control on it (the canvas's menu and the inspector's selection tab),
  * so that both show the same state and send the same `set`.
  */
 

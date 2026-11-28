@@ -14,9 +14,9 @@ import { BUNDLES, drawer, editing, open, select, tab, tabs } from "./support.ts"
 
 test.use({ reducedMotion: "reduce", deviceScaleFactor: 1 });
 
-/** The nine tabs at the top level, in reading order. */
+/** The nine tabs at the top level, the selection tab named for the selected block, in reading order. */
 const TABS: readonly TabName[] = [
-  "Arranger",
+  "Bundle",
   "Properties",
   "Regions",
   "Metadata",
@@ -27,7 +27,7 @@ const TABS: readonly TabName[] = [
   "Elisions",
 ];
 
-/** The nine tabs in the bundle's editor: the level tab named Bundle. */
+/** The nine tabs in the bundle's editor: the selection tab named Bundle, for the edited block. */
 const BUNDLE_TABS: readonly TabName[] = ["Bundle", ...TABS.slice(1)];
 
 /** The tab buttons' tops, left edges and widths, in DOM order. */
@@ -115,9 +115,9 @@ test.describe("at the drawer's least width", () => {
         Number.parseFloat(getComputedStyle(list).borderBottomWidth),
     ]);
     expect(last).toBe(strip);
-    await tab(page, "Arranger").click();
-    expect(await underlines(page)).toEqual(TABS.map((name) => name === "Arranger"));
-    await tab(page, "Arranger").focus();
+    await tab(page, "Bundle").click();
+    expect(await underlines(page)).toEqual(TABS.map((name) => name === "Bundle"));
+    await tab(page, "Bundle").focus();
     for (const name of [...TABS.slice(1), TABS[0] as TabName]) {
       await page.keyboard.press("ArrowRight");
       await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");

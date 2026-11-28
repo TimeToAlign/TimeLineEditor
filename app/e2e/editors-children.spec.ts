@@ -3,7 +3,7 @@
  * child `clt_3`, whose child is `clt_2`). The expected values are derived in
  * `README.md` ("editors-children.spec.ts"): a double-click in `clt_1`'s
  * children band opens the children editor of `clt_1` (not its timeline
- * editor), its level tab "Children" shown with one row, `clt_3`, which
+ * editor), its selection tab "Children" shown with one row, `clt_3`, which
  * selects `clt_3` on the canvas; a double-click on `clt_3`'s line then
  * opens `clt_3`'s timeline editor inside it; Done twice closes both,
  * journalling nothing (no change was made).

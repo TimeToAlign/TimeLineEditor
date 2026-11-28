@@ -246,7 +246,7 @@ async function expectTabPairs(page: Page, present: readonly TabName[]): Promise<
 
 test("the tabs follow the keyboard", async ({ page }) => {
   const arranging = [
-    "Arranger",
+    "Bundle",
     "Properties",
     "Regions",
     "Metadata",
@@ -266,17 +266,17 @@ test("the tabs follow the keyboard", async ({ page }) => {
     ["ArrowRight", "Timestamp"],
     ["ArrowRight", "Matchstamp"],
     ["ArrowRight", "Elisions"],
-    ["ArrowRight", "Arranger"],
+    ["ArrowRight", "Bundle"],
     ["ArrowRight", "Properties"],
-    ["ArrowLeft", "Arranger"],
+    ["ArrowLeft", "Bundle"],
     ["End", "Elisions"],
-    ["Home", "Arranger"],
+    ["Home", "Bundle"],
   ] as const) {
     await page.keyboard.press(key);
     await expectTab(page, name, arranging);
   }
 
-  // Entered while the inspector is shown: the level tab stays shown, renamed for the editor.
+  // Entered while the inspector is shown: the selection tab stays shown, now for the editor.
   expect(
     await page.evaluate((target) => window.__tilie.open(target), { block: SMALL.bare }),
   ).toBeNull();

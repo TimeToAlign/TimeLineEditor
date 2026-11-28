@@ -2356,7 +2356,7 @@ stores anything, a reason that names a group on the wrong side.
 `arrangeMenuOf(view, editing, disabled, dispatch)` is the one reading of
 the stated arrangement and the one place a choice becomes a command, which
 every control on an arrangement draws: the canvas's Arrange menu and the
-editor's level tab. What proves it is that its state equals what the view
+editor's selection tab. What proves it is that its state equals what the view
 states, read independently from `view.arrangement` and `Block.arrangement`,
 and each choice hands `dispatch` exactly the `set` the rules of
 "Arrangements on the canvas" give, or nothing; applied through core, the

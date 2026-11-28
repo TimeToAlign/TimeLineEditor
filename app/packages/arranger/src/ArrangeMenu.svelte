@@ -6,7 +6,7 @@
  * of columns); in a bundle editor the edited block's items (Free,
  * Vertical, Horizontal), Horizontal refused with its reason where the
  * items cannot stand side by side. It reads nothing of the canvas, so the
- * canvas's controls and the inspector's level tab draw it alike, both from
+ * canvas's controls and the inspector's selection tab draw it alike, both from
  * `arrangeMenuOf`, which says what is stated and what a choice stores.
  */
 import type { ArrangeMenuProps } from "./arrangeMenu.ts";

@@ -641,7 +641,8 @@ reports no violation in the open dialog. Import gives three blocks in
 that order, only "Virtual cards" `hidden: true`, which has no node on the
 canvas while the others have one, the selection the two shown blocks. The
 Arranger tab's checkbox "Virtual cards shown" is unchecked; checked, the
-block's `hidden` is gone and its node drawn. The same folder again: the
+block's `hidden` is gone and its node drawn (the selection emptied first:
+the Blocks area belongs to the workspace, shown with nothing selected). The same folder again: the
 three rows each read "… already open", Import is disabled, Cancel leaves
 the journal's length and three blocks. The package zipped in the test
 (fflate, the editor's own dependency, every entry below `Three/`) and
@@ -768,13 +769,13 @@ Apply stores the renamed fixture as `loadManifest` reads it, and an
 unapplied text survives a visit to another tab. The tabs: each is paired
 with one panel of its own through `aria-controls` and `aria-labelledby`,
 and the arrow, Home and End keys move the selection and the focus over the
-nine tabs (the level tab, Properties, Regions, Metadata, Manifest, Journal,
+nine tabs (the selection tab, Properties, Regions, Metadata, Manifest, Journal,
 Timestamp, Matchstamp, Elisions) with and without an editor open, each key
 followed by one polled reading of every tab and its panel (text,
 `aria-selected`, `tabindex`, focus, the panel displayed as `toBeVisible`
 reads it), so the seventeen keys stay well inside the time limit in every
-engine; with the level tab chosen,
-entering the bundle editor keeps it shown, renamed from "Arranger" to
+engine (the bare block selected, the selection tab reads "Bundle"); with
+the selection tab chosen, entering the bundle editor keeps it shown, still
 "Bundle". The properties form: a value moves the block by
 exactly that amount, the fields follow a drag and a resize live (rounded to
 two decimals) and show the stored values afterwards, an arrow-key step applies
@@ -831,7 +832,8 @@ and the band list in a browser, on TimeToShare's `styled_score_flow_inner`
 imported (root `score` with the region `intro`, 0 to 2 quarters; children
 `a` and `b`), its child `b` given the region `motif` (1 to 3) by one `add`
 with the test's own ID, the card of `score` selected through the hook. The
-tab list holds Regions right after Properties. On the Regions tab: the
+tab list holds Regions right after Properties, after the selection tab
+"Timeline" (the selected card). On the Regions tab: the
 rows `intro` and, under the heading "b", `motif`, each with its Name,
 Start and End ("intro", "0", "2"; "motif", "1", "3"); a click on the head
 of `motif`'s row selects exactly `{block, id: "motif"}` on the canvas and
@@ -1151,19 +1153,19 @@ so the automatic proportions are those of a wide canvas.
 5. *An editor opened while the drawer is closed.* What the tab rule
    implies: an elision selected acts as a choice of the Elisions tab made
    at that moment and never opens a closed drawer, and a drawer shown
-   again shows the level tab only when an editor opened since the tab was
+   again shows the selection tab only when an editor opened since the tab was
    last chosen; the editor opens the drawer itself when the first editor
    opens. So, on `bundle_elisions_stored` with the drawer closed (a fresh
    page remembers it closed): the group editor of `group_1` opened opens
-   the drawer on the level tab "Group", and a click on `elision_3`'s
+   the drawer on the selection tab "Group" (entering selects the group), and a click on `elision_3`'s
    ellipsis then shows Elisions. The drawer then closed and the timeline
    editor of `recording` opened inside the group editor, the drawer stays
    closed (only the first editor opens it); a click on `elision_3`'s
    ellipsis selects it and leaves the drawer closed; opened, the drawer
-   shows Elisions, not the level tab, since the elision was selected after
+   shows Elisions, not the selection tab, since the elision was selected after
    the editor opened. Both editors closed and the drawer closed, a click on
    `elision_2`'s ellipsis leaves the drawer closed; the group editor then
-   opened opens the drawer on the level tab "Group", since the editor
+   opened opens the drawer on the selection tab "Group", since the editor
    opened after the elision was selected.
 
 **`properties-fields.spec.ts`** (Chromium, Firefox, WebKit) opens the
@@ -1774,7 +1776,7 @@ drawing of the four groups one under another fits the canvas at zoom 1.
 The menu opens from the canvas controls' `arrange` toggle (`aria-expanded`)
 as the panel `arrange-menu`, one button per arrangement,
 `arrange-<free|vertical|horizontal|matrix>`, the one stated `aria-pressed`,
-found inside that panel (the inspector's level tab draws the same menu
+found inside that panel (the inspector's selection tab draws the same menu
 under the same test IDs);
 every choice is one `set`, one entry more and read as the newest entry of the bundle editor's
 session (`newestCommand`) or of the journal, and the store's arrangement is
@@ -2110,7 +2112,7 @@ hook as `{target, kind}`, outermost first, each target an address object:
 `{block: "bmixed0000"}` for the bundle editor, `{block: "bmixed0000", id}`
 for a group's or a timeline's. A double-click on the margin, a
 frame or a card, and Enter on one selected box, opens the editor and, the
-drawer having been closed, the drawer opens on the level tab, named
+drawer having been closed, the drawer opens on the selection tab, named
 "Bundle", "Group" or "Timeline", whose title line names the edited
 element; the viewport moves to the editor and back on Done;
 outside the edited element everything is faded and inert (in
@@ -2263,33 +2265,38 @@ is a real pointer gesture; the stored state is read through the hook.
   keeps its width), each
   undone before the next.
 
-**`level-tab.spec.ts`** (Chromium, Firefox, WebKit) proves the level tab on
+**`selection-tab.spec.ts`** (Chromium, Firefox, WebKit) proves the selection tab on
 `bundles` (block `bmixed0000`, the manifest named "Mixed", group `group_1`
-"Performance", timeline `score` "Score"), the editors entered through the
-hook at `{block: "bmixed0000"}`, `{block: "bmixed0000", id: "group_1"}` and
-`{block: "bmixed0000", id: "score"}`. With the drawer open and Properties chosen, entering the bundle, the
-group and the timeline editor keeps Properties shown while the first tab
-reads "Bundle", "Group", "Timeline", the tab list reading the level's word,
-Properties, Regions, Metadata, Manifest, Journal, Timestamp, Matchstamp and
-Elisions in that order at every level, and Done three times gives "Arranger"
-back, Properties still shown. With the drawer closed, an editor entered
-shows the level tab when the drawer next opens, whether the canvas opens
-it (the first editor) or the viewer does (an inner editor entered after the
-viewer closed it). The level panel's title line reads "Arranger untitled"
-at the top level (the fixture's workspace has the default name), "Bundle
-Mixed", "Group Performance" and "Timeline Score" in the editors, the word
-and the name each in its own element, set in the bundled title face: the
-face named "TiLiE Plex Mono" is loaded (`document.fonts`) and is the first
-family of the line's computed `font-family`, compared without quotes:
-Chromium serialises a family name holding spaces in double quotes, Firefox
-and WebKit without them. The spec writes a screenshot of
-the level panel at each of the four levels for review; it compares none.
-They are written into the test's output folder, so that folder is left
-behind after a passing run too, holding the four images and no trace.
+"Performance", timeline `score` "Score"), nothing selected at the start,
+the editors entered through the hook at `{block: "bmixed0000"}`, `{block:
+"bmixed0000", id: "group_1"}` and `{block: "bmixed0000", id: "score"}`.
+Entering an editor selects the edited element (the block, the group, the
+card of `score`), which the tab then shows by the editor's level. With the
+drawer open and Properties chosen, the first tab reads "Arranger", and
+entering the bundle, the group and the timeline editor keeps Properties
+shown while the first tab reads "Bundle", "Group", "Timeline", the tab list
+reading that word, Properties, Regions, Metadata, Manifest, Journal,
+Timestamp, Matchstamp and Elisions in that order at every level; Done three
+times keeps the card of `score` selected (it lies inside each editor left),
+so the first tab reads "Timeline" each time, Properties still shown, and
+the selection emptied gives "Arranger" back. With the drawer closed, an
+editor entered shows the selection tab when the drawer next opens, whether
+the canvas opens it (the first editor) or the viewer does (an inner editor
+entered after the viewer closed it). The title line reads "Arranger
+untitled" at the top level (the fixture's workspace has the default name),
+"Bundle Mixed", "Group Performance" and "Timeline Score" in the editors,
+the word and the name each in its own element, set in the bundled title
+face: the face named "TiLiE Plex Mono" is loaded (`document.fonts`) and is
+the first family of the line's computed `font-family`, compared without
+quotes: Chromium serialises a family name holding spaces in double quotes,
+Firefox and WebKit without them. The spec writes a screenshot of the panel
+for each of the four words for review; it compares none. They are written
+into the test's output folder, so that folder is left behind after a
+passing run too, holding the four images and no trace.
 
-The level tab's settings (same file, at 1920 × 1080, device scale 1): two
-controls stand on each arrangement, the level tab's Arrangement area
-(`level-arrangement`) and the canvas's Arrange menu (`arrange-menu`, opened
+The selection tab's settings (same file, at 1920 × 1080, device scale 1): two
+controls stand on each arrangement, the selection tab's Arrangement area
+(`selection-arrangement`) and the canvas's Arrange menu (`arrange-menu`, opened
 from the `arrange` toggle), both the arranger's one menu, so each shows
 what the other set (the buttons' `aria-pressed`, Free first) and an undo
 shows in both. On `bundles` at the top level the four blocks lie free at
@@ -2320,14 +2327,22 @@ Arranger tab's arrangement and of the canvas's Arrange menu is disabled
 disabled) adds no journal entry and stores no arrangement; the lock
 pressed again, all eight are enabled and Vertical journals one entry. In
 the bundle editor of `bmixed0000`, locked, the Bundle tab's three
-buttons and the menu's three are disabled; unlocked, enabled.
+buttons and the menu's three are disabled; unlocked, enabled. A click on
+the canvas changes what the tab shows: at viewport (40, 40), the drawer
+open on Arranger ("Arranger untitled"), a click on `bmixed0000`'s margin
+selects `{block: "bmixed0000"}` and the tab, still shown, is named Bundle,
+"Bundle Mixed", its Arrangement the toolbar "Arrange the items" of Free,
+Vertical and Horizontal (no editor open); a click on the empty canvas at
+canvas (−20, 600) selects nothing, and the tab reads Arranger again,
+"Arranger untitled", the toolbar "Arrange the blocks" of Free, Vertical,
+Horizontal and Matrix.
 
 **`tab-row.spec.ts`** (Chromium, Firefox, WebKit) proves that the
 inspector's tab row wraps instead of making the inspector scroll sideways,
 on `bundles` with `bmixed0000` selected and the drawer opened, at device
 scale 1. At a 1000 × 800 page the drawer takes its least width, `22rem`
 (computed `352px`: 32 % of the editor is less), and the nine tabs read
-Arranger, Properties, Regions, Metadata, Manifest, Journal, Timestamp,
+Bundle (the selected block), Properties, Regions, Metadata, Manifest, Journal, Timestamp,
 Matchstamp and Elisions on three rows (three distinct tops of the tab
 buttons); with each
 tab chosen by a click, in that order, every one of the drawer, the
@@ -2341,18 +2356,18 @@ The manifest text area of the Manifest tab is not one of the four: it keeps
 its lines unwrapped and scrolls them inside itself, a text control, not the
 inspector. The strip stays one strip: the
 selected tab alone is underlined (its bottom border `rgb(26, 26, 26)`)
-whichever row it lies in, Elisions in the last row and Arranger in the
+whichever row it lies in, Elisions in the last row and Bundle in the
 first, and the tab list's border runs under the last row (the last tab's
 bottom, read in the page as `getBoundingClientRect().bottom`, equals the
 list's bottom less its 1 px bottom border, both read in one evaluation:
 Firefox lays out in sixtieths of a pixel, and the sum of a box's `y` and
 `height` as Playwright reports them differs there from the bottom by a
-rounding of the last float digit). From the focused Arranger tab,
+rounding of the last float digit). From the focused Bundle tab,
 ArrowRight eight times selects and focuses each next tab in reading order
-across the rows and once more wraps to Arranger; ArrowLeft nine times
+across the rows and once more wraps to Bundle; ArrowLeft nine times
 goes back the same way. At the same width, with the bundle's editor
 opened through the hook (`open({block: bmixed0000})`, the innermost editor
-then targeting that block), the level tab reads Bundle and holds the
+then targeting that block), the selection tab reads Bundle and holds the
 widest settings (the Arrangement area and the manifest file's switches);
 with each of the nine tabs, Bundle, Properties, Regions, Metadata,
 Manifest, Journal, Timestamp, Matchstamp and Elisions, chosen by a click in
@@ -2530,7 +2545,7 @@ entry, the flow control as at the opening, three elements drawn.
 children editor on `nested`, imported as one block, at viewport (40, 40),
 zoom 1: a double-click on a free spot of `clt_1`'s children band gives the
 editing path `[{target: {block, id: "clt_1"}, kind: "children"}]` (no
-longer the timeline editor), the drawer open on the level tab "Children",
+longer the timeline editor), the drawer open on the selection tab "Children",
 whose one row names `clt_3`; a press on it selects exactly `{block, id:
 "clt_3"}`; a double-click on the centre of `clt_3`'s line, at zoom 0.5
 so that it lies left of the drawer, opens its

@@ -646,12 +646,15 @@ export function tabs(page: Page): Locator {
   return page.getByRole("tablist", { name: "Inspector sections" });
 }
 
-/** The inspector's tabs: the level tab, named for the level shown, then the six others. */
+/** The inspector's tabs: the selection tab, named for what it shows, then the eight others. */
 export type TabName =
   | "Arranger"
   | "Bundle"
   | "Group"
   | "Timeline"
+  | "Band"
+  | "Element"
+  | "Selection"
   | "Properties"
   | "Regions"
   | "Metadata"
@@ -677,9 +680,9 @@ export async function panel(page: Page, name: TabName): Promise<Locator> {
   return page.locator(`[id="${id}"]`);
 }
 
-/** The level tab's title line, in the panel tab `word` controls: the level's word, then the name of what it shows. */
+/** The selection tab's title line, in the panel tab `word` controls: the word of what it shows, then its name. */
 export async function titleLine(page: Page, word: TabName): Promise<Locator> {
-  return (await panel(page, word)).getByTestId("level-title");
+  return (await panel(page, word)).getByTestId("selection-title");
 }
 
 /** The inspector drawer. */

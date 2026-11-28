@@ -1,12 +1,14 @@
 /**
- * The inspector's level tab: always first, named by the level, kept shown
- * or not as the viewer chose while editors open and close in view, shown
- * when the drawer opens after an editor was entered out of view, and its
- * panel's title line set in the bundled title face; the Arranger and
+ * The inspector's selection tab: always first, named by what it shows (the
+ * selection, else the innermost editor's level, else the workspace), kept
+ * shown or not as the viewer chose while editors open and close in view,
+ * shown when the drawer opens after an editor was entered out of view, and
+ * its panel's title line set in the bundled title face; the Arranger and
  * Bundle tabs hold the arrangement the canvas's Arrange menu shows, and
- * the Bundle tab the switches the Manifest tab's text follows. The expected values
- * are derived in `README.md` ("level-tab.spec.ts"); the screenshots are for
- * review and compared with nothing.
+ * the Bundle tab the switches the Manifest tab's text follows; a click on
+ * the canvas changes what it shows. The expected values are derived in
+ * `README.md` ("selection-tab.spec.ts"); the screenshots are for review and
+ * compared with nothing.
  */
 
 import type { Locator, Page } from "@playwright/test";
@@ -21,11 +23,14 @@ import {
   drawer,
   editing,
   element,
+  emptyPoint,
   importFixture,
+  marginPoint,
   node,
   open,
   panel,
   select,
+  setViewport,
   tab,
   tabs,
   titleLine,
@@ -70,10 +75,9 @@ async function shoot(page: Page, word: TabName, name: string) {
 
 test.beforeEach(async ({ page }) => {
   await open(page, "bundles");
-  await select(page, [{ block: MIXED }]);
 });
 
-test("entering and leaving editors in view keeps the chosen tab, the level tab renamed", async ({
+test("entering and leaving editors in view keeps the chosen tab, the selection tab renamed", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Open inspector" }).click();
@@ -104,14 +108,18 @@ test("entering and leaving editors in view keeps the chosen tab, the level tab r
     ]);
     await expect(tab(page, "Properties")).toHaveAttribute("aria-selected", "true");
   }
-  for (const word of ["Group", "Bundle", "Arranger"] as const) {
+  // Leaving each editor keeps the card of `score` selected, which the tab then shows.
+  for (let left = 0; left < PATH.length; left += 1) {
     await done(page);
-    await expect(tabs(page).getByRole("tab").first()).toHaveText(word);
+    await expect(tabs(page).getByRole("tab").first()).toHaveText("Timeline");
     await expect(tab(page, "Properties")).toHaveAttribute("aria-selected", "true");
   }
+  await select(page, []);
+  await expect(tabs(page).getByRole("tab").first()).toHaveText("Arranger");
+  await expect(tab(page, "Properties")).toHaveAttribute("aria-selected", "true");
 });
 
-test("an editor entered out of view shows the level tab, its title line in the title face", async ({
+test("an editor entered out of view shows the selection tab, its title line in the title face", async ({
   page,
 }) => {
   const openButton = page.getByRole("button", { name: "Open inspector" });
@@ -120,19 +128,19 @@ test("an editor entered out of view shows the level tab, its title line in the t
   await openButton.click();
   await tab(page, "Arranger").click();
   await expect(await titleLine(page, "Arranger")).toHaveText("Arranger untitled");
-  await shoot(page, "Arranger", "level-arranger.png");
+  await shoot(page, "Arranger", "selection-arranger.png");
   await tab(page, "Journal").click();
   await closeButton.click();
   await expect(drawer(page)).toBeHidden();
 
-  // The first editor opens the closed drawer, on the level tab.
+  // The first editor opens the closed drawer, on the selection tab.
   await enter(page, PATH[0].target);
   await expect(drawer(page)).toBeVisible();
   await expect(tab(page, "Bundle")).toHaveAttribute("aria-selected", "true");
   await expect(await titleLine(page, "Bundle")).toHaveText("Bundle Mixed");
-  await shoot(page, "Bundle", "level-bundle.png");
+  await shoot(page, "Bundle", "selection-bundle.png");
 
-  // An inner editor leaves the drawer closed; the viewer opening it finds the level tab.
+  // An inner editor leaves the drawer closed; the viewer opening it finds the selection tab.
   for (const { target, word, name } of PATH.slice(1)) {
     await tab(page, "Journal").click();
     await closeButton.click();
@@ -144,7 +152,7 @@ test("an editor entered out of view shows the level tab, its title line in the t
     await expect(line).toHaveText(`${word} ${name}`);
     await expect(line.locator(".word")).toHaveText(word);
     await expect(line.locator(".name")).toHaveText(name);
-    await shoot(page, word, `level-${word.toLowerCase()}.png`);
+    await shoot(page, word, `selection-${word.toLowerCase()}.png`);
   }
 
   const line = await titleLine(page, "Timeline");
@@ -226,7 +234,7 @@ function undo(page: Page): Promise<void> {
   return page.evaluate(() => window.__tilie.store().undo());
 }
 
-test.describe("the level tab's settings", () => {
+test.describe("the selection tab's settings", () => {
   test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 
   test("the Arranger tab and the canvas's Arrange menu show and set one arrangement", async ({
@@ -234,7 +242,7 @@ test.describe("the level tab's settings", () => {
   }) => {
     await page.getByRole("button", { name: "Open inspector" }).click();
     await tab(page, "Arranger").click();
-    const settings = (await panel(page, "Arranger")).getByTestId("level-arrangement");
+    const settings = (await panel(page, "Arranger")).getByTestId("selection-arrangement");
     const menu = await canvasMenu(page);
     await expect(settings.getByRole("toolbar").getByRole("button")).toHaveText([
       "Free",
@@ -271,10 +279,10 @@ test.describe("the level tab's settings", () => {
     page,
   }) => {
     const block = await importFixture(page, "bundles/bundle_elided_layerit");
-    // The first editor opens the closed drawer on the level tab.
+    // The first editor opens the closed drawer on the selection tab.
     await enter(page, { block });
     await expect(tab(page, "Bundle")).toHaveAttribute("aria-selected", "true");
-    const settings = (await panel(page, "Bundle")).getByTestId("level-arrangement");
+    const settings = (await panel(page, "Bundle")).getByTestId("selection-arrangement");
     const menu = await canvasMenu(page);
     await expect(settings.getByRole("toolbar").getByRole("button")).toHaveText([
       "Free",
@@ -339,7 +347,7 @@ test.describe("the level tab's settings", () => {
     await expect(minimal).not.toBeChecked();
   });
 
-  test("the canvas lock disables the level tab's arrangement as it does the canvas's menu", async ({
+  test("the canvas lock disables the selection tab's arrangement as it does the canvas's menu", async ({
     page,
   }) => {
     const lock = page.getByTestId("lock");
@@ -351,7 +359,7 @@ test.describe("the level tab's settings", () => {
         .evaluateAll((buttons) => buttons.map((button) => (button as HTMLButtonElement).disabled));
     await page.getByRole("button", { name: "Open inspector" }).click();
     await tab(page, "Arranger").click();
-    const settings = (await panel(page, "Arranger")).getByTestId("level-arrangement");
+    const settings = (await panel(page, "Arranger")).getByTestId("selection-arrangement");
     const menu = await canvasMenu(page);
 
     // Locked: every button of both controls disabled; a forced click stores nothing.
@@ -375,7 +383,7 @@ test.describe("the level tab's settings", () => {
     // In the bundle editor: the Bundle tab's three buttons follow the lock as the menu's do.
     await enter(page, PATH[0].target);
     await expect(tab(page, "Bundle")).toHaveAttribute("aria-selected", "true");
-    const bundle = (await panel(page, "Bundle")).getByTestId("level-arrangement");
+    const bundle = (await panel(page, "Bundle")).getByTestId("selection-arrangement");
     const items = await canvasMenu(page);
     await lock.click();
     await expect.poll(() => disabled(bundle)).toEqual([true, true, true]);
@@ -383,5 +391,45 @@ test.describe("the level tab's settings", () => {
     await lock.click();
     await expect.poll(() => disabled(bundle)).toEqual([false, false, false]);
     await expect.poll(() => disabled(items)).toEqual([false, false, false]);
+  });
+
+  test("a block selected on the canvas shows its bundle's arrangement, the empty canvas the canvas's", async ({
+    page,
+  }) => {
+    await setViewport(page, { x: 40, y: 40, zoom: 1 });
+    await page.getByRole("button", { name: "Open inspector" }).click();
+    await tab(page, "Arranger").click();
+    await expect(await titleLine(page, "Arranger")).toHaveText("Arranger untitled");
+
+    // A click on the block's margin selects it: the tab is named Bundle and holds the items' arrangement.
+    const margin = await marginPoint(page, MIXED);
+    await page.mouse.click(margin.x, margin.y);
+    await expect
+      .poll(() => page.evaluate(() => window.__tilie.selection()))
+      .toEqual([{ block: MIXED }]);
+    await expect(tab(page, "Bundle")).toHaveAttribute("aria-selected", "true");
+    await expect(await titleLine(page, "Bundle")).toHaveText("Bundle Mixed");
+    const items = (await panel(page, "Bundle")).getByTestId("selection-arrangement");
+    await expect(items.getByRole("toolbar")).toHaveAccessibleName("Arrange the items");
+    await expect(items.getByRole("toolbar").getByRole("button")).toHaveText([
+      "Free",
+      "Vertical",
+      "Horizontal",
+    ]);
+
+    // A click on the empty canvas selects nothing: Arranger again, with the canvas's arrangement.
+    const empty = await emptyPoint(page, -20, 600);
+    await page.mouse.click(empty.x, empty.y);
+    await expect.poll(() => page.evaluate(() => window.__tilie.selection())).toEqual([]);
+    await expect(tab(page, "Arranger")).toHaveAttribute("aria-selected", "true");
+    await expect(await titleLine(page, "Arranger")).toHaveText("Arranger untitled");
+    const blocks = (await panel(page, "Arranger")).getByTestId("selection-arrangement");
+    await expect(blocks.getByRole("toolbar")).toHaveAccessibleName("Arrange the blocks");
+    await expect(blocks.getByRole("toolbar").getByRole("button")).toHaveText([
+      "Free",
+      "Vertical",
+      "Horizontal",
+      "Matrix",
+    ]);
   });
 });
