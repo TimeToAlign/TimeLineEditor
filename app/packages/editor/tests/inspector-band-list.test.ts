@@ -949,6 +949,105 @@ describe("the group's reach", () => {
     ]);
     expect(rulesOf(store)).toEqual(rules);
   });
+
+  /** The `add` of a region `id` named `name` of `timeline` over `[start, end]` of its own axis. */
+  const regionOf = (timeline: string, id: string, name: string, start: number, end: number) => ({
+    type: "add",
+    into: { block: A, id: timeline },
+    region: { id, name, start: [start, 1], end: [end, 1] },
+  });
+  /** A store of `fixture` the commands `commands` changed, each of which it must accept. */
+  function edited(fixture: string, ...commands: object[]): Store {
+    const store = storeOf(fixture);
+    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    return store;
+  }
+  const bundle = { element: "band", facet: "regions" };
+
+  describe("on an ancestor line's bands", () => {
+    const CHILD = "groups/group_child_member";
+    const G = groupNamed(CHILD, "Second half");
+    /** `group_child_member` with `piece`'s region "Cross" [4, 10] and the commands `more`. */
+    const crossing = (...more: object[]) =>
+      edited(CHILD, regionOf("piece", "cross", "Cross", 4, 10), ...more);
+    const hint = (store: Store, group: string | null) =>
+      containerRow(store, group, "regions").control.hint;
+
+    it("reads the regions band of the ancestor line its frame holds", () => {
+      const store = crossing();
+      const rules = rulesOf(store);
+      expect([boxOf(store, G, "regions"), hint(store, G)]).toEqual([[true, false], null]);
+      expect([boxOf(store, null, "regions"), hint(store, null)]).toEqual([[true, false], null]);
+      expect(pressBox(store, G, "regions")).toEqual([style(groupOf(G, "regions"), "none")]);
+      expect(boxOf(store, G, "regions")).toEqual([false, false]);
+      expect(boxOf(store, null, "regions")).toEqual([false, false]);
+      expect(pressBox(store, G, "regions")).toEqual([style(groupOf(G, "regions"), null)]);
+      expect(boxOf(store, G, "regions")).toEqual([true, false]);
+      expect(rulesOf(store)).toEqual(rules);
+      expect(pressBox(store, null, "regions")).toEqual([style(bundle, "none")]);
+      expect([boxOf(store, G, "regions"), boxOf(store, null, "regions")]).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      expect(pressBox(store, null, "regions")).toEqual([style(bundle, null)]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+
+    it("removes the ancestor's own rule hiding that band", () => {
+      const own = ownOf("piece", "regions");
+      const store = crossing(regionOf("second-half", "inner", "Inner", 0, 2));
+      const rules = rulesOf(store);
+      expect(store.dispatch(style(own, "none"))).toBeNull();
+      expect([boxOf(store, G, "regions"), boxOf(store, null, "regions")]).toEqual([
+        [false, true],
+        [false, true],
+      ]);
+      expect(pressBox(store, G, "regions")).toEqual([style(own, null)]);
+      expect([boxOf(store, G, "regions"), boxOf(store, null, "regions")]).toEqual([
+        [true, false],
+        [true, false],
+      ]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+
+    it("removes a rule within the ancestor's tree hiding that band", () => {
+      const tree = { element: "band", facet: "regions", within: "piece" };
+      const store = crossing(regionOf("second-half", "inner", "Inner", 0, 2));
+      expect(store.dispatch(style(tree, "none"))).toBeNull();
+      expect(boxOf(store, null, "regions")).toEqual([false, false]);
+      expect(pressBox(store, null, "regions")).toEqual([style(tree, null)]);
+      expect(boxOf(store, null, "regions")).toEqual([true, false]);
+    });
+  });
+
+  describe("on a member of two groups", () => {
+    const SHARED = "bundles/bundle_groupstamp_shared_member";
+    const P = groupNamed(SHARED, "Performance");
+    const PAGE = groupNamed(SHARED, "Page");
+
+    it("reads the member's band in each frame apart, a press removing the other frame's rule", () => {
+      const store = edited(SHARED, regionOf("t", "motif", "Motif", 0, 2));
+      const rules = rulesOf(store);
+      expect(store.dispatch(style(groupOf(PAGE, "regions"), "none"))).toBeNull();
+      expect([null, P, PAGE].map((group) => boxOf(store, group, "regions"))).toEqual([
+        [false, true],
+        [true, false],
+        [false, false],
+      ]);
+      expect(store.dispatch(style(bundle, "none"))).toBeNull();
+      expect(boxOf(store, null, "regions")).toEqual([false, false]);
+      expect(pressBox(store, null, "regions")).toEqual([
+        style(groupOf(PAGE, "regions"), null),
+        style(bundle, null),
+      ]);
+      expect([null, P, PAGE].map((group) => boxOf(store, group, "regions"))).toEqual([
+        [true, false],
+        [true, false],
+        [true, false],
+      ]);
+      expect(rulesOf(store)).toEqual(rules);
+    });
+  });
 });
 
 describe("the band list in the Properties tab", () => {

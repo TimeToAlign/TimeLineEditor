@@ -27,16 +27,21 @@
  * tree rule outranks, and a bundle's `{element: "band", facet}`, naming
  * neither, which every one of those outranks (section 2.5). A group's and a
  * bundle's control switch one container's bands as a whole: each reads only
- * the bands of its facet that hold something, of every timeline whose bands
- * its block's drawing lays out (layout's `presentBands`: every card and
- * member drawing, children included; not a timeline drawn only in ancestor
- * cards, which lay out no band), a group's those its frame holds alone,
- * never a window's, which "From the sources" shows, nor a timeline's whose
- * line is not drawn (a hidden root, a virtual timeline not placed); an empty
- * band is shown through its own timeline's control. A band shows what it holds when it is there, displayed
+ * the bands of its facet that hold something, each drawing of a band apart
+ * (by its address, its group and its holder chain: a timeline that is a
+ * member of two groups has a band in each frame), of every timeline whose
+ * bands its block's drawing lays out (layout's `presentBands`: every card
+ * and member drawing, children included; not a timeline drawn only in
+ * ancestor cards, which lay out no band), and the regions and conversion
+ * maps bands of every ancestor line drawn in a member's card (section 8.3,
+ * Bands; layout's `ancestorLineBands`), a group's those its frame holds
+ * alone, never a window's, which "From the sources" shows, nor a timeline's
+ * whose line is not drawn (a hidden root, a virtual timeline not placed); an
+ * empty band is shown through its own timeline's control. A band shows what it holds when it is there, displayed
  * and present as layout lays it out in its block's drawing (`presentBands`:
  * drawing a displayed element, or shown explicitly, section 6.4, Empty
- * bands) or a child's flow control band displayed (`inRootsBand`), and,
+ * bands; an ancestor line's band only drawing one, `ancestorLineBands`) or
+ * a child's flow control band displayed (`inRootsBand`), and,
  * for a regions or a conversion maps band holding some, one of them is
  * displayed (the defaults hide the atomic sections, section 4): showing
  * writes the band's rule where the band is hidden or absent,
@@ -104,8 +109,8 @@ import {
 } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { axisCoordinate, compareReal, realOf } from "@timetoalign/tilie-core/numbers";
-import type { Drawing, PresentBands, Style } from "@timetoalign/tilie-layout";
-import { Cascade, presentBands } from "@timetoalign/tilie-layout";
+import type { AncestorBand, Drawing, PresentBands, Style } from "@timetoalign/tilie-layout";
+import { ancestorLineBands, Cascade, presentBands } from "@timetoalign/tilie-layout";
 import type { Address, ElementType, Selector } from "@timetoalign/timetoshare";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { FlowSubject } from "./flow.ts";
@@ -290,6 +295,8 @@ class Reading {
   #present: PresentBands | undefined;
   /** The timelines whose bands the block's drawing lays out (`laysOut`), read when first asked for. */
   #laidOut: ReadonlySet<string> | undefined;
+  /** The bands of the ancestor lines the block's drawing draws, by address, read when first asked for. */
+  #ancestorBands: ReadonlyMap<string, readonly AncestorBand[]> | undefined;
   /** Whether each band read is shown explicitly, by key. */
   readonly #explicit = new Map<ElementKey, boolean>();
 
@@ -344,6 +351,7 @@ class Reading {
   present(key: ElementKey): boolean {
     const { id } = key.address;
     if (id === undefined || key.facet === null) return false;
+    if (onAncestorLine(key)) return this.ancestorBandsOf(key).some((band) => band.present);
     const drawn = this.#presentBands().get(id);
     if (drawn !== undefined) return drawn.has(key.facet);
     let explicit = this.#explicit.get(key);
@@ -352,6 +360,27 @@ class Reading {
       this.#explicit.set(key, explicit);
     }
     return explicit;
+  }
+
+  /**
+   * The records of the drawings of the ancestor line band `key` in the block's drawing
+   * (layout's `ancestorLineBands`), those of the same drawing (`sameDrawing`): none where its
+   * line is not drawn (hidden, or its member not drawn); several where one frame draws the line
+   * in the cards of two members, which the cascade reads alike.
+   */
+  ancestorBandsOf(key: ElementKey): readonly AncestorBand[] {
+    if (this.#ancestorBands === undefined) {
+      const found = new Map<string, AncestorBand[]>();
+      for (const band of ancestorLineBands(this.#drawing())) {
+        const text = addressKey(band.key.address);
+        const known = found.get(text);
+        if (known === undefined) found.set(text, [band]);
+        else known.push(band);
+      }
+      this.#ancestorBands = found;
+    }
+    const drawings = this.#ancestorBands.get(addressKey(key.address)) ?? [];
+    return drawings.filter((band) => sameDrawing(band.key, key));
   }
 
   /** Whether the block's drawing draws `timeline` with a line of its own (`presentBands`). */
@@ -402,6 +431,28 @@ class Reading {
 function cascadeOf(graphical: View["graphical"], manifest: Manifest): Cascade {
   const index = indexOf(manifest);
   return new Cascade(styleLayers(graphical, manifest), index.ancestry, index.groups);
+}
+
+/**
+ * Whether the keys `a` and `b` name one drawing of one element: the same address, held in the
+ * same group's frame or in none, through the same holder chain.
+ */
+function sameDrawing(a: ElementKey, b: ElementKey): boolean {
+  return (
+    addressKey(a.address) === addressKey(b.address) &&
+    a.group === b.group &&
+    sameChain(a.inside, b.inside)
+  );
+}
+
+/** Whether the holder chains `a` and `b` list the same types in the same order. */
+function sameChain(a: readonly ElementType[], b: readonly ElementType[]): boolean {
+  return a.length === b.length && a.every((type, index) => type === b[index]);
+}
+
+/** Whether the band `key` is one of an ancestor line's two bands (section 8.3, Bands). */
+function onAncestorLine(key: ElementKey): boolean {
+  return key.type === "band" && key.inside.at(-1) === "ancestor";
 }
 
 /** A holder of an element: the address whose display hides it, and the types drawn there. */
@@ -537,10 +588,24 @@ function heldBy(reading: Reading, timeline: string, facet: Facet): ElementKey[] 
   });
 }
 
-/** The elements the band `band` holds directly (`heldBy`). */
+/**
+ * The elements the band `band` holds directly: `heldBy`; for a band of an ancestor line
+ * (section 8.3, Bands), the regions or the maps of `Aj` that drawing holds, those core lists
+ * as held by it (the regions meeting the line's stretch).
+ */
 function heldOf(reading: Reading, band: ElementKey): ElementKey[] {
   const { id } = band.address;
-  return id === undefined || band.facet === null ? [] : heldBy(reading, id, band.facet);
+  if (id === undefined || band.facet === null) return [];
+  if (!onAncestorLine(band)) return heldBy(reading, id, band.facet);
+  const content = CONTENT[band.facet];
+  const chain = [...band.inside, "band" as const];
+  return reading.elements.filter(
+    (key) =>
+      key.type === content &&
+      key.timeline === id &&
+      key.group === band.group &&
+      sameChain(key.inside, chain),
+  );
 }
 
 /** Whether a descendant of `timeline` holds an element of the type a band of `facet` holds. */
@@ -615,6 +680,7 @@ function containerHint(
     const { id } = key.address;
     return (
       key.window === undefined &&
+      !onAncestorLine(key) &&
       id !== undefined &&
       reading.drawn(id) &&
       !reading.laysOut(id) &&
@@ -656,32 +722,38 @@ function reachHint(
  * The bands a band control's rule `select` names, one key per band: the
  * band of `T` for its own rule, those of `T` and of every descendant for its
  * rule `within` `T`; never an ancestor line's. For a group's or the
- * bundle's, only the bands it switches: those its rule names (for a group's,
- * the drawings its frame holds) holding at least one element (`heldOf`,
- * displayed or not) of every timeline whose bands the block's drawing lays
- * out (`Reading.laysOut`), never a window's; an empty band is shown through
- * its own timeline's control.
+ * bundle's, only the bands it switches, one key per drawing (`sameDrawing`):
+ * those its rule names (for a group's, the drawings its frame holds) holding
+ * at least one element (`heldOf`, displayed or not) of every timeline whose
+ * bands the block's drawing lays out (`Reading.laysOut`) and of every
+ * ancestor line it draws (`Reading.ancestorBandsOf`), never a window's; an
+ * empty band is shown through its own timeline's control.
  */
 function bandKeys(reading: Reading, select: Selector): ElementKey[] {
   const target = bandTarget(reading, select);
   const whole = target !== null && switchesContainer(target.reaching);
-  const bands = new Map<string, ElementKey>();
+  const bands = new Map<string, ElementKey[]>();
+  const keys: ElementKey[] = [];
   for (const key of keysOf(reading, BAND, select)) {
     const text = addressKey(key.address);
-    if (key.inside.includes("ancestor") || bands.has(text)) continue;
+    const known = bands.get(text) ?? [];
+    if (whole ? known.some((other) => sameDrawing(other, key)) : known.length > 0) continue;
+    const ancestral = onAncestorLine(key);
+    if (!whole && ancestral) continue;
     const { id } = key.address;
     if (
       whole &&
       (key.window !== undefined ||
         id === undefined ||
-        !reading.laysOut(id) ||
+        !(ancestral ? reading.ancestorBandsOf(key).length > 0 : reading.laysOut(id)) ||
         heldOf(reading, key).length === 0)
     ) {
       continue;
     }
-    bands.set(text, key);
+    bands.set(text, [...known, key]);
+    keys.push(key);
   }
-  return [...bands.values()];
+  return keys;
 }
 
 /**
@@ -1291,7 +1363,10 @@ function filled(reading: Reading, band: ElementKey): boolean {
  *
  * A group's and the bundle's control switch one container's bands, never
  * through a list of timelines' rules: their bands are those holding
- * something that a card lays out (`bandKeys`; a group's in its frame), they
+ * something that a card lays out or an ancestor line in it draws (`bandKeys`,
+ * each drawing apart; a group's in its frame; step 1 reads an ancestor
+ * line's band of `Aj` as `Aj`'s, its own rule and those `within` its
+ * ancestry), they
  * write no own or tree rule (no step 3), and, where no band of its facet
  * holds anything, a press states its one rule `inline` or removes it, alone.
  */

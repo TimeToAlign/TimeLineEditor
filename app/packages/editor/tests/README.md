@@ -2028,6 +2028,60 @@ are the fixtures' own speaking ones.
      command `{element: "band", facet: "regions", within: F}` `{display:
      "inline"}`; then checked, the hint unchanged; pressed again → that
      selector `{display: null}`, the rules again the fixture's.
+   **An ancestor line's bands count** (drawing.md sections 2.4 and 8.3,
+   Bands): an ancestor line drawn in a member's card draws `Aj`'s regions
+   band and conversion maps band, which the frame holds, so a group's and
+   the bundle's box read each such band holding something (the regions or
+   maps of `Aj` that drawing holds, core's listing: those meeting the
+   line's stretch) and present as layout records it
+   (`ancestorLineBands`), and step 1 of a press reads it as a band of
+   `Aj`: it removes `Aj`'s own rule and the rules `within` its ancestry
+   (for the bundle's also the group's) that state otherwise. What would
+   break it is the band left out (the box reading the frame as holding no
+   regions, a press that changes nothing), or `Aj`'s rule left standing
+   (a box mixed for ever). On `groups/group_child_member` (the group `G`
+   "Second half" of `recording` and `second-half`, a child of `piece`
+   offset 8 and 8 long; no region) with `piece`'s region "Cross" [4, 10],
+   drawn on `piece`'s ancestor line in `second-half`'s card (the stretch
+   [8, 16]), and `piece`'s ancestor card behind the frame, which lays out
+   no band:
+   - `G`'s Regions and the bundle's: checked, not mixed, no hint (before:
+     unchecked, "Group 'Second half' holds no regions." and "Only
+     timelines drawn in ancestor cards hold regions.");
+   - `G`'s pressed → the one command `{element: "band", facet:
+     "regions", within: G}` `{display: "none"}`; then `G`'s and the
+     bundle's unchecked, not mixed; pressed again → that selector
+     `{display: null}`; checked, the rules again the fixture's; the
+     bundle's pressed → `{element: "band", facet: "regions"}` `{display:
+     "none"}`, then both unchecked; pressed again → `{display: null}`;
+   - with also `second-half`'s region "Inner" [0, 2] and `piece`'s own rule
+     `{element: "band", addresses: [{id: "piece", facet: "regions"}]}`
+     `{display: "none"}`: `G`'s and the bundle's unchecked, mixed
+     (`second-half`'s band shows, the ancestor line's is hidden); `G`'s
+     pressed → that own rule `{display: null}` alone; then both checked,
+     not mixed, the rules again as before it;
+   - with "Inner" and the tree rule `{element: "band", facet: "regions",
+     within: "piece"}` `{display: "none"}` (it hides both bands):
+     unchecked, not mixed; the bundle's pressed → that rule `{display:
+     null}` alone; then checked.
+   **Each drawing of a band counts apart**, keyed by its address, its
+   group and its holder chain: a timeline that is a member of two groups
+   has a band in each frame, which a rule `within` one group reaches
+   alone. What would break it is one drawing read for both (the box
+   reading checked while the band is hidden in the other frame, a press
+   leaving that frame's rule). On `bundles/bundle_groupstamp_shared_member`
+   (`t` "Score" a member of both `P` "Performance", beside `u`, and `Pg`
+   "Page", beside `v`; no region) with `t`'s region "Motif" [0, 2], the
+   one region (only `t`'s bands count, so neither frame's rule is
+   reached through another member's band):
+   - after `{element: "band", facet: "regions", within: Pg}` `{display:
+     "none"}`: the bundle's Regions unchecked, mixed; `P`'s checked, not
+     mixed; `Pg`'s unchecked, not mixed;
+   - after also the bundle's `{element: "band", facet: "regions"}`
+     `{display: "none"}`: the bundle's unchecked, not mixed; pressed → in
+     order `Pg`'s rule `{display: null}` (step 1, at `t`'s band in `Pg`'s
+     frame) and the bundle's `{display: null}`; then the bundle's, `P`'s
+     and `Pg`'s checked, not mixed, the rules again the fixture's.
 
 ## The bundle's timeline list (`inspector-timeline-list.test.ts`)
 
