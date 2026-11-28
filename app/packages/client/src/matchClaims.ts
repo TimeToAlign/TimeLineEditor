@@ -35,8 +35,8 @@ export const MALFORMED_MATCH_CLAIMS =
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const NUMBER_TYPES: readonly ClaimTimeline["numberType"][] = ["int", "fraction", "float"];
 
-/** A part's length as the request's little-endian 32-bit prefix. */
-function lengthPrefix(length: number): Uint8Array<ArrayBuffer> {
+/** A part's length as the request's little-endian 32-bit prefix, the one prefix of every route's parts. */
+export function lengthPrefix(length: number): Uint8Array<ArrayBuffer> {
   const prefix = new Uint8Array(PREFIX);
   new DataView(prefix.buffer).setUint32(0, length, true);
   return prefix;

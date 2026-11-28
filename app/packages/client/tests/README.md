@@ -252,9 +252,9 @@ call or the exact result.
    `scripts/record_answers.py`: `health`, `measure-maps`, `match-claims`,
    `match-claims-folder`,
    `match-claims-provenance`, `match-claims-belief`, `match-claims-events`,
-   `folders`, `files-get`, `files-put`, `flows`, `flows-findings` and
-   `flows-flow-maps`, the requests being the cases of items 2, 4 to 8 and
-   10. The server's tests prove that each recording is
+   `folders`, `files-get`, `files-put`, `flows`, `flows-findings`,
+   `flows-flow-maps` and `packages`, the requests being the cases of items
+   2, 4 to 8, 10 and 11. The server's tests prove that each recording is
    still its route's answer and that every route the client calls has one
    (its tests README, "Recorded answers"); these tests prove the client
    reads each into the value its item writes out. A recorded answer the
@@ -336,6 +336,39 @@ call or the exact result.
       `status` and the message "the flow-maps answer is not a manifest".
     - A refusal of either route (422 at `["timeline"]`, `the manifest has
       no timeline 'nothing'`) rejects with the server's message and path.
+
+11. **Packages** (`decisions/0041-exporting-packages.md`, `packages.test.ts`).
+    `exportPackage(header, parts)` posts to `<url>packages` with the
+    token, when there is one, and `Content-Type: application/octet-stream`,
+    one request whose body is the header's compact JSON (`JSON.stringify`)
+    in UTF-8, then each of `parts` in order, every part behind its length
+    (u32 little-endian), the parts' bytes as given and unread: for the
+    header `{"name":null,"manifests":[{"file":"a.tts.yaml","text":1,"source":null,"path":null}],"sources":[]}`
+    and the one part `name: Café\n` (12 bytes in UTF-8), the body is
+    exactly the header's length, the header, `0c 00 00 00` and the text.
+    The header names part `k + 1` for `parts[k]`, part 0 being the header;
+    the client checks no index.
+    - A 200 answer resolves to a `Blob` of type `application/zip` holding
+      the answer's bytes unchanged: the recorded answer `packages` (the
+      server's export of TimeToShare's package fixture `shared/`, both
+      manifests unchanged from its one source) is a zip whose stored
+      entries are, in this order, `package.yaml`, `bach.tts.yaml`,
+      `handel.tts.yaml`, `registry.parquet`,
+      `tables/MatchClaim/part_a.parquet`, `tables/Note/part_a.parquet`,
+      `tables/Note/part_b.parquet` and `tables/parses.parquet`, each the
+      fixture's file byte for byte (read from the TimeToShare checkout
+      beside the repository, as CI lays it out).
+    - An answer that does not start with a zip's signature (`PK` and
+      `03 04`, or `05 06` for an empty zip) rejects with code `status`
+      and the message "the package answer is not a zip".
+    - A refusal rejects with the server's message and its `refusal`, its
+      problems with their `file` where the package check names one: the
+      answer `{"detail": {"path": [], "message": "registry.parquet: m",
+      "problems": [{"code": "duplicate_id", "file": "registry.parquet",
+      "row": 3, "column": ["id"], "message": "m"}]}}` rejects with status
+      422, that message and that refusal; a problem whose `file` is no
+      string makes the refusal unreadable, so the error's message is the
+      status line and `refusal` is `null`.
 
 `pnpm typecheck` runs `tsc` under the workspace's strict settings, and the
 ladder (this package depends on `core` at most, and on no Svelte, layout or

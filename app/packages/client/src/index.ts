@@ -32,6 +32,13 @@ import {
   type MatchClaimTable,
   matchClaimsRequest,
 } from "./matchClaims.ts";
+import {
+  isZip,
+  MALFORMED_PACKAGE,
+  type PackageHeader,
+  packageRequest,
+  ZIP_MEDIA_TYPE,
+} from "./packages.ts";
 
 export type { ClaimEvents } from "./claimEvents.ts";
 export type {
@@ -58,6 +65,8 @@ export type {
   WrittenFlowOptions,
 } from "./flows.ts";
 export type { MatchClaimTable } from "./matchClaims.ts";
+export type { ExportedManifest, ExportSource, PackageHeader } from "./packages.ts";
+export { ZIP_MEDIA_TYPE } from "./packages.ts";
 
 /** The package's name. */
 export const name = "@timetoalign/tilie-client" as const;
@@ -127,9 +136,14 @@ export interface ExpandedMeasureMap {
 /** Why a call failed: the server was `unreachable`, or its answer's `status` or body was not the route's. */
 export type ServerErrorCode = "unreachable" | "status";
 
-/** One problem a table check found: its code, its row (`null` for the table), its column's path. */
+/**
+ * One problem a table check found: its code, its row (`null` for the table),
+ * its column's path; a package check's problem names besides its `file` in
+ * the package, and its `column` is the path of the member at fault.
+ */
 export interface TableProblem {
   readonly code: string;
+  readonly file?: string;
   readonly row: number | null;
   readonly column: readonly string[];
   readonly message: string;
@@ -251,6 +265,16 @@ export interface Server extends FileServer {
     table: readonly Blob[],
     claims: readonly string[],
   ): Promise<readonly ClaimEvents[]>;
+  /**
+   * The package of the manifests `header` lists and the tables they read,
+   * composed by the server: one request for the header and `parts`, sent
+   * unchanged, `parts[k]` being the part `k + 1` the header names. Resolves
+   * to the zip the server answers, a `Blob` of the zip media type; nothing
+   * is stored on the server. Rejects with a `ServerError`, whose `refusal`
+   * says what the server refused (a member of the header at its path, the
+   * package check's problems, each with its `file`).
+   */
+  exportPackage(header: PackageHeader, parts: readonly Blob[]): Promise<Blob>;
 }
 
 /**
@@ -366,7 +390,8 @@ function isTableProblem(value: unknown): value is TableProblem {
     Array.isArray(value.column) &&
     value.column.every((part) => typeof part === "string") &&
     "message" in value &&
-    typeof value.message === "string"
+    typeof value.message === "string" &&
+    (!("file" in value) || typeof value.file === "string")
   );
 }
 
@@ -569,6 +594,27 @@ export function connect({ url, token }: ConnectOptions): Server {
         true,
       );
       return answer(response, (body) => eventsOf(body, asked), MALFORMED_EVENTS);
+    },
+    async exportPackage(header, parts) {
+      const response = await request(
+        "packages",
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/octet-stream" },
+          body: packageRequest(header, parts),
+        },
+        true,
+      );
+      let zip: ArrayBuffer;
+      try {
+        zip = await response.arrayBuffer();
+      } catch (cause) {
+        throw new ServerError("status", response.status, MALFORMED_PACKAGE, cause);
+      }
+      if (!isZip(new Uint8Array(zip))) {
+        throw new ServerError("status", response.status, MALFORMED_PACKAGE);
+      }
+      return new Blob([zip], { type: ZIP_MEDIA_TYPE });
     },
     async believeMatchClaim(manifest, table, { claim, actor, belief, date }) {
       const response = await request(
