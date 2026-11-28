@@ -243,15 +243,18 @@ member with no `within`, and `{within: r}` outranks `{within: g}` with
 every lower member. On `groups/group_child_member` (its group named
 through `groupNamed`, "Second half"), over core's keys and the default
 layer: a rule `{element: band, facet: regions, within: G}` `display:
-none` hides exactly the regions bands of `second-half` and `recording`
-drawn in the frame, and neither `piece`'s nor `second-half`'s regions
+none` hides exactly the regions bands the frame holds: those of
+`second-half` and `recording` and the one of `piece`'s ancestor line in
+`second-half`'s card (section 8.3, Bands; its holder chain `block frame
+timeline ancestor`), and neither `piece`'s nor `second-half`'s regions
 band in `piece`'s ancestor card (both displayed, as the defaults leave
 every regions band); a
 timeline's own `within` rule outranks the group's (`within:
 second-half` `inline`, written before it, keeps `second-half`'s band in
-the frame displayed and hides `recording`'s), and so does the root's
-(`within: piece`), while the group's outranks `{element: band, facet:
-regions}` `inline` written after it. Drawn, with a region added to
+the frame displayed and hides `recording`'s and the ancestor line's,
+which lies within `piece` alone), and so does the root's (`within:
+piece`, which also displays the ancestor line's band), while the group's
+outranks `{element: band, facet: regions}` `inline` written after it. Drawn, with a region added to
 `second-half` and one to `recording`, the group's rule removes the two
 regions from the frame's
 cards and keeps `second-half`'s in the ancestor card: `second-half`'s
@@ -557,7 +560,9 @@ lays out none of its own.
 
 A band laid out at its own timeline's line is **shown explicitly** when the
 rule that sets its `display` sets `inline` and its selector names
-`addresses` or `within` (section 6.4, Empty bands). Shown explicitly and
+`addresses` or a `within` naming a timeline (section 6.4, Empty bands); a
+`within` naming a group, which the cascade knows from the manifest's
+groups, does not, nor does the bundle's rule, naming neither (section 2.4). Shown explicitly and
 drawing nothing, it is an **empty band**: present, at its level, and the
 larger of `Wb = 6 + 2 + h(9) = 18.4765625` and its facet's own width wide.
 What proves it: the drawing's band records (records, below), read as
@@ -619,6 +624,13 @@ move by exactly `Wb + S`:
    outer half the maps' edge 11.5) to `23.9765625 + 11.5 = 35.4765625`.
 7. **A hidden line**: `piece` hidden by `{addresses: [{id: piece}]}`
    `display: none` with the rule of point 1 records no band at all.
+8. **A group's rule**: on `bundle_mixed`, the rule a group's control
+   writes, `{element: band, facet: regions, within: F}` `inline` with `F`
+   the group "Facsimile" (named through `groupNamed`), shows no band
+   explicitly: every band record and every card's height are exactly
+   those drawn without it, and the regions bands of `excerpt` and `page`,
+   which hold no region, stay absent. Counting such a rule as explicit
+   would make both present and give the frame's cards their room.
 
 ## Stacks, band orders and rows (`stacks.test.ts`, `order.test.ts`, `rows.test.ts`)
 

@@ -411,17 +411,20 @@ describe("a rule within a group", () => {
   };
   const IN_ANCESTOR_CARD = "block timeline band child";
   const IN_FRAME = "block frame timeline";
+  const ANCESTOR_LINE = "block frame timeline ancestor";
 
   it("hides the bands its frame holds, never the same timeline's in an ancestor card", () => {
     expect(bandsWith(display({ ...regions, within: group }, "none"))).toEqual([
       ["second-half", IN_ANCESTOR_CARD, "inline"],
       ["piece", "block timeline", "inline"],
+      ["piece", ANCESTOR_LINE, "none"],
       ["second-half", IN_FRAME, "none"],
       ["recording", IN_FRAME, "none"],
     ]);
     expect(bandsWith()).toEqual([
       ["second-half", IN_ANCESTOR_CARD, "inline"],
       ["piece", "block timeline", "inline"],
+      ["piece", ANCESTOR_LINE, "inline"],
       ["second-half", IN_FRAME, "inline"],
       ["recording", IN_FRAME, "inline"],
     ]);
@@ -429,10 +432,15 @@ describe("a rule within a group", () => {
 
   it("is outranked by every timeline's within and outranks a rule with none", () => {
     const hidden = display({ ...regions, within: group }, "none");
-    for (const timeline of ["second-half", "piece"]) {
+    // `piece`'s ancestor line in the frame lies within `piece`, not within `second-half`.
+    for (const [timeline, ancestorLine] of [
+      ["second-half", "none"],
+      ["piece", "inline"],
+    ] as const) {
       expect(bandsWith(display({ ...regions, within: timeline }, "inline"), hidden)).toEqual([
         ["second-half", IN_ANCESTOR_CARD, "inline"],
         ["piece", "block timeline", "inline"],
+        ["piece", ANCESTOR_LINE, ancestorLine],
         ["second-half", IN_FRAME, "inline"],
         ["recording", IN_FRAME, "none"],
       ]);
@@ -440,6 +448,7 @@ describe("a rule within a group", () => {
     expect(bandsWith(hidden, display(regions, "inline"))).toEqual([
       ["second-half", IN_ANCESTOR_CARD, "inline"],
       ["piece", "block timeline", "inline"],
+      ["piece", ANCESTOR_LINE, "none"],
       ["second-half", IN_FRAME, "none"],
       ["recording", IN_FRAME, "none"],
     ]);

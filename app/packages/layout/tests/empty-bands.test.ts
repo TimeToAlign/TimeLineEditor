@@ -15,7 +15,7 @@ import {
   draw,
   manifestLayer,
 } from "../src/index.ts";
-import { boxesOf, edit, loadFile, metrics, target } from "./support.ts";
+import { boxesOf, edit, groupNamed, loadFile, metrics, target } from "./support.ts";
 
 /** `manifest` drawn with the default layer, the application's layers `extra` and its own. */
 const drawn = (manifest: Manifest, extra: readonly Graphical[] = []): Drawing =>
@@ -161,5 +161,23 @@ describe("empty bands", () => {
       rules: [{ select: { addresses: [{ id: "piece" }] }, set: { display: "none" } }],
     };
     expect(bands(drawn(op106(), [REGIONS_WITHIN_PIECE, hidden]))).toEqual([]);
+  });
+
+  it("shows no band explicitly by a rule within a group", () => {
+    const manifest = loadFile("bundles/bundle_mixed");
+    const facsimile = groupNamed("bundles/bundle_mixed", "Facsimile");
+    const cards = (drawing: Drawing) =>
+      boxesOf(drawing, "card").map((box) => [box.key, box.height]);
+    const plain = drawn(manifest);
+    const grouped = drawn(manifest, [
+      showing({ element: "band", facet: "regions", within: facsimile }),
+    ]);
+    expect(bands(grouped)).toEqual(bands(plain));
+    expect(cards(grouped)).toEqual(cards(plain));
+    expect(
+      bands(grouped).filter(
+        ([timeline, facet]) => facet === "regions" && ["excerpt", "page"].includes(timeline),
+      ),
+    ).toEqual([]);
   });
 });

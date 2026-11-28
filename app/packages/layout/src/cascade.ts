@@ -274,6 +274,7 @@ export class Cascade {
   readonly #byFacet: ReadonlyMap<string, readonly Ranked[]>;
   readonly #byAddress: ReadonlyMap<string, readonly Ranked[]>;
   readonly #ancestry: ReadonlyMap<string, readonly string[]>;
+  readonly #groups: ReadonlySet<string>;
 
   constructor(
     layers: readonly (Graphical | undefined)[],
@@ -281,6 +282,7 @@ export class Cascade {
     groups: ReadonlySet<string> = NO_GROUPS,
   ) {
     this.#ancestry = ancestry;
+    this.#groups = groups;
     const ranked: Ranked[] = [];
     layers.forEach((layer, level) => {
       (layer?.rules ?? []).forEach((rule, position) => {
@@ -387,8 +389,10 @@ export class Cascade {
    * and whether the band is **shown explicitly** (section 6.4, Empty bands):
    * the rule that sets its `display` (section 2.5, step 1), the last in rank
    * order matching it and stating `display`, sets `inline` and its selector
-   * names `addresses` or `within`. A band `inline` by the initial value
-   * alone, or by a rule naming neither, is not. Each rule is tested once.
+   * names `addresses` or a `within` naming a timeline. A band `inline` by the
+   * initial value alone, by a rule `within` a group (one of the cascade's
+   * `groups`) or by a rule naming neither, such as the bundle's, is not
+   * (section 2.4). Each rule is tested once.
    */
   resolveBand(
     band: ElementKey,
@@ -401,7 +405,8 @@ export class Cascade {
       explicit:
         rule !== undefined &&
         rule.set.display === "inline" &&
-        (rule.select.addresses !== undefined || rule.select.within !== undefined),
+        (rule.select.addresses !== undefined ||
+          (rule.select.within !== undefined && !this.#groups.has(rule.select.within))),
     };
   }
 
