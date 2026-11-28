@@ -10,6 +10,7 @@ import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { AxisMap, AxisSegment, AxisTimestamp, DrawnAxis } from "../boxes.ts";
 import type { LineElement } from "../elements.ts";
 import { outside, type Stretch } from "../elisions.ts";
+import { drawnMember } from "../maps.ts";
 import type { MemberDrawn } from "../member.ts";
 import {
   add,
@@ -110,11 +111,14 @@ function spansOf(manifest: Manifest, root: TimelineManifest, lambda: Real): Map<
  * end, else to `x0 + L`, the member's end, not known where the member's end
  * is open. An axis names the card `card` that draws it, lists the segments
  * of its timeline when it is a segment line, each with its offset and its
- * length (section 3.4), and the maps drawn at its line, its own and those of
- * its segments without a line (section 6.4, Segments without a line), or,
- * for an ancestor line, the ancestor's own maps that its conversion maps
- * band draws (section 8.3, Bands), in the order they are drawn, each with
- * the timeline it spans.
+ * length (section 3.4), and the maps drawn at its line, its own, those of
+ * its segments without a line (section 6.4, Segments without a line) and
+ * those it inherits from its ancestors (section 6.4, Conversion maps), in
+ * the order they are drawn, each with the timeline it spans, the timeline
+ * holding it and the offset it reads its owner at; an ancestor line, which
+ * draws no map (section 8.3, Bands), lists the ancestor's own maps at its
+ * line, from its start to its end, so that a reading on it converts as on
+ * a line of its own.
  *
  * On the elided axis `elided` of a card drawing gaps (sections 3.2 and
  * 8.9), or run gaps (section 8.10, Runs), a line is drawn in full runs
@@ -148,29 +152,27 @@ export function axesOf(
     x0 + (span.rootEnd ? (elided === undefined ? L : elided.endAt(span.end)) : relativeX(span.end));
   const spans = spansOf(manifest, root, lambda);
   const rootOpen = spans.get(root.id)?.open === true;
-  // The timeline each map spans, by the map's ID, and the line each timeline's maps are drawn
-  // at: its own, or its segment line's for a segment without a line; an ancestor's at its
-  // ancestor line (section 8.3, Bands).
-  const owners = new Map<string, string>();
+  // The line each timeline of the tree draws its maps at: its own, or its segment line's for a
+  // segment without a line.
   const lineOf = new Map<string, string>();
   const visit = (timeline: TimelineManifest, parent: TimelineManifest | undefined) => {
-    for (const map of timeline.conversion_maps) owners.set(map.id, timeline.id);
     const joins = parent?.is_segment_line === true && !timeline.is_segment_line;
     lineOf.set(timeline.id, joins && parent !== undefined ? parent.id : timeline.id);
     for (const child of timeline.children) visit(child, timeline);
   };
   visit(root, undefined);
-  for (const { timeline } of member.ancestors) {
-    for (const map of timeline.conversion_maps) owners.set(map.id, timeline.id);
-    lineOf.set(timeline.id, timeline.id);
-  }
-  // The maps drawn, each at the line its owner's maps are drawn at: a map's address is `{id}`.
+  // The maps drawn, each at the line of the timeline it spans (`drawnMember`): a map's address
+  // is `{id}`, the same for every timeline drawing it.
   const drawnMaps = drawn.elements.flatMap((element) => {
     const { id } = element.address;
-    const owner = id === undefined ? undefined : owners.get(id);
-    if (element.type !== "map" || id === undefined || owner === undefined) return [];
-    const map: AxisMap = { id, owner, xs: element.xs, xe: element.xe, yc: element.yc };
-    return [{ line: lineOf.get(owner), map }];
+    if (element.type !== "map" || id === undefined) return [];
+    const { entry, holder, offset } = drawnMember(element);
+    const owner = entry.manifest.id;
+    const line = lineOf.get(owner);
+    if (line === undefined) return [];
+    const { xs, xe, yc } = element;
+    const map: AxisMap = { id, owner, holder: holder.id, offset, xs, xe, yc };
+    return [{ line, map }];
   });
   const mapsAt = (id: string): AxisMap[] =>
     drawnMaps.flatMap((item) => (item.line === id ? [item.map] : []));
@@ -258,12 +260,13 @@ export function axesOf(
     // Where it does not run on, its end `te` on the member's axis lies at or short of `λ`.
     const te = element.end === "chevrons" || length === null ? null : add(negate(start), length);
     const short = te !== null && compareReal(te, lambda) < 0;
+    const xEnd = short && te !== null ? x0 + relativeX(te) : endX({ rootEnd: true, end: lambda });
     const whole: DrawnAxis = {
       address: element.address,
       card,
       line: element.y,
       xStart: x0,
-      xEnd: short && te !== null ? x0 + relativeX(te) : endX({ rootEnd: true, end: lambda }),
+      xEnd,
       unit: timeline.unit,
       numberType: timeline.number_type,
       start,
@@ -271,7 +274,11 @@ export function axesOf(
       end: short ? length : rootOpen ? null : add(start, lambda),
       drawnEnd: short && length !== null ? length : add(start, lambda),
       segments: [],
-      maps: mapsAt(timeline.id),
+      maps: timeline.conversion_maps.map((map): AxisMap => {
+        const offset = zero(timeline.number_type);
+        const owned = { id: map.id, owner: timeline.id, holder: timeline.id, offset };
+        return { ...owned, xs: x0, xe: xEnd, yc: element.y };
+      }),
       marker: null,
       mark: drawn.marks.get(element) ?? null,
       timestamps: drawn.timestamps.get(element) ?? [],
@@ -292,6 +299,7 @@ export function axesOf(
         start: opening ? whole.start : add(start, from),
         end: closing ? whole.end : add(start, to),
         drawnEnd: closing ? whole.drawnEnd : add(start, to),
+        maps: whole.maps.map((map) => ({ ...map, xs: xStart, xe: xEnd })),
         timestamps: whole.timestamps.filter(({ x }) => xStart <= x && x <= xEnd),
         ...(run === 0 ? {} : { run }),
       };

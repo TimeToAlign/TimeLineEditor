@@ -35,14 +35,6 @@ import type {
   VerticalLineElement,
 } from "./elements.ts";
 import {
-  conversionMapsBand,
-  drawMaps,
-  type MapMember,
-  mapMembers,
-  type Slots,
-  slotsOver,
-} from "./maps.ts";
-import {
   crossSectionElement,
   fadedStyle,
   markReach,
@@ -55,13 +47,7 @@ import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
 import { regionsAlone, regionsBand } from "./regions.ts";
 import { wedgeCorners } from "./rotation.ts";
 import { type Carried, carried, cut, gapOf, type Span, tiersOf } from "./stacks.ts";
-import {
-  type BandLine,
-  bandOwnStart,
-  type LinePlace,
-  linePosition,
-  placeBands,
-} from "./timeline.ts";
+import { type BandLine, type LinePlace, linePosition, placeBands } from "./timeline.ts";
 import {
   type Entry,
   endOf,
@@ -139,16 +125,17 @@ interface AncestorLine {
   readonly lines: number;
   /** The largest font size of its stacks' labels, 9 without one. */
   readonly size: number;
-  /** Its regions band and conversion maps band laid out at its line, with the room of its stacks. */
+  /** Its regions band laid out at its line, with the room of its stacks. */
   readonly bands: LineBands;
 }
 
 /**
- * The two bands of `Aj` an ancestor line holds (section 8.3, Bands), laid
- * out at its line as the one line of its row: its regions band and its
- * conversion maps band, each drawing `Aj`'s own regions or maps over its
- * part of the line's stretch, and the room of its named timestamps, which
- * stands for a markers band next to the line on its outer side.
+ * The band of `Aj` an ancestor line holds (section 8.3, Bands), laid out at
+ * its line as the one line of its row: its regions band, drawing `Aj`'s own
+ * regions over their part of the line's stretch, and the room of its named
+ * timestamps, which stands for a markers band next to the line on its outer
+ * side. Its conversion maps are drawn by its descendants' lines, which
+ * inherit them (section 6.4, Conversion maps).
  */
 interface LineBands {
   /**
@@ -159,9 +146,6 @@ interface LineBands {
   readonly sources: readonly Entry[];
   /** The regions band, by its own first fit over the clipped stretches. */
   readonly regions: PreparedBand;
-  /** The maps of the conversion maps band in the order they are taken, with their slots. */
-  readonly maps: readonly MapMember[];
-  readonly slots: Slots | undefined;
   /**
    * The present bands, top to bottom, the room of the named timestamps among them as the markers
    * band it stands for, which draws nothing of its own (its stacks are the line's).
@@ -293,7 +277,7 @@ export function ancestorLines(scope: Scope): AncestorLine[] {
 }
 
 /**
- * The two bands of the ancestor `line` laid out at its line (section 8.3,
+ * The band of the ancestor `line` laid out at its line (section 8.3,
  * Bands), `room` the width of the room of its named timestamps where a
  * wedge or a label of one is drawn on it. Its stretch runs over the
  * member's axis from 0 to its end `te` where that is less than `λ`, else
@@ -301,14 +285,12 @@ export function ancestorLines(scope: Scope): AncestorLine[] {
  * each of `Aj`'s regions that meets the stretch, `max(s, 0) < min(e, λA)`
  * or `s = e` within it, `s` and `e` the smaller and the larger of its
  * start and end plus `ts`, compared exactly, over `[max(s, 0), min(e,
- * λA)]`; its conversion maps band each of `Aj`'s maps over the whole
- * stretch, in slots of its own. Only `Aj`'s own regions and maps: nothing a
- * segment without a line joins to its bands. The band order is `Aj`'s
- * (core's `bandOrderOf`) reduced to `line`, `regions` and
- * `conversion_maps`, with the room as a markers band next to `line` on the
- * outer side; a band is present only where it draws an element, never shown
- * explicitly. The line reaches out by its map stack alone (section 6.4,
- * Level 0), and its bands are placed as a timeline's own (`placeBands`).
+ * λA)]`. Only `Aj`'s own regions: nothing a segment without a line joins to
+ * its bands. The band order is `Aj`'s (core's `bandOrderOf`) reduced to
+ * `line` and `regions`, with the room as a markers band next to `line` on
+ * the outer side; a band is present only where it draws an element, never
+ * shown explicitly. The line reaches out by nothing (section 6.4, Level 0),
+ * and its bands are placed as a timeline's own (`placeBands`).
  */
 function lineBands(
   scope: Scope,
@@ -325,14 +307,14 @@ function lineBands(
     const own = bandKey(timeline.id, facet, key);
     return { key: own, style: cascade.resolve(own, style) };
   };
-  // The three bands an ancestor line does not hold are never drawn there.
+  // The four bands an ancestor line does not hold are never drawn there.
   const absent = (facet: Facet): Holder => ({
     key: bandKey(timeline.id, facet, key),
     style: { ...style, display: "none" },
   });
   const bands = {
     children: absent("children"),
-    conversion_maps: holder("conversion_maps"),
+    conversion_maps: absent("conversion_maps"),
     markers: absent("markers"),
     regions: holder("regions"),
     flow_control: absent("flow_control"),
@@ -371,9 +353,8 @@ function lineBands(
     return compareReal(from, to) < 0 || point ? scope.over(source, from, to) : undefined;
   };
   const regions = regionsAlone(regionsBand(scope, sources, over));
-  const maps = mapMembers(scope, sources);
   const order = bandOrderOf(manifest, timeline.id).filter(
-    (entry) => entry === LINE || entry === "regions" || entry === "conversion_maps",
+    (entry) => entry === LINE || entry === "regions",
   );
   const at = order.indexOf(LINE);
   const reduced =
@@ -383,16 +364,9 @@ function lineBands(
   const present = new Set<Facet>([
     ...(room === undefined ? [] : ["markers" as const]),
     ...(regions.elements > 0 ? ["regions" as const] : []),
-    ...(maps.length > 0 ? ["conversion_maps" as const] : []),
   ]);
   const levels = levelsOf(reduced, present);
   const w = style["stroke-width"];
-  const mapsSide = bandSides(reduced).conversion_maps;
-  const mapsLevel = levels[mapsSide].indexOf("conversion_maps") + 1;
-  const slots =
-    maps.length === 0
-      ? undefined
-      : slotsOver(mapsSide, mapsSide === "above" ? mapsLevel : -mapsLevel, sources, maps, w);
   const prepared: Readonly<Partial<Record<Facet, PreparedBand>>> = {
     markers: {
       facet: "markers",
@@ -403,9 +377,8 @@ function lineBands(
       draw: () => ({}),
     },
     regions,
-    conversion_maps: conversionMapsBand(maps),
   };
-  // Laid out as a timeline's own line, reaching out by its map stack alone (no segment labels).
+  // Laid out as a timeline's own line, reaching out by nothing (no segment labels, no maps).
   const placed: BandLine = {
     levels,
     band: (facet) => {
@@ -417,18 +390,8 @@ function lineBands(
     w,
     S,
   };
-  // Its conversion maps band, the one line of its row, is as wide as its slots make it.
-  const spans =
-    slots === undefined
-      ? {}
-      : {
-          conversion_maps: {
-            start: bandOwnStart(placed, slots, "conversion_maps", {}),
-            width: slots.width,
-          },
-        };
-  const { laid, edges } = placeBands(placed, slots, spans);
-  return { sources, regions, maps, slots, laid, edges };
+  const { laid, edges } = placeBands(placed, undefined, {});
+  return { sources, regions, laid, edges };
 }
 
 /**
@@ -563,11 +526,10 @@ export function ancestorBands(
 }
 
 /**
- * What the two bands of each drawn ancestor line draw (section 8.3, Bands),
+ * What the band of each drawn ancestor line draws (section 8.3, Bands),
  * from A1 to Ak, the line of ancestor `index` placed at its ordinate in the
- * card placed as `place` (the root's line's place): its maps, in the slots
- * of its conversion maps band, and its regions with their labels and
- * leaders, each band from its start on its side, drawn by the code that
+ * card placed as `place` (the root's line's place): its regions with their
+ * labels and leaders, from its start on its side, drawn by the code that
  * draws a timeline's own bands, at the member's scale on the card's axis.
  */
 export function ancestorBandElements(
@@ -575,20 +537,16 @@ export function ancestorBandElements(
   ancestors: readonly AncestorLine[],
   bands: AncestorBands,
   place: LinePlace,
-): Pick<LineElements, "maps" | "regions" | "regionLabels" | "regionLeaders">[] {
+): Pick<LineElements, "regions" | "regionLabels" | "regionLeaders">[] {
   return ancestors.map((ancestor, index) => {
     const y = ancestorY(bands, index, ancestor.side, place.y);
     const at = linePosition(scope, scope.rootEntry.start, { ...place, y });
-    const { laid, regions, maps, slots } = ancestor.bands;
-    const parts = laid.map((band): Partial<LineElements> => {
-      if (band.facet === "regions") return regions.draw(band.start, band.side, at);
-      if (band.facet === "conversion_maps" && slots !== undefined) {
-        return drawMaps(maps, slots, band.start, band.side, at);
-      }
-      return {};
-    });
+    const { laid, regions } = ancestor.bands;
+    const parts = laid.map(
+      (band): Partial<LineElements> =>
+        band.facet === "regions" ? regions.draw(band.start, band.side, at) : {},
+    );
     return {
-      maps: parts.flatMap((part) => part.maps ?? []),
       regions: parts.flatMap((part) => part.regions ?? []),
       regionLabels: parts.flatMap((part) => part.regionLabels ?? []),
       regionLeaders: parts.flatMap((part) => part.regionLeaders ?? []),

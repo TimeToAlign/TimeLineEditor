@@ -7,7 +7,7 @@ import { isCommandError, isLoadError } from "../src/errors.ts";
 import { compareCodePoints } from "../src/json.ts";
 import { normalizeManifest } from "../src/manifest/io.ts";
 import { findTimeline } from "../src/manifest/tree.ts";
-import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
+import type { ConversionMap, Manifest, TimelineManifest } from "../src/manifest/types.ts";
 import type {
   CrossSectionMember,
   CrossSectionSpec,
@@ -179,6 +179,41 @@ describe("the cross-section", () => {
       ["recording", 132300n],
       ["excerpt", 88200n],
     ]);
+  });
+
+  it("reads an inherited map at the offset of the timeline on its holder's axis", () => {
+    const rate: ConversionMap = {
+      type: "LinearMap",
+      id: "rate",
+      name: null,
+      source_unit: "samples",
+      target_unit: "seconds",
+      scalar: [1, 48000],
+      offset: 0,
+    };
+    const anchor: TimelineAxis = {
+      timeline: "child",
+      name: "child",
+      unit: "samples",
+      numberType: "int",
+      length: q(100),
+      maps: [rate],
+    };
+    const shifted: CrossSectionSpec = {
+      block: A,
+      granularity: GRANULARITY,
+      anchor: { ...anchor, mapOffsets: new Map([["rate", q(5)]]) },
+      members: [],
+    };
+    const axis = rowAxis(shifted, row("child", "rate"));
+    expect(axis?.valueAt(q(10))).toEqual(q(1, 3200));
+    expect(axis?.positionOf(q(1, 3200))).toEqual(q(10));
+    expect(axis?.invertible).toBe(true);
+    expect(timestampAt(shifted, q(10)).parts[0]?.maps.map((map) => map.value)).toEqual([
+      { unit: "seconds", numberType: "float", value: 0.0003125 },
+    ]);
+    const own: CrossSectionSpec = { ...shifted, anchor };
+    expect(rowAxis(own, row("child", "rate"))?.valueAt(q(10))).toEqual(q(1, 4800));
   });
 
   it("crosses a member of unknown length everywhere from its offset", () => {

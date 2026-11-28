@@ -192,6 +192,15 @@ describe("a root with bands on both sides (styled__score)", () => {
         width,
         height: 21.640625,
       }),
+      // `b` inherits `score`'s map: its conversion maps band below its line, one slot.
+      record(
+        { id: "b", facet: "conversion_maps" },
+        -1,
+        1,
+        23,
+        { x: 298.080078125, y: 23, width: 200, height: 6.5 },
+        { item: "score" },
+      ),
     ]);
   });
 });
@@ -381,29 +390,30 @@ describe("ancestorLineBands", () => {
       present,
     ]);
   const chain = ["block", "frame", "timeline", "ancestor"];
-  const both = (maps: boolean, regions: boolean) => [
-    [{ id: "piece", facet: "conversion_maps" }, chain, group, maps],
-    [{ id: "piece", facet: "regions" }, chain, group, regions],
+  const regions = (present: boolean) => [
+    [{ id: "piece", facet: "regions" }, chain, group, present],
   ];
 
-  it("lists the two bands of each drawn ancestor line on its member's card, present where they draw", () => {
+  it("lists the band of each drawn ancestor line on its member's card, present where it draws", () => {
     const drawing = drawn(manifest);
-    expect(records(drawing)).toEqual(both(false, true));
+    expect(records(drawing)).toEqual(regions(true));
     expect(
       drawing.boxes.flatMap((box) => (box.ancestorBands === undefined ? [] : [box.key])),
     ).toEqual([{ item: group, member: "second-half" }]);
     // Without the ancestor card behind the frame, which lays out no band, `piece` has no key.
     const alone = drawn(manifest, [HIDDEN_ANCESTOR_CARDS]);
-    expect(records(alone)).toEqual(both(false, true));
+    expect(records(alone)).toEqual(regions(true));
     expect(presentBands(alone).has("piece")).toBe(false);
   });
 
   it("marks a band drawing nothing not present, and lists none of a line not drawn", () => {
     expect(records(drawn(manifest, [rule({ addresses: [{ id: "cross" }] }, "none")]))).toEqual(
-      both(false, false),
+      regions(false),
     );
     expect(records(drawn(manifest, [rule({ element: "ancestor" }, "none")]))).toEqual([]);
-    expect(records(drawn(edited(manifest, linearMap("piece", "tempo"))))).toEqual(both(true, true));
+    const mapped = drawn(edited(manifest, linearMap("piece", "tempo")));
+    expect(records(mapped)).toEqual(regions(true));
+    expect(presentBands(mapped).get("second-half")?.has("conversion_maps")).toBe(true);
   });
 });
 
@@ -576,7 +586,7 @@ describe("bands draw nothing", () => {
     const drawing = drawFixture("styled__score", [ARCS_ALONE]);
     const card = boxesOf(drawing, "card")[0];
     expect(boxesOf(drawing, "band").map((band) => band.range)).toEqual(
-      Array(5).fill({ start: card?.range.end, end: card?.range.end }),
+      Array(6).fill({ start: card?.range.end, end: card?.range.end }),
     );
     // A band's address alone carries a facet.
     expect(drawing.elements.filter((item) => item.address.facet !== undefined)).toEqual([]);
@@ -614,28 +624,42 @@ describe("the axes of the drawn lines", () => {
     );
   });
 
-  it("lists the maps drawn at the axis's line, each with its owner", () => {
+  it("lists the maps drawn at the axis's line, each with its owner and its holder", () => {
     const drawing = drawWithoutAncestorCards("bundles/bundle_mixed", [ARCS_ALONE]);
     expect(
-      drawing.axes.map((axis) => [axis.address, axis.maps.map((map) => [map.id, map.owner])]),
+      drawing.axes.map((axis) => [
+        axis.address,
+        axis.maps.map((map) => [map.id, map.owner, map.holder, String(map.offset)]),
+      ]),
     ).toEqual([
       // The frames in name order: "Facsimile", then "Performance".
-      [at("page"), [["cmap_4", "page"]]],
-      [at("recording"), [["cmap_5", "recording"]]],
-      [at("excerpt"), [["cmap_6", "excerpt"]]],
+      [at("page"), [["cmap_4", "page", "page", "0"]]],
+      [at("recording"), [["cmap_5", "recording", "recording", "0"]]],
+      [
+        at("excerpt"),
+        [
+          ["cmap_6", "excerpt", "excerpt", "0"],
+          ["cmap_5", "excerpt", "recording", "44100"],
+        ],
+      ],
       [
         at("score"),
         [
-          ["cmap_1", "score"],
-          ["cmap_2", "score"],
+          ["cmap_1", "score", "score", "0"],
+          ["cmap_2", "score", "score", "0"],
         ],
       ],
-      [at("performance"), [["cmap_3", "performance"]]],
+      [at("performance"), [["cmap_3", "performance", "performance", "0"]]],
       [at("annotations"), []],
     ]);
-    // Each map's place is that of its drawn element.
+    // Each map's place is that of its drawn element; an ancestor line, which draws none, lists
+    // its timeline's maps at its line.
     for (const axis of drawing.axes) {
       for (const map of axis.maps) {
+        if (axis.marker === null) {
+          expect(map).toMatchObject({ xs: axis.xStart, xe: axis.xEnd, yc: axis.line });
+          continue;
+        }
         const drawnMap = drawing.elements.find(
           (item) => item.type === "map" && item.address.id === map.id,
         );
@@ -728,8 +752,24 @@ describe("lineAxes", () => {
         { id: "C", offset: Rational.of(20n), length: Rational.of(12n) },
       ],
       maps: [
-        { id: "form_ticks", owner: "form", yc: 22, xs: 49.84033203125, xe: 449.84033203125 },
-        { id: "b_ticks", owner: "B", yc: 17, xs: 149.84033203125, xe: 299.84033203125 },
+        {
+          id: "form_ticks",
+          owner: "form",
+          holder: "form",
+          offset: Rational.of(0n),
+          yc: 22,
+          xs: 49.84033203125,
+          xe: 449.84033203125,
+        },
+        {
+          id: "b_ticks",
+          owner: "B",
+          holder: "B",
+          offset: Rational.of(0n),
+          yc: 17,
+          xs: 149.84033203125,
+          xe: 299.84033203125,
+        },
       ],
     });
   });

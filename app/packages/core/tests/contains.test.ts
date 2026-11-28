@@ -48,11 +48,18 @@ const bands = (
 const EXCERPT = ["timestamp_3", "timestamp_4"];
 const PAGE = ["timestamp_5", "timestamp_6"];
 
+/**
+ * The maps `excerpt`'s conversion maps band holds: its own `cmap_6`, then `recording`'s `cmap_5`,
+ * which it inherits; where `inherited` is false, only those contained where `cmap_5` is not,
+ * `cmap_5` belonging to `recording`, which holds it.
+ */
+const excerptMaps = (inherited: boolean) => (inherited ? ["cmap_6", "cmap_5"] : ["cmap_6"]);
+
 /** `excerpt` drawn as a child of `recording` in the ancestor card behind `group_2`. */
-const EXCERPT_ROW = [
+const excerptRow = (inherited: boolean) => [
   id("excerpt"),
   id("excerpt", "name"),
-  ...bands("excerpt", ["cmap_6"], EXCERPT, true),
+  ...bands("excerpt", excerptMaps(inherited), EXCERPT, true),
 ];
 
 /**
@@ -65,17 +72,17 @@ const EXCERPT_ROW = [
 const EXCERPT_ON_RECORDING = EXCERPT.flatMap((stamp) => [id(stamp), id(stamp, "coordinate")]);
 
 /** `excerpt` in its own card, then the lines of its groupstamps across `group_2`'s frame. */
-const EXCERPT_CARD = [
+const excerptCard = (inherited: boolean) => [
   id("excerpt"),
   id("excerpt", "name"),
-  ...bands("excerpt", ["cmap_6"], EXCERPT, true),
+  ...bands("excerpt", excerptMaps(inherited), EXCERPT, true),
 ];
 const EXCERPT_FRAME_LINES = EXCERPT.map((stamp) => id(stamp, "line"));
 
 describe("contains", () => {
   it("holds a group's frame, title and what its members hold, never their ancestors", () => {
     expect(containedBy("group_2")).toEqual([
-      ...EXCERPT_ROW,
+      ...excerptRow(false),
       ...EXCERPT_ON_RECORDING,
       id("group_2"),
       id("group_2", "name"),
@@ -85,7 +92,7 @@ describe("contains", () => {
       ...bands("page", ["cmap_4"], PAGE, false, EXCERPT_ON_RECORDING),
       id("excerpt", "card"),
       ...EXCERPT_ON_RECORDING,
-      ...EXCERPT_CARD,
+      ...excerptCard(false),
       ...EXCERPT_FRAME_LINES,
     ]);
     expect(contains(mixed, "group_1", id("group_2"))).toBe(false);
@@ -98,7 +105,7 @@ describe("contains", () => {
       id("recording"),
       id("recording", "name"),
       band("recording", "children"),
-      ...EXCERPT_ROW,
+      ...excerptRow(true),
       band("recording", "conversion_maps"),
       id("cmap_5"),
       band("recording", "markers"),
@@ -110,23 +117,21 @@ describe("contains", () => {
       id("recording"),
       id("recording", "name"),
       ...EXCERPT_ON_RECORDING,
-      // The two bands of its ancestor line, the conversion maps band drawing `cmap_5`.
-      band("recording", "conversion_maps"),
-      id("cmap_5"),
+      // The one band of its ancestor line; `cmap_5` is drawn on `excerpt`'s line, inherited.
       band("recording", "regions"),
-      ...EXCERPT_CARD,
+      ...excerptCard(true),
       ...EXCERPT_FRAME_LINES,
     ]);
   });
 
-  it("leaves an ancestor line and the ancestor's own map outside a child", () => {
+  it("leaves an ancestor line and the ancestor's own map outside a child, inherited or not", () => {
     expect(containedBy("excerpt")).toEqual([
-      ...EXCERPT_ROW,
+      ...excerptRow(false),
       ...EXCERPT_ON_RECORDING,
       ...EXCERPT_ON_RECORDING,
       id("excerpt", "card"),
       ...EXCERPT_ON_RECORDING,
-      ...EXCERPT_CARD,
+      ...excerptCard(false),
       ...EXCERPT_FRAME_LINES,
     ]);
     expect(contains(mixed, "excerpt", id("cmap_5"))).toBe(false);

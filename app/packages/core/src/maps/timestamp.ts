@@ -41,7 +41,7 @@ import type { Expressed } from "./express.ts";
 import { express, expressAs } from "./express.ts";
 import { invert, invertible } from "./invert.ts";
 import type { MapResult, MapValue, MeasureKnot, MeasureKnots } from "./values.ts";
-import { isMapValue, kindOf } from "./values.ts";
+import { addValues, floatOf, isMapValue, kindOf } from "./values.ts";
 
 const ZERO = Rational.fromParts(0n, 1n);
 
@@ -79,6 +79,13 @@ export interface TimelineAxis {
    * and `ordinate` (`timestampRows`).
    */
   readonly mapOrdinates?: ReadonlyMap<string, number>;
+  /**
+   * Where the timeline's zero lies, exactly, on the axis of the ancestor
+   * holding each map it inherits (by the map's ID): a child lies on its
+   * parent's axis at its offset, so an ancestor's map reads the timeline's
+   * coordinate `c` at `c + offset`. A map of its own has no entry.
+   */
+  readonly mapOffsets?: ReadonlyMap<string, Real>;
 }
 
 /** `timeline` as a cross-section reads it, with the maps `maps` (those drawn for it, in drawing order). */
@@ -332,13 +339,28 @@ function axisOf(
   }
   const evaluator = compileMap(map, reading.context);
   const { targetUnit } = evaluator;
+  // An inherited map reads the coordinate at its offset on its holder's axis.
+  const offset = member.mapOffsets?.get(map.id);
+  const shift = offset === undefined ? undefined : expressAs(toRational(offset), member.numberType);
+  const read = (x: CoordinateValue): MapValue => (shift === undefined ? x : addValues(x, shift));
+  const unread = (x: Real): Real => {
+    if (offset === undefined) return x;
+    if (typeof x === "number") return x - floatOf(offset);
+    return x.subtract(toRational(offset));
+  };
   const inversion = {
     ...reading.context,
-    span: { start: ZERO, end: member.length },
+    span: {
+      start: offset ?? ZERO,
+      end:
+        member.length === null || offset === undefined
+          ? member.length
+          : toRational(member.length).add(toRational(offset)),
+    },
   };
   const valueAt = (position: Rational): MapResult | undefined => {
     const x = coordinate(position);
-    return x === undefined ? undefined : evaluator.evaluate(x);
+    return x === undefined ? undefined : evaluator.evaluate(read(x));
   };
   let solvable: boolean | undefined;
   return {
@@ -359,7 +381,7 @@ function axisOf(
     },
     positionOf: (value) => {
       const x = invert(map, value, inversion);
-      return x === null ? null : onAnchor(x);
+      return x === null ? null : onAnchor(unread(x));
     },
   };
 }

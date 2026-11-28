@@ -357,15 +357,12 @@ export function presentBands(drawing: Drawing): PresentBands {
   return present;
 }
 
-/** The two bands an ancestor line holds (section 8.3, Bands), in the order of core's listing. */
-const ANCESTOR_FACETS = ["conversion_maps", "regions"] as const;
-
 /**
  * The records of the bands of the drawn ancestor lines `lines` of a card
- * (section 8.3, Bands), from A1 to Ak: for each its conversion maps band and
- * its regions band by the key of their drawing (core's `bandKey` of `Aj`,
- * held by the line's key), present where its laid bands `laid` hold it,
- * a band there drawing an element.
+ * (section 8.3, Bands), from A1 to Ak: for each its regions band, the one
+ * band an ancestor line holds, by the key of its drawing (core's `bandKey`
+ * of `Aj`, held by the line's key), present where its laid bands `laid`
+ * hold it, the band there drawing an element.
  */
 export function ancestorBandRecords(
   lines: readonly {
@@ -374,12 +371,10 @@ export function ancestorBandRecords(
     readonly bands: { readonly laid: readonly { readonly facet: Facet }[] };
   }[],
 ): AncestorBand[] {
-  return lines.flatMap(({ timeline, key, bands }) =>
-    ANCESTOR_FACETS.map((facet) => ({
-      key: bandKey(timeline.id, facet, key),
-      present: bands.laid.some((band) => band.facet === facet),
-    })),
-  );
+  return lines.map(({ timeline, key, bands }) => ({
+    key: bandKey(timeline.id, "regions", key),
+    present: bands.laid.some((band) => band.facet === "regions"),
+  }));
 }
 
 /**

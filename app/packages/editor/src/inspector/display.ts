@@ -32,9 +32,9 @@
  * member of two groups has a band in each frame), of every timeline whose
  * bands its block's drawing lays out (layout's `presentBands`: every card
  * and member drawing, children included; not a timeline drawn only in
- * ancestor cards, which lay out no band), and the regions and conversion
- * maps bands of every ancestor line drawn in a member's card (section 8.3,
- * Bands; layout's `ancestorLineBands`), a group's those its frame holds
+ * ancestor cards, which lay out no band), and the regions band of every
+ * ancestor line drawn in a member's card (section 8.3, Bands; layout's
+ * `ancestorLineBands`), a group's those its frame holds
  * alone, never a window's, which "From the sources" shows, nor a timeline's
  * whose line is not drawn (a hidden root, a virtual timeline not placed); an
  * empty band is shown through its own timeline's control. A band shows what it holds when it is there, displayed
@@ -450,7 +450,7 @@ function sameChain(a: readonly ElementType[], b: readonly ElementType[]): boolea
   return a.length === b.length && a.every((type, index) => type === b[index]);
 }
 
-/** Whether the band `key` is one of an ancestor line's two bands (section 8.3, Bands). */
+/** Whether the band `key` is an ancestor line's band, its regions band (section 8.3, Bands). */
 function onAncestorLine(key: ElementKey): boolean {
   return key.type === "band" && key.inside.at(-1) === "ancestor";
 }
@@ -589,9 +589,10 @@ function heldBy(reading: Reading, timeline: string, facet: Facet): ElementKey[] 
 }
 
 /**
- * The elements the band `band` holds directly: `heldBy`; for a band of an ancestor line
- * (section 8.3, Bands), the regions or the maps of `Aj` that drawing holds, those core lists
- * as held by it (the regions meeting the line's stretch).
+ * The elements the band `band` holds directly: `heldBy`, a timeline's inherited maps
+ * included (section 6.4, Conversion maps: core keys them with the timeline whose band holds
+ * them); for an ancestor line's band (section 8.3, Bands), the regions of `Aj` that drawing
+ * holds, those core lists as held by it (the regions meeting the line's stretch).
  */
 function heldOf(reading: Reading, band: ElementKey): ElementKey[] {
   const { id } = band.address;

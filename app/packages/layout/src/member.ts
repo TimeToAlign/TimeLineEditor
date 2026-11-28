@@ -123,7 +123,7 @@ export interface MemberDrawn {
    * written (`AncestorPiece.axis`).
    */
   readonly ancestorAxes: ReadonlyMap<DrawnElement, NonNullable<AncestorPiece["axis"]>>;
-  /** The two bands of each of its drawn ancestor lines, from A1 to Ak (`ancestorBandRecords`). */
+  /** The band of each of its drawn ancestor lines, from A1 to Ak (`ancestorBandRecords`). */
   readonly ancestorBands: readonly AncestorBand[];
 }
 
@@ -230,7 +230,6 @@ export function layoutScope(
       ancestorDrawn.flatMap((part) => [...part[key]]);
     const elements: DrawnElement[] = [
       ...each("flowLines"),
-      ...ancestral("maps"),
       ...each("maps"),
       ...ancestral("regions"),
       ...each("regions"),
@@ -265,15 +264,11 @@ export function layoutScope(
     const { axis } = scope;
     if (axis !== undefined) {
       const rows: CrossingRow[] = [
-        // Each ancestor line followed by the maps of its conversion maps band, each by the
-        // stretch it is drawn over (section 8.3, Bands).
+        // Each ancestor line, over the stretch it is drawn over (section 8.3).
         ...ancestors.flatMap((ancestor, index) => {
           const line = ancestorDrawings[index]?.[0]?.element;
           if (line === undefined) return [];
-          return [
-            { y: line.y, start: ancestor.start, end: ancestor.right ? null : ancestor.te },
-            ...nth(ancestorDrawn, index).maps.map(mapRow),
-          ];
+          return [{ y: line.y, start: ancestor.start, end: ancestor.right ? null : ancestor.te }];
         }),
         ...placed.flatMap((line, index) => {
           const own = nth(drawn, index);

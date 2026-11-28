@@ -318,7 +318,8 @@ function drawnTimeline(manifest: Manifest, id: string): TimelineManifest {
  * zero lies on its root's axis (exact), the ordinate of the line it is
  * crossed at there, where the card's drawing of it ends when its length is
  * not known (its `reach` there, on its own axis), and the maps drawn for it
- * in the card with their ordinates, in the order they are drawn.
+ * in the card with their ordinates, in the order they are drawn, each map it
+ * inherits from an ancestor with the offset it reads it at.
  */
 interface CardTimeline {
   readonly timeline: TimelineManifest;
@@ -327,6 +328,7 @@ interface CardTimeline {
   readonly reach?: Real;
   readonly maps: readonly ConversionMap[];
   readonly mapOrdinates: ReadonlyMap<string, number>;
+  readonly mapOffsets: ReadonlyMap<string, Real>;
 }
 
 const traversalRanks = new WeakMap<Manifest, ReadonlyMap<string, number>>();
@@ -363,7 +365,8 @@ const cardTimelinesByDrawing = new WeakMap<Drawing, Map<string, readonly CardTim
  * ordinate is its own line's, else its segment line's; where its length is
  * not known, its reach is where that line ends (its `start` plus its drawn
  * length), else its drawn span as a segment; its maps are those drawn at
- * the card's lines whose owner it is. These are what a
+ * the card's lines whose owner it is, an inherited one read at its offset
+ * on its holder's axis (layout's `AxisMap`). These are what a
  * cross-section line at any abscissa of the card crosses (drawing.md
  * section 2: a timestamp's coordinates in a card), wherever it spans that
  * abscissa. An ancestor card (section 8.8) is a card of its own: its lines
@@ -405,15 +408,21 @@ function cardTimelines(
   }
   const maps = new Map<string, ConversionMap[]>();
   const mapOrdinates = new Map<string, Map<string, number>>();
+  const mapOffsets = new Map<string, Map<string, Real>>();
   for (const { maps: drawn } of lines) {
-    for (const { id, owner, yc } of drawn) {
+    for (const { id, owner, holder, offset, yc } of drawn) {
       const owned = mapOrdinates.get(owner) ?? new Map<string, number>();
       if (owned.has(id)) continue;
-      const map = drawnTimeline(manifest, owner).conversion_maps.find((item) => item.id === id);
+      const map = drawnTimeline(manifest, holder).conversion_maps.find((item) => item.id === id);
       if (map === undefined) continue;
       owned.set(id, yc);
       mapOrdinates.set(owner, owned);
       maps.set(owner, [...(maps.get(owner) ?? []), map]);
+      if (holder !== owner) {
+        const shifted = mapOffsets.get(owner) ?? new Map<string, Real>();
+        shifted.set(id, offset);
+        mapOffsets.set(owner, shifted);
+      }
     }
   }
   const ranks = traversalRankOf(manifest);
@@ -430,15 +439,20 @@ function cardTimelines(
         ...(reach === undefined ? {} : { reach }),
         maps: maps.get(id) ?? [],
         mapOrdinates: mapOrdinates.get(id) ?? new Map(),
+        mapOffsets: mapOffsets.get(id) ?? new Map(),
       };
     });
   byLine.set(lineKey, found);
   return found;
 }
 
-/** `item`'s axis with the maps drawn for it and its reach there, read at its ordinate in its card. */
+/**
+ * `item`'s axis with the maps drawn for it, each inherited one at its offset,
+ * and its reach there, read at its ordinate in its card.
+ */
 function cardAxis(item: CardTimeline): TimelineAxis {
-  const axis = timelineAxisOf(item.timeline, item.maps);
+  const own = timelineAxisOf(item.timeline, item.maps);
+  const axis = item.mapOffsets.size === 0 ? own : { ...own, mapOffsets: item.mapOffsets };
   return crossedAt(
     item.reach === undefined ? axis : { ...axis, reach: item.reach },
     item.ordinate,

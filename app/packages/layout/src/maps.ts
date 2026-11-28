@@ -1,21 +1,37 @@
 /**
- * The conversion maps band: a timeline's displayed maps and those of the
- * segments that join it, each in the slot that the bands of its row, side
- * and level share (`docs/drawing.md` in TimeToShare, sections 6.4 and 6.6).
+ * The conversion maps band: a timeline's displayed maps, those of the
+ * segments that join it and those it inherits from its ancestors, each in
+ * the slot that the bands of its row, side and level share
+ * (`docs/drawing.md` in TimeToShare, sections 6.4 and 6.6).
  */
 
-import { compareCodePoints, idAddress } from "@timetoalign/tilie-core";
+import {
+  compareCodePoints,
+  idAddress,
+  type Real,
+  type TimelineManifest,
+} from "@timetoalign/tilie-core";
+import type { MemberDrawing } from "@timetoalign/tilie-core/drawing";
+import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { LineElements, LinePosition, PreparedBand, Side } from "./bands.ts";
 import { MAP_GAP, MAP_SPACING } from "./constants.ts";
 import type { MapElement } from "./elements.ts";
 import { type Extent, Rows } from "./fit.ts";
+import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
 import { type Entry, type Holder, nth, type Scope, type Styled, shown } from "./traversal.ts";
 
 /** One displayed map of a conversion maps band, before any slot or distance is known. */
 export interface MapMember {
   readonly map: Styled & Holder;
-  /** The timeline it spans: the band's own, or a segment without a line that joins it. */
+  /**
+   * The timeline it spans: the band's own, or a segment without a line that joins it; for an
+   * inherited map, the band's own over the part of it that the map's timeline spans.
+   */
   readonly entry: Entry;
+  /** The timeline holding the map: `entry`'s own, or for an inherited map the ancestor's. */
+  readonly holder: TimelineManifest;
+  /** Where the zero of `entry`'s timeline lies on the holder's axis: 0 for its own map. */
+  readonly offset: Real;
   /** The extent of that timeline, from `L × u` of its start to its end (sections 3.4 and 6.3). */
   readonly extent: Extent;
   /** Its `name`, part of its key when not null. */
@@ -51,23 +67,127 @@ export interface Slots {
  * (section 6.4, Conversion maps and Segments without a line), in the order
  * they are taken: the displayed maps of each of `sources`, the line first
  * and then each joined segment, each one's in canonical order, each with the
- * extent of the timeline it spans. A map adds nothing to its line's extent.
- * On an unfolded card (section 8.10) a source is its timeline's drawing in
- * one stretch piece, so each map is drawn once in every piece its timeline
- * reaches into, clipped to it, each drawing a member of its own.
+ * extent of the timeline it spans; then the maps each of `sources` that is
+ * no segment without a line inherits (`inheritedMembers`). A map adds
+ * nothing to its line's extent. On an unfolded card (section 8.10) a source
+ * is its timeline's drawing in one stretch piece, so each map is drawn once
+ * in every piece its timeline reaches into, clipped to it, each drawing a
+ * member of its own.
  */
 export function mapMembers(scope: Scope, sources: readonly Entry[]): MapMember[] {
   const { mapped, relativeX, relativeEnd } = scope;
-  return sources.flatMap((source) =>
-    shown(source.bands.conversion_maps.style)
-      ? source.manifest.conversion_maps.flatMap((map) => {
-          const styled = mapped(idAddress(map.id), source, map);
-          if (!shown(styled.style)) return [];
-          const extent: Extent = [relativeX(source.start), relativeEnd(source)];
-          return [{ map: styled, entry: source, extent, name: map.name ?? null, type: map.type }];
-        })
-      : [],
+  const shownIn = sources.filter((source) => shown(source.bands.conversion_maps.style));
+  const own = shownIn.flatMap((source) =>
+    source.manifest.conversion_maps.flatMap((map): MapMember[] => {
+      const styled = mapped(idAddress(map.id), source, map);
+      if (!shown(styled.style)) return [];
+      const extent: Extent = [relativeX(source.start), relativeEnd(source)];
+      const offset = zero(source.manifest.number_type);
+      const holder = source.manifest;
+      return [
+        {
+          map: styled,
+          entry: source,
+          holder,
+          offset,
+          extent,
+          name: map.name ?? null,
+          type: map.type,
+        },
+      ];
+    }),
   );
+  return [...own, ...shownIn.flatMap((source) => inheritedMembers(scope, source))];
+}
+
+/** An ancestor of a timeline of a member drawing, and where its zero lies on the root's axis. */
+interface Ancestry {
+  readonly timeline: TimelineManifest;
+  readonly zero: Real;
+}
+
+const ancestries = new WeakMap<MemberDrawing, ReadonlyMap<string, readonly Ancestry[]>>();
+
+/**
+ * The ancestors of every timeline of the tree of `member`'s root, by its
+ * ID, its parent first, up to the outermost of the member's own ancestors,
+ * each with where its zero lies on the axis of the member's root as
+ * written: a child's zero lies its offset beyond its parent's, so an
+ * ancestor of the root lies the offsets from it down to the root, summed,
+ * before the root's zero. Once per member drawing.
+ */
+function ancestriesOf(member: MemberDrawing): ReadonlyMap<string, readonly Ancestry[]> {
+  const known = ancestries.get(member);
+  if (known !== undefined) return known;
+  const found = new Map<string, readonly Ancestry[]>();
+  const root = member.timeline;
+  let below: Real | null = null;
+  const above: Ancestry[] = [];
+  for (const { timeline, offset } of member.ancestors.toReversed()) {
+    const step = coordinateValue(offset, timeline.number_type);
+    below = below === null ? step : add(below, step);
+    above.push({ timeline, zero: negate(below) });
+  }
+  const visit = (timeline: TimelineManifest, at: Real, chain: readonly Ancestry[]) => {
+    found.set(timeline.id, chain);
+    const own = [{ timeline, zero: at }, ...chain];
+    for (const child of timeline.children) {
+      visit(child, add(at, coordinateValue(child.offset, timeline.number_type)), own);
+    }
+  };
+  visit(root, zero(root.number_type), above);
+  ancestries.set(member, found);
+  return found;
+}
+
+/**
+ * The maps the drawing `source` inherits (section 6.4, Conversion maps): a
+ * child lies on its parent's axis at an exact offset, so every map of every
+ * ancestor converts it. For each ancestor, the parent first, up to the root
+ * and on to the outermost ancestor of a member that is a child timeline, each
+ * ancestor's displayed maps in canonical order, each drawn as a map of the
+ * source's own over the part of the source's span that the ancestor's spans,
+ * `[max(0, −o), min(λ, λA − o)]` on the source's own axis, `o` the source's
+ * zero on the ancestor's axis, `λ` its length or reach and `λA` the
+ * ancestor's length (unbounded where not known); none where that part is
+ * empty. None for a segment without a line, whose segment line inherits
+ * them, for a window (section 8.10, Windows), and for the root of a switched
+ * card, which holds nothing of its own.
+ */
+function inheritedMembers(scope: Scope, source: Entry): MapMember[] {
+  const { mapped, relativeX, relativeEnd } = scope;
+  if (source.segment && !source.line) return [];
+  if (source.window !== null || (scope.unfolding !== null && source.piece === null)) return [];
+  const ancestors = ancestriesOf(scope.member).get(source.manifest.id) ?? [];
+  const { start: own, end: ownEnd } = source.written;
+  return ancestors.flatMap(({ timeline, zero: at }) => {
+    const length = lengthValue(timeline);
+    const from = compareReal(at, own) > 0 ? at : own;
+    const end = length === null ? null : add(at, length);
+    const to = end !== null && compareReal(end, ownEnd) < 0 ? end : ownEnd;
+    const order = compareReal(from, to);
+    if (order > 0 || (order === 0 && compareReal(own, ownEnd) !== 0)) return [];
+    const span = scope.over(source, add(from, negate(own)), add(to, negate(own)));
+    if (span === undefined) return [];
+    const whole = compareReal(to, ownEnd) === 0;
+    const offset = add(own, negate(at));
+    const entry: Entry = {
+      ...source,
+      start: span.start,
+      end: span.end,
+      startCut: span.startCut,
+      endCut: span.endCut,
+      open: source.open && whole,
+      rootEnd: source.rootEnd && whole,
+    };
+    return timeline.conversion_maps.flatMap((map): MapMember[] => {
+      const styled = mapped(idAddress(map.id), source, map);
+      if (!shown(styled.style)) return [];
+      const extent: Extent = [relativeX(entry.start), relativeEnd(entry)];
+      const name = map.name ?? null;
+      return [{ map: styled, entry, holder: timeline, offset, extent, name, type: map.type }];
+    });
+  });
 }
 
 /**

@@ -694,6 +694,40 @@ function memberElements(
   const ancestorSpans = new Map(
     drawn.timelines.filter((item) => item.ancestor).map((item) => [item.timeline, item]),
   );
+  // Each timeline's parent: in the member's tree, and for its root the member's parent.
+  const parents = new Map<TimelineManifest, TimelineManifest>();
+  const parentsOf = (timeline: TimelineManifest) => {
+    for (const child of timeline.children) {
+      parents.set(child, timeline);
+      parentsOf(child);
+    }
+  };
+  parentsOf(root);
+  member.ancestors.forEach(({ timeline }, index) => {
+    parents.set(member.ancestors[index + 1]?.timeline ?? root, timeline);
+  });
+  // The ancestors whose maps `timeline` inherits (section 6.4, Conversion maps), its parent
+  // first, each with the part of the timeline's span its span holds: `[max(s, sA), min(e,
+  // eA)]`, unbounded above where its length is not known; none for a segment without a line of
+  // its own, whose segment line inherits them, and none where that part is empty.
+  const inheritedSpans = (timeline: TimelineManifest) => {
+    const own = extents.get(timeline);
+    const parent = parents.get(timeline);
+    if (own === undefined || own.end === null) return [];
+    if (parent?.is_segment_line === true && !timeline.is_segment_line) return [];
+    const { start, end } = own;
+    const found: { ancestor: TimelineManifest; low: Real; high: Real }[] = [];
+    for (let at = parent; at !== undefined; at = parents.get(at)) {
+      const span = extents.get(at) ?? ancestorSpans.get(at);
+      if (span === undefined) continue;
+      const low = compareReal(span.start, start) > 0 ? span.start : start;
+      const high = span.end !== null && compareReal(span.end, end) < 0 ? span.end : end;
+      const order = compareReal(low, high);
+      if (order > 0 || (order === 0 && compareReal(start, end) !== 0)) continue;
+      found.push({ ancestor: at, low, high });
+    }
+    return found;
+  };
   for (const { timeline } of member.ancestors) {
     const ancestor = elementKey("ancestor", idAddress(timeline.id), timeline, line);
     // An ancestor line is drawn over the member's span up to its own end, once in every piece
@@ -716,15 +750,10 @@ function memberElements(
       }
     }
     secondary(timeline, ancestor);
-    // Its conversion maps band and regions band (section 8.3, Bands), in the order of `FACETS`:
-    // each of its own maps over the whole stretch, and each of its own regions that meets the
-    // stretch, over its part there, once in every piece reaching that on a carried card.
+    // Its regions band (section 8.3, Bands): each of its own regions that meets the stretch,
+    // over its part there, once in every piece reaching that on a carried card. Its maps are
+    // drawn by the member's lines, which inherit them.
     const start = span?.start ?? from;
-    const maps = bandKey(timeline.id, "conversion_maps", ancestor);
-    keys.push(maps);
-    for (const map of timeline.conversion_maps) {
-      times(overSpan(from, reach), elementKey("map", idAddress(map.id), timeline, maps, map));
-    }
     const regions = bandKey(timeline.id, "regions", ancestor);
     keys.push(regions);
     for (const region of timeline.regions) {
@@ -830,6 +859,15 @@ function memberElements(
         const count = extentTimes(timeline);
         for (const map of timeline.conversion_maps) {
           times(count, elementKey("map", idAddress(map.id), timeline, band, map));
+        }
+        // Then the maps it inherits, its parent's first, each over the part of its span the
+        // ancestor's spans, once in every piece reaching that part; none in a window.
+        if (counter.windowed) return;
+        for (const { ancestor, low, high } of inheritedSpans(timeline)) {
+          const count = overSpan(low, high);
+          for (const map of ancestor.conversion_maps) {
+            times(count, elementKey("map", idAddress(map.id), timeline, band, map));
+          }
         }
       },
       markers: (band) => {

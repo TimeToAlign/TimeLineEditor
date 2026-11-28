@@ -97,6 +97,17 @@ describe("the elements of a manifest", () => {
       facet("phrase", "children", child),
       facet("phrase", "conversion_maps", child),
       ["map", id("ticks"), "phrase", "logical", "discrete", "LinearMap", null, [...child, "band"]],
+      // `melody`'s map, which `phrase` inherits (drawing.md §6.4, Conversion maps).
+      [
+        "map",
+        id("tempo"),
+        "phrase",
+        "physical",
+        "continuous",
+        "LinearMap",
+        null,
+        [...child, "band"],
+      ],
       facet("phrase", "markers", child),
       facet("phrase", "regions", child),
       facet("phrase", "flow_control", child),
@@ -412,7 +423,7 @@ describe("selector matching", () => {
   const matched = matcher(keys, timelineAncestry(manifest));
 
   it.each([
-    [{ element: "map", domain: "physical" }, [id("tempo")]],
+    [{ element: "map", domain: "physical" }, [id("tempo"), id("tempo")]],
     [
       { within: "phrase" },
       [
@@ -420,11 +431,12 @@ describe("selector matching", () => {
         id("phrase", "name"),
         ...PHRASE_BANDS.slice(0, 2),
         id("ticks"),
+        id("tempo"),
         ...PHRASE_BANDS.slice(2),
       ],
     ],
-    [{ addresses: [{ id: "tempo" }] }, [id("tempo")]],
-    [{ class: "LinearMap" }, [id("ticks"), id("tempo")]],
+    [{ addresses: [{ id: "tempo" }] }, [id("tempo"), id("tempo")]],
+    [{ class: "LinearMap" }, [id("ticks"), id("tempo"), id("tempo")]],
     [{ modality: "discrete" }, [id("ticks")]],
     [{ element: "card" }, [id("melody", "card")]],
     [{ element: "card", domain: "logical" }, [id("melody", "card")]],
@@ -459,7 +471,7 @@ describe("selector matching", () => {
 
   it("matches everything with the empty selector", () => {
     expect(matched({})).toEqual(keys.map((key) => key.address));
-    expect(keys.length).toBe(22);
+    expect(keys.length).toBe(23);
   });
 
   it("matches a free ID as a whole", () => {
@@ -484,7 +496,13 @@ describe("the selector member inside", () => {
   it.each([
     [
       { inside: "child" },
-      [id("phrase", "name"), ...PHRASE_BANDS.slice(0, 2), id("ticks"), ...PHRASE_BANDS.slice(2)],
+      [
+        id("phrase", "name"),
+        ...PHRASE_BANDS.slice(0, 2),
+        id("ticks"),
+        id("tempo"),
+        ...PHRASE_BANDS.slice(2),
+      ],
     ],
     [
       { inside: "band" },
@@ -493,6 +511,7 @@ describe("the selector member inside", () => {
         id("phrase", "name"),
         ...PHRASE_BANDS.slice(0, 2),
         id("ticks"),
+        id("tempo"),
         ...PHRASE_BANDS.slice(2),
         id("tempo"),
         id("timestamp_1"),

@@ -114,17 +114,17 @@ export interface DrawnBox {
     readonly line: number;
   };
   /**
-   * A card drawing ancestor lines (section 8.3, Bands): the conversion maps band and the regions
-   * band of each, from A1 to Ak; absent on every other box and on a card drawing none. An
-   * ancestor line's bands have no box of their own.
+   * A card drawing ancestor lines (section 8.3, Bands): the regions band of each, from A1 to Ak;
+   * absent on every other box and on a card drawing none. An ancestor line's band has no box of
+   * its own.
    */
   readonly ancestorBands?: readonly AncestorBand[];
 }
 
 /**
- * One of the two bands of a drawn ancestor line (section 8.3, Bands), by the key of its drawing
- * (core's `bandKey` of `Aj` and the facet, held by the ancestor line's key), present where it
- * draws an element, never shown explicitly.
+ * The band of a drawn ancestor line (section 8.3, Bands), its regions band, by the key of its
+ * drawing (core's `bandKey` of `Aj` and the facet, held by the ancestor line's key), present
+ * where it draws an element, never shown explicitly.
  */
 export interface AncestorBand {
   readonly key: ElementKey;
@@ -150,12 +150,17 @@ export function identityOf(
 /**
  * One map drawn at a line (section 6.4, Conversion maps): its ID, the ID of
  * the timeline it spans (its owner: the line's own timeline or a segment
- * without a line that joins it), the abscissas of its ends and the ordinate
- * of its centre.
+ * without a line that joins it), the ID of the timeline holding it (its
+ * holder: the owner, or the ancestor of the owner it is inherited from) and
+ * where the owner's zero lies on the holder's axis, exactly (0 for a map
+ * of the owner's own), so that it reads the owner's coordinate `c` at
+ * `c + offset`; the abscissas of its ends and the ordinate of its centre.
  */
 export interface AxisMap {
   readonly id: string;
   readonly owner: string;
+  readonly holder: string;
+  readonly offset: Real;
   readonly xs: number;
   readonly xe: number;
   readonly yc: number;

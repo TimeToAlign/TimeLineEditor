@@ -871,7 +871,7 @@ describe("an ancestor line's bands", () => {
   ];
   const drawing = draw(manifest, DEFAULT_PLACEMENT, layers(), metrics);
   const x0 = 120.61962890625;
-  const ya = 85.18359375;
+  const ya = 85.28125;
   const braces = (shown: Drawing) =>
     inCard(shown, "second-half", at("cross"))
       .concat(inCard(shown, "second-half", at("in")))
@@ -881,33 +881,35 @@ describe("an ancestor line's bands", () => {
           : [],
       );
 
-  it("draws the map over the stretch above the line and keeps the line's row", () => {
+  it("draws no map on the line: the member's own line inherits it", () => {
     expect((element(drawing, at("piece")) as { y: number }).y).toBe(ya);
+    expect((element(drawing, at("second-half")) as { y: number }).y).toBe(47.3046875);
     expect(inCard(drawing, "second-half", at("tempo"))).toMatchObject([
-      { type: "map", xs: x0, xe: x0 + 400, yc: 79.68359375, spacing: 2 },
+      { type: "map", xs: x0, xe: x0 + 400, yc: 41.8046875, spacing: 2 },
     ]);
   });
 
   it("draws the regions meeting the stretch, clipped to it, below the line", () => {
     expect(braces(drawing)).toEqual([
-      ["cross", x0, x0 + 100, x0 + 50, 90.68359375, 96.68359375],
-      ["in", x0 + 100, x0 + 300, x0 + 200, 90.68359375, 96.68359375],
+      ["cross", x0, x0 + 100, x0 + 50, 90.78125, 96.78125],
+      ["in", x0 + 100, x0 + 300, x0 + 200, 90.78125, 96.78125],
     ]);
     const labels = ["cross", "in"].map((id) => element(drawing, at(id, "label")));
     expect(labels).toMatchObject([
-      { text: "Cross", x: x0 + 50, baseline: 107.03759765625, anchor: "middle" },
-      { text: "In", x: x0 + 200, baseline: 107.03759765625, anchor: "middle" },
+      { text: "Cross", x: x0 + 50, baseline: 107.13525390625, anchor: "middle" },
+      { text: "In", x: x0 + 200, baseline: 107.13525390625, anchor: "middle" },
     ]);
     for (const id of ["before", "out"]) {
       expect(all(drawing, at(id))).toEqual([]);
       expect(all(drawing, at(id, "label"))).toEqual([]);
     }
-    expect(card(drawing, "second-half").height).toBe(84.35546875);
+    expect(card(drawing, "second-half").height).toBe(84.453125);
   });
 
-  it("fades what the bands draw with the line, each element at its own address", () => {
-    const drawn = ["tempo", "cross", "in"].map((id) => element(drawing, at(id)));
-    expect(drawn.map((item) => item.style.opacity)).toEqual([0.35, 0.35, 0.35]);
+  it("fades what the band draws with the line, each element at its own address", () => {
+    const drawn = ["cross", "in"].map((id) => element(drawing, at(id)));
+    expect(drawn.map((item) => item.style.opacity)).toEqual([0.35, 0.35]);
+    expect(element(drawing, at("tempo")).style.opacity).not.toBe(0.35);
     expect(["cross", "in"].map((id) => element(drawing, at(id, "label")).style.opacity)).toEqual([
       0.35, 0.35,
     ]);
@@ -920,7 +922,7 @@ describe("an ancestor line's bands", () => {
     expect(reached.map((item) => item.address)).toEqual([at("cross"), at("in")]);
   });
 
-  it("writes the map and the braces first in the member's card, before the ancestor line", () => {
+  it("writes the member's map, then the braces first in the member's card, before the ancestor line", () => {
     const range = drawing.boxes.find(
       (box) =>
         box.kind === "card" &&
@@ -947,7 +949,7 @@ describe("an ancestor line's bands", () => {
     expect(braces(hidden)).toEqual([]);
     expect(all(hidden, at("cross", "label"))).toEqual([]);
     expect(inCard(hidden, "second-half", at("tempo"))).toHaveLength(1);
-    expect(card(hidden, "second-half").height).toBe(67.37890625);
+    expect(card(hidden, "second-half").height).toBe(67.4765625);
   });
 
   it("draws no band and takes no room where nothing meets the stretch", () => {
@@ -959,7 +961,7 @@ describe("an ancestor line's bands", () => {
       metrics,
     );
     expect(card(shown, "second-half").height).toBe(67.37890625);
-    expect((element(shown, at("piece")) as { y: number }).y).toBe(ya);
+    expect((element(shown, at("piece")) as { y: number }).y).toBe(85.18359375);
     expect(inCard(shown, "second-half", at("before"))).toEqual([]);
     expect(inCard(shown, "second-half", at("out"))).toEqual([]);
   });
@@ -976,13 +978,17 @@ describe("an ancestor line's bands", () => {
     );
     expect(listed.map((key) => [key.type, key.address])).toEqual([
       ["ancestor", at("piece")],
-      ["band", { id: "piece", facet: "conversion_maps" }],
-      ["map", at("tempo")],
       ["band", { id: "piece", facet: "regions" }],
       ["region", at("cross")],
       ["label", at("cross", "label")],
       ["region", at("in")],
       ["label", at("in", "label")],
+    ]);
+    const inherited = manifestElements(manifest).filter(
+      (key) => key.inside.includes("frame") && key.type === "map",
+    );
+    expect(inherited.map((key) => [key.timeline, key.address])).toEqual([
+      ["second-half", at("tempo")],
     ]);
   });
 });
@@ -999,7 +1005,10 @@ describe("an ancestor line's bands and the ancestor card", () => {
     [DEFAULT_LAYER, manifestLayer(manifest)],
     metrics,
   );
-  /** The ordinates in the card keyed `key`: each ancestor or root line, the map, the brace's arms. */
+  /**
+   * The ordinates in the card keyed `key`: each ancestor or root line, the first map drawn (the
+   * root's), the brace's arms.
+   */
   const ordinates = (key: PlaceKey) => {
     const range = drawing.boxes.find(
       (box) => box.kind !== "band" && box.key !== null && samePlaceKey(box.key, key),
@@ -1018,6 +1027,7 @@ describe("an ancestor line's bands and the ancestor card", () => {
           : (found as { y: number }).y;
     };
     return {
+      theme: y("theme", ["timeline", "child"]),
       movement: y("movement", ["ancestor", "child"]),
       score: y("score", ["ancestor", "timeline"]),
       tempo: y("tempo", ["map"]),
@@ -1030,8 +1040,8 @@ describe("an ancestor line's bands and the ancestor card", () => {
     const behind = ordinates({ item: "group_1", member: "score" });
     expect(member.score - member.movement).toBe(34.4765625);
     expect(behind.score - behind.movement).toBe(34.4765625);
-    expect([member.score - member.tempo, member.dev - member.movement]).toEqual([5.5, 5.5]);
+    expect([member.theme - member.tempo, member.dev - member.movement]).toEqual([5.5, 5.5]);
     expect([behind.score - behind.tempo, behind.dev - behind.movement]).toEqual([5.5, 5.5]);
-    expect(card(drawing, "theme").height).toBe(101.85546875);
+    expect(card(drawing, "theme").height).toBe(101.953125);
   });
 });

@@ -211,8 +211,7 @@ describe("the elements of a group manifest", () => {
       ["label", id("timestamp_3", "coordinate"), ...piece, null, ancestor],
       ["wedge", id("timestamp_4"), ...piece, null, ancestor],
       ["label", id("timestamp_4", "coordinate"), ...piece, null, ancestor],
-      // Its conversion maps band and regions band (drawing.md §8.3, Bands), empty here.
-      band("piece", "conversion_maps", ancestor),
+      // Its one band, the regions band (drawing.md §8.3, Bands), empty here.
       band("piece", "regions", ancestor),
       ["timeline", id("second-half"), ...half, null, frame],
       ["name", id("second-half", "name"), ...half, null, line],
@@ -296,7 +295,6 @@ describe("the elements of a group manifest", () => {
       id("piece"),
       id("piece", "name"),
       ...stamps,
-      bandOf("piece", "conversion_maps"),
       bandOf("piece", "regions"),
       id("second-half"),
       id("second-half", "name"),
@@ -309,7 +307,7 @@ describe("the elements of a group manifest", () => {
       id("timestamp_3", "line"),
       id("timestamp_4", "line"),
     ]);
-    expect(matched({ within: "piece" }).length).toBe(25 + 24);
+    expect(matched({ within: "piece" }).length).toBe(25 + 23);
     expect(matched({ element: "frame" })).toEqual([id("group_1")]);
     expect(matched({ element: "card" })).toEqual([
       id("second-half", "card"),
@@ -321,7 +319,6 @@ describe("the elements of a group manifest", () => {
     ).toEqual([
       [id("piece", "name"), "block frame timeline ancestor"],
       ...stamps.map((address) => [address, "block frame timeline ancestor"]),
-      [bandOf("piece", "conversion_maps"), "block frame timeline ancestor"],
       [bandOf("piece", "regions"), "block frame timeline ancestor"],
     ]);
     expect(matched({ element: "wedge", inside: "ancestor" })).toEqual([
@@ -420,7 +417,8 @@ describe("the elements of a named manifest with two groups", () => {
       bandOf("recording", "children"),
       id("excerpt"),
       id("excerpt", "name"),
-      ...drawn("excerpt", 3, { maps: [id("cmap_6")] }, true).slice(2),
+      // `excerpt` inherits `recording`'s `cmap_5` after its own `cmap_6` (section 6.4).
+      ...drawn("excerpt", 3, { maps: [id("cmap_6"), id("cmap_5")] }, true).slice(2),
       bandOf("recording", "conversion_maps"),
       id("cmap_5"),
       bandOf("recording", "markers"),
@@ -439,11 +437,9 @@ describe("the elements of a named manifest with two groups", () => {
       id("recording"),
       id("recording", "name"),
       ...ofExcerpt,
-      // The ancestor line's conversion maps band draws `cmap_5` over the stretch (§8.3, Bands).
-      bandOf("recording", "conversion_maps"),
-      id("cmap_5"),
+      // The ancestor line's one band (§8.3, Bands); `excerpt`'s line draws `cmap_5`.
       bandOf("recording", "regions"),
-      ...drawn("excerpt", 3, { maps: [id("cmap_6")] }, true),
+      ...drawn("excerpt", 3, { maps: [id("cmap_6"), id("cmap_5")] }, true),
       id("group_1"),
       id("group_1", "name"),
       id("score", "card"),
@@ -467,9 +463,10 @@ describe("the elements of a named manifest with two groups", () => {
       "timeline",
       "ancestor",
     ]);
-    expect(keys.filter(same(id("cmap_5"))).map((key) => key.inside)).toEqual([
-      ["block", "timeline", "band"],
-      ["block", "frame", "timeline", "ancestor", "band"],
+    expect(keys.filter(same(id("cmap_5"))).map((key) => [key.timeline, key.inside])).toEqual([
+      ["excerpt", ["block", "timeline", "band", "child", "band"]],
+      ["recording", ["block", "timeline", "band"]],
+      ["excerpt", ["block", "frame", "timeline", "band"]],
     ]);
     expect([
       inside({ part: ["name"] }),

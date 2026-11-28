@@ -815,6 +815,72 @@ above `h(11) / 2`).
   `conversion_maps__maps_quarters`, whose twelve unnamed maps take their
   slots by type, draws its maps in canonical order).
 
+## Inherited conversion maps (`inherited.test.ts`)
+
+Section 6.4, Conversion maps: a child lies on its parent's axis, in the
+parent's unit and number type, at an exact offset, so every map of every
+ancestor converts it (a coordinate `c` of the child is `c + o` on the
+ancestor's axis, `o` the offsets from the child up to it, summed). A
+timeline's conversion maps band draws its own maps (and those of its
+segments without a line), then by default the maps of its parent, its
+parent's parent, … up to its root and on to the outermost ancestor of a
+member that is a child timeline, the nearest ancestor first, each
+ancestor's in canonical order, each drawn on the timeline's line as a map
+of its own: over the part of the timeline's span `[0, λ]` that the
+ancestor's spans, `[max(0, −o), min(λ, λA − o)]` on the timeline's axis
+(`λA` the ancestor's length, unbounded where not known), at the
+timeline's scale, in the slots its key gives among the band's maps
+(section 6.4, the same first fit as its own), with the defaults of its
+target domain and modality, not faded. Its element is a `map` at the
+ancestor map's own address `{id}`, held by the timeline's conversion maps
+band, so its drawings are told apart by their holder chains; a part that
+is empty draws nothing. Every number below is derived from these rules,
+`L = 400`, `w = 3` and the slot formula of "Conversion map slots" (slot
+`j` centred `0.5 + 5j` out from its line on the line's side).
+
+What proves it: a manifest built through commands, the root `g` of 16
+quarters holding the TableMap `gamma` "Gamma" (quarters to seconds,
+`x_values` `[0, 16]`, `y_values` `[0, 8]`); its unlocked child `p`,
+offset 4, length 8, holding the LinearMap `beta` "Beta"; `p`'s unlocked
+children `c`, offset 2, length 8, holding the LinearMap `alpha` "Alpha",
+and `d`, offset 8, length 2, holding none. Adding `c` grows `p`'s length to
+10 (a length is never less than the farthest point a child reaches, so no
+command makes a part empty or clips one: every inherited map here spans
+the whole of its timeline); every band order the default, so each
+conversion maps band lies at level 1 above its line. On `g`'s axis `p`
+spans `[4, 14]`, `c` `[6, 14]` and `d` `[12, 14]`; one quarter is 25
+canvas units from `x0`, the root's line start. The names order the keys
+Alpha, Beta, Gamma, so each key is one slot of its band:
+
+| line | maps in the order drawn: `[id, xs − x0, xe − x0, line's y − yc]` |
+|---|---|
+| `g` | `gamma` 0, 400, 5.5 |
+| `p` | `beta` 100, 350, 5.5; `gamma` 100, 350, 10.5 (inherited, `o = 4`: `[max(0, −4), min(10, 16 − 4)] = [0, 10]`) |
+| `c` | `alpha` 150, 350, 5.5; `beta` 150, 350, 10.5 (inherited from `p`, `o = 2`: `[0, min(8, 10 − 2)] = [0, 8]`); `gamma` 150, 350, 15.5 (inherited from `g`, `o = 6`) |
+| `d` | `beta` 300, 350, 5.5 (from `p`, `o = 8`: `[0, min(2, 10 − 8)] = [0, 2]`); `gamma` 300, 350, 10.5 (from `g`, `o = 12`) |
+
+Each drawing of `gamma` and `beta` carries its own address and the style
+of a map of that target domain and modality, the style of `g`'s own
+`gamma` (no fading). What would be wrong: an inherited map at the
+ancestor's extent (`gamma` on `c` from 0), at the ancestor's line,
+missing on a deeper line, or drawn before the line's own.
+The axis of `c` lists, in that order, `alpha` (owner and holder `c`,
+offset 0), `beta` (owner `c`, holder `p`, offset 2) and `gamma` (owner
+`c`, holder `g`, offset 6), exact. A rule hiding `p`'s conversion maps
+band (`{addresses: [{id: p, facet: conversion_maps}]}`, `display: none`)
+removes `beta` and `gamma` from `p`'s line alone: `c` still draws all
+three in its own band, `d` its two. Core's `manifestElements` lists,
+under `c`'s conversion maps band, `alpha`, `beta` and `gamma`, each keyed
+with `c` as its timeline, and under `d`'s `beta` and `gamma`.
+
+A group member that is a child: `bundles/bundle_mixed`'s `excerpt` (88200
+samples at 44100 in `recording`, 441000 samples long) holds the unnamed
+LinearMap `cmap_6`, and `recording` the unnamed LinearMap `cmap_5`; on
+`excerpt`'s line in its card both span the whole line (one key, the type
+LinearMap, two overlapping extents: `cmap_6` sub-slot 1, `cmap_5` sub-slot
+2, 5.5 and 10.5 above the line), from the line's start to 400 beyond it,
+while `recording`'s ancestor line in that card draws no map.
+
 ## Jumps, a float axis and band orders (`placement.test.ts`)
 
 **Five jumps.** Root `r`, quarters, length 16, `x(t) = x0 + 25 t`, with
@@ -1668,57 +1734,65 @@ and 8 quarters; drawn with the default layer alone, the same three labels
 come first in `piece`'s markers band of its own card with the same
 coordinates, then once more on the ancestor line.
 
-**An ancestor line's bands** (section 8.3, Bands): an ancestor line holds
-its timeline's regions band and conversion maps band, each drawing that
-timeline's own regions or maps on the member's axis, clipped to the line's
-stretch (`[0, λ]` here), laid out by section 6.4 in the ancestor's band
-order reduced to `line`, `regions` and `conversion_maps`, with the room of
-its named timestamps standing for a markers band next to the line on its
-outer side; a band is present only where it draws something. Its row's
-halves take the outer edges of its two sides. What proves it:
-`group_child_member` drawn without its ancestor card, `piece` given,
-through commands, the LinearMap `tempo` (quarters to seconds, unnamed) and
-four regions: `before` "Before" over `[0, 8]`, which touches the member's
-start (`s = −8`, `e = 0`: `max(s, 0) = 0` is not less than `min(e, 8) =
-0`), `out` "Out" over `[0, 4]`, outside, `cross` "Cross" over `[4, 10]`,
-crossing the member's start, and `in` "In" over `[10, 14]`, inside. On
-`second-half`'s axis `ts = −8`, so `cross` is `[−4, 2]`, drawn over `[0,
-2]`, and `in` `[2, 6]`; neither `before` nor `out` is drawn, in the member's
-card, nor takes room. The default band order `[children, conversion_maps] |
+**An ancestor line's band** (section 8.3, Bands): an ancestor line holds
+its timeline's regions band alone, drawing that timeline's own regions on
+the member's axis, clipped to the line's stretch (`[0, λ]` here), laid out
+by section 6.4 in the ancestor's band order reduced to `line` and
+`regions`, with the room of its named timestamps standing for a markers
+band next to the line on its outer side; the band is present only where it
+draws something. It holds no conversion maps band: the ancestor's maps are
+drawn on the member's own line, which inherits them (section 6.4,
+Conversion maps; "Inherited conversion maps" below). Its row's halves take
+the outer edges of its two sides. What proves it: `group_child_member`
+drawn without its ancestor card, `piece` given, through commands, the
+LinearMap `tempo` (quarters to seconds, unnamed) and four regions:
+`before` "Before" over `[0, 8]`, which touches the member's start (`s =
+−8`, `e = 0`: `max(s, 0) = 0` is not less than `min(e, 8) = 0`), `out`
+"Out" over `[0, 4]`, outside, `cross` "Cross" over `[4, 10]`, crossing the
+member's start, and `in` "In" over `[10, 14]`, inside. On `second-half`'s
+axis `ts = −8`, so `cross` is `[−4, 2]`, drawn over `[0, 2]`, and `in`
+`[2, 6]`; neither `before` nor `out` is drawn, in the member's card, nor
+takes room. The default band order `[children, conversion_maps] |
 [markers, regions, flow_control]` reduces, for `piece`, which lies below
-the member (its outer side down), to `conversion_maps`, `line`, the room,
-`regions`; the room is absent (nothing is drawn of a named timestamp on the
-line), so the conversion maps band lies at level 1 above `piece`'s line,
-from `c = 0`, `e = 1.5 + 1 × (3 + 2) = 6.5` wide (one slot, `w = 3`), and
-the regions band at level −1 below it, from `max(0, 1.5) + 4 = 5.5`, one
-row (the two extents `[0, 100]` and `[100, 300]` touch) with one label
-tier, `6 + 2 + h(9) + 4 − 4 = 18.4765625` wide, to `23.9765625`. The row's
-inner half is `max(7, 6.5) = 7`, its outer half `max(7, 23.9765625) =
-23.9765625`: `piece`'s line stays at 85.18359375, and the card is
-`14.40234375 + 30.9765625 + 7 + 23.9765625 + 8 = 84.35546875` high. In the
-member's card: `tempo` from `x0 = 120.61962890625` to `x0 + 400 =
-520.61962890625` (the stretch ends at `λ`, the line's own end there), at
-`yc = 85.18359375 − (1.5 + 5 − 1) = 79.68359375`; `cross`'s brace over
-`x0` to `x0 + 100`, tip `x0 + 50`, `in`'s over `x0 + 100` to `x0 + 300`,
-tip `x0 + 200`, both with their arms at `85.18359375 + 5.5 = 90.68359375`
-and their tips at 96.68359375, their labels "Cross" and "In" centred on the
-tips with the baseline `85.18359375 + 5.5 + 6 + 2 + a(9) =
-107.03759765625`; all faded with the line (opacity 0.35, `{inside:
-ancestor}`), each carrying its own address and none `piece`'s. In
-descriptor order the map comes first in the card, then the two braces, then
-the ancestor line; the labels first among the region labels. Hiding the
-band `{id: piece, facet: regions}` removes the braces and their labels and
-the room they took: the row's outer half falls back to 7, the card to
-`84.35546875 − 16.9765625 = 67.37890625`, the map staying; a
-rule on `{element: region, inside: ancestor}` reaches the two braces on the
-line and nothing of `piece`'s own card. `piece` with only `before` and `out`
-draws no band and takes no room: the card stays 67.37890625 high and
-nothing at `before`, `out` or a band of `piece` is drawn in it. Core's
-`manifestElements` lists, under `piece`'s ancestor line, its conversion
-maps band and `tempo`, its regions band and `cross` and `in` with their
-labels, and neither `before` nor `out` (`bundles/bundle_mixed` and
-`bundle_shared_parent`, whose ancestors hold maps, are checked by the
-enumeration of the cascade's tests).
+the member (its outer side down), to `line`, the room, `regions`; the room
+is absent (nothing is drawn of a named timestamp on the line), so the
+regions band lies at level −1 below `piece`'s line, from `max(0, 1.5) + 4
+= 5.5`, one row (the two extents `[0, 100]` and `[100, 300]` touch) with
+one label tier, `6 + 2 + h(9) + 4 − 4 = 18.4765625` wide, to
+`23.9765625`. The row's inner half is `max(7, 0) = 7`, its outer half
+`max(7, 23.9765625) = 23.9765625`. `second-half` inherits `tempo` over its
+whole span (`piece` spans `[−8, 8]` on its axis, so `[max(0, −8), min(8,
+16 − 8)] = [0, 8]`): its conversion maps band lies at level 1 above its
+line, one slot, `e = 1.5 + 5 = 6.5` wide, so `Ea = 6.5` and `y_root =
+max(8 + 6.5, 8 + h(11) / 2) = 14.5`, `0.09765625` below the `14.40234375`
+of a member with nothing above its line: `second-half`'s line lies at
+`47.20703125 + 0.09765625 = 47.3046875`, `piece`'s at `85.18359375 +
+0.09765625 = 85.28125`, and the card is `14.5 + 30.9765625 + 7 +
+23.9765625 + 8 = 84.453125` high. In the member's card: `tempo` from `x0 =
+120.61962890625` to `x0 + 400 = 520.61962890625`, at `yc = 47.3046875 −
+(1.5 + 5 − 1) = 41.8046875`, unfaded (its opacity the default's: no
+`{inside: ancestor}` holds it); `cross`'s brace over `x0` to `x0 + 100`,
+tip `x0 + 50`, `in`'s over `x0 + 100` to `x0 + 300`, tip `x0 + 200`, both
+with their arms at `85.28125 + 5.5 = 90.78125` and their tips at
+96.78125, their labels "Cross" and "In" centred on the tips with the
+baseline `85.28125 + 5.5 + 6 + 2 + a(9) = 107.13525390625`; the braces and labels
+faded with the line (opacity 0.35, `{inside: ancestor}`), each carrying
+its own address and none `piece`'s. In descriptor order the map comes
+first in the card (the member's own line's maps), then the two braces,
+then the ancestor line; the labels first among the region labels. Hiding
+the band `{id: piece, facet: regions}` removes the braces and their labels
+and the room they took: the row's outer half falls back to 7, the card to
+`84.453125 − 16.9765625 = 67.4765625`, the map staying; a rule on
+`{element: region, inside: ancestor}` reaches the two braces on the line
+and nothing of `piece`'s own card. `piece` with only `before` and `out`
+(no map) draws no band and takes no room: the card is `67.37890625` high,
+the member's line at 47.20703125, and nothing at `before`, `out` or a band
+of `piece` is drawn in it. Core's `manifestElements` lists, under
+`piece`'s ancestor line, its regions band and `cross` and `in` with their
+labels, neither `before` nor `out`, and no conversion maps band;
+`second-half`'s conversion maps band in the member's card lists `tempo`
+(`bundles/bundle_mixed` and `bundle_shared_parent`, whose ancestors hold
+maps, are checked by the enumeration of the cascade's tests).
 
 **The bands keep the alignment with the ancestor card** (section 8.3,
 Sides): `group_grandchild` (`theme` 8 at 8 in `movement` 16 at 16 in
@@ -1729,14 +1803,17 @@ drawing alone `movement` lies in `score`'s children band above `score`'s
 line: the conversion maps band at level 1, `6.5` wide, the children band
 from `max(7, 6.5 + 4) = 10.5`, its one row's inner half the outer edge of
 `movement`'s lower side, where its regions band lies from 5.5, `18.4765625`
-wide, so `d1 = 10.5 + 23.9765625 = 34.4765625`. In `theme`'s card `movement`'s row has the outer half
-23.9765625 (its regions band below its line) and `score`'s the inner half
-`max(7, 6.5) = 7` (its map above its line), so `o1 + i2 = 30.9765625 <
-d1` and `score`'s line lies `34.4765625` below `movement`'s, as on the
-card behind. Each band lies where it lies there: `tempo` 5.5 above
-`score`'s line and `dev`'s arms 5.5 below `movement`'s, in both cards; the
-card is `14.40234375 + 30.9765625 + 7 + 34.4765625 + 7 + 8 =
-101.85546875` high.
+wide, so `d1 = 10.5 + 23.9765625 = 34.4765625` (`movement` inherits
+`tempo` above its line, on the row's outer side, which moves only
+`theme`'s row above it). In `theme`'s card `movement`'s row has the outer
+half 23.9765625 (its regions band below its line) and `score`'s the inner
+half `max(7, 0) = 7` (an ancestor line draws no map), so `o1 + i2 =
+30.9765625 < d1` and `score`'s line lies `34.4765625` below `movement`'s,
+as on the card behind. `dev`'s arms lie 5.5 below `movement`'s line in
+both cards; `tempo` lies 5.5 above `score`'s line in the card behind and
+5.5 above `theme`'s in `theme`'s card, which inherits it (theme spans `[24,
+32]` of `score`'s `[0, 64]`); the card is `14.5 + 30.9765625 + 7 +
+34.4765625 + 7 + 8 = 101.953125` high.
 
 ## Ancestor cards (`ancestor-cards.test.ts`)
 
@@ -3264,9 +3341,8 @@ the manifest's own layer or with another selector switches nothing.
     alone, the four drawings of `tempo` give, on their one ordinate, the
     spans `[0, 953/2]`, `[953/2, 500]`, `[500, 1953/2]` and `[1953/2,
     4241/2]` of the virtual axis, exact, the last closed (the root's line
-    as written ends there). An ancestor line's maps on a carried card, one
-    drawing per piece (`Ancestor lines`), give their rows by the same
-    pairing. No card both unfolded and elided is drawn today (a switched
+    as written ends there). An inherited map on a carried card, one
+    drawing per piece, gives its rows by the same pairing. No card both unfolded and elided is drawn today (a switched
     frame and a switched card draw no elision), so the pairing is proven on
     the laid-out line, not through a gap's drawing.
 
@@ -4378,7 +4454,7 @@ timeline and facet.
 
 | case | records |
 |---|---|
-| `styled__score` (`x = 89.951171875`, width 416.2578125, `line` 62.640625) | `score` children level 2, 1 element, `y` 16, 14 high; markers 1, 4, 34, 28.640625; conversion maps −1, 1, 62.640625, 7; regions −2, 1, 73.640625, 19.640625; flow control −3, 1, 97.28125, 21.640625 |
+| `styled__score` (`x = 89.951171875`, width 416.2578125, `line` 62.640625) | `score` children level 2, 1 element, `y` 16, 14 high; markers 1, 4, 34, 28.640625; conversion maps −1, 1, 62.640625, 7; regions −2, 1, 73.640625, 19.640625; flow control −3, 1, 97.28125, 21.640625; then `b`'s conversion maps band (it inherits `score`'s map, section 6.4), level −1, 1 element, `y` 23 (its line), 6.5 high (`1.5 + 5`), `x` 298.080078125 (`b`'s extent), 200 wide |
 | `r` with the child `c` and its region, defaults | `r` children 1, 1, `y` 16, 14; `r` markers −1, 4, 37, 26.9765625; `line` 37, `x` 22.6318359375, width 414.83203125 |
 | the same with `c`'s regions band shown (`{addresses: [{id: c, facet: regions}]}`) | `r`'s at `line` 53.9765625, the children band 30.9765625 high; `c` regions −1, 1, held by `r`'s card `{item: r}`, `x` 130.0478515625, `y` 28.5, 200 × 18.4765625, `line` 23 |
 | the same, `r` hidden | none: a hidden line hides its timeline's whole drawing; the card 16 × 28.8046875 alone, the block 34 × 46.8046875 |
@@ -4408,12 +4484,14 @@ decides differently from "holds a displayed element":
 | the same with `allegro_default` placed | also `allegro_default`, none |
 | the same with `allegro`'s region motto [100, 200] and the rule `{facet: regions, inside: chunk, within: allegro_default}` `inline` (the windows of section 8.10) | `allegro` regions, flow control; `allegro_default` regions, what its windows join to its band (none without the rule) |
 
-**An ancestor line's bands.** An ancestor line drawn in a member's card
-(section 8.3, Bands) lays out a regions band and a conversion maps band
-of `Aj` at its line, which have no box of their own and are no key of
-`presentBands` (`Aj` has no line of its own there); `ancestorLineBands(drawing)`
-lists them, read from the card's record, so that the editor's group and
-bundle switches can read them. Each is named by the key of its drawing,
+**An ancestor line's band.** An ancestor line drawn in a member's card
+(section 8.3, Bands) lays out the regions band of `Aj` at its line, its
+one band, which has no box of its own and is no key of `presentBands`
+(`Aj` has no line of its own there); `ancestorLineBands(drawing)` lists
+it, read from the card's record, so that the editor's group and bundle
+switches can read it. `Aj`'s conversion maps are drawn by the member's
+lines, which inherit them, in their own conversion maps bands, which are
+`presentBands`' like any other. Each is named by the key of its drawing,
 core's band key held by the ancestor line's key (holder chain section 2.1:
 the block, the frame, the member's line, the ancestor line; the frame's
 group carried), since the same band drawn in two frames or behind a frame
@@ -4428,11 +4506,11 @@ lost). On `groups/group_child_member` (the group "Second half" of
 
 | case | records, in order (key's address, holder chain, group; present) |
 |---|---|
-| defaults | on `second-half`'s card alone (`piece`'s ancestor card behind the frame holds no ancestor line): `{id: piece, facet: conversion_maps}`, `[block, frame, timeline, ancestor]`, the group; not present (`piece` holds no map); `{id: piece, facet: regions}`, the same chain and group; present |
-| the same, `HIDDEN_ANCESTOR_CARDS` | the same two; `presentBands` has no key `piece` (drawn only as an ancestor line) |
-| the same, Cross hidden (`{addresses: [{id: cross}]}` `none`) | the same two, neither present |
+| defaults | on `second-half`'s card alone (`piece`'s ancestor card behind the frame holds no ancestor line): `{id: piece, facet: regions}`, `[block, frame, timeline, ancestor]`, the group; present |
+| the same, `HIDDEN_ANCESTOR_CARDS` | the same; `presentBands` has no key `piece` (drawn only as an ancestor line) |
+| the same, Cross hidden (`{addresses: [{id: cross}]}` `none`) | the same, not present |
 | the same, `piece`'s ancestor line hidden (`{element: ancestor}` `none`) | none: the line is not drawn |
-| defaults with also the LinearMap `tempo` on `piece` | the same two, both present |
+| defaults with also the LinearMap `tempo` on `piece` | the same, present; no record of a conversion maps band of `piece`, and `presentBands` gives `second-half` its conversion maps band, which draws `tempo` |
 
 **Core's listing.** Over every manifest fixture, the block, frame and card
 records carry core's kind, address and holder (the holder's place key) in
@@ -4510,16 +4588,21 @@ ancestor's own end short of it, with the ancestor's coordinates there:
 `recording` over `excerpt` in `bundle_mixed` from 44100 to 132300 samples,
 running on. Each axis names the card that draws it (its place key) and
 lists the maps drawn at its line, in the order they are drawn, each with
-the ID of the timeline it spans (its owner) and its `xs`, `xe` and `yc`:
-in `bundle_mixed`, its frames in name order, `page` `cmap_4`, `excerpt`
-`cmap_6`, `score` `cmap_1` and `cmap_2`, `performance` `cmap_3`, each
-owned by its axis's timeline,
-and the ancestor `recording` `cmap_5`: an ancestor line's axis lists the
-maps its conversion maps band draws there, its timeline's own (section
-8.3, Bands), so a reading on it can convert as on a line of its own; each
-map's `xs`, `xe` and `yc` are its drawn element's. On a switched card or a
-card of a switched frame (section 8.10), whose maps are drawn once per
-piece, no axis lists maps, a timeline's own line's as an ancestor line's. An axis lists the segments of its timeline when it is a
+the ID of the timeline it spans (its owner), the ID of the timeline
+holding it (its holder: the owner, or the ancestor it is inherited from),
+the owner's zero on the holder's axis (its offset, exact; 0 for a map of
+the owner's own) and its `xs`, `xe` and `yc`, its drawn element's: in
+`bundle_mixed`, its frames in name order, `page` `cmap_4`, `excerpt`
+`cmap_6` then `cmap_5` (held by `recording`, offset 44100: `excerpt`
+lies at 1 second of `recording`'s 44100 samples per second), `score`
+`cmap_1` and `cmap_2`, `performance` `cmap_3`, each owned by its axis's
+timeline; and the ancestor `recording` `cmap_5`, owned and held by
+`recording`, offset 0: an ancestor line draws no map (section 8.3,
+Bands), but its axis lists its timeline's own maps at its line, from its
+`xStart` to its `xEnd` at its `y`, so a reading on it converts as on a
+line of its own. On a switched card or a card of a switched frame
+(section 8.10), whose maps are drawn once per piece, no axis lists maps,
+a timeline's own line's as an ancestor line's. An axis lists the segments of its timeline when it is a
 segment line, each with its ID, its offset and its length on the line's
 own axis (section 3.4), none otherwise.
 

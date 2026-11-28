@@ -178,8 +178,20 @@ function insideAll(scopes: readonly Scope[]): (rule: Pick<Rule, "select">) => bo
       if (within !== undefined && indexOf(manifest).groups.has(within)) {
         return inside(idAddress(within));
       }
-      return keys.every((key) => !couldMatch(select, key, ancestry) || inside(key.address));
+      return keys.every((key) => !couldMatch(select, key, ancestry) || drawnInside(key, inside));
     });
+}
+
+/**
+ * Whether the drawing `key` lies inside, `inside` telling what the edited
+ * element contains: its address does, or it is a map drawn in the
+ * conversion maps band of a timeline inside, which a timeline inherits from
+ * its ancestors (drawing.md section 6.4, Conversion maps): restyling that
+ * drawing changes nothing of the ancestor's own.
+ */
+function drawnInside(key: ElementKey, inside: (element: ElementAddress) => boolean): boolean {
+  if (inside(key.address)) return true;
+  return key.type === "map" && key.timeline !== null && inside(idAddress(key.timeline));
 }
 
 /**

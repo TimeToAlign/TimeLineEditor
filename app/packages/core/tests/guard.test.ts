@@ -462,6 +462,7 @@ describe("rules inside and outside", () => {
     expect(ruleInside([was], "excerpt")(tree)).toBe(true);
     expect(ruleInside([was], "group_2")(tree)).toBe(true);
     expect(ruleInside([was], "page")(tree)).toBe(false);
+    expect(ruleInside([was], "excerpt")(rule({ addresses: [{ id: "cmap_5" }] }))).toBe(false);
   });
 
   it("reads a manifest without a graphical as holding no MatchStamps, as a style completes it", () => {
