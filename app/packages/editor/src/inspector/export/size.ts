@@ -6,13 +6,13 @@
 /** CSS pixels per inch: the resolution of a page drawn at scale 1. */
 export const CSS_DPI = 96;
 
-/** The longest side a browser's canvas draws. */
-export const MAX_SIDE = 16384;
+/** The longest side a canvas draws in Chromium, Firefox and Safari on the desktop. */
+export const MAX_SIDE = 32767;
 
-/** The most pixels a browser's canvas draws in all. */
+/** The most pixels a canvas draws in all in those browsers. */
 export const MAX_AREA = 268_435_456;
 
-/** The most pixels in all every browser draws; Safari draws no more. */
+/** The most pixels in all Safari on iPhone and iPad draws. */
 export const SAFE_AREA = 16_777_216;
 
 /** An image's size in pixels and the resolution its scale stands for. */
@@ -78,7 +78,10 @@ export function sizeVerdict({ width, height }: Pick<PngSize, "width" | "height">
     };
   }
   if (width * height > SAFE_AREA) {
-    return { level: "warning", text: "Safari cannot draw an image this large." };
+    return {
+      level: "warning",
+      text: "Safari on iPhone and iPad cannot draw an image this large.",
+    };
   }
   return { level: "fine" };
 }

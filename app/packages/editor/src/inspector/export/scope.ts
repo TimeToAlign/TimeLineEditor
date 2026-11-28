@@ -4,9 +4,19 @@
  * or, with nothing selected, every shown block whole.
  */
 
-import type { Pane, Subject } from "@timetoalign/tilie-arranger";
-import { blocksInOrder, drawingOf, nodePosition, selectionOf } from "@timetoalign/tilie-arranger";
+import type { Editing, Pane, Subject } from "@timetoalign/tilie-arranger";
+import {
+  blockPlaces,
+  blocksInOrder,
+  drawingOf,
+  nodePosition,
+  resolveSelection,
+  selectionOf,
+  shownBlocksInOrder,
+} from "@timetoalign/tilie-arranger";
 import type { Block, BlockId, View } from "@timetoalign/tilie-core";
+import { assertNever } from "@timetoalign/tilie-core";
+import type { DrawnBox } from "@timetoalign/tilie-layout";
 import type { Cut, Placed } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { inspectedSubject } from "../words.ts";
@@ -16,6 +26,13 @@ export interface ExportScope {
   readonly placed: readonly Placed[];
   readonly cut: Cut | null;
   readonly stem: string;
+}
+
+/** What the canvas draws with: the font metrics, its pane, and the innermost open editor. */
+interface Canvas {
+  readonly metrics: FontMetrics;
+  readonly pane: Pane | undefined;
+  readonly editing: Editing | null;
 }
 
 /** The stem of a file named after nothing usable. */
@@ -31,22 +48,87 @@ export function fileStem(text: string): string {
   return stem === "" ? FALLBACK_STEM : stem;
 }
 
-/** `block` placed as the canvas places it, drawn as the canvas draws it. */
-function placedOf(view: View, block: Block, metrics: FontMetrics, pane: Pane | undefined): Placed {
+/**
+ * `block` placed as the canvas places it, drawn as the canvas draws it: at
+ * `places`' place for it (the arranger's `blockPlaces`, which packs an
+ * arranged workspace), else at its stated place.
+ */
+function placedOf(
+  view: View,
+  block: Block,
+  places: ReadonlyMap<string, { readonly x: number; readonly y: number }>,
+  { metrics, pane }: Canvas,
+): Placed {
   const drawing = drawingOf(block, view.graphical, metrics, undefined, pane);
-  return { drawing, ...nodePosition(block, drawing), scale: block.scale };
+  return { drawing, ...(places.get(block.id) ?? nodePosition(block, drawing)), scale: block.scale };
 }
 
-/** The rectangle of `subject` on the canvas: its box, else its block's whole drawing. */
-function rectangleOf(subject: Subject, placed: Placed): Cut {
+/**
+ * The ID of the timeline or virtual timeline whose card holds what
+ * `resolved` names: the one an entry, a timestamp or an elision lies on,
+ * the line a chunk is drawn on, a part's owner's; `null` for a container,
+ * whose box is its own, and for what no one card holds (a MatchStamp and
+ * its anchors, a FlowMap, a MeasureMap, the title).
+ */
+function ownerLine(resolved: Subject["resolved"]): string | null {
+  switch (resolved.kind) {
+    case "entry":
+    case "timestamp":
+    case "elision":
+      return resolved.at.timeline.id;
+    case "chunk":
+    case "chunk_band":
+      return resolved.line.kind === "timeline"
+        ? resolved.line.at.timeline.id
+        : resolved.line.virtual.id;
+    case "part":
+      return ownerLine(resolved.owner);
+    case "workspace":
+    case "block":
+    case "title":
+    case "frame":
+    case "timeline":
+    case "card":
+    case "band":
+    case "measure_map":
+    case "matchstamp":
+    case "anchor":
+    case "flow_map":
+    case "virtual_timeline":
+    case "virtual_card":
+    case "virtual_band":
+      return null;
+    default:
+      return assertNever(resolved);
+  }
+}
+
+/**
+ * The box `subject` is cut to: its own, else the card of the timeline that
+ * holds it, as the canvas resolves that card where `canvas.editing` works;
+ * `null` where neither is drawn, for the whole block.
+ */
+function boxToCut(view: View, subject: Subject, canvas: Canvas): DrawnBox | null {
+  if (subject.box !== null) return subject.box;
+  const id = ownerLine(subject.resolved);
+  if (id === null) return null;
+  const card = { block: subject.block, id, part: ["card" as const] };
+  const [found] = resolveSelection(
+    view,
+    selectionOf([card]),
+    canvas.editing,
+    canvas.metrics,
+    canvas.pane,
+  );
+  return found?.box ?? null;
+}
+
+/** The rectangle of `box` of `placed` on the canvas; with none, its whole drawing. */
+function rectangleOf(box: DrawnBox | null, placed: Placed): Cut {
   const { drawing, x, y, scale } = placed;
-  const box = subject.box ?? { x: 0, y: 0, width: drawing.width, height: drawing.height };
-  return {
-    x: x + box.x * scale,
-    y: y + box.y * scale,
-    width: box.width * scale,
-    height: box.height * scale,
-  };
+  const whole = { x: 0, y: 0, width: drawing.width, height: drawing.height };
+  const { x: left, y: top, width, height } = box ?? whole;
+  return { x: x + left * scale, y: y + top * scale, width: width * scale, height: height * scale };
 }
 
 /** The smallest rectangle holding every one of `rectangles`, at least one. */
@@ -69,20 +151,26 @@ function subjectStem(view: View, subject: Subject): string {
  * with none, every block not hidden, whole, named after the workspace; with
  * only blocks, those blocks whole; otherwise the blocks the subjects lie in,
  * cut to the smallest rectangle holding each subject's box (a subject
- * without one, its block's whole drawing). The drawings and positions are
- * the canvas's at `metrics` and `pane`. `null` when there is nothing to draw.
+ * without one, the card of the timeline holding it, else its block's whole
+ * drawing). The drawings and positions are the canvas's at `metrics` and
+ * `pane`, the blocks where the canvas places them (an arranged workspace
+ * packs them), a card where `editing`, the innermost open editor, works.
+ * `null` when there is nothing to draw.
  */
 export function exportScope(
   view: View,
   subjects: readonly Subject[],
   metrics: FontMetrics,
   pane: Pane | undefined,
+  editing: Editing | null = null,
 ): ExportScope | null {
+  const canvas: Canvas = { metrics, pane, editing };
+  const places = blockPlaces(view, metrics, pane);
   if (subjects.length === 0) {
-    const shown = blocksInOrder(view).filter((block) => block.hidden !== true);
+    const shown = shownBlocksInOrder(view);
     if (shown.length === 0) return null;
     return {
-      placed: shown.map((block) => placedOf(view, block, metrics, pane)),
+      placed: shown.map((block) => placedOf(view, block, places, canvas)),
       cut: null,
       stem: fileStem(view.name),
     };
@@ -90,7 +178,7 @@ export function exportScope(
   const held = new Set<BlockId>(subjects.map((subject) => subject.block));
   const blocks = blocksInOrder(view).filter((block) => held.has(block.id));
   const placedBy = new Map(
-    blocks.map((block) => [block.id, placedOf(view, block, metrics, pane)] as const),
+    blocks.map((block) => [block.id, placedOf(view, block, places, canvas)] as const),
   );
   const placed = [...placedBy.values()];
   if (placed.length === 0) return null;
@@ -101,7 +189,7 @@ export function exportScope(
   if (subjects.every((subject) => subject.kind === "block")) return { placed, cut: null, stem };
   const rectangles = subjects.flatMap((subject) => {
     const at = placedBy.get(subject.block);
-    return at === undefined ? [] : [rectangleOf(subject, at)];
+    return at === undefined ? [] : [rectangleOf(boxToCut(view, subject, canvas), at)];
   });
   return { placed, cut: union(rectangles), stem };
 }

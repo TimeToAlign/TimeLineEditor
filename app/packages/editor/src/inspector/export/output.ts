@@ -5,8 +5,8 @@
  */
 
 import { assertNever } from "@timetoalign/tilie-core";
-import { page, writeSvg, writeTikz } from "@timetoalign/tilie-writers";
-import { zipSync } from "fflate";
+import type { EmbeddedFonts } from "@timetoalign/tilie-writers";
+import { fontDirectoryRefusal, page, writeSvg, writeTikz } from "@timetoalign/tilie-writers";
 import type { FontSource } from "./fonts.ts";
 import { type Background, rasterize } from "./raster.ts";
 import { type ExportScope, fileStem } from "./scope.ts";
@@ -49,6 +49,7 @@ export type Rasterize = typeof rasterize;
 
 const SVG_TYPE = "image/svg+xml";
 const PNG_TYPE = "image/png";
+const TEXT_TYPE = "text/plain";
 const TEX_TYPE = "text/x-tex";
 const ZIP_TYPE = "application/zip";
 
@@ -77,23 +78,28 @@ export function pageOf(scope: ExportScope): { readonly width: number; readonly h
 
 const cutOf = (scope: ExportScope) => (scope.cut === null ? {} : { cut: scope.cut });
 
-/** The SVG text, the fonts embedded when `embed` is set. */
-async function svgText(scope: ExportScope, embed: boolean, fonts: FontSource): Promise<string> {
-  const options = embed ? { ...cutOf(scope), fonts: await fonts.embedded() } : cutOf(scope);
-  return writeSvg(scope.placed, options);
+/** The SVG text, with `fonts` embedded where given. */
+function svgText(scope: ExportScope, fonts?: EmbeddedFonts): string {
+  return writeSvg(scope.placed, fonts === undefined ? cutOf(scope) : { ...cutOf(scope), fonts });
 }
 
-/** The TikZ text, or the writer's refusal of the font directory. */
+/** The SVG text with the fonts of `fonts` embedded. */
+async function embeddedSvg(scope: ExportScope, fonts: FontSource): Promise<string> {
+  return svgText(scope, await fonts.embedded());
+}
+
+/**
+ * The TikZ text, or the writer's refusal of the font directory, asked of
+ * it before writing (`fontDirectoryRefusal`): only a standalone document
+ * without the font files writes the directory typed. Every other failure
+ * of the writer is thrown.
+ */
 function tikzText(scope: ExportScope, choices: ExportChoices): string | Refused {
-  const options = choices.standalone
-    ? { fontDirectory: zipped(choices) ? "." : choices.fontDirectory }
-    : { standalone: false };
-  try {
-    return writeTikz(scope.placed, { ...options, ...cutOf(scope) });
-  } catch (error) {
-    if (error instanceof RangeError || !(error instanceof Error)) throw error;
-    return { refused: error.message };
-  }
+  if (!choices.standalone) return writeTikz(scope.placed, { standalone: false, ...cutOf(scope) });
+  const fontDirectory = zipped(choices) ? "." : choices.fontDirectory;
+  const refused = fontDirectoryRefusal(fontDirectory);
+  if (refused !== null) return { refused };
+  return writeTikz(scope.placed, { fontDirectory, ...cutOf(scope) });
 }
 
 /** The PNG image of `scope` at the chosen scale and background, fonts always embedded. */
@@ -105,7 +111,15 @@ async function pngBlob(
 ): Promise<Blob> {
   const { width, height } = pageOf(scope);
   const size = pngSize(width, height, choices.scale);
-  return raster(await svgText(scope, true, fonts), size.width, size.height, choices.background);
+  const svg = await embeddedSvg(scope, fonts);
+  return raster(svg, size.width, size.height, choices.background, size.dpi);
+}
+
+/** `entries` as a ZIP; the codec is loaded the first time a ZIP is made. */
+async function zipOf(entries: { [file: string]: Uint8Array }): Promise<Blob> {
+  const { zipSync } = await import("fflate");
+  // A fresh copy, so the blob holds a plain ArrayBuffer whatever fflate returns.
+  return new Blob([new Uint8Array(zipSync(entries))], { type: ZIP_TYPE });
 }
 
 /**
@@ -122,11 +136,10 @@ export async function exportFile(
 ): Promise<Exported | Refused> {
   const name = `${stemOf(scope, choices)}${extensionOf(choices)}`;
   switch (choices.format) {
-    case "svg":
-      return {
-        name,
-        blob: new Blob([await svgText(scope, choices.embedFonts, fonts)], { type: SVG_TYPE }),
-      };
+    case "svg": {
+      const text = choices.embedFonts ? await embeddedSvg(scope, fonts) : svgText(scope);
+      return { name, blob: new Blob([text], { type: SVG_TYPE }) };
+    }
     case "png":
       return { name, blob: await pngBlob(scope, choices, fonts, raster) };
     case "tikz": {
@@ -137,8 +150,7 @@ export async function exportFile(
         [`${stemOf(scope, choices)}.tex`]: new TextEncoder().encode(text),
       };
       for (const file of await fonts.files()) entries[file.name] = file.bytes;
-      // A fresh copy, so the blob holds a plain ArrayBuffer whatever fflate returns.
-      return { name, blob: new Blob([new Uint8Array(zipSync(entries))], { type: ZIP_TYPE }) };
+      return { name, blob: await zipOf(entries) };
     }
     default:
       return assertNever(choices.format);
@@ -148,34 +160,68 @@ export async function exportFile(
 /** What a copy did: the words for what was copied, or why nothing was. */
 export type Copied = { readonly copied: string } | { readonly failed: string } | Refused;
 
-/** Put `text` on the clipboard; `null` once done, else why not. */
-export async function copyText(text: string): Promise<string | null> {
+/** What every failed copy ends with: where else the export goes. */
+const EXPORT_INSTEAD = "Export saves it as a file instead.";
+
+const NO_CLIPBOARD = `This browser offers no clipboard here. ${EXPORT_INSTEAD}`;
+
+/** The browser's words for `error` (a `DOMException` is not an `Error` everywhere), without a closing point. */
+function wordsOf(error: unknown): string {
+  const isException = typeof DOMException !== "undefined" && error instanceof DOMException;
+  const words = error instanceof Error || isException ? error.message : String(error);
+  return words.replace(/\.$/, "");
+}
+
+const refusedCopy = (error: unknown) =>
+  `The browser refused to copy: ${wordsOf(error)}. ${EXPORT_INSTEAD}`;
+
+/** Put `text` on the clipboard, written before anything is awaited; `null` once done, else why not. */
+async function copyText(text: string): Promise<string | null> {
   const clipboard = globalThis.navigator?.clipboard;
-  if (clipboard === undefined) return "This browser offers no clipboard here.";
+  if (clipboard === undefined) return NO_CLIPBOARD;
   try {
     await clipboard.writeText(text);
     return null;
   } catch (error) {
-    return `The browser refused to copy: ${error instanceof Error ? error.message : String(error)}.`;
+    return refusedCopy(error);
   }
 }
 
-/** Put the PNG image `blob` on the clipboard; `null` once done, else why not. */
-export async function copyImage(blob: Blob): Promise<string | null> {
+/**
+ * Put on the clipboard, as `type`, the blob `make` makes. The clipboard is
+ * written at once, before anything is awaited, with a `ClipboardItem`
+ * holding the promise of the blob, so that the browser still counts the
+ * press that asked for the copy (Safari refuses a write once that press
+ * has expired, and making the blob takes longer). `null` once done, else
+ * why not; `cannot` where the browser has no `ClipboardItem`.
+ *
+ * @throws the rejection of `make`'s promise, where making the blob failed.
+ */
+async function copyLater(
+  type: string,
+  make: () => Promise<Blob>,
+  cannot: string,
+): Promise<string | null> {
   const clipboard = globalThis.navigator?.clipboard;
-  if (clipboard === undefined) return "This browser offers no clipboard here.";
-  if (typeof ClipboardItem === "undefined") return "This browser cannot copy an image.";
+  if (clipboard === undefined) return NO_CLIPBOARD;
+  if (typeof ClipboardItem === "undefined") return `${cannot} ${EXPORT_INSTEAD}`;
+  const content = make();
+  // Read below; without a handler a failure would also be reported as unhandled.
+  content.catch(() => {});
   try {
-    await clipboard.write([new ClipboardItem({ [PNG_TYPE]: blob })]);
+    await clipboard.write([new ClipboardItem({ [type]: content })]);
     return null;
   } catch (error) {
-    return `The browser refused to copy: ${error instanceof Error ? error.message : String(error)}.`;
+    await content;
+    return refusedCopy(error);
   }
 }
 
 /**
  * Copy what exporting `scope` as `choices` say writes: the SVG or TikZ text
- * (a ZIP's `.tex`), or the PNG image.
+ * (a ZIP's `.tex`), or the PNG image. The clipboard is written before
+ * anything is awaited (`copyText`, `copyLater`), so a press calling this
+ * at once still counts as the press asking for the copy.
  *
  * @throws {RasterError} (a rejection) where the browser cannot draw the PNG image.
  */
@@ -188,10 +234,20 @@ export async function copyExport(
   let problem: string | null;
   switch (choices.format) {
     case "svg":
-      problem = await copyText(await svgText(scope, choices.embedFonts, fonts));
+      problem = choices.embedFonts
+        ? await copyLater(
+            TEXT_TYPE,
+            async () => new Blob([await embeddedSvg(scope, fonts)], { type: TEXT_TYPE }),
+            "This browser cannot copy the SVG with its fonts.",
+          )
+        : await copyText(svgText(scope));
       break;
     case "png":
-      problem = await copyImage(await pngBlob(scope, choices, fonts, raster));
+      problem = await copyLater(
+        PNG_TYPE,
+        () => pngBlob(scope, choices, fonts, raster),
+        "This browser cannot copy an image.",
+      );
       break;
     case "tikz": {
       const text = tikzText(scope, choices);

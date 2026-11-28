@@ -13,6 +13,7 @@ import {
   pageOf,
   type Rasterize,
 } from "../src/inspector/export/output.ts";
+import { RasterError, withResolution } from "../src/inspector/export/raster.ts";
 import { type ExportScope, exportScope } from "../src/inspector/export/scope.ts";
 import { pngSize } from "../src/inspector/export/size.ts";
 import { blockId, storeOf } from "./support.ts";
@@ -166,51 +167,81 @@ describe("the file written", () => {
         size.width,
         size.height,
         "white",
+        192,
       ],
     ]);
   });
 });
 
 describe("copying", () => {
+  const INSTEAD = "Export saves it as a file instead.";
+
   function stubClipboard(clipboard: object | undefined): void {
     Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   }
 
-  it("copies the SVG and the TikZ as text, the ZIP's .tex for TikZ", async () => {
+  /** A `ClipboardItem` keeping what it was made of. */
+  class Item {
+    constructor(readonly items: { [type: string]: Promise<Blob> }) {}
+  }
+
+  /** A clipboard recording the items written, at once, answering as a browser would once each is read. */
+  function itemClipboard(refusal?: Error): Item[] {
+    const items: Item[] = [];
+    vi.stubGlobal("ClipboardItem", Item);
+    stubClipboard({
+      write: async (written: Item[]) => {
+        items.push(...written);
+        for (const item of written) await Promise.all(Object.values(item.items));
+        if (refusal !== undefined) throw refusal;
+      },
+    });
+    return items;
+  }
+
+  it("copies the SVG and the TikZ as text, the ZIP's .tex for TikZ, written at once", async () => {
     const scope = cardScope();
     const texts: string[] = [];
     stubClipboard({ writeText: async (text: string) => texts.push(text) });
-    expect(await copyExport(scope, CHOICES, FONTS)).toEqual({ copied: "Copied the SVG." });
-    expect(await copyExport(scope, { ...CHOICES, format: "tikz" }, FONTS)).toEqual({
-      copied: "Copied the TikZ.",
-    });
+    const svg = copyExport(scope, CHOICES, FONTS);
+    expect(texts).toHaveLength(1);
+    expect(await svg).toEqual({ copied: "Copied the SVG." });
+    const tikz = copyExport(scope, { ...CHOICES, format: "tikz" }, FONTS);
+    expect(texts).toHaveLength(2);
+    expect(await tikz).toEqual({ copied: "Copied the TikZ." });
     expect(texts).toEqual([
       writeSvg(scope.placed, { cut: cutOf(scope) }),
       writeTikz(scope.placed, { cut: cutOf(scope), fontDirectory: "." }),
     ]);
   });
 
-  it("copies the PNG image as a ClipboardItem", async () => {
-    const items: unknown[] = [];
-    stubClipboard({ write: async (written: unknown[]) => items.push(...written) });
-    vi.stubGlobal(
-      "ClipboardItem",
-      class {
-        constructor(readonly items: { [type: string]: Blob }) {}
-      },
-    );
+  it("writes the PNG image as a ClipboardItem at once, holding the promise of the image", async () => {
+    const items = itemClipboard();
     const { raster, blob } = recordingRaster();
-    expect(await copyExport(cardScope(), { ...CHOICES, format: "png" }, FONTS, raster)).toEqual({
-      copied: "Copied the PNG image.",
-    });
-    expect(items).toEqual([{ items: { "image/png": blob } }]);
+    const copied = copyExport(cardScope(), { ...CHOICES, format: "png" }, FONTS, raster);
+    expect(items.map((item) => Object.keys(item.items))).toEqual([["image/png"]]);
+    expect(await items[0]?.items["image/png"]).toBe(blob);
+    expect(await copied).toEqual({ copied: "Copied the PNG image." });
   });
 
-  it("says why nothing was copied", async () => {
+  it("writes the SVG with its fonts as a ClipboardItem of text at once", async () => {
+    const scope = cardScope();
+    const items = itemClipboard();
+    const copied = copyExport(scope, { ...CHOICES, embedFonts: true }, FONTS);
+    expect(items.map((item) => Object.keys(item.items))).toEqual([["text/plain"]]);
+    const text = await items[0]?.items["text/plain"];
+    expect([text?.type, await text?.text()]).toEqual([
+      "text/plain",
+      writeSvg(scope.placed, { cut: cutOf(scope), fonts: FONTS_EMBEDDED }),
+    ]);
+    expect(await copied).toEqual({ copied: "Copied the SVG." });
+  });
+
+  it("says why nothing was copied, pointing to Export", async () => {
     const scope = cardScope();
     stubClipboard(undefined);
     expect(await copyExport(scope, CHOICES, FONTS)).toEqual({
-      failed: "This browser offers no clipboard here.",
+      failed: `This browser offers no clipboard here. ${INSTEAD}`,
     });
     stubClipboard({
       writeText: async () => {
@@ -218,14 +249,75 @@ describe("copying", () => {
       },
     });
     expect(await copyExport(scope, CHOICES, FONTS)).toEqual({
-      failed: "The browser refused to copy: Document is not focused.",
+      failed: `The browser refused to copy: Document is not focused. ${INSTEAD}`,
+    });
+    const { raster } = recordingRaster();
+    itemClipboard(new DOMException("Write permission denied.", "NotAllowedError"));
+    expect(await copyExport(scope, { ...CHOICES, format: "png" }, FONTS, raster)).toEqual({
+      failed: `The browser refused to copy: Write permission denied. ${INSTEAD}`,
     });
     stubClipboard({ write: async () => {} });
     vi.stubGlobal("ClipboardItem", undefined);
-    const { raster } = recordingRaster();
     expect(await copyExport(scope, { ...CHOICES, format: "png" }, FONTS, raster)).toEqual({
-      failed: "This browser cannot copy an image.",
+      failed: `This browser cannot copy an image. ${INSTEAD}`,
     });
+    expect(await copyExport(scope, { ...CHOICES, embedFonts: true }, FONTS)).toEqual({
+      failed: `This browser cannot copy the SVG with its fonts. ${INSTEAD}`,
+    });
+  });
+
+  it("throws what made the image fail, not the clipboard's refusal", async () => {
+    itemClipboard();
+    const failing: Rasterize = async () => {
+      throw new RasterError("decode", "the browser could not draw the SVG as an image.");
+    };
+    await expect(
+      copyExport(cardScope(), { ...CHOICES, format: "png" }, FONTS, failing),
+    ).rejects.toThrow(new RasterError("decode", "the browser could not draw the SVG as an image."));
+  });
+});
+
+describe("the PNG's resolution", () => {
+  const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  /** IHDR of a 1 × 1 RGBA image, its CRC zlib's. */
+  const IHDR = [
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89,
+  ];
+  const IEND = [0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+  /** pHYs of 7559 pixels per metre (192 dpi) on both axes, unit 1, its CRC zlib's. */
+  const PHYS_192 = [
+    0x00, 0x00, 0x00, 0x09, 0x70, 0x48, 0x59, 0x73, 0x00, 0x00, 0x1d, 0x87, 0x00, 0x00, 0x1d, 0x87,
+    0x01, 0x8f, 0xe5, 0xf1, 0x65,
+  ];
+  /** pHYs of 3780 pixels per metre (96 dpi). */
+  const PHYS_96 = [
+    0x00, 0x00, 0x00, 0x09, 0x70, 0x48, 0x59, 0x73, 0x00, 0x00, 0x0e, 0xc4, 0x00, 0x00, 0x0e, 0xc4,
+    0x01, 0x95, 0x2b, 0x0e, 0x1b,
+  ];
+  /** pHYs of 2835 pixels per metre (72 dpi), as an encoder may have written it. */
+  const PHYS_72 = [
+    0x00, 0x00, 0x00, 0x09, 0x70, 0x48, 0x59, 0x73, 0x00, 0x00, 0x0b, 0x13, 0x00, 0x00, 0x0b, 0x13,
+    0x01, 0x00, 0x9a, 0x9c, 0x18,
+  ];
+  const png = (...parts: number[][]) => new Uint8Array(parts.flat());
+
+  it("is written in a pHYs chunk right after IHDR", () => {
+    expect([...withResolution(png(SIGNATURE, IHDR, IEND), 192)]).toEqual([
+      ...png(SIGNATURE, IHDR, PHYS_192, IEND),
+    ]);
+  });
+
+  it("replaces a pHYs chunk the image held", () => {
+    expect([...withResolution(png(SIGNATURE, IHDR, PHYS_72, IEND), 96)]).toEqual([
+      ...png(SIGNATURE, IHDR, PHYS_96, IEND),
+    ]);
+  });
+
+  it("refuses what is no PNG file", () => {
+    expect(() => withResolution(png(IHDR, IEND), 96)).toThrow(
+      new RasterError("encode", "the browser wrote no PNG image."),
+    );
   });
 });
 

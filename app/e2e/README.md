@@ -2353,7 +2353,33 @@ the page's `download` events and polls until exactly one has arrived. SVG
 downloaded text starts with `<svg xmlns=` (the writer's root element,
 drawing.md's SVG form). PNG (scale 2, transparent): the name is
 `Mixed.png` and the file's first eight bytes are the PNG signature `89 50
-4E 47 0D 0A 1A 0A` (PNG specification, section 5.2). TikZ, Standalone
+4E 47 0D 0A 1A 0A` (PNG specification, section 5.2); right after the
+`IHDR` chunk (8 + 25 bytes) comes the chunk `pHYs` (length 9) of 7559
+pixels per metre on both axes and unit 1, the 192 dpi of scale 2
+(`round(192 / 0.0254)`, section 11.3.5.3). **The PNG is drawn in the
+embedded fonts.** An SVG drawn as an image loads nothing from outside, so
+the PNG's text is right only if the fonts embedded in its SVG are applied
+at the moment it is drawn. The spec exports, in one page, the SVG with
+Embed fonts and then the PNG on White (the page's first rasterisation:
+the SVG export draws nothing), and draws two oracles from that SVG in the
+page as the export draws (decoded, one frame awaited, on white, at the
+PNG's size): the **probe**, the SVG with both families renamed (`DejaVu
+Sans` to `TiLiE Probe Text`, `Noto Music` to `TiLiE Probe Music`, in the
+`@font-face` rules and the root's `font-family`), which no system font can
+supply, so only the embedded data draws its text; and the **fallback**,
+the SVG without its `<style>` and with the generic `monospace` for its
+families. The PNG's pixels equal the probe's exactly (0 differing bytes)
+and differ from the fallback's (at least one byte: an inequality, its
+count being the fonts' business). The containers have no DejaVu Sans of
+their own (the SVG without its `<style>` drawn in `DejaVu Sans` differs
+from the PNG in about 44,000 bytes in all three engines), so the probe's
+equality is the embedded font's. This is what found Chromium drawing the
+first PNG of a page with the glyphs of the second font, Noto Music (the
+repeat sign of `bmixed0000`), blank: it resolves the image's decoding
+before that font, asked for only once DejaVu Sans has loaded, has
+arrived; the rasteriser now draws on the frame after decoding (507 bytes
+differed before, 0 since, six runs in a row). Firefox and WebKit drew it
+at once. TikZ, Standalone
 LaTeX document with Include the font files ticked (the defaults): the
 name is `Mixed.zip`, and its entries are `Mixed.tex`, then
 `DejaVuSans.ttf`, `NotoMusic-Regular.ttf`, `DejaVuSans-LICENSE` and

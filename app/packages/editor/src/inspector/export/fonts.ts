@@ -46,7 +46,9 @@ export function base64Of(bytes: Uint8Array): string {
 
 async function fetched(name: string, url: string): Promise<BundledFile> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`could not load ${name}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`the font file ${name} could not be loaded (HTTP ${response.status}).`);
+  }
   return { name, bytes: new Uint8Array(await response.arrayBuffer()) };
 }
 
@@ -65,7 +67,7 @@ export function bundledFonts(): FontSource {
   let encoded: Promise<EmbeddedFonts> | null = null;
   const encode = async (): Promise<EmbeddedFonts> => {
     const [text, music] = await load();
-    if (text === undefined || music === undefined) throw new Error("the fonts are missing");
+    if (text === undefined || music === undefined) throw new Error("the font files are missing.");
     return { text: base64Of(text.bytes), music: base64Of(music.bytes) };
   };
   return {

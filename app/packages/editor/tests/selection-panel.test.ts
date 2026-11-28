@@ -480,7 +480,14 @@ describe("a refused choice", () => {
     show(store, new ManifestText(), posting(info, warning, error));
     press("arrange-vertical");
     expect([info, warning, error]).toEqual([["Refused here."], [], []]);
-    expect(document.querySelectorAll("[role=status]").length).toBe(0);
+    // The export section's two status lines are always there, empty.
+    const statuses = [...document.querySelectorAll("[role=status]")];
+    expect(
+      statuses.map((found) => [found.closest("[data-testid=export]") !== null, found.textContent]),
+    ).toEqual([
+      [true, ""],
+      [true, ""],
+    ]);
     expect(document.body.textContent).not.toContain("Refused here.");
     press("arrange-matrix");
     expect(info).toEqual(["Refused here.", "Refused here."]);

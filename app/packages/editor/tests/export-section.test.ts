@@ -16,8 +16,17 @@ import { exportScope } from "../src/inspector/export/scope.ts";
 import { ExportSettings } from "../src/inspector/export/settings.svelte.ts";
 import { blockId, interceptDownloads, posting, storeOf } from "./support.ts";
 
+/** The stubbed rasteriser: its calls, and what it answers next (`null`: a blob at once). */
+const raster = vi.hoisted(() => ({
+  calls: 0,
+  next: null as (() => Promise<Blob>) | null,
+}));
+
 vi.mock("../src/inspector/export/raster.ts", () => ({
-  rasterize: async () => new Blob(["png"], { type: "image/png" }),
+  rasterize: async () => {
+    raster.calls += 1;
+    return raster.next === null ? new Blob(["png"], { type: "image/png" }) : raster.next();
+  },
 }));
 
 vi.mock("../src/inspector/export/fonts.ts", () => ({
@@ -38,7 +47,10 @@ afterEach(() => {
   document.body.innerHTML = "";
   posted.info.length = 0;
   posted.error.length = 0;
+  raster.calls = 0;
+  raster.next = null;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function show(store: Store, settings = new ExportSettings()): ExportSettings {
@@ -216,11 +228,121 @@ describe("the export section", () => {
     flushSync();
     expect([button("Export").disabled, button("Copy").disabled]).toEqual([true, true]);
     expect(text("export-reason")).toBe(
-      "The image would be 50858 × 9938 pixels; browsers draw at most 16384 pixels a side.",
+      "The image would be 50858 × 9938 pixels; browsers draw at most 32767 pixels a side.",
     );
     expect(document.querySelector('[data-testid="export-reason"]')?.getAttribute("role")).toBe(
       "status",
     );
+  });
+
+  it("keeps its two status lines mounted, empty with nothing to say", () => {
+    const settings = show(storeOf("bare"));
+    const statuses = () =>
+      ["export-size", "export-reason"].map((testid) => {
+        const found = document.querySelector(`[data-testid="${testid}"]`);
+        return [found?.getAttribute("role"), found?.textContent];
+      });
+    expect(statuses()).toEqual([
+      ["status", ""],
+      ["status", ""],
+    ]);
+    choose("PNG");
+    settings.scale = 30;
+    flushSync();
+    expect(sizes().slice(1, 3)).toEqual(["15257", "2981"]);
+    expect(statuses()).toEqual([
+      ["status", "Warning: Safari on iPhone and iPad cannot draw an image this large."],
+      ["status", ""],
+    ]);
+    settings.scale = 100;
+    flushSync();
+    expect(statuses()).toEqual([
+      ["status", ""],
+      [
+        "status",
+        "The image would be 50858 × 9938 pixels; browsers draw at most 32767 pixels a side.",
+      ],
+    ]);
+  });
+
+  it("takes any scale above 0 in the Scale field", () => {
+    show(storeOf("bare"));
+    choose("PNG");
+    const field = labelled("Scale (×)");
+    expect([field.min, field.step]).toEqual(["0", "any"]);
+  });
+
+  it("keeps a pressed button enabled and focused while busy, ignoring presses", async () => {
+    const downloads = interceptDownloads();
+    let finish: (blob: Blob) => void = () => {};
+    raster.next = () => new Promise<Blob>((resolve) => (finish = resolve));
+    show(storeOf("bare"));
+    choose("PNG");
+    const exporting = button("Export");
+    exporting.focus();
+    exporting.click();
+    await vi.waitFor(() => expect(raster.calls).toBe(1));
+    flushSync();
+    const marks = () =>
+      ["Export", "Copy"].map((name) => [button(name).disabled, button(name).ariaDisabled]);
+    expect(marks()).toEqual([
+      [false, "true"],
+      [false, "true"],
+    ]);
+    expect(document.activeElement).toBe(exporting);
+    exporting.click();
+    button("Copy").click();
+    await settle();
+    expect(raster.calls).toBe(1);
+    finish(new Blob(["png"], { type: "image/png" }));
+    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    flushSync();
+    expect(marks()).toEqual([
+      [false, "false"],
+      [false, "false"],
+    ]);
+    expect(document.activeElement).toBe(exporting);
+  });
+
+  it("posts a failure as an error saying what failed, and a refused copy as information", async () => {
+    raster.next = async () => {
+      throw new Error("the browser could not draw the SVG as an image.");
+    };
+    show(storeOf("bare"));
+    choose("PNG");
+    button("Export").click();
+    await vi.waitFor(() => expect(posted.error).toHaveLength(1));
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        write: async (items: { items: { [type: string]: Promise<Blob> } }[]) => {
+          for (const item of items) await Promise.all(Object.values(item.items));
+        },
+      },
+      configurable: true,
+    });
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(readonly items: { [type: string]: Promise<Blob> }) {}
+      },
+    );
+    await vi.waitFor(() => expect(button("Copy").ariaDisabled).toBe("false"));
+    button("Copy").click();
+    await vi.waitFor(() => expect(posted.error).toHaveLength(2));
+    expect(posted.error).toEqual([
+      "The file was not exported: the browser could not draw the SVG as an image.",
+      "Nothing was copied: the browser could not draw the SVG as an image.",
+    ]);
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    button("Copy").click();
+    await vi.waitFor(() => expect(posted.info).toHaveLength(1));
+    expect(posted).toEqual({
+      info: ["This browser offers no clipboard here. Export saves it as a file instead."],
+      error: [
+        "The file was not exported: the browser could not draw the SVG as an image.",
+        "Nothing was copied: the browser could not draw the SVG as an image.",
+      ],
+    });
   });
 
   it("keeps the choices of a host across a remount", () => {

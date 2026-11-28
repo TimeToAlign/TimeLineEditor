@@ -3609,7 +3609,8 @@ real store (`storeOf`), its editors opened through the store.
    the refusal `{code: "invalid_value", message: "Refused here.", path:
    []}`: pressing Vertical posts exactly `[["info", "Refused here."]]`
    (nothing as a warning or an error), the panel holds no
-   `role=status` element and no text "Refused here.", and pressing Matrix
+   `role=status` element but the Export section's two, both empty (they
+   stay mounted, "Graphic export"), and no text "Refused here.", and pressing Matrix
    then posts the second refusal beside the first. Mounted without the
    message context the panel throws "no component above this one provides
    post".
@@ -6374,25 +6375,35 @@ scale must be finite and above 0: `scaleForWidth(400, 0)`, `(400, −5)`,
 `(400, NaN)`, `scaleForHeight(300, Infinity)`, `scaleForDpi(0)` and
 `scaleForDpi(−96)` are `null`, and `isScale` holds for `2` and `0.001`, not
 for `0`, `−1`, `NaN` or `Infinity`. The verdict on a size
-(`sizeVerdict`): up to `SAFE_AREA` = 16,777,216 pixels in all it is fine
-(`4096 × 4096` exactly); above it a warning, "Safari cannot draw an image
-this large." (`4097 × 4096`, and `16384 × 16384`, exactly `MAX_AREA`); a
-side above `MAX_SIDE` = 16384 is refused, "The image would be 16385 × 1
-pixels; browsers draw at most 16384 pixels a side."; more than `MAX_AREA` =
-268,435,456 pixels in all is refused, "The image would be … pixels;
-browsers draw at most 268435456 pixels in all." (since `MAX_AREA` is
-`MAX_SIDE²`, only a size whose side is already refused exceeds it, so the
-side's wording wins, `16385 × 16385`); and a side of 0 pixels (`(400, 300,
-0.001)` → `0 × 0`) is refused, "The image would be 0 × 0 pixels; it needs
-at least one pixel a side."
+(`sizeVerdict`), from what the browsers' canvases draw: up to `SAFE_AREA` =
+16,777,216 pixels in all it is fine (`4096 × 4096` exactly, and `32767 ×
+1`); above it a warning, "Safari on iPhone and iPad cannot draw an image
+this large." (`4097 × 4096`, `16384 × 16384`, and `32767 × 8192` =
+268,427,264, just under `MAX_AREA`), since Safari on iPhone and iPad draws
+no larger canvas; a side above `MAX_SIDE` = 32767 (the longest side
+Chromium, Firefox and Safari on the desktop draw) is refused, "The image
+would be 32768 × 1 pixels; browsers draw at most 32767 pixels a side.",
+and so are `1 × 32768` and `32768 × 32768`, the side's wording winning
+where both limits are passed; more than `MAX_AREA` = 268,435,456 pixels in
+all with both sides allowed is refused, "The image would be 32767 × 8193
+pixels; browsers draw at most 268435456 pixels in all." (268,460,031
+pixels), and so is `16385 × 16385` (268,468,225); and a side of 0 pixels
+(`(400, 300, 0.001)` → `0 × 0`) is refused, "The image would be 0 × 0
+pixels; it needs at least one pixel a side.at least one pixel a side."
 
 **What is exported** (`export-scope.test.ts`). `exportScope(view,
 subjects, metrics, pane)` takes the selection resolved by the arranger
 (`resolveSelection`) and the font metrics and pane the canvas draws with
 (none in jsdom: layout's default view). The oracle of every drawing and
 position is the canvas's own: `drawingOf(block, view.graphical, metrics,
-undefined, pane)` and `nodePosition(block, drawing)`, and of a subject's
-rectangle the arranger's `boxOf`; the test proves the assembly. Store:
+undefined, pane)` and `nodePosition(block, drawing)` on a free canvas, and
+of a subject's rectangle the arranger's `boxOf`; the test proves the
+assembly. The positions are those the arranger's `blockPlaces` gives the
+canvas's nodes, so an export lands where the canvas draws; on an arranged
+workspace they follow the arranger's documented packing rule (its README,
+"Blocks"), not the stated places. An editor that raises ancestor cards
+draws them over the rest; the export writes every drawing in drawing
+order, not in that raised stacking. Store:
 `bare` as block `A` and `bundles/bundle_arranged_roots` as block `B`.
 - Nothing selected: both blocks, `A` then `B` (`blocksInOrder`), each
   `{drawing, x, y, scale}` as above, no cut; the stem is the workspace's
@@ -6409,11 +6420,26 @@ rectangle the arranger's `boxOf`; the test proves the assembly. Store:
   `bare`); with `A` set to scale 2 it is `917.154296875 × 98.7578125`. The
   stem is the timeline's name, `Bare`.
 - The timestamp `origin` of `bare` (its ID read from the manifest), whose
-  resolved subject has no box: the cut is `A`'s whole drawing, `(node.x,
-  node.y, W × s, H × s)`; stem `origin`.
+  resolved subject has no box: the cut is the card of the timeline it lies
+  on, `bare`'s, the same rectangle as the card's above; stem `origin`. On
+  a store of `with_region` and `conversion_maps__maps_whole_notes`, the
+  region `theme` of `clt_1` (no box either) is cut to `clt_1`'s card,
+  `(node.x + box.x × s, …)` with `box` that card's `boxOf`, stem `theme`;
+  the MeasureMap of the second block, which no one card holds (an
+  `element` subject without a box), is cut to that block's whole drawing,
+  `(node.x, node.y, W × s, H × s)`.
 - The card of `bare` and `{block: B}`: both blocks, and the cut is the
   union of the card's rectangle and `B`'s whole drawing: left and top the
   smaller, right and bottom the larger of the two; stem `selection`.
+- **Arranged** (`A` set at (200, 100), `B` at (40, 300), each `P(X)` its
+  `nodePosition` there, `wX × hX` its drawing times its scale): the packing
+  origin is `O = (min P(X).x, min P(X).y)`; Horizontal places `A` at `O`
+  and `B` at `(O.x + wA + 32, O.y)`, and the card of `bare` is cut at `(O.x
+  + box.x × s, O.y + box.y × s, …)`, where `A` is drawn, not where it is
+  stated. A Matrix of 2 columns over `bare` (`A`, at (300, 50)),
+  `bundle_arranged_roots` (`B`, at (10, 400)) and `with_region` (`C`, at
+  (500, 700)): `A` at `O`, `B` at `(O.x + max(wA, wC) + 32, O.y)`, `C` at
+  `(O.x, O.y + max(hA, hB) + 32)`, each block at its cell's top left.
 - File stems (`fileStem`): letters, digits, `-`, `_` and `.` are kept,
   every other run becomes one `-`, and `-` and `.` are trimmed from both
   ends: `Op. 106 / sketch` → `Op.-106-sketch`, `Anonymous bundle` →
@@ -6438,20 +6464,44 @@ card cut above, whose derived stem is `Bare`:
   directory `/usr/share/fonts`: `Bare.tex`, equal to `writeTikz(placed,
   {cut, fontDirectory: "/usr/share/fonts"})`. The picture alone:
   `Bare.tex`, `writeTikz(placed, {cut, standalone: false})`. A font
-  directory holding `%` is not thrown: the result is the refusal carrying
-  the writer's message, "the font directory "a%b" holds '%', which a TikZ
-  document cannot carry".
+  directory holding `%` is not thrown: the writers' own check
+  (`fontDirectoryRefusal`) is asked before writing, and the result is the
+  refusal carrying its words, "the font directory "a%b" holds '%', which a
+  TikZ document cannot carry"; any other failure of the writer is thrown,
+  so no failure is taken for a refusal of a field that may be hidden.
 - PNG: `Bare.png`, the blob the stubbed rasteriser returned, which was
   called once with `writeSvg(placed, {cut, fonts})` (fonts always
   embedded), the size `pngSize` gives for the page at the chosen scale,
-  and the chosen background.
-- Copying: the SVG and the TikZ copy their text (`navigator.clipboard`
-  stubbed, the text recorded), the TikZ of the ZIP case the `.tex` it
-  holds; the PNG copies a `ClipboardItem` of type `image/png` holding the
-  rasterised blob. Without a clipboard the copy resolves to "This browser
-  offers no clipboard here."; a refused write resolves to "The browser
-  refused to copy: <its message>."; without `ClipboardItem` an image copy
-  resolves to "This browser cannot copy an image.".
+  the chosen background, and the dpi of that scale, 192 at scale 2.
+- Copying: a browser (Safari above all) refuses a clipboard write once the
+  press asking for it has expired, and fetching the fonts and rasterising
+  take longer; so the clipboard is written before anything is awaited,
+  holding what is not made yet as a promise. Proven by reading the stubbed
+  clipboard right after the call, before awaiting its result. The SVG and
+  the TikZ copy their text with `writeText` (the text recorded), the TikZ
+  of the ZIP case the `.tex` it holds; the PNG is written as one
+  `ClipboardItem` of type `image/png` holding the promise of the
+  rasterised blob, and the SVG with Embed fonts as one of type
+  `text/plain` holding the promise of a `text/plain` blob of
+  `writeSvg(placed, {cut, fonts})`. The stubbed `write` awaits each
+  promise, as a browser reads them. Every failed copy ends "Export saves
+  it as a file instead.": without a clipboard "This browser offers no
+  clipboard here."; a refused write, `writeText` throwing "Document is not
+  focused" or `write` a `DOMException` "Write permission denied.", "The
+  browser refused to copy: <its message>." (its own closing point
+  dropped); without `ClipboardItem` "This browser cannot copy an image."
+  for the PNG and "This browser cannot copy the SVG with its fonts." for
+  that SVG. A rasteriser failing makes the copy reject with its own
+  `RasterError`, not the clipboard's refusal.
+- **The PNG's resolution** (`withResolution`, exact bytes; the CRCs are
+  zlib's, the well-known `1f15c489` of a 1 × 1 RGBA `IHDR` and `ae426082`
+  of `IEND`): the signature, that `IHDR` and `IEND` at 192 dpi become the
+  signature, `IHDR`, the chunk `pHYs` of 7559 pixels per metre on both axes
+  (`round(192 / 0.0254)` = `round(7559.055…)`), unit 1, CRC `8fe5f165`,
+  then `IEND`; a `pHYs` of 2835 (72 dpi) right after `IHDR` is replaced at
+  96 dpi by one of 3780 (`round(3779.527…)`), CRC `952b0e1b`; bytes without
+  the signature are refused with the `RasterError` "the browser wrote no
+  PNG image.". The rasteriser writes this chunk into every PNG it makes.
 - `base64Of` writes standard padded base64: `[]` → ``, `"M"` → `TQ==`,
   `"Ma"` → `TWE=`, `"Man"` → `TWFu`, and 100,000 bytes of 255 (more than one
   chunk of the encoder) → `/` repeated 133,332 times then `/w==`. The
@@ -6482,5 +6532,24 @@ nothing on success; a font directory holding `%` marks the field invalid
 downloads nothing. With every block hidden Export and Copy are disabled
 and the reason, "Nothing to export: every block is hidden.", is shown. A
 PNG size refused (scale 100 on `bare`, `50858 × 9938`) disables Export
-and shows the refusal as status text. The settings object a host keeps
-survives a remount: PNG chosen and scale 4 stay chosen.
+and shows the refusal as status text ("… browsers draw at most 32767
+pixels a side."). Both status lines (`export-size`, `export-reason`) are
+mounted always, `role="status"`, empty when there is nothing to say, so
+a screen reader announces a change: empty on SVG, the warning "Warning:
+Safari on iPhone and iPad cannot draw an image this large." at PNG scale
+30 (`15257 × 2981`), the refusal at 100 with the warning empty again.
+The Scale field takes any scale above 0 (`min` "0", `step` "any"; 1, 2
+and 4 are no step mismatch). **Busy**: with the rasteriser held pending,
+a PNG Export marks both buttons `aria-disabled="true"` but leaves them
+enabled, so the focus stays on Export; a second Export and a Copy then
+call the rasteriser no more (once in all); once it answers, the one file
+is downloaded, both are `aria-disabled="false"` and Export still holds
+the focus. **Failures** are posted as errors saying what failed, as the
+package export's messages do: the rasteriser rejecting with "the browser
+could not draw the SVG as an image." posts "The file was not exported:
+the browser could not draw the SVG as an image." for Export and "Nothing
+was copied: …" with the same words for Copy; a copy the browser cannot
+make is information (ADR 0037): without a clipboard, "This browser offers
+no clipboard here. Export saves it as a file instead.". The settings
+object a host keeps survives a remount: PNG chosen and scale 4 stay
+chosen.

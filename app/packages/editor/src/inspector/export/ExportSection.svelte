@@ -16,7 +16,7 @@ import { paneOf } from "../../pane.ts";
 import FormatSwitch from "../FormatSwitch.svelte";
 import { BUNDLED_FONTS } from "./fonts.ts";
 import { copyExport, type ExportFormat, exportFile, extensionOf, pageOf } from "./output.ts";
-import { exportScope } from "./scope.ts";
+import { type ExportScope, exportScope } from "./scope.ts";
 import { ExportSettings } from "./settings.svelte.ts";
 import {
   isScale,
@@ -56,11 +56,17 @@ const QUICK_SCALES = [1, 2, 4] as const;
 /** The PNG fields linked through the scale. */
 type SizeField = "scale" | "width" | "height" | "dpi";
 
-const scope = $derived(exportScope(live.view, subjects, fontMetrics, pane));
+const scope = $derived(
+  exportScope(live.view, subjects, fontMetrics, pane, live.editing.at(-1) ?? null),
+);
 const sheet = $derived(scope === null ? null : pageOf(scope));
 const size = $derived(sheet === null ? null : pngSize(sheet.width, sheet.height, settings.scale));
 const verdict = $derived(size === null ? null : sizeVerdict(size));
 const extension = $derived(extensionOf(settings));
+/** The PNG size's warning, said under the options; empty when there is none. */
+const warning = $derived(
+  settings.format === "png" && verdict?.level === "warning" ? `Warning: ${verdict.text}` : "",
+);
 
 /** Why nothing can be exported or copied now; `null` when it can. */
 const reason = $derived.by(() => {
@@ -137,28 +143,36 @@ const SIZE_FIELDS: readonly {
   readonly min: string;
   readonly step: string;
 }[] = [
-  { field: "scale", label: "Scale (×)", min: "0.01", step: "0.25" },
+  { field: "scale", label: "Scale (×)", min: "0", step: "any" },
   { field: "width", label: "Width (px)", min: "1", step: "1" },
   { field: "height", label: "Height (px)", min: "1", step: "1" },
   { field: "dpi", label: "Resolution (dpi)", min: "1", step: "any" },
 ];
 
-/** Run `action`, the section busy meanwhile; a failure is posted as an error. */
-async function working(action: () => Promise<void>): Promise<void> {
+/**
+ * Run `action` on `scope`, the section busy meanwhile; a press while busy,
+ * or with nothing to export, does nothing. `action` is called at once,
+ * within the press, so a copy still counts as asked for by it. A failure is
+ * posted as an error, after `failed`.
+ */
+async function working(
+  failed: string,
+  action: (scope: ExportScope) => Promise<void>,
+): Promise<void> {
+  if (busy || scope === null || reason !== null) return;
   busy = true;
   try {
-    await action();
+    await action(scope);
   } catch (error) {
-    post("error", messageOf(error));
+    post("error", `${failed}: ${messageOf(error)}`);
   } finally {
     busy = false;
   }
 }
 
 function exported(): Promise<void> {
-  return working(async () => {
-    if (scope === null) return;
-    const result = await exportFile(scope, settings, BUNDLED_FONTS);
+  return working("The file was not exported", async (at) => {
+    const result = await exportFile(at, settings, BUNDLED_FONTS);
     if ("refused" in result) {
       directoryError = result.refused;
       return;
@@ -168,9 +182,8 @@ function exported(): Promise<void> {
 }
 
 function copied(): Promise<void> {
-  return working(async () => {
-    if (scope === null) return;
-    const result = await copyExport(scope, settings, BUNDLED_FONTS);
+  return working("Nothing was copied", async (at) => {
+    const result = await copyExport(at, settings, BUNDLED_FONTS);
     if ("refused" in result) directoryError = result.refused;
     else if ("failed" in result) post("info", result.failed);
     else post("info", result.copied);
@@ -235,10 +248,6 @@ function copied(): Promise<void> {
         White</label
       >
     </div>
-    <!-- A refused size is the reason below the buttons; a warning is said here. -->
-    {#if verdict?.level === "warning"}
-      <p class="hint" role="status" data-testid="export-size">Warning: {verdict.text}</p>
-    {/if}
   {:else if settings.format === "svg"}
     <div class="option">
       <label
@@ -286,23 +295,27 @@ function copied(): Promise<void> {
       {/if}
     {/if}
   {/if}
+  <!-- A refused size is the reason below the buttons; a warning is said here. Both
+       stay mounted, empty when there is nothing to say, so that a change is announced. -->
+  <p class="hint" role="status" data-testid="export-size">{warning}</p>
   <div class="actions">
+    <!-- Busy, a button is marked and ignores presses but stays enabled, so it keeps the focus. -->
     <button
       type="button"
-      disabled={reason !== null || busy}
+      disabled={reason !== null}
+      aria-disabled={busy}
       aria-describedby={reason === null ? undefined : `${uid}-reason`}
       onclick={exported}>Export</button
     >
     <button
       type="button"
-      disabled={reason !== null || busy}
+      disabled={reason !== null}
+      aria-disabled={busy}
       aria-describedby={reason === null ? undefined : `${uid}-reason`}
       onclick={copied}>Copy</button
     >
   </div>
-  {#if reason !== null}
-    <p class="hint" id="{uid}-reason" role="status" data-testid="export-reason">{reason}</p>
-  {/if}
+  <p class="hint" id="{uid}-reason" role="status" data-testid="export-reason">{reason ?? ""}</p>
 </section>
 
 <style>
@@ -324,6 +337,15 @@ function copied(): Promise<void> {
 
   .hint {
     color: #595959;
+  }
+
+  /* An empty status line takes no place in the column, and stays in the accessibility tree. */
+  [role="status"]:empty {
+    position: absolute;
+  }
+
+  button[aria-disabled="true"] {
+    cursor: progress;
   }
 
   .error {

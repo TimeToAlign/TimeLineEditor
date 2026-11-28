@@ -452,20 +452,39 @@ test.describe("the selection tab's export", () => {
 
   test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 
-  /** Select `bmixed0000`, show the Bundle tab, choose `format`, press Export and return the one download. */
-  async function exportAs(page: Page, format: "SVG" | "PNG" | "TikZ"): Promise<Download> {
-    const downloads: Download[] = [];
-    page.on("download", (download) => downloads.push(download));
+  type Format = "SVG" | "PNG" | "TikZ";
+
+  /** Select `bmixed0000`, show the Bundle tab and return its export section. */
+  async function exportSection(page: Page): Promise<Locator> {
     await select(page, [{ block: MIXED }]);
     await page.getByRole("button", { name: "Open inspector" }).click();
     await tab(page, "Bundle").click();
     await expect(await titleLine(page, "Bundle")).toHaveText("Bundle Mixed");
-    const section = (await panel(page, "Bundle")).getByTestId("export");
+    return (await panel(page, "Bundle")).getByTestId("export");
+  }
+
+  /** In `section`, choose `format` and `options` (checkboxes and radios by name), press Export and return the one download. */
+  async function pressExport(
+    page: Page,
+    section: Locator,
+    format: Format,
+    options: readonly string[] = [],
+  ): Promise<Download> {
+    const downloads: Download[] = [];
+    const collect = (download: Download) => downloads.push(download);
+    page.on("download", collect);
     await section.getByRole("radio", { name: format, exact: true }).check();
+    for (const option of options) await section.getByLabel(option, { exact: true }).check();
     await section.getByRole("button", { name: "Export", exact: true }).click();
     // The browser reports the download on its own time: poll for it.
     await expect.poll(() => downloads.length).toBe(1);
+    page.off("download", collect);
     return downloads[0] as Download;
+  }
+
+  /** Select `bmixed0000`, show the Bundle tab, choose `format`, press Export and return the one download. */
+  async function exportAs(page: Page, format: Format): Promise<Download> {
+    return pressExport(page, await exportSection(page), format);
   }
 
   test("a selected block exported as SVG downloads its SVG text", async ({ page }) => {
@@ -477,9 +496,70 @@ test.describe("the selection tab's export", () => {
   test("a selected block exported as PNG downloads a PNG image", async ({ page }) => {
     const download = await exportAs(page, "PNG");
     expect(download.suggestedFilename()).toBe("Mixed.png");
-    expect([...readFileSync(await download.path()).subarray(0, 8)]).toEqual([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    const png = readFileSync(await download.path());
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    // Right after IHDR (8 + 25 bytes): pHYs, 9 bytes, 7559 pixels per metre (192 dpi) twice, unit 1.
+    expect([...png.subarray(33, 50)]).toEqual([
+      0x00, 0x00, 0x00, 0x09, 0x70, 0x48, 0x59, 0x73, 0x00, 0x00, 0x1d, 0x87, 0x00, 0x00, 0x1d,
+      0x87, 0x01,
     ]);
+  });
+
+  test("a PNG image is drawn in the embedded fonts, not in a family the system has", async ({
+    page,
+  }) => {
+    const section = await exportSection(page);
+    const svg = readFileSync(
+      await (await pressExport(page, section, "SVG", ["Embed fonts"])).path(),
+      "utf8",
+    );
+    const png = readFileSync(await (await pressExport(page, section, "PNG", ["White"])).path());
+    // Only the embedded data can give the probe's families; the fallback names a generic one.
+    const probe = svg
+      .replaceAll("DejaVu Sans", "TiLiE Probe Text")
+      .replaceAll("Noto Music", "TiLiE Probe Music");
+    const fallback = svg
+      .replace(/<style>.*?<\/style>/s, "")
+      .replaceAll("DejaVu Sans, Noto Music", "monospace");
+    expect([probe.includes("TiLiE Probe Text"), fallback.includes("<style>")]).toEqual([
+      true,
+      false,
+    ]);
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    const differing = await page.evaluate(
+      async ({ png, probe, fallback, width, height }) => {
+        /** The pixels of the image at `url` drawn on white, as the export draws its PNG. */
+        async function pixels(url: string): Promise<Uint8ClampedArray> {
+          const image = new Image(width, height);
+          image.src = url;
+          await image.decode();
+          // As the export does: a fallback font an SVG image loads late is drawn by the next frame.
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext("2d");
+          if (context === null) throw new Error("no canvas");
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, width, height);
+          context.drawImage(image, 0, 0, width, height);
+          return context.getImageData(0, 0, width, height).data;
+        }
+        const svgUrl = (text: string) =>
+          URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+        const exported = await pixels(`data:image/png;base64,${png}`);
+        const differ = (other: Uint8ClampedArray) =>
+          exported.reduce((count, value, index) => count + (value === other[index] ? 0 : 1), 0);
+        return {
+          probe: differ(await pixels(svgUrl(probe))),
+          fallback: differ(await pixels(svgUrl(fallback))),
+        };
+      },
+      { png: png.toString("base64"), probe, fallback, width, height },
+    );
+    expect(differing.probe).toBe(0);
+    expect(differing.fallback).toBeGreaterThan(0);
   });
 
   test("a selected block exported as standalone TikZ with its fonts downloads a ZIP", async ({

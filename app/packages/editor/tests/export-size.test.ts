@@ -60,26 +60,40 @@ describe("the PNG size", () => {
 
 describe("the verdict on a size", () => {
   it("states the limits", () => {
-    expect([MAX_SIDE, MAX_AREA, SAFE_AREA]).toEqual([16384, 268_435_456, 16_777_216]);
-    expect(MAX_SIDE * MAX_SIDE).toBe(MAX_AREA);
+    expect([MAX_SIDE, MAX_AREA, SAFE_AREA]).toEqual([32767, 268_435_456, 16_777_216]);
   });
 
-  it("is fine up to the safe area and warns above it", () => {
+  it("is fine up to the safe area and warns above it up to the area", () => {
     expect(sizeVerdict({ width: 4096, height: 4096 })).toEqual({ level: "fine" });
-    const warning = { level: "warning", text: "Safari cannot draw an image this large." };
+    expect(sizeVerdict({ width: 32767, height: 1 })).toEqual({ level: "fine" });
+    const warning = {
+      level: "warning",
+      text: "Safari on iPhone and iPad cannot draw an image this large.",
+    };
     expect(sizeVerdict({ width: 4097, height: 4096 })).toEqual(warning);
     expect(sizeVerdict({ width: 16384, height: 16384 })).toEqual(warning);
+    expect(sizeVerdict({ width: 32767, height: 8192 })).toEqual(warning);
   });
 
   it("refuses a side too long, too many pixels and no pixel", () => {
-    expect(sizeVerdict({ width: 16385, height: 1 })).toEqual({
+    expect(sizeVerdict({ width: 32768, height: 1 })).toEqual({
       level: "refused",
-      text: "The image would be 16385 × 1 pixels; browsers draw at most 16384 pixels a side.",
+      text: "The image would be 32768 × 1 pixels; browsers draw at most 32767 pixels a side.",
     });
-    expect(sizeVerdict({ width: 16385, height: 16385 })).toEqual({
+    expect(sizeVerdict({ width: 1, height: 32768 })).toEqual({
       level: "refused",
-      text: "The image would be 16385 × 16385 pixels; browsers draw at most 16384 pixels a side.",
+      text: "The image would be 1 × 32768 pixels; browsers draw at most 32767 pixels a side.",
     });
+    expect(sizeVerdict({ width: 32768, height: 32768 })).toEqual({
+      level: "refused",
+      text: "The image would be 32768 × 32768 pixels; browsers draw at most 32767 pixels a side.",
+    });
+    const area = (width: number, height: number) => ({
+      level: "refused",
+      text: `The image would be ${width} × ${height} pixels; browsers draw at most 268435456 pixels in all.`,
+    });
+    expect(sizeVerdict({ width: 32767, height: 8193 })).toEqual(area(32767, 8193));
+    expect(sizeVerdict({ width: 16385, height: 16385 })).toEqual(area(16385, 16385));
     expect(sizeVerdict(pngSize(400, 300, 0.001))).toEqual({
       level: "refused",
       text: "The image would be 0 × 0 pixels; it needs at least one pixel a side.",
