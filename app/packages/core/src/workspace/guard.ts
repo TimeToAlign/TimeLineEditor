@@ -19,7 +19,7 @@ import {
 } from "../manifest/containers.ts";
 import { contains, containsIn } from "../manifest/contains.ts";
 import type { ElementKey } from "../manifest/elements.ts";
-import { selectorMatches } from "../manifest/elements.ts";
+import { couldMatch } from "../manifest/elements.ts";
 import { ENTRY_KINDS, entriesOf } from "../manifest/files.ts";
 import type { Manifest, TimelineManifest } from "../manifest/types.ts";
 import type { Address, ResolvedAddress } from "./address.ts";
@@ -166,13 +166,14 @@ const rulesOf = (manifest: Manifest): readonly Rule[] => manifest.graphical?.rul
 function insideAll(scopes: readonly Scope[]): (rule: Pick<Rule, "select">) => boolean {
   return (rule) =>
     scopes.every(({ keys, ancestry, inside }) =>
-      keys.every((key) => !selectorMatches(rule.select, key, ancestry) || inside(key.address)),
+      keys.every((key) => !couldMatch(rule.select, key, ancestry) || inside(key.address)),
     );
 }
 
 /**
- * Whether a rule lies inside `element`: every element it matches, in
- * each of `manifests`, is contained by `element` there.
+ * Whether a rule lies inside `element`: every element it could match once
+ * drawn (`couldMatch`), in each of `manifests`, is contained by `element`
+ * there.
  */
 export function ruleInside(
   manifests: readonly Manifest[],

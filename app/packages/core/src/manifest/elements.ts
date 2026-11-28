@@ -461,6 +461,37 @@ export function selectorMatches(
   return true;
 }
 
+/**
+ * Whether `select` could match `element` once the element is drawn: as `selectorMatches`, but
+ * the member `alternate`, a region's place in its row, which only the layout knows (section 2.3),
+ * counts as matched, whichever its value, on a key that does not carry it when the key is a
+ * region's or a label or leader a region holds (`alternates`), and as unmatched on every other
+ * key. What a `style` without blocks reaches and what an editor's rule lies inside are judged so.
+ */
+export function couldMatch(
+  select: Selector,
+  element: ElementKey,
+  ancestry: ReadonlyMap<string, readonly string[]>,
+): boolean {
+  if (select.alternate === undefined || element.alternate !== undefined) {
+    return selectorMatches(select, element, ancestry);
+  }
+  if (!alternates(element)) return false;
+  const { alternate: _place, ...drawn } = select;
+  return selectorMatches(drawn, element, ancestry);
+}
+
+/**
+ * Whether the selector member `alternate` can match `element` (section 2.3): a region, its label
+ * and its label's leader, read from the key's type and its holder chain.
+ */
+function alternates({ type, inside }: ElementKey): boolean {
+  const [holder, outer] = [inside.at(-1), inside.at(-2)];
+  if (type === "region") return true;
+  if (type === "label") return holder === "region";
+  return type === "leader" && holder === "label" && outer === "region";
+}
+
 /** A timeline's children by offset, then id in code-point order, whatever their order in `children`. */
 export function orderedChildren(timeline: TimelineManifest): ChildTimeline[] {
   const offset = (child: ChildTimeline) => realOf(axisCoordinate(child.offset, timeline));

@@ -1,13 +1,14 @@
 import { JsonFloat, type Selector, schema } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import type { ElementAddress, Facet, Part } from "../src/manifest/address.ts";
-import { addressKey, FACETS } from "../src/manifest/address.ts";
+import { addressKey, FACETS, sameAddress } from "../src/manifest/address.ts";
 import type { CardStamps, ElementKey } from "../src/manifest/elements.ts";
 import {
   BLOCK_KEY,
   bandKey,
   cardStamps,
   chunkKey,
+  couldMatch,
   isAtomicSection,
   leaderKey,
   manifestElements,
@@ -20,7 +21,7 @@ import {
 import { memberDrawings, virtualDrawing } from "../src/manifest/files.ts";
 import { cardFlow } from "../src/manifest/switched.ts";
 import { timelineAncestry } from "../src/manifest/tree.ts";
-import type { Manifest } from "../src/manifest/types.ts";
+import type { ChildTimeline, Manifest, TimelineManifest } from "../src/manifest/types.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Real } from "../src/number/real.ts";
 import {
@@ -1049,6 +1050,100 @@ describe("the selector member alternate", () => {
       expect(matches({ element: "label", alternate })).toEqual([false, true, false]);
     },
   );
+});
+
+describe("could match once drawn", () => {
+  /** The IDs of the regions of `timelines` and of their children, at any depth. */
+  const regionIds = (timelines: readonly (TimelineManifest | ChildTimeline)[]): string[] =>
+    timelines.flatMap((timeline) => [
+      ...timeline.regions.map((region) => region.id),
+      ...regionIds(timeline.children),
+    ]);
+
+  it("counts alternate as matched on a region and its label, and on nothing else", () => {
+    let some = false;
+    for (const { name, text } of allFixtures) {
+      const manifest = loadText(text);
+      const ancestry = timelineAncestry(manifest);
+      const keys = manifestElements(manifest);
+      const regions = regionIds(manifest.timelines);
+      const expected = keys.filter((key) =>
+        regions.some(
+          (region) =>
+            (key.type === "region" && sameAddress(key.address, id(region))) ||
+            (key.type === "label" && sameAddress(key.address, id(region, "label"))),
+        ),
+      );
+      some ||= expected.length > 0;
+      for (const alternate of [true, false]) {
+        expect([name, keys.filter((key) => couldMatch({ alternate }, key, ancestry))]).toEqual([
+          name,
+          expected,
+        ]);
+      }
+    }
+    expect(some).toBe(true);
+  });
+
+  it("matches every other member as selectorMatches does", () => {
+    const manifest = load("with_region.yaml");
+    const ancestry = timelineAncestry(manifest);
+    const keys = manifestElements(manifest);
+    const matching = (select: Selector) =>
+      keys.flatMap((key) => (couldMatch(select, key, ancestry) ? [[key.type, key.address]] : []));
+    expect(matching({ element: "region", alternate: true })).toEqual([["region", id("region_1")]]);
+    expect(matching({ element: "label", alternate: false })).toEqual([
+      ["label", id("region_1", "label")],
+    ]);
+    expect(matching({ element: "timeline", alternate: true })).toEqual([]);
+    expect(matching({ element: "leader", alternate: true })).toEqual([]);
+    // The leader the layout draws for a region's label, which core does not list.
+    const region = keys.find((key) => key.type === "region");
+    if (region === undefined) throw new Error("with_region has a region");
+    const leader = leaderKey(textKey(region, "label"));
+    expect(couldMatch({ element: "leader", alternate: true }, leader, ancestry)).toBe(true);
+    const switched = load("flow/switched_card.yaml");
+    const chunkLeaders = manifestElements(switched).filter(
+      (key) => key.type === "leader" && typeof key.address.part?.[0] === "number",
+    );
+    expect(chunkLeaders.length > 0).toBe(true);
+    expect(
+      chunkLeaders.filter((key) =>
+        couldMatch({ alternate: true }, key, timelineAncestry(switched)),
+      ),
+    ).toEqual([]);
+  });
+
+  it("equals selectorMatches without alternate and on a key carrying it", () => {
+    const selectors: Selector[] = [
+      {},
+      { element: "region" },
+      { element: "label", inside: "region" },
+    ];
+    for (const { name, text } of allFixtures) {
+      const manifest = loadText(text);
+      const ancestry = timelineAncestry(manifest);
+      for (const key of manifestElements(manifest)) {
+        for (const select of selectors) {
+          expect([name, couldMatch(select, key, ancestry)]).toEqual([
+            name,
+            selectorMatches(select, key, ancestry),
+          ]);
+        }
+      }
+    }
+    const manifest = load("with_region.yaml");
+    const ancestry = timelineAncestry(manifest);
+    const found = manifestElements(manifest).find((key) => key.type === "region");
+    if (found === undefined) throw new Error("with_region has a region");
+    const region = { ...found, alternate: true };
+    const label = textKey(region, "label");
+    for (const key of [region, label, leaderKey(label)]) {
+      for (const select of [{ alternate: true }, { alternate: false }, ...selectors]) {
+        expect(couldMatch(select, key, ancestry)).toBe(selectorMatches(select, key, ancestry));
+      }
+    }
+  });
 });
 
 describe("the selector member class on regions", () => {

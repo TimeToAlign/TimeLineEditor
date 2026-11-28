@@ -863,18 +863,43 @@ check of who holds what.
     exactly `timestamp_2`'s name label on `clt_2` and `timestamp_3`'s three
     labels on `clt_1`.
 
-    **The selector member `alternate`** (drawing.md §2.3) reads a region's
+13. **The selector member `alternate`** (drawing.md §2.3) reads a region's
     place in its row, which only the layout knows: no key core enumerates,
     in any fixture, carries it, so `{alternate: true}` and `{alternate:
-    false}` match no key of any fixture. On the key of `with_region.yaml`'s
-    region with `alternate: true`, the region, its label (`textKey`) and
-    that label's leader (`leaderKey`) each carry it and match `{alternate:
-    true}` and not `{alternate: false}`; with `alternate: false` the
-    reverse; `{element: "region", alternate: true}` matches the region
-    alone of the three, `{element: "label", alternate: true}` the label
-    alone.
+    false}` match no key of any fixture by `selectorMatches`. On the key of
+    `with_region.yaml`'s region with `alternate: true`, the region, its
+    label (`textKey`) and that label's leader (`leaderKey`) each carry it
+    and match `{alternate: true}` and not `{alternate: false}`; with
+    `alternate: false` the reverse; `{element: "region", alternate: true}`
+    matches the region alone of the three, `{element: "label", alternate:
+    true}` the label alone.
 
-13. **The selector member `class` on regions** (drawing.md §2.3): a
+    **Could match once drawn** (`couldMatch`, what a `style` without
+    `blocks` reaches, "Commands" 7, and what an editor's rule lies inside,
+    "the guard" 21): a selector naming `alternate`, either value, counts
+    that member as matched on a key without it that is a region's, or a
+    label or leader a region holds, and as unmatched on every other key;
+    every other member is matched as `selectorMatches` matches it. The
+    oracle is read off the manifest alone: over the enumerations of every
+    fixture, `{alternate: true}` and `{alternate: false}` each match
+    exactly the keys of type `region` at `{id: R}` and of type `label` at
+    `{id: R, part: ["label"]}`, `R` the ID of a region of one of the
+    manifest's timelines (at any depth), in the enumeration's order; some
+    fixture has such a key, so the case is not vacuous. On
+    `with_region.yaml`, `{element: "region", alternate: true}` matches
+    `region_1` alone, `{element: "label", alternate: false}` its label
+    alone, and `{element: "timeline", alternate: true}` and `{element:
+    "leader", alternate: true}` nothing (core lists no leader of a region's
+    label: its tier is the layout's). The leader the layout draws, held by
+    a region's label (the key `leaderKey` builds from that label, without
+    `alternate`), matches `{element: "leader", alternate: true}`; the
+    leader of a chunk's label, held by a line, does not. A selector without
+    `alternate`, and any selector on a key carrying it, match by
+    `couldMatch` exactly as by `selectorMatches`: over every key of every
+    fixture, for `{}`, `{element: "region"}`, `{element: "label", inside:
+    "region"}` and the three keys of the paragraph above.
+
+14. **The selector member `class` on regions** (drawing.md §2.3): a
     region also has the classes its `type` statement names. A stated
     class stands for the IRI it expands to under the manifest's
     `@context`, else for itself; a selector's `class` holding `:` stands
@@ -901,7 +926,7 @@ check of who holds what.
     dropped): every region's spellings are the IRI, `tts:AtomicSection` and
     `ex:AtomicSection`, and the three selectors `tts:AtomicSection`,
     `ex:AtomicSection` and the IRI each match the three regions.
-14. **The keys of chunks and windows** (drawing.md sections 2.1, 2.2,
+15. **The keys of chunks and windows** (drawing.md sections 2.1, 2.2,
     8.10): a chunk of a FlowMap drawn on a line is a `chunk` element
     `{id: V, part: [k]}` held by that line (`chunkKey`); `textKey` of it
     gives its label at `{id: V, part: [k, "label"]}` and `leaderKey` of
@@ -914,7 +939,7 @@ check of who holds what.
     drawings (section 2.3). An owner's text and leader keep their forms
     (`{id: X, part: ["label"]}`, `{id: X, part: ["leader"]}`), and a band's
     key (a facet) has no text: `textKey` throws.
-15. **Virtual cards** (drawing.md §2.1, §2.2, §8.10). Every virtual
+16. **Virtual cards** (drawing.md §2.1, §2.2, §8.10). Every virtual
     timeline is drawn as a root holding nothing: in the frame of each group
     having it as a member, at its place in the display order, and, in no
     group, in a block-held card after the ungrouped roots', by ID. Core
@@ -960,7 +985,7 @@ check of who holds what.
     adds applying `cmap_2` (`score`'s map onto seconds) lists exactly its
     card, its line, its name and its five bands, held by the block.
 
-16. **Switched cards** (drawing.md §2.4, §8.10). A card's `flow` is read
+17. **Switched cards** (drawing.md §2.4, §8.10). A card's `flow` is read
     from the manifest's own `rules` alone (`cardFlow`, the one reading
     layout and the arranger take too): the last rule selecting `{id:
     T, part: ["card"]}` by `addresses` alone (each a card's address) that
@@ -1030,7 +1055,7 @@ check of who holds what.
       `allegro`'s card: no entry, `section_a` once, `volta_jump` and the
       flow control band listed again.
 
-17. **Atomic sections** (`isAtomicSection`, the one test the flow
+18. **Atomic sections** (`isAtomicSection`, the one test the flow
     editor and the inspector read): a Region is one where its `type`
     statement names `tts:AtomicSection` in any spelling standing for its
     IRI (`regionClasses`). `section_a` of `flow/virtual_cards.yaml`
@@ -1996,7 +2021,16 @@ other commands are not judged by it.
    [B]` and `name: "green"`, the declaration becomes the style `green` and
    the rule's `set` its name, `A` untouched; without `name`, a merge
    into a named rule turns it into a declaration, the style unchanged;
-   a style emptied by `null` goes with every rule naming it.
+   a style emptied by `null` goes with every rule naming it. A selector
+   naming `alternate` reaches the blocks holding an element it could match
+   once drawn ("Elements and selectors" 13): over `A`
+   (`with_region.yaml`) and `B` (`bare.yaml`, no region) without
+   `blocks`, `{element: "region", alternate: true}` `stroke` goes into `A`
+   only, as `{styles: {}, rules: [{select: {element: "region", alternate:
+   true}, set: {stroke: "#C00000"}}]}`, and so does `{element: "label",
+   alternate: true}` `fill` `#595959` (the region's label); `{element:
+   "timeline", alternate: true}` reaches neither, both manifests left as
+   they were.
 8. A command keeps an integral float a float: `x: JsonFloat(2)` is read as
    given, except in a declaration (item 2).
 
@@ -4883,7 +4917,20 @@ block alone).
     such an `after` already at `[score]`, since `score`'s
     object is hidden only while it is a member: a rule can move across
     the boundary only with a change the projection shows, so this rule is
-    tested on its own, without a command.
+    tested on its own, without a command. A rule naming `alternate` is
+    judged by the elements it could match once drawn ("Elements and
+    selectors" 13): `{select: {element: "region", alternate: true}}` lies
+    outside `score` (no region; `annotations` holds `region_1` and
+    `region_2`) and inside `annotations`, judged on `before`, while
+    `{select: {element: "timeline", alternate: true}}` matches nothing and
+    is inside `score`. So `style {select: {element: "region", alternate:
+    true}, set: {stroke: "#FF0000"}}` without `within` → `side_effect` at
+    `["bundle0001", "manifest", "graphical", "rules"]`, message `the
+    graphical rules of bundle 'Mixed' lie outside <score>: an editor
+    changes only what it edits`, in the editor of `score`, and nothing in
+    the editor of `annotations`; read as matching no element, the rule
+    would lie inside every editor and restyle the braces of `annotations`
+    from the editor of `score`.
 22. **Rules selecting bands.** A band belongs to its timeline, so a
     rule lies inside when every band it matches belongs to a timeline
     the editor holds. `style {select: {addresses: [{id: "excerpt", facet:

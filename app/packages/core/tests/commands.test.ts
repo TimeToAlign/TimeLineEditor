@@ -946,6 +946,31 @@ describe("style", () => {
     expect(manifest(view).graphical).toEqual(held("map.yaml", { styles: {}, rules: [] }));
   });
 
+  it("reaches, naming alternate, the blocks holding an element it could match once drawn", () => {
+    const view = frozen([A, "with_region.yaml"], [B, "bare.yaml"]);
+    const braces = { element: "region" as const, alternate: true };
+    const styled = applied(view, style({ select: braces, set: red }));
+    expect(manifest(styled).graphical).toEqual(
+      held("with_region.yaml", { styles: {}, rules: [{ select: braces, set: red }] }),
+    );
+    expect(manifest(styled, B)).toEqual(load("bare.yaml"));
+    const labels = { element: "label" as const, alternate: true };
+    const grey = { fill: "#595959" };
+    const filled = applied(view, style({ select: labels, set: grey }));
+    expect(manifest(filled).graphical).toEqual(
+      held("with_region.yaml", { styles: {}, rules: [{ select: labels, set: grey }] }),
+    );
+    expect(manifest(filled, B)).toEqual(load("bare.yaml"));
+    const lines = applied(
+      view,
+      style({ select: { element: "timeline", alternate: true }, set: red }),
+    );
+    expect([manifest(lines), manifest(lines, B)]).toEqual([
+      load("with_region.yaml"),
+      load("bare.yaml"),
+    ]);
+  });
+
   it("names a style in the listed blocks only", () => {
     const view = frozen([A, "map.yaml"], [B, "bare.yaml"]);
     const named = applied(

@@ -383,6 +383,23 @@ describe("rules inside and outside", () => {
     expect(ruleInside([was, now], "group_1")(rule({ addresses: [{ id: "nothing" }] }))).toBe(true);
   });
 
+  it("judges a rule naming alternate by the elements it could match once drawn", () => {
+    const braces: Selector = { element: "region", alternate: true };
+    expect(ruleInside([was], "score")(rule(braces))).toBe(false);
+    expect(ruleInside([was], "annotations")(rule(braces))).toBe(true);
+    expect(ruleInside([was], "score")(rule({ element: "timeline", alternate: true }))).toBe(true);
+    const styled = changed(before, { type: "style", select: braces, set: RED });
+    const score = at("score");
+    expect(sideEffect(before, styled, score)).toEqual(
+      outsideAll(
+        "the graphical rules of bundle 'Mixed'",
+        [BUNDLE, "manifest", "graphical", "rules"],
+        score,
+      ),
+    );
+    expect(sideEffect(before, styled, at("annotations"))).toBeNull();
+  });
+
   it("is moved across the boundary only by a change the projection shows", () => {
     expect(sideEffect(before, shrunk, G1)).toEqual(outside(words(at("score")), [key(at("score"))]));
   });

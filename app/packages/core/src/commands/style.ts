@@ -8,7 +8,7 @@ import type { CommandError } from "../errors.ts";
 import { ErrorCode, problem } from "../errors.ts";
 import { canonicalText } from "../json.ts";
 import { addressKey } from "../manifest/address.ts";
-import { selectorMatches } from "../manifest/elements.ts";
+import { couldMatch } from "../manifest/elements.ts";
 import type { ManifestGraphical } from "../manifest/types.ts";
 import { indexOf } from "../workspace/address.ts";
 import type { Block } from "../workspace/blocks.ts";
@@ -74,17 +74,17 @@ export function embedRule(
   return { ...graphical, styles, rules };
 }
 
-/** Whether an element of `block`'s manifest matches `select`. */
+/** Whether an element of `block`'s manifest could match `select` once drawn (`couldMatch`). */
 function holdsMatch(block: Block, select: Selector): boolean {
   const { elements, ancestry } = indexOf(block.manifest);
-  return elements.some((key) => selectorMatches(select, key, ancestry));
+  return elements.some((key) => couldMatch(select, key, ancestry));
 }
 
 /**
  * Apply a `style`: embed its rule in each block it names, or, naming none,
- * in every block whose manifest holds an element its selector matches,
- * recording each changed manifest in `changes`. A named block that does not
- * exist is `unknown_target`.
+ * in every block whose manifest holds an element its selector could match
+ * once drawn, recording each changed manifest in `changes`. A named block
+ * that does not exist is `unknown_target`.
  */
 export function applyStyle(
   view: View,
