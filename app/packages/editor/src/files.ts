@@ -11,7 +11,7 @@ import type { Entry, Manifest } from "@timetoalign/tilie-core";
 import { UNTITLED_WORKSPACE } from "@timetoalign/tilie-core";
 import type { Serialization } from "@timetoalign/timetoshare";
 import type { FolderSource } from "./sources.ts";
-import { fromFileList } from "./sources.ts";
+import { fromFileList, fromZip } from "./sources.ts";
 
 /** What a picker offers: a description and the extensions it filters on, by media type. */
 export interface FileKind {
@@ -250,6 +250,15 @@ export async function openFolder(): Promise<FolderSource | null> {
     input.webkitdirectory = true;
   });
   return files.length === 0 ? null : fromFileList(files);
+}
+
+/**
+ * Let the viewer choose a zip file in a file input taking `.zip` files,
+ * the folder it packs as one source (`fromZip`); `null` when they cancel.
+ */
+export async function openZip(): Promise<FolderSource | null> {
+  const [file] = await chooseFiles(ZIP_FILE, false);
+  return file === undefined ? null : fromZip(file);
 }
 
 /** How a handle is used: read, or read and written. */

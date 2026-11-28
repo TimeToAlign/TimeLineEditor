@@ -436,7 +436,7 @@ the exact paths `files()` lists and the exact bytes `read` gives.
   `work/a.tts.yaml`, `work/Z.json`, `work/sub/b.yaml`, `work/.git/config`,
   `work/sub/.hidden.yaml` and `work/node_modules/x/y.json` (each a `File`
   whose `webkitRelativePath` is that path) give the source named `work`,
-  kind `folder`, whose `files()` are exactly `["Z.json", "a.tts.yaml",
+  whose `files()` are exactly `["Z.json", "a.tts.yaml",
   "sub/b.yaml"]` (by code point: `Z` before `a`; hidden segments and the
   `node_modules` folder left out); `read("sub/b.yaml")` is that very
   `File`, `read("missing.yaml")`, `read(".git/config")` and
@@ -452,24 +452,35 @@ the exact paths `files()` lists and the exact bytes `read` gives.
   `release-1.0.zip` holding `release-1.0/package.yaml` (`"p"`),
   `release-1.0/m/a.tts.yaml` (`"a"`), `release-1.0/.github/x.yml` and
   `release-1.0/node_modules/q/r.json` is the source named `release-1.0`,
-  kind `zip`, its common folder the root: `files()` exactly
+  its common folder the root: `files()` exactly
   `["m/a.tts.yaml", "package.yaml"]`, `read("m/a.tts.yaml")` the bytes
   `"a"`, `read("package.yaml")` `"p"`, `read("release-1.0/package.yaml")`
   and `read(".github/x.yml")` `null`. `flat.zip` holding `a.yaml` and
   `b/c.yaml` (no common folder) lists exactly `["a.yaml", "b/c.yaml"]`.
+  A zip made by macOS, `mac.zip` holding `pkg/package.yaml`,
+  `pkg/a.tts.yaml`, `__MACOSX/pkg/._a.tts.yaml` and `__MACOSX/._pkg`,
+  lists exactly `["a.tts.yaml", "package.yaml"]` (`__MACOSX/` at the top
+  is no part of the folder, so `pkg/` is still the one root);
+  `read("__MACOSX/pkg/._a.tts.yaml")` is `null`. A zip whose entries would
+  lie outside the folder or name no POSIX path, `odd.zip` holding
+  `ok.yaml`, `../x`, `/x` and `a\b`, lists exactly `["ok.yaml"]`, and
+  `read` of each of the other three is `null`.
 - **The server's folder** (`fromServer`, over a stubbed `listFolder` and
   `readFile`): the root lists the folder `story` and the file `w.tle.json`,
   `story` lists the folder `deep` and the file `a.yaml`, `deep` the file
   `b.parquet`; `files()` is exactly `["story/a.yaml",
   "story/deep/b.parquet", "w.tle.json"]`, listing `""`, `story` and
-  `story/deep` once each; `read("story/a.yaml")` is the stub's bytes, a path
+  `story/deep` once each; a second `files()` gives the same listing and
+  lists nothing again (a source is one grant, listed once); where the
+  first listing failed (`listFolder` rejecting once), the call rejects and
+  the next one lists again; `read("story/a.yaml")` is the stub's bytes, a path
   the server answers 404 is `null`, and any other failure (unreachable)
   rejects with it.
 - **A drop** (`fromDroppedEntries`, over stubbed entries): a dropped folder
   `drop` whose reader answers `[a.tts.yaml, sub]` and then `[]`, `sub`'s
   answering `[b.yaml]` then `[]`, a dropped file `loose.tts.yaml` and a
   dropped `bundle.zip` (holding `x.yaml`) give the sources `drop` (files
-  `["a.tts.yaml", "sub/b.yaml"]`) and `bundle` (kind `zip`, `["x.yaml"]`),
+  `["a.tts.yaml", "sub/b.yaml"]`) and `bundle` (`["x.yaml"]`),
   and the one file `loose.tts.yaml`; an item that is no file (a dragged
   text) is passed over.
 - **Resolving a location** (`resolveIn(from, url)`): from
@@ -477,7 +488,16 @@ the exact paths `files()` lists and the exact bytes `read` gives.
   `./x/../b.parquet` is `b.parquet`; from `s/m.yaml`, `../t.parquet` is
   `t.parquet`, `t.parquet?v=1#f` `s/t.parquet` and `tables/MatchClaim/`
   `s/tables/MatchClaim` (a folder); from `m.yaml`, `./` is `""`; `null`
-  for `../x` from `m.yaml`, `/x`, `https://h/x` and `a\b`.
+  for `../x` from `m.yaml`, `/x`, `https://h/x` and `a\b`. Each segment is
+  percent-decoded, as the server and TimeToShare read a location: from
+  `s/m.yaml`, `sub%20dir/t.parquet` is `s/sub dir/t.parquet` (a space) and
+  `M%C3%BCller.parquet` is `s/Müller.parquet` (an umlaut, UTF-8); an
+  unencoded `sub dir/t.parquet` is `s/sub dir/t.parquet` too; `%2E%2E/t.parquet`
+  is `t.parquet` (a decoded `..` leads up as one written so). `null` for
+  `a%2Fb.parquet` and `a%5Cb.parquet` (an encoded `/` or backslash: a
+  segment never names two), for `%E0%A4%A.parquet` (a segment that does
+  not decode) and for `%2E%2E/%2E%2E/t.parquet` from `s/m.yaml` (above the
+  folder).
 - **The digest** (`sha256Of`): of the bytes `abc` it is exactly
   `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
   (FIPS 180-2's example).
@@ -526,28 +546,105 @@ test builds. Digests are computed in the test by Node's
    path: another manifest, though their bytes are equal), `bare.yaml` is
    refused, its bytes those of `a.tts.yaml`'s block: "bare.yaml is already
    open as "Anonymous bundle", which is now selected." Unchecked loose
-   candidates are not imported. Picked alone (`importPicked`): two files
-   both named `m.yaml`, one holding `bare`'s text and one `with_region`'s,
-   give two blocks (the same name, other bytes); `bare`'s text picked
-   again is refused.
+   candidates are not imported. Picked alone (as Import manifest… does:
+   `scan([], files)` and `importChosen` with every loose candidate
+   checked): two files both named `m.yaml`, one holding `bare`'s text and
+   one `with_region`'s, give two blocks (the same name, other bytes), their
+   manifest files holding the digests of their bytes and no `folder` or
+   `path`; `bare`'s text picked again is refused: "m.yaml is already open
+   as "Anonymous bundle", which is now selected.".
 4. **Missing folders.** The workspace of item 2 written and opened in a
    new session names the folder `shared` that is not granted:
    `missingFolders()` is `["shared"]`; a block whose manifest file states
    a `path` but no `folder` (a file of a version before folders) adds
-   `""`, the workspace's own folder: `["", "shared"]`. `grant(shared)`
-   leaves `[""]`; `grant(other, "")` leaves `[]` (a folder granted under
-   another name stands for it).
+   `""`, the workspace's own folder: `["", "shared"]`. `grant(shared,
+   "shared")` leaves `[""]`; `grant(other, "")` leaves `[]` (a folder
+   granted under another name stands for it). Opening the workspace again
+   (`open`) starts with no folder granted: `missingFolders()` is
+   `["shared"]` again (a workspace's folders are its own).
 5. **Tables wait for their folder.** In that new session over a server
    (the table route stubbed, recording each file sent), Show matches
-   (`loadNamedTables`) asks one question for both blocks, `{kind: "folder",
-   name: "shared"}` for Bach (Handel's folder was asked for already in
-   this round); cancelled, nothing is read, both wait, and the round ends
-   with the information "No MatchClaim table loaded.". `grant(shared)`
-   then reads both tables silently, each the folder table's one file
-   `part_a.parquet` (the bytes of the fixture's file, sent as a list of
-   one), and posts "Loaded the MatchClaims of tables/MatchClaim/." twice. A folder chosen in
-   answer to the question (`{folder}`) is granted under the name asked
-   for (`missingFolders()` `[]` afterwards) and the table read in it.
+   (`loadNamedTables`) walks the shown blocks only, so Handel, hidden, is
+   neither asked for nor waits: one question, `{kind: "folder", name:
+   "shared"}` for Bach; cancelled, nothing is read, Bach waits, and the
+   round ends with the information "No MatchClaim table loaded.".
+   `grant(shared, "shared")` then reads Bach's table silently, the folder
+   table's one file `part_a.parquet` (the bytes of the fixture's file,
+   sent as a list of one), and posts "Loaded the MatchClaims of
+   tables/MatchClaim/." once. A folder chosen in answer to the question
+   (`{folder}`) is granted under the name asked for (`missingFolders()`
+   `[]` afterwards) and Bach's table read in it, one file sent.
+   Where a `loadWaiting` the grant starts rejects, the error is posted,
+   never left unhandled: with both tables waiting, `grant` of a folder
+   `shared` holding the manifests and no table, the question then asked
+   for the table answered with a folder (which `loadNamed` refuses), posts
+   exactly `["error", "The MatchClaim tables waiting for the folder shared
+   were not loaded: a folder was chosen where the question asked for a
+   table"]`.
+6. **Two folders of one name.** Two file lists `data` (from `~/a/data` and
+   `~/b/data`, as the folder dialog gives them: the same top segment),
+   each holding `m.tts.yaml` (one `bare`'s text, one `with_region`'s) and
+   `t.parquet` (`"one"`, `"two"`): the first scanned and imported, the
+   second scanned offers `m.tts.yaml` with `openAs` `null` (no "already
+   open"), and imported gives a second block; their manifest files name
+   the folders `data` and `data (2)`; `missingFolders()` is `[]`, and each
+   block's place (the tables' `BlockPlace`) is its own source, whose
+   `read("t.parquet")` gives `"one"` and `"two"`. Over a server, two such
+   folders each holding the fixture's `bach.tts.yaml` (followed by the
+   comment `# one`, `# two`) as `m.tts.yaml` and its folder table's part
+   `tables/MatchClaim/part_a.parquet` (`"one"`, `"two"`): Show matches
+   sends `"one"` for the first block and `"two"` for the second. Both
+   scanned in one
+   scan, before either is granted, they are `data` and `data (2)` too. The
+   first folder chosen again (a new file list of the same files) offers
+   `m.tts.yaml` as open in the first block: the same path and bytes in a
+   folder of the same name are the same manifest.
+7. **The same bytes alone and in a folder.** A file `m.yaml` picked alone
+   (`bare`'s text) and then the folder `f` holding `m.tts.yaml` with the
+   same bytes: the folder's candidate is open as the picked block (`openAs`
+   its ID) and importing it warns "m.tts.yaml is already open as "Anonymous
+   bundle", which is now selected."; the other way round, a block of the
+   folder `f` and then `m.yaml` picked alone with its bytes: its candidate
+   is open as that block. `bare`'s bytes in two folders `f` and `g` (other
+   names), both checked, are two blocks.
+8. **A folder handed over again.** The workspace of item 2 opened in a new
+   session names `shared`, missing; `scan` of a folder named `shared`
+   (Open folder…, a drop or a zip of that name) grants it under that name
+   at once: `missingFolders()` is `[]` before anything is imported, and
+   the package's candidates are open as the blocks (`openAs`). Nothing
+   imported, the table waiting for `shared` (Bach's, after a Show matches
+   whose question was cancelled) is read as on `grant`: one file sent, one
+   "Loaded…" posted.
+9. **Hidden blocks' tables.** In that new session with both blocks'
+   folder granted and Handel hidden (`set {block} {hidden: true}`), Show
+   matches (`loadNamedTables`) sends one table to the server, Bach's,
+   posting exactly "Loaded the MatchClaims of tables/MatchClaim/.", and
+   Handel holds none; with `matchesShown` answering `true`, showing Handel
+   again (`set {hidden: false}`) sends Handel's; with `matchesShown`
+   answering `false`, showing it sends nothing, and the next Show matches
+   sends Handel's; either way Handel holds its table then.
+10. **The server's folder by path** (`openServerPath`, over a stubbed
+   server whose root `LayerIt` holds `pkg/package.yaml` listing the
+   manifest `one.tts.yaml` and the table `registry.parquet`, `pkg/one.tts.yaml`, `loose/two.tts.yaml` and
+   `story/step1.tts.yaml`, recording every `listFolder` and `readFile`):
+   `story/step1.tts.yaml` reads exactly that one file and lists nothing,
+   offering it as the one loose candidate, labelled `step1.tts.yaml`;
+   `pkg/package.yaml` reads exactly
+   `pkg/package.yaml` and `pkg/one.tts.yaml`, lists nothing, and offers
+   that package alone; a path the server answers 404 offers nothing. After
+   it, with a folder `other` granted too, `open` of the workspace of item 2
+   whose folder is renamed `LayerIt` misses nothing (the run's folder is
+   granted in it), and `open` of the workspace of item 2 misses
+   `["shared"]` (`other` is not kept).
+11. **Old locations outside the folder.** `open` of a workspace file whose
+   one block's entry states the `location` `"../story/step1.yaml"` (a file
+   of the version before folders) posts exactly one warning, "The file of
+   the manifest "Bach" (../story/step1.yaml) cannot be found in a granted
+   folder: its location leads outside the workspace's folder." (the
+   workspace of item 2, its Bach entry's `folder` and `path` replaced by
+   that `location`, Handel's entry left out), and `missingFolders()` is
+   `[]` (the block has no path). A location `story/step1.yaml` posts
+   nothing, and `missingFolders()` is `[""]`.
 
 ## Folders on the page (`folders.test.ts`)
 
@@ -594,9 +691,15 @@ user saw, and each block records the folder it came from.
 4. **The missing folder.** Open… with a workspace whose block's manifest
    file names the folder `shared`, not granted, asks once "The manifests
    of this workspace lie in the folder shared. Choose it." with "Choose
-   folder…" and "Not now"; "Choose folder…" opens a folder input; answered
-   with a folder named `other`, it is granted as `shared`: opening the
-   same workspace again asks nothing. A block whose file states a `path`
+   folder…", "Choose zip file…" and "Not now"; "Choose folder…" opens a
+   folder input; answered with a folder named `other`, it is granted as
+   `shared` (item 4 of "Opening folders and packages" proves the grant
+   under the name asked for) and nothing more is asked; opening the same
+   workspace again asks again (a new workspace grants nothing it does not
+   name anew). "Choose zip file…" opens a file input taking `.zip` files
+   (`accept` exactly `.zip`, no `webkitdirectory`); answered with
+   `other.zip` holding `x.yaml`, the input is gone, nothing more is asked
+   and no message is shown. A block whose file states a `path`
    and no `folder` asks "Choose the folder this workspace was saved in.".
    "Not now" asks nothing more.
 
@@ -774,7 +877,7 @@ text is compared, so a mark, a separator or a file name too many fails.
   saves the new name. The listener on the mount target is the hardest
   case: a handler delegated to that target would run after it.
 
-## Autosave (`autosave.test.ts`, `shell.test.ts`)
+## Autosave (`autosave.test.ts`, `autosave-handles.test.ts`, `shell.test.ts`)
 
 The storage alone: a snapshot is written once after the delay, the latest
 of a burst only (a text given as a function is called once, when due); a
@@ -788,9 +891,17 @@ these tests); one whose handle IndexedDB cannot store (a `DataCloneError`:
 an object holding a function) is written without it and recovers
 `{text, name}` exactly; the autosave of an editor whose workspace has a
 handle writes it beside the text. A snapshot with its file's path on the
-server (`{text, name, path: "work/w.tle.json"}`) recovers exactly that,
-and the autosave of an editor whose workspace has a path writes it beside
-the text.
+server and the name of the server's folder it lies in (`{text, name,
+path: "work/w.tle.json", folder: "LayerIt"}`) recovers exactly that, and
+the autosave of an editor whose workspace has a path, started with the
+run's server folder `LayerIt` (`serverFolder`), writes both beside the
+text; started without one (`null`), it writes no path. Restored
+(Restore answered), a snapshot keeps its path only in a run whose server
+folder has its `folder`'s name: `{path: "w.tle.json", folder:
+"LayerIt"}` restored with `serverFolder` `LayerIt` gives the session the
+path `w.tle.json`; with `Other`, with `null`, and a snapshot with a path
+but no `folder` (written before the folder was kept), the path `null`
+(Save then asks where, as Save as).
 
 The editor uses the slot `current`. A slot holding more than an empty
 workspace is offered with "Restore the unsaved workspace from 2026-10-12
@@ -4865,7 +4976,10 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    titled "Choose the folder LayerIt", and `{kind: "folder", name: ""}`
    "Choose the workspace's folder"; asked `{kind: "table", missing:
    "story/step1.yaml", locate}` "match_claims.parquet is not beside Tables,
-   at story/step1.yaml". Locate… calls `locate` once; a folder answered
+   at story/step1.yaml". A folder question also shows "Locate zip file…",
+   which calls the question's `locateZip` once (and `locate` never),
+   resolving the folder it answers; a table question shows no such
+   button. Locate… calls `locate` once; a folder answered
    resolves `{folder}` at once, the very source answered, `null` (the
    dialog cancelled) keeps the dialog open, a rejection shows "The file
    could not be located: <its message>". A file picked in the browser

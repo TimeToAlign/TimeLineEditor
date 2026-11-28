@@ -4,7 +4,8 @@
  * workspace's text, stored and returned exactly as given (normally what
  * `writeWorkspace` returns; this module never parses or builds it), the
  * name of the file it belongs to and where that file lies: its path on the
- * server, or, where the browser can store it, the browser's handle of it,
+ * server with the name of the server's folder it lies in, or, where the
+ * browser can store it, the browser's handle of it,
  * so a restored workspace is saved back into it. A caller may pass a
  * function giving the snapshot instead, so the text is written out only
  * when it is due, not on every change.
@@ -57,12 +58,14 @@ export interface AutosaveOptions {
 
 /**
  * What a slot holds: a workspace's text, the name of its file and, where
- * known, the file's path on the server or, where kept, its handle.
+ * known, the file's path on the server with the name of the server's
+ * folder that path is relative to (`folder`), or, where kept, its handle.
  */
 export interface Snapshot {
   readonly text: string;
   readonly name: string;
   readonly path?: string;
+  readonly folder?: string;
   readonly handle?: FileSystemFileHandle;
 }
 
@@ -150,12 +153,13 @@ function isHandle(value: unknown, kind: FileSystemHandleKind): boolean {
 export async function recoverWorkspace(key: string): Promise<Snapshot | null> {
   const value: unknown = await inStore(WORKSPACES, key, "readonly", (store) => store.get(key));
   if (typeof value !== "object" || value === null) return null;
-  const { text, name, path, handle } = value as Record<string, unknown>;
+  const { text, name, path, folder, handle } = value as Record<string, unknown>;
   if (typeof text !== "string" || typeof name !== "string") return null;
   return {
     text,
     name,
     ...(typeof path === "string" ? { path } : {}),
+    ...(typeof folder === "string" ? { folder } : {}),
     ...(isHandle(handle, "file") ? { handle: handle as FileSystemFileHandle } : {}),
   };
 }

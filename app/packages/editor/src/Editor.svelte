@@ -213,6 +213,7 @@ const session = new WorkspaceSession({
   files: () => serverFiles,
   packages: () => packageServer,
   pane,
+  matchesShown: () => matchesShown,
   // Never take the focus from the host page: only the page asks for it, or
   // a viewer already working in the editor.
   replaced: () => {
@@ -439,8 +440,9 @@ async function openDropped(items: DataTransferItemList): Promise<void> {
 /**
  * Ask, folder after folder, for every folder the open workspace's blocks
  * name that is not granted (`missingFolders`), once: chosen in the
- * system's folder dialog, it is granted under the name asked for, whatever
- * its own; "Not now" asks no more.
+ * system's folder dialog, or given as the zip file packing it, it is
+ * granted under the name asked for, whatever its own; "Not now" asks no
+ * more.
  */
 async function askMissingFolders(): Promise<void> {
   for (const name of session.missingFolders()) {
@@ -448,10 +450,15 @@ async function askMissingFolders(): Promise<void> {
       name === ""
         ? "Choose the folder this workspace was saved in."
         : `The manifests of this workspace lie in the folder ${name}. Choose it.`;
-    const answer = await confirm?.ask(question, ["Choose folder…", "Not now"], "Choose folder…");
-    if (answer !== "Choose folder…") return;
+    const answer = await confirm?.ask(
+      question,
+      ["Choose folder…", "Choose zip file…", "Not now"],
+      "Choose folder…",
+    );
+    if (answer !== "Choose folder…" && answer !== "Choose zip file…") return;
     try {
-      const source = await session.chooseFolder();
+      const source =
+        answer === "Choose folder…" ? await session.chooseFolder() : await session.chooseZip();
       if (source === null) return;
       session.grant(source, name);
     } catch (error) {
@@ -773,6 +780,7 @@ onMount(() => {
   if (storage !== null) {
     autosaving = startAutosave(session, {
       slot: storage.slot,
+      serverFolder: opening?.folder ?? null,
       delayMs: AUTOSAVE_DELAY_MS,
       post,
       ask: async (question, answers, focused) =>

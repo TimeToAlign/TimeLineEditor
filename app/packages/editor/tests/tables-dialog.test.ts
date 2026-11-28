@@ -140,11 +140,14 @@ describe("the tables dialog", () => {
     expect(titled({ kind: "table", missing: null, locate })).toBe(
       "Load the MatchClaim table of Tables",
     );
-    expect(titled({ kind: "folder", name: "", locate })).toBe("Choose the workspace's folder");
+    expect(titled({ kind: "folder", name: "", locate, locateZip: locate })).toBe(
+      "Choose the workspace's folder",
+    );
 
+    const locateZip = vi.fn(async (): Promise<Located | null> => null);
     const answer = dialog.ask({
       ...REQUEST,
-      question: { kind: "folder", name: "LayerIt", locate },
+      question: { kind: "folder", name: "LayerIt", locate, locateZip },
     });
     flushSync();
     expect(shown().querySelector("h2")?.textContent).toBe("Choose the folder LayerIt");
@@ -159,6 +162,7 @@ describe("the tables dialog", () => {
     const answered = await answer;
     expect(answered !== null && "folder" in answered && answered.folder === folder).toBe(true);
     expect(locate).toHaveBeenCalledTimes(2);
+    expect(locateZip).toHaveBeenCalledTimes(0);
     expect(shown().open).toBe(false);
 
     const failing = dialog.ask({
@@ -180,6 +184,31 @@ describe("the tables dialog", () => {
     );
     button("Cancel").click();
     expect(await failing).toBe(null);
+  });
+
+  it("takes a folder asked for as the zip file packing it", async () => {
+    if (dialog === undefined) throw new Error("not mounted");
+    const folder = heldFolder("release-1.0", {});
+    const locate = vi.fn(async (): Promise<Located | null> => null);
+    const locateZip = vi.fn(async (): Promise<Located | null> => ({ folder }));
+    const table = dialog.ask({ ...REQUEST, question: { kind: "table", missing: null, locate } });
+    flushSync();
+    expect(
+      [...shown().querySelectorAll("button")].some(
+        (element) => element.textContent === "Locate zip file…",
+      ),
+    ).toBe(false);
+    button("Cancel").click();
+    expect(await table).toBe(null);
+    const answer = dialog.ask({
+      ...REQUEST,
+      question: { kind: "folder", name: "LayerIt", locate, locateZip },
+    });
+    flushSync();
+    button("Locate zip file…").click();
+    const answered = await answer;
+    expect(answered !== null && "folder" in answered && answered.folder === folder).toBe(true);
+    expect([locateZip.mock.calls.length, locate.mock.calls.length]).toEqual([1, 0]);
   });
 
   it("answers at once with a file picked in the browser", async () => {

@@ -5,7 +5,8 @@
  * folder the manifest's file lies in, where it is not granted, or the
  * table's file, located by the question (Locate…), which answers at once:
  * the folder in the system's folder dialog, the file in the browser's
- * picker. A URL of the table may be entered instead (a relative URL is read
+ * picker; a folder may also be given as the zip file packing it (Locate zip
+ * file…). A URL of the table may be entered instead (a relative URL is read
  * relative to the page). `ask` resolves what they chose, or `null` when the dialog is
  * dismissed (Cancel, Escape). It is the editor's one dialog shell
  * (`ModalDialog`) holding a form.
@@ -61,7 +62,7 @@ const title = $derived.by(() => {
 /** What the hint says the dialog wants. */
 const hint = $derived(
   question?.kind === "folder"
-    ? `Locate the folder ${manifest}'s file lies in: its MatchClaim table is read from beside it, and so is every file of the workspace's blocks in that folder. Or enter the table's URL; a relative URL is read relative to this page.`
+    ? `Locate the folder ${manifest}'s file lies in, or the zip file packing it: its MatchClaim table is read from beside it, and so is every file of the workspace's blocks in that folder. Or enter the table's URL; a relative URL is read relative to this page.`
     : "Locate the MatchClaim table's file, or enter its URL; a relative URL is read relative to this page.",
 );
 
@@ -83,11 +84,15 @@ function finish(value: TableChoice): void {
   shell?.accept();
 }
 
-/** Let the user locate the file asked for, which answers the question; cancelled, it stays open. */
-async function locate(): Promise<void> {
+/**
+ * Let the user locate what is asked for, which answers the question: with
+ * `zip`, a folder as the zip file packing it; cancelled, it stays open.
+ */
+async function locate(zip: boolean): Promise<void> {
   if (question === null) return;
   try {
-    const located = await question.locate();
+    const located =
+      zip && question.kind === "folder" ? await question.locateZip() : await question.locate();
     if (located !== null) finish(located);
   } catch (error) {
     problem = `The file could not be located: ${messageOf(error)}`;
@@ -105,7 +110,10 @@ function onsubmit(event: SubmitEvent): void {
     <h2 id="{id}-title">{title}</h2>
     <p class="hint">{hint}</p>
     <div class="line">
-      <button type="button" {@attach heldFirst} onclick={locate}>Locate…</button>
+      <button type="button" {@attach heldFirst} onclick={() => locate(false)}>Locate…</button>
+      {#if question?.kind === "folder"}
+        <button type="button" onclick={() => locate(true)}>Locate zip file…</button>
+      {/if}
     </div>
     <fieldset>
       <legend>MatchClaim table {#if named !== null}<code>{named}</code>{/if}</legend>

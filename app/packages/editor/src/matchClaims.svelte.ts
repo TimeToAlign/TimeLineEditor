@@ -39,7 +39,7 @@ import { ServerError } from "@timetoalign/tilie-client";
 import type { Manifest } from "@timetoalign/tilie-core";
 import { saveManifest } from "@timetoalign/tilie-core";
 import { SvelteMap } from "svelte/reactivity";
-import { MATCH_CLAIM_TABLE, openFiles, openFolder, saveFile } from "./files.ts";
+import { MATCH_CLAIM_TABLE, openFiles, openFolder, openZip, saveFile } from "./files.ts";
 import { messageOf } from "./messages.svelte.ts";
 import type { FolderSource } from "./sources.ts";
 import { baseName, folderOf, isTablePart, resolveIn } from "./sources.ts";
@@ -102,13 +102,15 @@ export type TableChoice = { readonly url: string } | Located;
  * `null` when the user asked to load one or the manifest lies in no
  * folder). `locate` lets the user locate what is asked for: the folder in
  * the system's folder dialog (`openFolder`), the table's file in the
- * browser's picker; `null` when they cancel.
+ * browser's picker; `locateZip` lets them give the folder as the zip file
+ * packing it (`openZip`); each `null` when they cancel.
  */
 export type TableQuestion =
   | {
       readonly kind: "folder";
       readonly name: string;
       readonly locate: () => Promise<Located | null>;
+      readonly locateZip: () => Promise<Located | null>;
     }
   | {
       readonly kind: "table";
@@ -175,6 +177,12 @@ async function pickedTable(): Promise<Located | null> {
 /** Let the user choose a folder in the system's folder dialog (`openFolder`): the folder chosen, `null` when they cancel. */
 async function chosenFolder(): Promise<Located | null> {
   const folder = await openFolder();
+  return folder === null ? null : { folder };
+}
+
+/** Let the user choose the zip file packing a folder (`openZip`): that folder, `null` when they cancel. */
+async function chosenZip(): Promise<Located | null> {
+  const folder = await openZip();
   return folder === null ? null : { folder };
 }
 
@@ -464,7 +472,12 @@ export class MatchClaimTables {
         return NO_MESSAGES;
       }
       asked.add(place.missing);
-      question = { kind: "folder", name: place.missing, locate: chosenFolder };
+      question = {
+        kind: "folder",
+        name: place.missing,
+        locate: chosenFolder,
+        locateZip: chosenZip,
+      };
     } else {
       reached = await this.#read(place.source, place.path, url, failed);
       question = this.#tableQuestion(place.path);

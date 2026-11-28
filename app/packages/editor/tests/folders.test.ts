@@ -2,6 +2,7 @@
 
 import { DEFAULT_USER } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
+import { strToU8, zipSync } from "fflate";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
@@ -449,7 +450,7 @@ describe("the missing folder", () => {
       () =>
         expect(openDialog()).toEqual({
           question: "The manifests of this workspace lie in the folder shared. Choose it.",
-          answers: ["Choose folder…", "Not now"],
+          answers: ["Choose folder…", "Choose zip file…", "Not now"],
         }),
       SETTLED,
     );
@@ -462,15 +463,29 @@ describe("the missing folder", () => {
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).toBe(null), SETTLED);
     expect(openDialog()).toBe(null);
 
+    // A new workspace grants nothing it does not name anew: the same one asks again.
     await openWorkspace(text);
     await vi.waitFor(
-      () => expect(document.title).toBe("shared.tle.json – TimeLineEditor"),
+      () =>
+        expect(openDialog()?.question).toBe(
+          "The manifests of this workspace lie in the folder shared. Choose it.",
+        ),
       SETTLED,
     );
+    answer("Choose zip file…");
+    let input: HTMLInputElement | null = null;
+    await vi.waitFor(() => {
+      input = document.querySelector<HTMLInputElement>("input[type=file]");
+      expect([input?.webkitdirectory === true, input?.accept]).toEqual([false, ".zip"]);
+    }, SETTLED);
+    const zip = new File([zipSync({ "x.yaml": strToU8(fixtureText("bare")) })], "other.zip");
+    Object.defineProperty(input, "files", { value: [zip] });
+    (input as HTMLInputElement | null)?.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect(document.querySelector("input[type=file]")).toBe(null), SETTLED);
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync();
-    expect(openDialog()).toBe(null);
-  });
+    expect([openDialog(), shownMessages()]).toEqual([null, []]);
+  }, 20_000);
 
   it("asks for the workspace's own folder, and nothing more after Not now", async () => {
     const text = await sharedWorkspace(true);

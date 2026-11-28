@@ -31,6 +31,7 @@ import {
 import type { FileServer, Server } from "@timetoalign/tilie-client";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
+  AddCommand,
   Address,
   BlockId,
   LoadError,
@@ -50,6 +51,7 @@ import {
   JournalMismatchError,
   manifestFileOf,
   mintBlockId,
+  outsideLocations,
   readManifestFile,
   readWorkspace,
   sameView,
@@ -71,6 +73,7 @@ import {
   manifestFileName,
   openFiles,
   openFolder,
+  openZip,
   saveFile,
   savesByDownload,
   UNTITLED,
@@ -288,6 +291,36 @@ export interface SessionOptions {
   readonly packages?: () => PackageServer | null;
   /** The canvas's pane, which a new block is placed by as the canvas draws it; without it, layout's default view. */
   readonly pane?: Pane;
+  /**
+   * Whether Show matches is on now: a block shown again then has the table
+   * its manifest names loaded (`loadNamedTables`, for that block); without
+   * it, a block shown again loads its table at the next Show matches.
+   */
+  readonly matchesShown?: () => boolean;
+}
+
+/**
+ * `command` adding its block hidden (`hidden: true`, which core's `add`
+ * takes as a block's property).
+ */
+function addedHidden(command: AddCommand): AddCommand {
+  const { block } = command;
+  if (!isJsonObject(block)) throw new Error("an add command holds no block object");
+  return { ...command, block: { ...block, hidden: true } };
+}
+
+/** The IDs of the blocks of `before` that were hidden and are shown in `after`, in the canvas's order of blocks. */
+function shownAgain(before: View, after: View): readonly BlockId[] {
+  return blocksInOrder(after)
+    .filter(({ id, hidden }) => hidden !== true && before.blocks[id]?.hidden === true)
+    .map(({ id }) => id);
+}
+
+/** The IDs of the shown blocks of `view` (not `hidden`), in the canvas's order of blocks. */
+function shownIds(view: View): readonly BlockId[] {
+  return blocksInOrder(view)
+    .filter(({ hidden }) => hidden !== true)
+    .map(({ id }) => id);
 }
 
 /** Whether two selections name the same addresses. */
@@ -314,9 +347,17 @@ export class WorkspaceSession {
   path: string | null = null;
   /**
    * The folders the user granted, by the name the workspace's blocks name
-   * them by (`ManifestFile.folder`; `""` the workspace's own folder).
+   * them by (`ManifestFile.folder`; `""` the workspace's own folder). A name
+   * names one folder: a source chosen while another is granted under its
+   * name takes another (`#nameFor`); only the missing-folder question
+   * grants a source in place of a name (`grant`). A new workspace starts
+   * with none but the run's server folder (`#runFolder`).
    */
   readonly #granted = new SvelteMap<string, FolderSource>();
+  /** The folder the local server was started on (`openServerPath`), granted in every workspace of the run; `null` while none. */
+  #runFolder: FolderSource | null = null;
+  /** The name a scan gave each source it read that was not granted (`#nameFor`), which its import grants it under. */
+  readonly #proposed = new WeakMap<FolderSource, string>();
   /** What a scan read of each candidate: its bytes, so an import reads nothing twice. */
   readonly #scanned = new WeakMap<Candidate, Blob>();
   /**
@@ -329,6 +370,8 @@ export class WorkspaceSession {
   readonly tables: MatchClaimTables;
 
   #selection: Selection = $state.raw(NOTHING_SELECTED);
+  /** The view the session last followed: a block hidden there and shown now is shown again (`#changed`). */
+  #lastView: View = this.store.view;
   /** The open store's count of openings when the session last followed it: a larger count is an editor opened. */
   #openings = this.store.openings;
   /** The workspace's name at the last open, replace or save: a Save after a rename asks where (Save as). */
@@ -412,9 +455,11 @@ export class WorkspaceSession {
     this.#unsubscribe();
     this.selection = NOTHING_SELECTED;
     this.tables.clear();
-    // The workspace's own folder is the replaced workspace's; the others keep their names.
-    this.#granted.delete("");
+    // A workspace's folders are its own: the next one names its own, granted anew.
+    this.#granted.clear();
+    if (this.#runFolder !== null) this.#granted.set(this.#runFolder.name, this.#runFolder);
     this.store = next;
+    this.#lastView = next.view;
     this.#openings = next.openings;
     this.#savedName = next.view.name;
     this.savedView = saved ? next.view : null;
@@ -427,7 +472,12 @@ export class WorkspaceSession {
     return null;
   }
 
-  /** Open the workspace file `text` as saved; the reader's refusal, or `null` when it opened. */
+  /**
+   * Open the workspace file `text` as saved; the reader's refusal, or `null`
+   * when it opened. Where the file states old `location`s that lead outside
+   * the workspace's folder (`outsideLocations`), one warning names their
+   * manifests: no granted folder serves their files.
+   */
   open(
     text: string,
     name = UNTITLED,
@@ -436,37 +486,65 @@ export class WorkspaceSession {
   ): LoadError | null {
     const workspace = readWorkspace(text);
     if (isLoadError(workspace)) return workspace;
-    return this.replace(workspace, name, handle, true, path);
+    const refusal = this.replace(workspace, name, handle, true, path);
+    if (refusal === null) this.#sayOutside(text);
+    return refusal;
+  }
+
+  /** Warn once of the manifests whose old `location` in the workspace file `text` leads outside its folder. */
+  #sayOutside(text: string): void {
+    const outside = outsideLocations(text);
+    if (outside.length === 0) return;
+    const { view } = this.store;
+    const named = outside.map(({ block, location }) => {
+      const title = view.blocks[block] === undefined ? block : editorName(view, { block });
+      return `"${title}" (${location})`;
+    });
+    this.#options.post(
+      "warning",
+      named.length === 1
+        ? `The file of the manifest ${named.join("")} cannot be found in a granted folder: its location leads outside the workspace's folder.`
+        : `The files of the manifests ${named.join(", ")} cannot be found in a granted folder: their locations lead outside the workspace's folder.`,
+    );
   }
 
   /**
    * Open the file `path` of the folder the local server serves, named
    * `name` (the server's root, its last segment), as the editor starts on
-   * it: that folder is granted under `name`. A workspace file
+   * it: that folder is the run's, granted under `name` in this workspace
+   * and in every workspace opened after it. A workspace file
    * (`isWorkspaceFile`) is opened as saved (`open`), Save writing it back
-   * there, and its own folder granted as the workspace's (`""`); any other
-   * path is scanned for import (`scan`): the whole folder for `""`, the
-   * package for a `package.yaml`, the one manifest for a manifest file. A
-   * read the server refuses rejects.
+   * there, and its own folder granted as the workspace's (`""`); `""`
+   * scans the whole folder for import (`scan`); a `package.yaml` offers
+   * that package alone, read with the manifests it lists and no listing of
+   * the folder; any other path is read alone, as the one candidate (none
+   * where the server holds no such file). A read the server refuses
+   * rejects.
    */
   async openServerPath(path: string, name: string): Promise<ServerOpening> {
     const server = this.#options.files?.() ?? null;
     if (server === null) throw new Error(`${path} was asked of a server that offers no files`);
     const source = fromServer(server, name);
-    this.grant(source);
+    this.#runFolder = source;
+    this.grant(source, name);
     if (isWorkspaceFile(path)) {
       const text = await (await server.readFile(path)).text();
       const refusal = this.open(text, baseName(path), null, path);
       if (refusal === null) this.grant(fromServer(below(server, folderOf(path)), name), "");
       return { kind: "workspace", refusal };
     }
-    const choice = await this.scan([source], []);
-    if (path === "") return { kind: "folder", choice };
-    const packages = choice.packages.filter((found) => found.path === path);
-    const loose = [...choice.loose, ...choice.packages.flatMap((found) => found.manifests)].filter(
-      (candidate) => packages.length === 0 && candidate.path === path,
-    );
-    return { kind: "folder", choice: { packages, loose, problems: choice.problems } };
+    if (path === "") return { kind: "folder", choice: await this.scan([source], []) };
+    const problems: string[] = [];
+    if (baseName(path) === PACKAGE_FILE) {
+      const found = await this.#package(source, path, problems);
+      return {
+        kind: "folder",
+        choice: { packages: found === null ? [] : [found], loose: [], problems },
+      };
+    }
+    const bytes = await source.read(path);
+    const loose = bytes === null ? [] : [await this.#candidate(source, path, bytes)];
+    return { kind: "folder", choice: { packages: [], loose, problems } };
   }
 
   /** Let the user choose a folder in the system's folder dialog (`openFolder`); `null` when they cancel. */
@@ -474,19 +552,69 @@ export class WorkspaceSession {
     return openFolder();
   }
 
+  /** Let the user choose a zip file packing a folder (`openZip`); `null` when they cancel. */
+  chooseZip(): Promise<FolderSource | null> {
+    return openZip();
+  }
+
   /**
-   * Grant `source` under the name `as` (its own name by default): the
-   * blocks whose manifest files name that folder read their files through
-   * it from now on, and the MatchClaim tables that were waiting for it
-   * are read (`MatchClaimTables.loadWaiting`), what they say posted
-   * (`report`). A folder granted under a name stands for the folder of that
-   * name, whatever its own; the workspace's own folder is granted as `""`.
+   * Grant `source` under the name `as`, in place of any source granted
+   * under it (what the missing-folder question does, and the run's server
+   * folder): the blocks whose manifest files name that folder read their
+   * files through it from now on, and the MatchClaim tables that were
+   * waiting for it are read (`MatchClaimTables.loadWaiting`), what they say
+   * posted (`report`), a failure posted as an error. A folder granted under
+   * a name stands for the folder of that name, whatever its own; the
+   * workspace's own folder is granted as `""`. A source the user hands over
+   * otherwise is granted under a name of its own (`#nameFor`).
    */
-  grant(source: FolderSource, as: string = source.name): void {
+  grant(source: FolderSource, as: string): void {
     this.#granted.set(as, source);
-    void this.tables
+    this.tables
       .loadWaiting(as, (block) => this.store.view.blocks[block]?.manifest)
-      .then((messages) => this.report(messages));
+      .then(
+        (messages) => this.report(messages),
+        (error: unknown) =>
+          this.#options.post(
+            "error",
+            `The MatchClaim tables waiting for ${as === "" ? "the workspace's folder" : `the folder ${as}`} were not loaded: ${messageOf(error)}`,
+          ),
+      );
+  }
+
+  /**
+   * The name a source not granted is granted under: its own, where no
+   * source is granted under it and `reserved` does not hold it (a folder
+   * the blocks name that is missing is taken to be this one); else its own
+   * followed by the first number free, `data (2)`, `data (3)`…, past every
+   * name granted, named by a block's manifest file, or in `reserved`.
+   */
+  #nameFor(source: FolderSource, reserved: ReadonlySet<string>): string {
+    if (!this.#granted.has(source.name) && !reserved.has(source.name)) return source.name;
+    const taken = new Set([...this.#granted.keys(), ...reserved]);
+    for (const file of Object.values(this.store.view.settings.manifests))
+      if (file.path !== undefined) taken.add(file.folder ?? "");
+    for (let number = 2; ; number += 1) {
+      const name = `${source.name} (${number})`;
+      if (!taken.has(name)) return name;
+    }
+  }
+
+  /**
+   * Grant `source` unless it is granted already, under the name its scan
+   * gave it where that is still free, else under `#nameFor`'s; the name it
+   * is granted under.
+   */
+  #granting(source: FolderSource): string {
+    const granted = this.#grantedAs(source);
+    if (granted !== null) return granted;
+    const proposed = this.#proposed.get(source);
+    const name =
+      proposed !== undefined && !this.#granted.has(proposed)
+        ? proposed
+        : this.#nameFor(source, new Set());
+    this.grant(source, name);
+    return name;
   }
 
   /**
@@ -515,9 +643,11 @@ export class WorkspaceSession {
     return source === undefined ? { missing: name, path: file.path } : { source, path: file.path };
   }
 
-  /** The name `source` is granted under, else its own: the folder its candidates name. */
+  /** The name `source` is granted under, else the one it would be granted under (`#proposed`, `#nameFor`): the folder its candidates name. */
   #folderName(source: FolderSource): string {
-    return this.#grantedAs(source) ?? source.name;
+    return (
+      this.#grantedAs(source) ?? this.#proposed.get(source) ?? this.#nameFor(source, new Set())
+    );
   }
 
   /** The name `source` itself is granted under; `null` where it is not granted. */
@@ -647,46 +777,23 @@ export class WorkspaceSession {
 
   /**
    * Import the manifest files the viewer picks in the browser's picker,
-   * each as one new block, with the MatchClaim tables picked beside them
-   * (`importPicked`).
+   * each a file given alone (`scan`, `importChosen`, every one checked), so
+   * a file holding the same bytes as a block's is refused, with the
+   * MatchClaim tables picked beside them (`readTables`).
    */
   async importManifest(canvas: ImportTarget, metrics: FontMetrics): Promise<void> {
     try {
-      await this.importPicked(
-        await openFiles(withMatchClaimTable(MANIFEST_FILE), true),
-        canvas,
-        metrics,
+      const picked = await openFiles(withMatchClaimTable(MANIFEST_FILE), true);
+      const manifests = picked.filter(({ name }) => !isMatchClaimTable(name));
+      const choice = await this.scan(
+        [],
+        manifests.map(({ file }) => file),
       );
+      const blocks = await this.importChosen(choice, new Set(choice.loose), canvas, metrics);
+      await this.readTables(picked, blocks);
     } catch (error) {
       this.#options.post("error", `The file could not be imported: ${messageOf(error)}`);
     }
-  }
-
-  /**
-   * Import the manifest files among `picked`, each as one new block of a
-   * file without folder (`#import`), a file holding the same bytes as a
-   * block's skipped, with the MatchClaim tables among them (`readTables`);
-   * the new blocks.
-   */
-  async importPicked(
-    picked: readonly Opened[],
-    canvas: ImportTarget,
-    metrics: FontMetrics,
-  ): Promise<string[]> {
-    const visible = canvas.visible();
-    const blocks: string[] = [];
-    for (const opened of picked) {
-      if (isMatchClaimTable(opened.name)) continue;
-      const block = await this.#import(null, opened.name, opened.name, opened.file, false, {
-        canvas,
-        metrics,
-        visible,
-      });
-      if (block !== null) blocks.push(block);
-    }
-    if (blocks.length > 1) this.selection = selectionOf(blocks.map((block) => ({ block })));
-    await this.readTables(picked, blocks);
-    return blocks;
   }
 
   /**
@@ -702,11 +809,30 @@ export class WorkspaceSession {
    * `timelines`. Every file given alone is loose. A candidate is called by
    * its manifest's `name`, else its file's name, and names the block
    * holding the same manifest already (`openAs`, `#holder`).
+   * A folder not granted whose name is that of a folder the workspace's
+   * blocks name and no source is granted under (`missingFolders`) is taken
+   * to be that folder and granted under its name at once, whether or not
+   * anything is imported from it; every other folder not granted is given
+   * the name it will be granted under (`#nameFor`, two of one name in one
+   * scan told apart too), which its candidates name.
    */
   async scan(sources: readonly FolderSource[], files: readonly File[]): Promise<ImportChoice> {
     const packages: PackageChoice[] = [];
     const loose: Candidate[] = [];
     const problems: string[] = [];
+    const missing = new Set(this.missingFolders());
+    const reserved = new Set<string>();
+    for (const source of sources) {
+      if (this.#grantedAs(source) !== null) continue;
+      if (missing.has(source.name)) {
+        missing.delete(source.name);
+        this.grant(source, source.name);
+        continue;
+      }
+      const name = this.#nameFor(source, reserved);
+      reserved.add(name);
+      this.#proposed.set(source, name);
+    }
     for (const source of sources) {
       const paths = await source.files();
       const listed = new Set<string>();
@@ -790,10 +916,14 @@ export class WorkspaceSession {
   /**
    * The block of the open workspace holding the same manifest as the file
    * `path` of `source` whose bytes' digest is `digest`, `null` where none
-   * does: for a file of a folder, the block whose manifest file names the
-   * same path in the same folder (by the name it is granted under,
-   * `#folderName`); for a file given alone, the block whose manifest file's
-   * digest is the bytes'.
+   * does. For a file given alone (`source` `null`): the block whose
+   * manifest file's digest is the bytes'. For a file of a folder: the block
+   * whose manifest file names the same path in the same folder (by the name
+   * it is granted under, `#folderName`); or names the same path, with the
+   * same digest, in a folder of the source's own name (the same folder
+   * chosen again, granted under another name, `data (2)`); or lies in no
+   * folder (a file picked alone) and has the same digest. The same bytes in
+   * two folders of other names, or at two paths, are two manifests.
    */
   #holder(source: FolderSource | null, path: string, digest: string): BlockId | null {
     const { view } = this.store;
@@ -801,11 +931,19 @@ export class WorkspaceSession {
     for (const block of Object.keys(view.blocks)) {
       const file = view.settings.manifests[block];
       if (file === undefined) continue;
-      const same =
-        folder === null
-          ? file.sha256 === digest
-          : (file.folder ?? "") === folder && file.path === path;
-      if (same) return block;
+      const equal = file.sha256 === digest;
+      if (source === null || folder === null) {
+        if (equal) return block;
+        continue;
+      }
+      if (file.path === undefined) {
+        if (equal) return block;
+        continue;
+      }
+      if (file.path !== path) continue;
+      const named = file.folder ?? "";
+      if (named === folder) return block;
+      if (equal && (this.#granted.get(named)?.name ?? named) === source.name) return block;
     }
     return null;
   }
@@ -840,7 +978,7 @@ export class WorkspaceSession {
     const shown: BlockId[] = [];
     for (const { candidate, hidden } of chosen) {
       const { source, path, label } = candidate;
-      if (source !== null && this.#grantedAs(source) === null) this.grant(source);
+      if (source !== null) this.#granting(source);
       const bytes = this.#scanned.get(candidate) ?? (await source?.read(path)) ?? null;
       if (bytes === null) {
         this.#options.post("error", `${label} could not be read from the folder ${source?.name}.`);
@@ -911,12 +1049,23 @@ export class WorkspaceSession {
         this.#options.post("info", HOW_TO_START_A_SERVER);
       return;
     }
-    if (this.#loadingTables) return;
+    if (!(await this.#loadTablesOf(shownIds(this.store.view)))) return;
+    if (!this.#holdsTable()) this.#options.post("info", NO_MATCHES);
+  }
+
+  /**
+   * Load the tables the manifests of the blocks `ids` name, block after
+   * block (`MatchClaimTables.loadNamed`), one question per folder not
+   * granted; what each load says is posted. `false`, loading nothing,
+   * while a load is under way.
+   */
+  async #loadTablesOf(ids: readonly BlockId[]): Promise<boolean> {
+    if (this.#loadingTables) return false;
     this.#loadingTables = true;
     try {
       // One question per folder not granted: the blocks after the first in it wait for it.
       const asked = new Set<string>();
-      for (const { id } of blocksInOrder(this.store.view)) {
+      for (const id of ids) {
         const manifest = this.store.view.blocks[id]?.manifest;
         if (manifest === undefined) continue;
         this.report(await this.tables.loadNamed(id, manifest, asked));
@@ -924,14 +1073,18 @@ export class WorkspaceSession {
     } finally {
       this.#loadingTables = false;
     }
-    if (!this.#holdsTable()) this.#options.post("info", NO_MATCHES);
+    return true;
   }
 
-  /** Whether a block's manifest names a MatchClaim table the block does not hold. */
+  /** Whether a shown block's manifest names a MatchClaim table the block does not hold. */
   #namesUnheldTable(): boolean {
-    return Object.entries(this.store.view.blocks).some(
-      ([id, block]) => namedTable(block.manifest) !== null && this.tables.of(id) === null,
-    );
+    const { blocks } = this.store.view;
+    return shownIds(this.store.view).some((id) => {
+      const block = blocks[id];
+      return (
+        block !== undefined && namedTable(block.manifest) !== null && this.tables.of(id) === null
+      );
+    });
   }
 
   /** Whether a block of the open workspace holds a MatchClaim table. */
@@ -986,8 +1139,7 @@ export class WorkspaceSession {
     try {
       const text = await example.text();
       const served = example.source;
-      if (served !== undefined && this.#grantedAs(served.folder) === null)
-        this.grant(served.folder);
+      if (served !== undefined) this.#granting(served.folder);
       await this.#import(
         served?.folder ?? null,
         served?.path ?? example.label,
@@ -1070,9 +1222,7 @@ export class WorkspaceSession {
       placing.metrics,
       this.#options.pane,
     );
-    const refusal = this.store.dispatch(
-      hidden ? { ...command, block: { ...(command.block as object), hidden: true } } : command,
-    );
+    const refusal = this.store.dispatch(hidden ? addedHidden(command) : command);
     if (refusal !== null) {
       this.#options.post("error", `${label} could not be added.`, [refusal]);
       return null;
@@ -1220,7 +1370,23 @@ export class WorkspaceSession {
       opened && innermost !== null
         ? editedSelection(store.view, innermost)
         : existing(store.view, this.selection, innermost);
+    const before = this.#lastView;
+    this.#lastView = store.view;
+    if (before !== store.view && this.#options.matchesShown?.() === true)
+      this.#loadShownAgain(shownAgain(before, store.view));
     this.#notify();
+  }
+
+  /**
+   * Load the tables of the blocks `ids`, shown again while Show matches is
+   * on (`#loadTablesOf`); nothing while no server can read a table or
+   * another load is under way (the next Show matches loads them then).
+   */
+  #loadShownAgain(ids: readonly BlockId[]): void {
+    if (ids.length === 0 || this.tables.unavailable !== null) return;
+    this.#loadTablesOf(ids).catch((error: unknown) =>
+      this.#options.post("error", `The MatchClaim tables were not loaded: ${messageOf(error)}`),
+    );
   }
 
   #notify(): void {

@@ -1041,7 +1041,12 @@ describe("in the manifest's folder", () => {
       failed: [],
     });
     expect(questions.map(({ question }) => question)).toEqual([
-      { kind: "folder", name: "LayerIt", locate: expect.any(Function) },
+      {
+        kind: "folder",
+        name: "LayerIt",
+        locate: expect.any(Function),
+        locateZip: expect.any(Function),
+      },
     ]);
     expect(grants).toEqual([[chosen, "LayerIt"]]);
     expect(grants[0]?.[0]).toBe(chosen);

@@ -25,6 +25,12 @@ export interface AutosavingOptions {
   readonly slot: string;
   /** How long a change waits for a later one before it is written. */
   readonly delayMs: number;
+  /**
+   * The name of the folder the local server was started on in this run
+   * (`tilie PATH`), `null` without one: a workspace's path on the server is
+   * autosaved with it, and restored only in a run on a folder of that name.
+   */
+  readonly serverFolder: string | null;
   /** Show a message at its level (`Messages.post`). */
   readonly post: Post;
   /** Ask `question` with `answers`, the focus on `focused`: the answer chosen, `null` when dismissed. */
@@ -50,7 +56,7 @@ export function autosaveLock(slot: string): string {
 
 /** Start autosaving `session` into `options.slot`. */
 export function startAutosave(session: WorkspaceSession, options: AutosavingOptions): Autosaving {
-  const { slot, delayMs, post, ask } = options;
+  const { slot, delayMs, serverFolder, post, ask } = options;
   let failed = false;
 
   /** Show the first autosave failure; later ones would only repeat it. */
@@ -87,7 +93,7 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
     autosave.schedule(() => ({
       text: writeWorkspace(current.snapshot()),
       name,
-      ...(path === null ? {} : { path }),
+      ...(path === null || serverFolder === null ? {} : { path, folder: serverFolder }),
       ...(handle === null ? {} : { handle }),
     }));
   }
@@ -137,13 +143,15 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
     if (answer !== "Restore") return;
     // A restored workspace has its file's name and its path on the server or, where the
     // browser kept it, its handle: Save writes back into that file, and asks where only without one.
-    const refusal = session.replace(
-      workspace,
-      snapshot.name,
-      snapshot.handle ?? null,
-      false,
-      snapshot.path ?? null,
-    );
+    // The path is the server folder's it was saved with: in a run on a folder of another name
+    // (or on none) it would name another file, so the workspace is restored without it.
+    const path =
+      snapshot.path !== undefined &&
+      snapshot.folder !== undefined &&
+      snapshot.folder === serverFolder
+        ? snapshot.path
+        : null;
+    const refusal = session.replace(workspace, snapshot.name, snapshot.handle ?? null, false, path);
     if (refusal !== null)
       post("error", "The autosaved workspace cannot be restored.", refusal.problems);
   }

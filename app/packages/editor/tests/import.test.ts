@@ -3,13 +3,16 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { MatchClaimTable } from "@timetoalign/tilie-client";
+import type { FolderListing, MatchClaimTable } from "@timetoalign/tilie-client";
+import { ServerError } from "@timetoalign/tilie-client";
 import { DEFAULT_USER, isLoadError, readManifestFile } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import type { TableChoice, TableRequest } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
-import type { Candidate, ImportChoice } from "../src/workspaceSession.svelte.ts";
+import type { FolderSource } from "../src/sources.ts";
+import { fromFileList } from "../src/sources.ts";
+import type { Candidate, ImportChoice, SessionFiles } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { heldFolder, matchTable, SHARED, sharedFolder } from "./matches.ts";
 import { fixtureText } from "./support.ts";
@@ -33,9 +36,11 @@ function sessionOf(
   options: {
     server?: { files: (readonly Blob[])[]; table: MatchClaimTable } | null;
     ask?: (request: TableRequest) => Promise<TableChoice | null>;
+    matchesShown?: () => boolean;
+    files?: SessionFiles;
   } = {},
 ): WorkspaceSession {
-  const { server = null, ask } = options;
+  const { server = null, ask, matchesShown, files } = options;
   return new WorkspaceSession({
     post: (level, text) => void posted.push([level, text]),
     author: () => DEFAULT_USER.name,
@@ -53,6 +58,8 @@ function sessionOf(
           },
     askTables: ask ?? null,
     computes: () => true,
+    ...(matchesShown === undefined ? {} : { matchesShown }),
+    ...(files === undefined ? {} : { files: () => files }),
   });
 }
 
@@ -228,25 +235,26 @@ describe("importing what was chosen", () => {
   it("imports files picked alone by their bytes, whatever their names", async () => {
     const posted: Posted = [];
     const session = sessionOf(posted);
-    const picked = (text: string) => ({
-      name: "m.yaml",
-      file: new File([text], "m.yaml"),
-      handle: null,
-    });
-    const blocks = await session.importPicked(
-      [picked(fixtureText("bare")), picked(fixtureText("with_region"))],
-      canvas,
-      fontMetrics,
-    );
+    const pickAlone = async (texts: readonly string[]) => {
+      const choice = await session.scan(
+        [],
+        texts.map((text) => new File([text], "m.yaml")),
+      );
+      return session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+    };
+    const blocks = await pickAlone([fixtureText("bare"), fixtureText("with_region")]);
     expect(blocks).toHaveLength(2);
-    expect(blocks.map((block) => session.store.view.settings.manifests[block]?.sha256)).toEqual([
-      digestOf(fixtureText("bare")),
-      digestOf(fixtureText("with_region")),
+    expect(
+      blocks.map((block) => {
+        const { folder, path: at, sha256 } = session.store.view.settings.manifests[block] ?? {};
+        return [folder, at, sha256];
+      }),
+    ).toEqual([
+      [undefined, undefined, digestOf(fixtureText("bare"))],
+      [undefined, undefined, digestOf(fixtureText("with_region"))],
     ]);
     expect(posted).toEqual([]);
-    expect(await session.importPicked([picked(fixtureText("bare"))], canvas, fontMetrics)).toEqual(
-      [],
-    );
+    expect(await pickAlone([fixtureText("bare")])).toEqual([]);
     expect(posted).toEqual([
       ["warning", 'm.yaml is already open as "Anonymous bundle", which is now selected.'],
     ]);
@@ -271,10 +279,12 @@ describe("folders a workspace names", () => {
     const { folder: _, ...unfoldered } = file;
     expect(session.store.configure({ manifests: { [block]: unfoldered } })).toBe(null);
     expect(session.missingFolders()).toEqual(["", "shared"]);
-    session.grant(sharedFolder());
+    session.grant(sharedFolder(), "shared");
     expect(session.missingFolders()).toEqual([""]);
     session.grant(heldFolder("other", {}), "");
     expect(session.missingFolders()).toEqual([]);
+    expect(session.open(await sharedWorkspace())).toBe(null);
+    expect(session.missingFolders()).toEqual(["shared"]);
   });
 
   it("hold the tables back until they are granted, then read them silently", async () => {
@@ -291,24 +301,29 @@ describe("folders a workspace names", () => {
     expect(session.open(await sharedWorkspace())).toBe(null);
     await session.loadNamedTables();
     expect(questions.map(({ manifest, question }) => [manifest, question])).toEqual([
-      ["Bach", { kind: "folder", name: "shared", locate: expect.any(Function) }],
+      [
+        "Bach",
+        {
+          kind: "folder",
+          name: "shared",
+          locate: expect.any(Function),
+          locateZip: expect.any(Function),
+        },
+      ],
     ]);
     expect([files, posted]).toEqual([[], [["info", "No MatchClaim table loaded."]]]);
     posted.length = 0;
-    session.grant(sharedFolder());
+    session.grant(sharedFolder(), "shared");
     const part = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
-    await expect.poll(() => posted.length).toBe(2);
-    expect(posted).toEqual([
-      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
-      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
-    ]);
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted).toEqual([["info", "Loaded the MatchClaims of tables/MatchClaim/."]]);
     expect(
       await Promise.all(
         files.map((sent) =>
           Promise.all(sent.map(async (file) => Buffer.from(await file.arrayBuffer()))),
         ),
       ),
-    ).toEqual([[part], [part]]);
+    ).toEqual([[part]]);
   });
 
   it("are granted when chosen in answer to the question", async () => {
@@ -321,12 +336,323 @@ describe("folders a workspace names", () => {
     });
     expect(session.open(await sharedWorkspace())).toBe(null);
     await session.loadNamedTables();
-    await expect.poll(() => posted.length).toBe(2);
+    await expect.poll(() => posted.length).toBe(1);
     expect(session.missingFolders()).toEqual([]);
+    expect(posted).toEqual([["info", "Loaded the MatchClaims of tables/MatchClaim/."]]);
+    expect(files).toHaveLength(1);
+  });
+});
+
+describe("granting what was handed over", () => {
+  it("posts a failure of the tables waiting for a folder granted", async () => {
+    const posted: Posted = [];
+    let answer: TableChoice | null = null;
+    const session = sessionOf(posted, {
+      server: { files: [], table: matchTable() },
+      ask: async () => answer,
+    });
+    expect(session.open(await sharedWorkspace())).toBe(null);
+    await session.loadNamedTables();
+    posted.length = 0;
+    const held = (file: string) => new Blob([readFileSync(path.join(SHARED, file))]);
+    const tableless = heldFolder("shared", {
+      "bach.tts.yaml": held("bach.tts.yaml"),
+      "handel.tts.yaml": held("handel.tts.yaml"),
+    });
+    answer = { folder: tableless };
+    session.grant(tableless, "shared");
+    await expect.poll(() => posted.length).toBe(1);
     expect(posted).toEqual([
-      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
-      ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
+      [
+        "error",
+        "The MatchClaim tables waiting for the folder shared were not loaded: a folder was chosen where the question asked for a table",
+      ],
     ]);
-    expect(files).toHaveLength(2);
+  });
+
+  /** The folder dialog's file list of a folder named `name` holding `held` (path → text). */
+  function listed(name: string, held: Readonly<Record<string, string>>): FolderSource {
+    return fromFileList(
+      Object.entries(held).map(([at, text]) => {
+        const file = new File([text], path.basename(at));
+        Object.defineProperty(file, "webkitRelativePath", { value: `${name}/${at}` });
+        return file;
+      }),
+    );
+  }
+
+  /** The block of `session` whose manifest is called `name`. */
+  function blockNamed(session: WorkspaceSession, name: string): string {
+    const found = Object.entries(session.store.view.blocks).find(
+      ([, block]) => block.manifest.name === name,
+    );
+    if (found === undefined) throw new Error(`no block holds ${name}`);
+    return found[0];
+  }
+
+  it("tells two folders of one name apart", async () => {
+    const posted: Posted = [];
+    const session = sessionOf(posted);
+    const first = listed("data", { "m.tts.yaml": fixtureText("bare"), "t.parquet": "one" });
+    const second = listed("data", { "m.tts.yaml": fixtureText("with_region"), "t.parquet": "two" });
+    const [a = ""] = await importing(session, await session.scan([first], []), ["m.tts.yaml"]);
+    const choice = await session.scan([second], []);
+    expect(choice.loose.map(shown)).toEqual([["data", "m.tts.yaml", "m.tts.yaml", null]]);
+    const [b = ""] = await importing(session, choice, ["m.tts.yaml"]);
+    const { manifests } = session.store.view.settings;
+    expect([manifests[a]?.folder, manifests[b]?.folder]).toEqual(["data", "data (2)"]);
+    expect([session.missingFolders(), posted]).toEqual([[], []]);
+    // Each block's place is its own folder, whose files are its own.
+    const texts = await Promise.all(
+      [a, b].map(async (block) => {
+        const file = manifests[block];
+        const source = file?.folder === "data" ? first : second;
+        return (await source.read("t.parquet"))?.text();
+      }),
+    );
+    expect(texts).toEqual(["one", "two"]);
+    const again = await session.scan(
+      [listed("data", { "m.tts.yaml": fixtureText("bare"), "t.parquet": "one" })],
+      [],
+    );
+    expect(again.loose.map(({ openAs }) => openAs)).toEqual([a]);
+
+    const both = sessionOf([]);
+    const together = await both.scan(
+      [
+        listed("data", { "m.tts.yaml": fixtureText("bare") }),
+        listed("data", { "m.tts.yaml": fixtureText("with_region") }),
+      ],
+      [],
+    );
+    const blocks = await importing(both, together, ["m.tts.yaml"]);
+    expect(blocks.map((block) => both.store.view.settings.manifests[block]?.folder)).toEqual([
+      "data",
+      "data (2)",
+    ]);
+  });
+
+  it("reads a block's tables from its own folder of two of one name", async () => {
+    const files: (readonly Blob[])[] = [];
+    const session = sessionOf([], { server: { files, table: matchTable() } });
+    const manifest = readFileSync(path.join(SHARED, "bach.tts.yaml"), "utf8");
+    const part = (text: string) => ({
+      "m.tts.yaml": `${manifest}# ${text}\n`,
+      "tables/MatchClaim/part_a.parquet": text,
+    });
+    const first = listed("data", part("one"));
+    const second = listed("data", part("two"));
+    await importing(session, await session.scan([first], []), ["m.tts.yaml"]);
+    await importing(session, await session.scan([second], []), ["m.tts.yaml"]);
+    await session.loadNamedTables();
+    expect(await Promise.all(files.map(([file]) => file?.text()))).toEqual(["one", "two"]);
+  });
+
+  it("refuses the same bytes alone and in a folder, either way round", async () => {
+    const bare = fixtureText("bare");
+    const posted: Posted = [];
+    const session = sessionOf(posted);
+    const alone = await session.scan([], [new File([bare], "m.yaml")]);
+    const [picked] = await session.importChosen(alone, new Set(alone.loose), canvas, fontMetrics);
+    const folder = await session.scan([heldFolder("f", { "m.tts.yaml": new Blob([bare]) })], []);
+    expect(folder.loose.map(({ openAs }) => openAs)).toEqual([picked]);
+    expect(await session.importChosen(folder, new Set(folder.loose), canvas, fontMetrics)).toEqual(
+      [],
+    );
+    expect(posted).toEqual([
+      ["warning", 'm.tts.yaml is already open as "Anonymous bundle", which is now selected.'],
+    ]);
+
+    const other = sessionOf([]);
+    const inFolder = await other.scan([heldFolder("f", { "m.tts.yaml": new Blob([bare]) })], []);
+    const [held] = await other.importChosen(inFolder, new Set(inFolder.loose), canvas, fontMetrics);
+    const again = await other.scan([], [new File([bare], "m.yaml")]);
+    expect(again.loose.map(({ openAs }) => openAs)).toEqual([held]);
+
+    const two = sessionOf([]);
+    const choice = await two.scan(
+      [
+        heldFolder("f", { "m.tts.yaml": new Blob([bare]) }),
+        heldFolder("g", { "m.tts.yaml": new Blob([bare]) }),
+      ],
+      [],
+    );
+    expect(await two.importChosen(choice, new Set(choice.loose), canvas, fontMetrics)).toHaveLength(
+      2,
+    );
+  });
+
+  it("grants a folder handed over under the name of a missing one, importing nothing", async () => {
+    const posted: Posted = [];
+    const files: (readonly Blob[])[] = [];
+    const session = sessionOf(posted, {
+      server: { files, table: matchTable() },
+      ask: async () => null,
+    });
+    expect(session.open(await sharedWorkspace())).toBe(null);
+    await session.loadNamedTables();
+    posted.length = 0;
+    const choice = await session.scan([sharedFolder()], []);
+    expect(session.missingFolders()).toEqual([]);
+    expect(choice.packages.map(({ manifests }) => manifests.map(({ openAs }) => openAs))).toEqual([
+      [blockNamed(session, "Bach"), blockNamed(session, "Handel")],
+    ]);
+    await expect.poll(() => posted.length).toBe(1);
+    expect(files).toHaveLength(1);
+  });
+
+  it("loads the tables of shown blocks, and of a block shown again", async () => {
+    for (const shownNow of [true, false]) {
+      const posted: Posted = [];
+      const files: (readonly Blob[])[] = [];
+      const session = sessionOf(posted, {
+        server: { files, table: matchTable() },
+        matchesShown: () => shownNow,
+      });
+      expect(session.open(await sharedWorkspace())).toBe(null);
+      session.grant(sharedFolder(), "shared");
+      await session.loadNamedTables();
+      expect([files.length, posted]).toEqual([
+        1,
+        [["info", "Loaded the MatchClaims of tables/MatchClaim/."]],
+      ]);
+      const handel = blockNamed(session, "Handel");
+      expect(session.tables.of(handel)).toBe(null);
+      expect(
+        session.store.dispatch({
+          type: "set",
+          changes: [{ target: { block: handel }, values: { hidden: false } }],
+        }),
+      ).toBe(null);
+      if (shownNow) {
+        await expect.poll(() => files.length).toBe(2);
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(files).toHaveLength(1);
+        await session.loadNamedTables();
+        expect(files).toHaveLength(2);
+      }
+      expect(session.tables.of(handel)).not.toBe(null);
+    }
+  });
+});
+
+describe("the server's folder by path", () => {
+  const TREE: Record<string, FolderListing["entries"]> = {
+    "": [
+      { name: "pkg", kind: "folder" },
+      { name: "loose", kind: "folder" },
+      { name: "story", kind: "folder" },
+    ],
+  };
+  const PACKAGE = [
+    "manifests:",
+    "  -",
+    "    media_type: application/yaml",
+    "    url: one.tts.yaml",
+    "tables:",
+    "  -",
+    "    media_type: application/vnd.apache.parquet",
+    "    type: Registry",
+    "    url: registry.parquet",
+    'timetoshare: "0.2.0"',
+    "",
+  ].join("\n");
+  const FILES: Readonly<Record<string, string>> = {
+    "pkg/package.yaml": PACKAGE,
+    "pkg/one.tts.yaml": fixtureText("bare"),
+    "loose/two.tts.yaml": fixtureText("with_region"),
+    "story/step1.tts.yaml": fixtureText("bare"),
+  };
+
+  function served() {
+    const asked: string[] = [];
+    const files: SessionFiles = {
+      listFolder: async (at) => {
+        asked.push(`list ${at}`);
+        return { path: at, entries: TREE[at] ?? [] };
+      },
+      readFile: async (at) => {
+        asked.push(`read ${at}`);
+        const text = FILES[at];
+        if (text === undefined) throw new ServerError("status", 404, "no such file");
+        return new Blob([text]);
+      },
+      writeFile: async () => ({ path: "", size: 0 }),
+    };
+    return { files, asked };
+  }
+
+  it("reads only the file it opens, or the package and what it lists", async () => {
+    const one = served();
+    const manifest = await sessionOf([], { files: one.files }).openServerPath(
+      "story/step1.tts.yaml",
+      "LayerIt",
+    );
+    expect(
+      manifest.kind === "folder" && [manifest.choice.packages, manifest.choice.loose.map(shown)],
+    ).toEqual([[], [["LayerIt", "story/step1.tts.yaml", "step1.tts.yaml", null]]]);
+    expect(one.asked).toEqual(["read story/step1.tts.yaml"]);
+
+    const two = served();
+    const opened = await sessionOf([], { files: two.files }).openServerPath(
+      "pkg/package.yaml",
+      "LayerIt",
+    );
+    expect(
+      opened.kind === "folder" && [
+        opened.choice.packages.map(({ path: at, manifests }) => [at, manifests.map(shown)]),
+        opened.choice.loose,
+      ],
+    ).toEqual([
+      [["pkg/package.yaml", [["LayerIt", "pkg/one.tts.yaml", "one.tts.yaml", null]]]],
+      [],
+    ]);
+    expect(two.asked).toEqual(["read pkg/package.yaml", "read pkg/one.tts.yaml"]);
+
+    const gone = await sessionOf([], { files: served().files }).openServerPath(
+      "gone.tts.yaml",
+      "LayerIt",
+    );
+    expect(gone.kind === "folder" && [gone.choice.packages, gone.choice.loose]).toEqual([[], []]);
+  });
+
+  it("keeps the run's folder granted in the next workspace, and no other", async () => {
+    const session = sessionOf([], { files: served().files });
+    await session.openServerPath("story/step1.tts.yaml", "LayerIt");
+    session.grant(heldFolder("other", {}), "other");
+    const workspace = await sharedWorkspace();
+    expect(session.open(workspace.replace(/"shared"/gu, '"LayerIt"'))).toBe(null);
+    expect(session.missingFolders()).toEqual([]);
+    expect(session.open(await sharedWorkspace())).toBe(null);
+    expect(session.missingFolders()).toEqual(["shared"]);
+  });
+});
+
+describe("old locations", () => {
+  it("say once that a file outside the workspace's folder cannot be found", async () => {
+    const text = await sharedWorkspace();
+    const value = JSON.parse(text) as {
+      settings: { manifests: { [block: string]: Record<string, unknown> } };
+    };
+    const [block = ""] = Object.keys(value.settings.manifests);
+    const { folder: _, path: __, ...form } = value.settings.manifests[block] ?? {};
+    const located = (location: string) => {
+      value.settings.manifests = { [block]: { ...form, location } };
+      return JSON.stringify(value, null, 2);
+    };
+    const posted: Posted = [];
+    const session = sessionOf(posted);
+    expect(session.open(located("../story/step1.yaml"))).toBe(null);
+    expect(posted).toEqual([
+      [
+        "warning",
+        'The file of the manifest "Bach" (../story/step1.yaml) cannot be found in a granted folder: its location leads outside the workspace\'s folder.',
+      ],
+    ]);
+    expect(session.missingFolders()).toEqual([]);
+    posted.length = 0;
+    expect(session.open(located("story/step1.yaml"))).toBe(null);
+    expect([posted, session.missingFolders()]).toEqual([[], [""]]);
   });
 });
