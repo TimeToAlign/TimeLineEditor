@@ -3916,7 +3916,7 @@ timestamps' and new anchors' IDs the command's `ids` in that order,
     goes with its MatchStamp` at `[anchor_1]`.
 17. **Resources follow**: of the table fixture's manifest, removing the
     child `clt_2` leaves `resource_1` naming `clt_1`, `dpt_1`, `cpt_1` in
-    its order, and `resource_2` (Projections) naming `dpt_1`, `cpt_1` in its order.
+    its order, and `resource_2` (the registry) naming `dpt_1`, `cpt_1` in its order.
 
 **A length leaves match timestamps where they are** (18): after naming
 `[score@[8, 1], take_1@352800]` (`bar4-score`, `bar4-take1`, at both

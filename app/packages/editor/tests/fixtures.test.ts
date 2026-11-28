@@ -81,7 +81,7 @@ describe("the fixture menu", () => {
     const fetched = vi.fn(async () => new Response("fetched"));
     vi.stubGlobal("fetch", fetched);
     const source = FIXTURES.find(({ label }) => label === "tables/manifest")?.source;
-    expect(await source?.read("projections.parquet")).toBe(null);
+    expect(await source?.read("registry.parquet")).toBe(null);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

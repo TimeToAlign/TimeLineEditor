@@ -201,7 +201,7 @@ async function openWithRoutes(page: Page): Promise<void> {
     believed = true;
     return route.fulfill({
       contentType: "application/vnd.apache.parquet",
-      body: readFileSync(path.join(TABLES, "projections.parquet")),
+      body: readFileSync(path.join(TABLES, "registry.parquet")),
     });
   });
   await page.goto("/");

@@ -52,9 +52,9 @@ function believedAnswer(): Buffer {
 
 /**
  * The new file the belief route answers: Parquet bytes other than the picked
- * file's (the fixture's Projections table), which the editor keeps unchanged.
+ * file's (the fixture's registry), which the editor keeps unchanged.
  */
-const BELIEVED = readFileSync(path.join(TABLES, "projections.parquet"));
+const BELIEVED = readFileSync(path.join(TABLES, "registry.parquet"));
 
 /** The fixture's provenance of `claim_1`, as the server answers it. */
 const CLAIM_1 = {

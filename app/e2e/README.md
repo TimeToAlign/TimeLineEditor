@@ -1141,7 +1141,7 @@ ORCID iD the fixture's `claim_1` belief names; the table route replayed
 from the client's recording, after a belief from the same recording
 with `claim_1`'s belief `false`, as `matchclaim-beliefs.spec.ts` does;
 the provenance and events of `claim_1` as there; the belief route
-answered by Parquet bytes; the health check held until the import is
+answered by the fixture's `registry.parquet`, as there; the health check held until the import is
 done, as there): the block selected on the Matchstamp tab (status
 "match_claims.parquet: 18 MatchClaims", the hint, the filter's four
 timeline checkboxes); the named MatchStamp "Downbeat" (`claim_1`)
@@ -2729,10 +2729,10 @@ tests prove its beliefs); the provenance route with the fixture's entry of
 believing it true on 2026-11-20) and no entry for any other MatchClaim;
 the events route with the events of `claim_1` written in the spec
 (`clt_1` event `note_1` named "C4" ↔ `dpt_1` event `onset_1`, certainty
-0.75); the belief route with other Parquet bytes than the
-picked file's (the
-fixture's `projections.parquet`), so a saved file equal to them proves the
-editor holds and saves the answered file unchanged. A MatchStamp naming
+0.75); the belief route with other Parquet bytes than the picked
+file's (the fixture's registry, `registry.parquet`, a file the editor
+never reads), so a saved file equal to them proves the editor holds and
+saves the answered file unchanged. A MatchStamp naming
 `claim_1` ("Downbeat", as in `matchstamps.spec.ts`) is selected. The
 parameters of a provenance or belief request are read in the page from the
 body it sends, before the request leaves: the body is a Blob, and WebKit's
