@@ -790,9 +790,10 @@ describe("a pin read on a line", () => {
   }
 
   it("names a timestamp read on that line, and shows a selected one at its first place", () => {
-    // `score` 9 has two places: its ancestor line in `exposition`'s card (first), where no map
-    // is drawn, and the line of its card behind `group_2`'s frame, which draws `cmap_1`; the
-    // cards drawn whole (the Full view), the subject being the line read, not the elision.
+    // `score` 9 has two places: its ancestor line in `exposition`'s card (first) and the line of
+    // its card behind `group_2`'s frame; both draw `score`'s map `cmap_1`, so the rows agree and
+    // the pin's ordinate of `exposition` tells the places apart. The cards are drawn whole (the
+    // Full view), the subject being the line read, not the elision.
     const store = withFullCards(storeOf("bundles/bundle_shared_parent"));
     const inspector = drawer(store, true);
     const block = store.view.blocks[A];
@@ -801,6 +802,9 @@ describe("a pin read on a line", () => {
       ([, axis]) => axis.timeline === "score" && axis.ancestor?.group === "group_2",
     )?.[0];
     if (line === undefined) throw new Error("no line of score in group_2's ancestor card");
+    /** The ordinate at which the shown pin reads `exposition`. */
+    const expositionAt = () =>
+      inspector.shownPin()?.spec.members.find((m) => m.timeline === "exposition")?.ordinate;
     inspector.pinTimestamp(readOn(store, "score", q(9), line, false, null), line);
     const exposition = [
       "Exposition",
@@ -812,16 +816,17 @@ describe("a pin read on a line", () => {
       second,
       ["Score", [row("cmap_1", "4320", "ticks"), row("coordinate", "9", "♩")]],
     ];
-    expect(groups()).toEqual(onCard);
+    expect([groups(), expositionAt()]).toEqual([onCard, 334.2421875]);
     type(nameField(), "Nine");
     press(nameField(), "Enter");
     const id = inspector.shownPin()?.named?.id;
-    expect([id === undefined, groups()]).toEqual([false, onCard]);
+    // Naming it moves `group_2`'s frame down: its card's row of `exposition` lies lower.
+    expect([id === undefined, groups(), expositionAt()]).toEqual([false, onCard, 354.21875]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    expect(groups()).toEqual(onCard);
+    expect([groups(), expositionAt()]).toEqual([onCard, 354.21875]);
     inspector.selected([{ block: A }]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    expect(groups()).toEqual([exposition, second, ["Score", [row("coordinate", "9", "♩")]]]);
+    expect([groups(), expositionAt()]).toEqual([onCard, 85.5859375]);
   });
 
   it("is read again as a fresh reading when an editor raises or lowers its card, and kept as read in between", () => {

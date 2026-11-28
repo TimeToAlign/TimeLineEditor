@@ -600,7 +600,8 @@ describe("a pin made on the canvas", () => {
     ];
     await vi.waitFor(() => expect(coordinates()).toEqual(read));
     // Named, the timestamp is read anew from the view: on the line the pin was read on, which
-    // the canvas handed over with it; the first place, an ancestor line, draws no `cmap_1`.
+    // the canvas handed over with it. The first place, an ancestor line, draws `cmap_1` too, so
+    // these rows hold at either place; `timestamp.test.ts` tells the places apart.
     const name = document.querySelector<HTMLInputElement>(
       '[data-testid="timestamp-name"] input[type="text"]',
     );

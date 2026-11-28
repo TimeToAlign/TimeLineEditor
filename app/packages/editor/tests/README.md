@@ -3265,12 +3265,22 @@ ticks `5760`, coordinate `12` ♩.
    reading belongs to the line it was read on") shows Exposition
    [`cmap_2` `4320` ticks, `9` ♩], Second theme [`cmap_3` `1.5` s, `3`
    ♩], Score [`cmap_1` `4320` ticks, `9` ♩], the card's line drawing
-   `score`'s map `cmap_1`; naming it "Nine" shows the same groups, and
-   selecting it again while shown keeps them; selected afresh (the block
-   first, then it) it is read on the ancestor line, which draws no map:
-   Score [`9` ♩] after the same two groups. What would be wrong: the tab
+   `score`'s map `cmap_1` (scalar 480: 9 quarters are 4320 ticks); naming
+   it "Nine" shows the same groups, and selecting it again while shown
+   keeps them; selected afresh (the block first, then it) it is read on
+   the ancestor line, which draws `score`'s own conversion maps in its
+   conversion maps band as `score`'s own line does, so its axis lists
+   `cmap_1` and the tab gives Score the same rows in the same order (the
+   map's row above the coordinate's, as the band lies above the line).
+   The rows no longer tell the two places apart, the pin's ordinates do:
+   `exposition` at its row in `group_2`'s ancestor card while the
+   timestamp is read on the second place (334.2421875, then 354.21875
+   once named, naming it moving `group_2`'s frame down by
+   19.9765625), at 85.5859375 (its own line in its card) once it is read
+   on the first. What would be wrong: the tab
    of the named timestamp built from the first place's line while the
-   flag showed the second's rows. (With the ancestor rows below the member
+   flag showed the second's rows, or the ancestor line read without the
+   map it draws (Score [`9` ♩] alone). (With the ancestor rows below the member
    a raised card covers every ancestor line of the member's card, so no
    ancestor line is a second place beside a raised card any more.)
    **The editor hands the line over** (`shell.test.ts`, the whole page
@@ -3282,9 +3292,10 @@ ticks `5760`, coordinate `12` ♩.
    canvas) shows Exposition [`cmap_2` `4320`, `9`], Second theme
    [`cmap_3` `1.5`, `3`], Score [`cmap_1` `4320`, `9`]; naming it "Nine"
    stores a timestamp on `score` and shows the same groups. What would be
-   wrong: the canvas's line lost between the canvas and the drawer (the
-   named timestamp read at its first place: Score without `cmap_1`),
-   which a callback taking the pin alone would still typecheck.
+   wrong: the canvas's rows lost between the canvas and the drawer. Since
+   the ancestor line draws `cmap_1` too, both places give these rows, so
+   this whole-page case no longer tells a line lost on the way from the
+   line kept; the drawer's case above, reading the pin's ordinates, does.
    **A held unnamed pin is read again when an editor raises or lowers a
    card**, as a fresh reading at its mark reads it under the root raised
    then: by the group exactly where naming it would store a groupstamp
