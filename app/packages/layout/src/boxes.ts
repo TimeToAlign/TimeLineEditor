@@ -207,9 +207,11 @@ export interface DrawnAxis {
   /** The segments of its timeline when it is a segment line, in canonical order; else none. */
   readonly segments: readonly AxisSegment[];
   /**
-   * The maps drawn at its line, in the order they are drawn: an ancestor line's those of its
-   * conversion maps band (section 8.3, Bands); none on a switched card or a card of a switched
-   * frame (section 8.10).
+   * The maps of its line, in the order they are drawn: a timeline's line lists its own maps,
+   * those of its segments without a line and those it inherits from its ancestors, each with
+   * its holder and offset; an ancestor line lists its ancestor's own maps, at offset 0 over the
+   * line's span, though it draws none (section 8.3, Bands); none on a switched card or a card
+   * of a switched frame (section 8.10).
    */
   readonly maps: readonly AxisMap[];
   /** Where a coordinate marker of its line lies; null for an ancestor line, which draws none. */
