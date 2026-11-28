@@ -113,6 +113,23 @@ export function mapSlots(members: readonly MapMember[]): {
 }
 
 /**
+ * The slots of the conversion maps bands of `lines`, laid out together on
+ * `side` at `level` (section 6.4, Conversion maps): `members`, their maps in
+ * the order they are taken, given their slots (`mapSlots`), `w` the largest
+ * stroke width of their lines, each band `e = w / 2 + J × (g + d)` wide.
+ */
+export function slotsOver(
+  side: Side,
+  level: number,
+  lines: readonly Entry[],
+  members: readonly MapMember[],
+  w: number,
+): Slots {
+  const { slot, J } = mapSlots(members);
+  return { side, level, lines, slot, J, w, width: w / 2 + J * (MAP_GAP + MAP_SPACING) };
+}
+
+/**
  * The conversion maps band of a line holding `members` (section 6.4): its
  * width and start come from its slots, so prepared it has none, and its maps
  * are drawn by `drawMaps`.

@@ -10,6 +10,7 @@ import { bandAddress, type PlaceKey } from "@timetoalign/tilie-core";
 import type { GroupFrame, MemberDrawing } from "@timetoalign/tilie-core/drawing";
 import {
   type AncestorPiece,
+  ancestorBandElements,
   ancestorBands,
   ancestorCentred,
   ancestorCrossSections,
@@ -173,7 +174,8 @@ export function layoutScope(
 
   const drawAt = (x0: number, n: number, top: number, bottom: number): MemberDrawn => {
     const yRoot = top + yLocal;
-    const placed = placeLines(root, rootRow, { x0, y: yRoot, size: rootRow.size, top, Hc, bottom });
+    const rootPlace = { x0, y: yRoot, size: rootRow.size, top, Hc, bottom };
+    const placed = placeLines(root, rootRow, rootPlace);
     const drawn = placed.map((line) => line.drawing.elements(line.place));
     const each = <K extends keyof LineElements>(key: K): LineElements[K][number][] =>
       drawn.flatMap((elements) => [...elements[key]]);
@@ -207,9 +209,15 @@ export function layoutScope(
     const ancestorLinesDrawn = ancestorDrawings.flatMap((drawings) =>
       drawings.map(({ element }) => element),
     );
+    // What the ancestor lines' bands draw comes first in each category (section 8.5).
+    const ancestorDrawn = ancestorBandElements(scope, ancestors, bands, rootPlace);
+    const ancestral = <K extends keyof (typeof ancestorDrawn)[number]>(key: K) =>
+      ancestorDrawn.flatMap((part) => [...part[key]]);
     const elements: DrawnElement[] = [
       ...each("flowLines"),
+      ...ancestral("maps"),
       ...each("maps"),
+      ...ancestral("regions"),
       ...each("regions"),
       ...each("jumps"),
       ...each("forks"),
@@ -222,10 +230,12 @@ export function layoutScope(
       ...ancestorLabelElements(scope, ancestors, bands, x0, yRoot),
       ...each("wedgeLabels"),
       ...bySegment(each("segmentLeaders")),
+      ...ancestral("regionLeaders"),
       ...each("regionLeaders"),
       ...each("jumpLeaders"),
       ...each("stackLeaders"),
       ...bySegment(each("segmentLabels")),
+      ...ancestral("regionLabels"),
       ...each("regionLabels"),
       ...each("jumpLabels"),
       ...each("flowLineLabels"),
@@ -240,11 +250,23 @@ export function layoutScope(
     const { axis } = scope;
     if (axis !== undefined) {
       const rows: CrossingRow[] = [
+        // Each ancestor line followed by the maps of its conversion maps band, each by the
+        // stretch it is drawn over (section 8.3, Bands).
         ...ancestors.flatMap((ancestor, index) => {
           const line = ancestorDrawings[index]?.[0]?.element;
-          return line === undefined
-            ? []
-            : [{ y: line.y, start: ancestor.start, end: ancestor.right ? null : ancestor.te }];
+          if (line === undefined) return [];
+          const mapRows = nth(ancestorDrawn, index).maps.flatMap((map): CrossingRow[] => {
+            const member = ancestor.bands.maps.find(
+              (each) => each.map.address.id === map.address.id,
+            );
+            if (member === undefined) return [];
+            const { entry: spanned } = member;
+            return [{ y: map.yc, start: spanned.start, end: spanned.rootEnd ? null : spanned.end }];
+          });
+          return [
+            { y: line.y, start: ancestor.start, end: ancestor.right ? null : ancestor.te },
+            ...mapRows,
+          ];
         }),
         ...placed.flatMap((line, index) => {
           const own = nth(drawn, index);

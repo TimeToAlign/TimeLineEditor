@@ -110,6 +110,10 @@ describe("contains", () => {
       id("recording"),
       id("recording", "name"),
       ...EXCERPT_ON_RECORDING,
+      // The two bands of its ancestor line, the conversion maps band drawing `cmap_5`.
+      band("recording", "conversion_maps"),
+      id("cmap_5"),
+      band("recording", "regions"),
       ...EXCERPT_CARD,
       ...EXCERPT_FRAME_LINES,
     ]);

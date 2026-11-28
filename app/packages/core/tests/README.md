@@ -2340,8 +2340,10 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    timeline, so timeline, domain, modality, class and facet are null; then
    each member in display order, `second-half` first: its card `{id:
    "second-half", part: ["card"]}` (`[block, frame]`), its ancestor line
-   `piece` (type `ancestor`, `[block, frame, timeline]`) with its name and
-   no mark of the member's start or end (drawing.md §8.3 draws none); then
+   `piece` (type `ancestor`, `[block, frame, timeline]`) with its name,
+   no mark of the member's start or end (drawing.md §8.3 draws none), and
+   its conversion maps band and regions band (§8.3, Bands; `[block, frame,
+   timeline, ancestor]`), empty, `piece` holding no map and no region; then
    the member's own line as a root's: `timeline` `{id: "second-half"}`
    (`[block, frame]`), its name and its five bands (`[block, frame,
    timeline]`), the markers band holding the wedges and coordinate labels
@@ -2356,22 +2358,23 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    keys carry its domain, modality and class (`second-half` and `piece`
    logical, continuous, `ContinuousLogicalTimeline`; `recording` physical,
    continuous, `ContinuousPhysicalTimeline`), a band its timeline, null
-   domain, modality and class, and its facet. So an ancestor line holds no
-   band, and a member that is a child in `timelines` is a `timeline`
+   domain, modality and class, and its facet. So an ancestor line holds
+   two bands and no other, and a member that is a child in `timelines` is a `timeline`
    element in its drawing whose bands are held by no band. `{within:
    "piece"}` matches exactly the card of `second-half`, the `piece`
-   ancestor, its name and every element of the line `second-half`, its
-   timestamps' included, and their two lines across the frame (twenty-two
-   keys), after every key of the ancestor card's twenty-five; four of each
+   ancestor, its name and its two bands, every element of the line
+   `second-half`, its timestamps' included, and their two lines across the
+   frame (twenty-four keys), after every key of the ancestor card's
+   twenty-five; four of each
    list are the secondary coordinates of `origin` and `length`
    (`timestamp_3` 0 and `timestamp_4` 8 on `second-half`, 8 and 16 on
    `piece`, which spans 0 to 16) on `piece`, each a wedge and a coordinate
    label, held by `piece`'s markers band in the ancestor card and by the
-   ancestor line in the member card (forty-seven keys in all); `{element:
+   ancestor line in the member card (forty-nine keys in all); `{element:
    "frame"}` only the frame; `{element: "card"}` exactly the cards of
    `second-half` and `recording`, `{element: "ancestor_card"}` exactly the
-   card of `piece`; `{inside: "ancestor"}` exactly the name of `piece` and
-   the four keys of the secondary coordinates on it; `{element: "wedge",
+   card of `piece`; `{inside: "ancestor"}` exactly the name of `piece`,
+   the four keys of the secondary coordinates on it and its two bands; `{element: "wedge",
    inside: "ancestor"}` the wedges of `timestamp_3` and `timestamp_4`;
    `{element: "name", inside: "ancestor"}` only the name of `piece`;
    `{inside: "frame"}` every key after the frame and its title's holder,
@@ -2400,7 +2403,8 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    members' cards in display order (`group_1`: `score`, `performance`;
    `group_2`: `page`, `excerpt`), each card followed by the member's
    ancestor lines (for `excerpt`, `{id: "recording"}` and its name, no
-   mark of `excerpt`'s start or end) and its line with
+   mark of `excerpt`'s start or end, then its conversion maps band holding
+   `cmap_5` and its empty regions band) and its line with
    its name and five bands, the bands holding its maps (`cmap_1`, `cmap_2`
    in `score`'s; `cmap_3` in `performance`'s; `cmap_4` in `page`'s;
    `cmap_6` in `excerpt`'s), the wedges and coordinate labels of its
@@ -2417,9 +2421,11 @@ timeline `{id: T, part: ["card"]}`, parts by `part`, the manifest's title
    "jump_1", part: ["id"]}`, `["label"]`, `["symbol"]`); then the ungrouped root `annotations` with its card, name
    and five bands, the regions band holding `region_1`, its label,
    `region_2`, its label; last the lines of `timestamp_3` and
-   `timestamp_4` across `group_2`'s frame. Nothing of `recording`'s own is drawn on an
-   ancestor line (its map `cmap_5` is drawn only in the ancestor card,
-   drawing.md §8.3); the first key at `{id: "recording"}` is the ancestor
+   `timestamp_4` across `group_2`'s frame. Of `recording`'s own, an
+   ancestor line draws its regions and maps (drawing.md §8.3, Bands): its
+   map `cmap_5` is listed twice, in the ancestor card (`[block, timeline,
+   band]`) and on the ancestor line (`[block, frame, timeline, ancestor,
+   band]`); the first key at `{id: "recording"}` is the ancestor
    card's `timeline`, the second the ancestor line. A line's
    elements come in the order of "Elements and selectors" 1. The title, the
    card of `annotations` and the line `annotations` are held by the block
@@ -4821,16 +4827,20 @@ block alone).
    of the ancestor card, the secondary coordinates of `excerpt`'s
    groupstamps on `page`, and the elements of `excerpt`'s card: its card,
    `{id: "recording"}`, its name, the secondary coordinates on that line,
-   `{id: "excerpt"}`, its name, and the bands of `excerpt` with what they
-   hold, then the groupstamps' lines across the frame, as in 1.
+   the line's conversion maps band with `cmap_5` and its regions band
+   (drawing.md §8.3, Bands), `{id: "excerpt"}`, its name, and the bands of
+   `excerpt` with what they hold, then the groupstamps' lines across the
+   frame, as in 1. A group contains none of these two bands, an ancestor's
+   own.
 3. **A child.** `excerpt` contains exactly 2's list without `recording`'s
    own elements (its card, both its lines, their names, its bands, its map
    `cmap_5`). The ancestor's own map `cmap_5` and its band `{id:
    "recording", facet: "regions"}` lie outside it: `excerpt` contains
-   neither and `recording` both. That map is not drawn in `excerpt`'s card
-   (drawing.md §8.3), so the enumeration cannot show it; the second answer
-   proves that the first is the boundary's, not that of an address
-   `contains` does not know.
+   neither and `recording` both, though `excerpt`'s card draws both on
+   `recording`'s ancestor line (drawing.md §8.3, Bands): they carry
+   `recording`'s addresses and so belong to it; the second answer proves
+   that the first is the boundary's, not that of an address `contains`
+   does not know.
 4. **Entries belong to the timeline holding them.** In `map.yaml`,
    `phrase` contains `{id: "ticks"}` (its map) and not `{id: "tempo"}`;
    `melody` contains both, `{id: "phrase", part: ["name"]}` and `{id:

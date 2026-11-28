@@ -14,7 +14,7 @@
  */
 
 import { bandOrderOf, FACETS, type Facet, LINE } from "@timetoalign/tilie-core";
-import { compareReal } from "@timetoalign/tilie-core/numbers";
+import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
 import {
   bandSides,
   bandStart,
@@ -616,7 +616,7 @@ export function layoutTimeline(
     .map((entry) => entry.manifest.id);
 
   const elements = (place: LinePlace): LineElements => {
-    const at = linePosition(prepared, place);
+    const at = linePosition(scope, line.start, place);
     // The card's span, from its top to its bottom, that every cross-section line crosses
     // (section 6.6), and where the markers band starts, present or not.
     const span = [place.top, place.bottom] as const;
@@ -699,11 +699,12 @@ function linesIn(laid: LaidChildren | undefined): Entry[] {
 }
 
 /**
- * The line of `prepared` placed at `place` (sections 3.2, 3.3 and 6.4): what
- * its bands and its level 0 draw from.
+ * A line of `scope` starting at `start` on the root's axis, placed at
+ * `place` (sections 3.2, 3.3 and 6.4): what its bands and its level 0 draw
+ * from, a timeline's own line or an ancestor line (section 8.3, Bands)
+ * alike.
  */
-function linePosition(prepared: PreparedTimeline, place: LinePlace): LinePosition {
-  const { scope, line } = prepared;
+export function linePosition(scope: Scope, start: Real, place: LinePlace): LinePosition {
   const { x0, y, top, Hc } = place;
   const elided = scope.axis;
   // The card margin `V` above the first row and below the last, inside the padding, counted from
@@ -724,8 +725,7 @@ function linePosition(prepared: PreparedTimeline, place: LinePlace): LinePositio
       : {
           // What lies at the line's own start lies on the run right of a seam there (section 8.8).
           x: (value) =>
-            x0 +
-            (compareReal(value, line.start) === 0 ? elided.startAt(value) : elided.relative(value)),
+            x0 + (compareReal(value, start) === 0 ? elided.startAt(value) : elided.relative(value)),
           xAfter: (value) => x0 + elided.startAt(value),
           xEnd: (entry) =>
             x0 + (entry.rootEnd ? elided.endAt(entry.end) : elided.relative(entry.end)),

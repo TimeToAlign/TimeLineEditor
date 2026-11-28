@@ -691,15 +691,18 @@ function memberElements(
       marks(timestamp, timeline, band, "secondary", value !== null, atPoint(position));
     }
   };
-  const ancestorEnds = new Map(
-    drawn.timelines.filter((item) => item.ancestor).map((item) => [item.timeline, item.end]),
+  const ancestorSpans = new Map(
+    drawn.timelines.filter((item) => item.ancestor).map((item) => [item.timeline, item]),
   );
   for (const { timeline } of member.ancestors) {
     const ancestor = elementKey("ancestor", idAddress(timeline.id), timeline, line);
     // An ancestor line is drawn over the member's span up to its own end, once in every piece
     // reaching it on a carried card (section 8.10); its name once.
-    const end = ancestorEnds.get(timeline) ?? null;
-    times(overSpan(from, end === null || compareReal(end, to) > 0 ? to : end), ancestor);
+    const span = ancestorSpans.get(timeline);
+    const end = span?.end ?? null;
+    // Its stretch: the member's span, up to its own end where it ends inside it.
+    const reach = end === null || compareReal(end, to) > 0 ? to : end;
+    times(overSpan(from, reach), ancestor);
     keys.push(textKey(ancestor, "name"));
     // The timestamps of the ancestor within the member's span, drawn on its line (section 8.3),
     // at every played position on a carried card.
@@ -713,6 +716,31 @@ function memberElements(
       }
     }
     secondary(timeline, ancestor);
+    // Its conversion maps band and regions band (section 8.3, Bands), in the order of `FACETS`:
+    // each of its own maps over the whole stretch, and each of its own regions that meets the
+    // stretch, over its part there, once in every piece reaching that on a carried card.
+    const start = span?.start ?? from;
+    const maps = bandKey(timeline.id, "conversion_maps", ancestor);
+    keys.push(maps);
+    for (const map of timeline.conversion_maps) {
+      times(overSpan(from, reach), elementKey("map", idAddress(map.id), timeline, maps, map));
+    }
+    const regions = bandKey(timeline.id, "regions", ancestor);
+    keys.push(regions);
+    for (const region of timeline.regions) {
+      const first = addReal(start, value(region.start, timeline));
+      const last = addReal(start, value(region.end, timeline));
+      const [s, e] = compareReal(first, last) <= 0 ? [first, last] : [last, first];
+      const low = compareReal(s, from) < 0 ? from : s;
+      const high = compareReal(e, reach) > 0 ? reach : e;
+      const point =
+        compareReal(s, e) === 0 && compareReal(s, from) >= 0 && compareReal(s, reach) <= 0;
+      if (compareReal(low, high) >= 0 && !point) continue;
+      const owned = elementKey("region", idAddress(region.id), timeline, regions);
+      const types = regionClasses(manifest, region);
+      const key = types === undefined ? owned : { ...owned, types };
+      times(overSpan(low, high), key, textKey(owned, "label"));
+    }
   }
   // A flow-control element of `timeline` held by `band` (section 2.1): its own key (none for a
   // jump target, which is no element), then the labels its stack may draw, its symbol where its

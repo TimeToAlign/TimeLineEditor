@@ -98,6 +98,7 @@ describe("elementsInRect", () => {
       elementsInRect(node, around(node, { item: "group_2", member: "excerpt" }), every, metrics),
     ).toEqual(
       at(
+        idAddress("cmap_5"),
         idAddress("cmap_6"),
         idAddress("cmap_7"),
         idAddress("region_3"),
@@ -118,6 +119,7 @@ describe("elementsInRect", () => {
         idAddress("timestamp_5"),
         idAddress("timestamp_6"),
         part("page", "name"),
+        idAddress("cmap_5"),
         idAddress("cmap_6"),
         idAddress("cmap_7"),
         idAddress("region_3"),
@@ -142,6 +144,7 @@ describe("elementsInRect", () => {
     const strip = { ...card, width: frame.x - 2 - card.x };
     expect(elementsInRect(node, strip, every, metrics)).toEqual([]);
     const behind = [
+      idAddress("cmap_5"),
       idAddress("cmap_6"),
       idAddress("cmap_7"),
       idAddress("region_3"),

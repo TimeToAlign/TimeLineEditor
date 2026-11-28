@@ -6,14 +6,27 @@
 import {
   bandOrderOf,
   type ElementAddress,
+  type Facet,
   idAddress,
+  LINE,
   type NamedTimestamp,
   partAddress,
   type TimelineManifest,
 } from "@timetoalign/tilie-core";
-import { cardStamps, type ElementKey, elementKey } from "@timetoalign/tilie-core/drawing";
+import { bandKey, cardStamps, type ElementKey, elementKey } from "@timetoalign/tilie-core/drawing";
 import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
-import { bandSides, type Centred, opposite, type Side } from "./bands.ts";
+import {
+  bandSides,
+  bandStart,
+  type Centred,
+  fillSide,
+  type LaidBand,
+  type LineElements,
+  levelsOf,
+  opposite,
+  type PreparedBand,
+  type Side,
+} from "./bands.ts";
 import type { AxisTimestamp, AxisWedge } from "./boxes.ts";
 import type { Style } from "./cascade.ts";
 import type {
@@ -24,6 +37,14 @@ import type {
   VerticalLineElement,
 } from "./elements.ts";
 import {
+  conversionMapsBand,
+  drawMaps,
+  type MapMember,
+  mapMembers,
+  type Slots,
+  slotsOver,
+} from "./maps.ts";
+import {
   crossSectionElement,
   fadedStyle,
   markReach,
@@ -33,10 +54,14 @@ import {
 } from "./markers.ts";
 import { centredLabel, type NameItem, nameOf } from "./names.ts";
 import { add, coordinateValue, lengthValue, negate, zero } from "./numbers.ts";
+import { regionsAlone, regionsBand } from "./regions.ts";
 import { wedgeCorners } from "./rotation.ts";
 import { type Carried, carried, cut, gapOf, type Span, tiersOf } from "./stacks.ts";
+import { type LinePlace, linePosition } from "./timeline.ts";
 import {
+  type Entry,
   endOf,
+  type Holder,
   known,
   maxSize,
   nth,
@@ -110,6 +135,36 @@ interface AncestorLine {
   readonly lines: number;
   /** The largest font size of its stacks' labels, 9 without one. */
   readonly size: number;
+  /** Its regions band and conversion maps band laid out at its line, with the room of its stacks. */
+  readonly bands: LineBands;
+}
+
+/**
+ * The two bands of `Aj` an ancestor line holds (section 8.3, Bands), laid
+ * out at its line as the one line of its row: its regions band and its
+ * conversion maps band, each drawing `Aj`'s own regions or maps over its
+ * part of the line's stretch, and the room of its named timestamps, which
+ * stands for a markers band next to the line on its outer side.
+ */
+interface LineBands {
+  /**
+   * The drawings of `Aj` they draw from, each over the line's stretch: one on a card drawn as
+   * written; on a carried card of a switched frame (section 8.10), one in every stretch piece the
+   * stretch reaches into, over its part there.
+   */
+  readonly sources: readonly Entry[];
+  /** The regions band, by its own first fit over the clipped stretches. */
+  readonly regions: PreparedBand;
+  /** The maps of the conversion maps band in the order they are taken, with their slots. */
+  readonly maps: readonly MapMember[];
+  readonly slots: Slots | undefined;
+  /**
+   * The present bands, top to bottom, the room of the named timestamps among them as the markers
+   * band it stands for, which draws nothing of its own (its stacks are the line's).
+   */
+  readonly laid: readonly LaidBand[];
+  /** The outer edge of each side: that of its outermost present band, else 0. */
+  readonly edges: Readonly<Record<Side, number>>;
 }
 
 /** The drawn ancestor lines, from the root A1 down to the parent Ak, at the member's scale. */
@@ -218,14 +273,173 @@ export function ancestorLines(scope: Scope): AncestorLine[] {
         labelled.map((stack) => ({ x: stack.x, lines: stack.labels.length, width: widest(stack) })),
       );
       const size = maxSize(labelled.flatMap((stack) => stack.labels));
+      const drawing = stacks.some((stack) => stack.wedge !== undefined || stack.labels.length > 0);
+      const room = drawing
+        ? markReach(scope, ancestor.style["stroke-width"], tiers.lines, size)
+        : undefined;
       return {
         ...ancestor,
         stacks,
         first: new Map(labelled.map((stack, index) => [stack, nth(tiers.first, index)])),
         lines: tiers.lines,
         size,
+        bands: lineBands(scope, ancestor, room),
       };
     });
+}
+
+/**
+ * The two bands of the ancestor `line` laid out at its line (section 8.3,
+ * Bands), `room` the width of the room of its named timestamps where a
+ * wedge or a label of one is drawn on it. Its stretch runs over the
+ * member's axis from 0 to its end `te` where that is less than `λ`, else
+ * to `λ`. Its regions band draws, by one first fit (section 6.4, Regions),
+ * each of `Aj`'s regions that meets the stretch, `max(s, 0) < min(e, λA)`
+ * or `s = e` within it, `s` and `e` the smaller and the larger of its
+ * start and end plus `ts`, compared exactly, over `[max(s, 0), min(e,
+ * λA)]`; its conversion maps band each of `Aj`'s maps over the whole
+ * stretch, in slots of its own. Only `Aj`'s own regions and maps: nothing a
+ * segment without a line joins to its bands. The band order is `Aj`'s
+ * (core's `bandOrderOf`) reduced to `line`, `regions` and
+ * `conversion_maps`, with the room as a markers band next to `line` on the
+ * outer side; a band is present only where it draws an element, never shown
+ * explicitly. The line reaches out by its map stack alone (section 6.4,
+ * Level 0), and each side is filled as a timeline's own (`fillSide`).
+ */
+function lineBands(
+  scope: Scope,
+  line: Pick<AncestorLine, "timeline" | "side" | "style" | "key" | "start" | "te">,
+  room: number | undefined,
+): LineBands {
+  const { manifest, cascade, rootEntry, root, unfolding, S } = scope;
+  const { timeline, side: outer, style, key, start: ts } = line;
+  const origin = zero(root.number_type);
+  const lambda = rootEntry.written.end;
+  const short = compareReal(line.te, lambda) < 0;
+  const reach = short ? line.te : lambda;
+  const holder = (facet: Facet): Holder => {
+    const own = bandKey(timeline.id, facet, key);
+    return { key: own, style: cascade.resolve(own, style) };
+  };
+  // The three bands an ancestor line does not hold are never drawn there.
+  const absent = (facet: Facet): Holder => ({
+    key: bandKey(timeline.id, facet, key),
+    style: { ...style, display: "none" },
+  });
+  const bands = {
+    children: absent("children"),
+    conversion_maps: holder("conversion_maps"),
+    markers: absent("markers"),
+    regions: holder("regions"),
+    flow_control: absent("flow_control"),
+  };
+  const pieces = unfolding === null ? [rootEntry] : rootPieces(scope);
+  const sources = pieces.flatMap((piece): Entry[] => {
+    const span = scope.over(piece, origin, reach);
+    if (span === undefined) return [];
+    return [
+      {
+        ...piece,
+        manifest: timeline,
+        key,
+        style,
+        bands,
+        explicit: new Set(),
+        start: span.start,
+        end: span.end,
+        open: false,
+        // Not short of the member's end on a card drawn as written, it ends where the line does.
+        rootEnd: unfolding === null && !short,
+        line: false,
+      },
+    ];
+  });
+  // A region of `Aj` at `[start, end]` of its own axis, on the member's axis clipped to the
+  // stretch, then played in the source's piece as every element of the card is.
+  const over = (source: Entry, start: Real, end: Real) => {
+    const [low, high] = compareReal(start, end) <= 0 ? [start, end] : [end, start];
+    const s = add(low, ts);
+    const e = add(high, ts);
+    const from = compareReal(s, origin) < 0 ? origin : s;
+    const to = compareReal(e, reach) > 0 ? reach : e;
+    const point =
+      compareReal(s, e) === 0 && compareReal(s, origin) >= 0 && compareReal(s, reach) <= 0;
+    return compareReal(from, to) < 0 || point ? scope.over(source, from, to) : undefined;
+  };
+  const regions = regionsAlone(regionsBand(scope, sources, over));
+  const maps = mapMembers(scope, sources);
+  const order = bandOrderOf(manifest, timeline.id).filter(
+    (entry) => entry === LINE || entry === "regions" || entry === "conversion_maps",
+  );
+  const at = order.indexOf(LINE);
+  const reduced =
+    outer === "below"
+      ? [...order.slice(0, at + 1), "markers", ...order.slice(at + 1)]
+      : [...order.slice(0, at), "markers", ...order.slice(at)];
+  const present = new Set<Facet>([
+    ...(room === undefined ? [] : ["markers" as const]),
+    ...(regions.elements > 0 ? ["regions" as const] : []),
+    ...(maps.length > 0 ? ["conversion_maps" as const] : []),
+  ]);
+  const levels = levelsOf(reduced, present);
+  const w = style["stroke-width"];
+  const sides = bandSides(reduced);
+  const mapsSide = sides.conversion_maps;
+  const mapsLevel = levels[mapsSide].indexOf("conversion_maps") + 1;
+  const slots =
+    maps.length === 0
+      ? undefined
+      : slotsOver(mapsSide, mapsSide === "above" ? mapsLevel : -mapsLevel, sources, maps, w);
+  const lineReach = (side: Side) =>
+    levels[side][0] === "conversion_maps" && slots !== undefined ? slots.width : 0;
+  const prepared: Readonly<Partial<Record<Facet, PreparedBand>>> = {
+    markers: {
+      facet: "markers",
+      elements: room === undefined ? 0 : 1,
+      width: room ?? 0,
+      extents: [],
+      centred: [],
+      draw: () => ({}),
+    },
+    regions,
+    conversion_maps: conversionMapsBand(maps),
+  };
+  const bandOf = (facet: Facet) => {
+    const band = prepared[facet];
+    if (band === undefined) throw new Error(`an ancestor line has no ${facet} band`);
+    return band;
+  };
+  // The conversion maps band starts after the bands nearer the line on its side (section 6.4,
+  // Where a band lies), as wide as its slots make it.
+  const lower = levels[mapsSide].slice(0, mapsLevel - 1);
+  const before = fillSide(mapsSide, lower.map(bandOf), lineReach(mapsSide), S, w, {});
+  const spans =
+    slots === undefined
+      ? {}
+      : {
+          conversion_maps: {
+            start: bandStart(
+              "conversion_maps",
+              lower.length === 0 ? undefined : before.edge,
+              lineReach(mapsSide),
+              w,
+              S,
+            ),
+            width: slots.width,
+          },
+        };
+  const fill = (side: Side) =>
+    fillSide(side, levels[side].map(bandOf), lineReach(side), S, w, spans);
+  const above = fill("above");
+  const below = fill("below");
+  return {
+    sources,
+    regions,
+    maps,
+    slots,
+    laid: [...above.bands.toReversed(), ...below.bands],
+    edges: { above: above.edge, below: below.edge },
+  };
 }
 
 /**
@@ -256,14 +470,16 @@ function carriedOn(ancestor: AncestorLine, stack: AncestorStack, h: number): Car
 
 /** The drawn centred labels of the ancestor lines (section 6.7), each with its carry. */
 export function ancestorCentred(scope: Scope, ancestors: readonly AncestorLine[]): Centred[] {
-  return ancestors.flatMap((ancestor) =>
-    ancestor.stacks.flatMap((stack) => {
+  return ancestors.flatMap((ancestor) => [
+    ...ancestor.stacks.flatMap((stack) => {
       const x = scope.drawnX(stack.at);
       if (x === undefined) return [];
       const v = carriedOn(ancestor, stack, scope.h(ancestor.size))?.vx ?? 0;
       return stack.labels.map((label) => ({ width: label.width, x, v }));
     }),
-  );
+    // The labels of its regions (section 8.5, its names).
+    ...ancestor.bands.regions.centred,
+  ]);
 }
 
 /** The ancestor bands laid out: where each ancestor's line lies, and each side's outer edge. */
@@ -287,8 +503,9 @@ export interface AncestorBands {
  * `c0 = max(p0 / 2, max(E, wm / 2) + S)`, `S` the card spacing and `wm` the stroke width of the
  * member's line, or 0 when that line is not displayed (section 6.5), and holds one row per drawn
  * ancestor line of that side, the nearest first, each with the pitch `q` of its name's font size,
- * an inner half `q / 2` and an outer half the larger of `q / 2` and the reach of the wedges and
- * labels of its named timestamps, on the side of its line away from the member. Row 1 lies at `c0
+ * an inner half `ir`, the larger of `q / 2` and the outer edge of its line's inner side, and an
+ * outer half `or`, the larger of `q / 2` and the outer edge of its outer side, the side away from
+ * the member, which the room of its named timestamps and its bands reach (`LineBands`). Row 1 lies at `c0
  * + i1`, row `r + 1` the distance `Δr = or + i(r + 1)` beyond row `r`; on the side of the root's
  * ancestor line where its ancestor card is drawn, `Δr = max(dr, or + i(r + 1))`, `dr` the
  * distance of the two rows' ancestors' lines in the root's drawing alone, `aligned` holding their
@@ -313,14 +530,14 @@ export function ancestorBands(
     // One row per drawn ancestor line of the side, the nearest first.
     const nearestFirst = ancestors.filter((ancestor) => ancestor.side === which).reverse();
     if (nearestFirst.length === 0) return { edge: E, outermost: undefined };
+    // A row's halves: half its pitch, or the outer edge of its line's side where that is larger.
     const rows = nearestFirst.map((ancestor) => {
       const q = rowPitch(scope, ancestor.name.style["font-size"]);
-      const marks = markReach(scope, ancestor.style["stroke-width"], ancestor.lines, ancestor.size);
-      const drawing = ancestor.stacks.some(
-        (stack) => stack.wedge !== undefined || stack.labels.length > 0,
-      );
-      const reach = drawing ? Math.max(q / 2, marks) : q / 2;
-      return { inner: q / 2, outer: reach };
+      const { edges: lineEdges } = ancestor.bands;
+      return {
+        inner: Math.max(q / 2, lineEdges[opposite(ancestor.side)]),
+        outer: Math.max(q / 2, lineEdges[ancestor.side]),
+      };
     });
     const ordinates = which === rootSide ? aligned : undefined;
     const c0 = Math.max(p0 / 2, Math.max(E, wm / 2) + S);
@@ -354,6 +571,40 @@ export function ancestorBands(
     },
     count: (above.outermost === undefined ? 0 : 1) + (below.outermost === undefined ? 0 : 1),
   };
+}
+
+/**
+ * What the two bands of each drawn ancestor line draw (section 8.3, Bands),
+ * from A1 to Ak, the line of ancestor `index` placed at its ordinate in the
+ * card placed as `place` (the root's line's place): its maps, in the slots
+ * of its conversion maps band, and its regions with their labels and
+ * leaders, each band from its start on its side, drawn by the code that
+ * draws a timeline's own bands, at the member's scale on the card's axis.
+ */
+export function ancestorBandElements(
+  scope: Scope,
+  ancestors: readonly AncestorLine[],
+  bands: AncestorBands,
+  place: LinePlace,
+): Pick<LineElements, "maps" | "regions" | "regionLabels" | "regionLeaders">[] {
+  return ancestors.map((ancestor, index) => {
+    const y = ancestorY(bands, index, ancestor.side, place.y);
+    const at = linePosition(scope, scope.rootEntry.start, { ...place, y });
+    const { laid, regions, maps, slots } = ancestor.bands;
+    const parts = laid.map((band): Partial<LineElements> => {
+      if (band.facet === "regions") return regions.draw(band.start, band.side, at);
+      if (band.facet === "conversion_maps" && slots !== undefined) {
+        return drawMaps(maps, slots, band.start, band.side, at);
+      }
+      return {};
+    });
+    return {
+      maps: parts.flatMap((part) => part.maps ?? []),
+      regions: parts.flatMap((part) => part.regions ?? []),
+      regionLabels: parts.flatMap((part) => part.regionLabels ?? []),
+      regionLeaders: parts.flatMap((part) => part.regionLeaders ?? []),
+    };
+  });
 }
 
 /** The ancestors' names, from A1 to Ak, each its own row of the name column. */

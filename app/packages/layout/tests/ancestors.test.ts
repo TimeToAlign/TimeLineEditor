@@ -9,6 +9,7 @@ import {
   sameAddress,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
+import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Graphical } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
@@ -33,8 +34,10 @@ import {
   edit,
   element,
   HIDDEN_ANCESTOR_CARDS,
+  linearMap,
   loadFile,
   metrics,
+  quarters,
   set,
   target,
   unturned,
@@ -833,5 +836,202 @@ describe("the labels of a stack on an ancestor line", () => {
   it("carry a coordinate on the coordinate label only, as a markers band's do", () => {
     expect(labels([DEFAULT_LAYER, HIDDEN_ANCESTOR_CARDS, manifestLayer(manifest)])).toEqual(shown);
     expect(labels([DEFAULT_LAYER, manifestLayer(manifest)])).toEqual([...shown, ...shown]);
+  });
+});
+
+/** The `add` command for a region of `timeline` over `[start, end]` quarters. */
+const regionOf = (timeline: string, id: string, name: string, start: number, end: number) => ({
+  type: "add",
+  into: target(timeline),
+  region: { id, name, start: quarters(start), end: quarters(end), meta: {} },
+});
+
+/**
+ * `group_child_member` with the regions `before` [0, 8], `out` [0, 4], `cross` [4, 10] and `in`
+ * [10, 14] and the LinearMap `tempo` on `piece`, or the subset `commands` names.
+ */
+const piecesBands = (...ids: readonly string[]) => {
+  const all = {
+    tempo: linearMap("piece", "tempo"),
+    before: regionOf("piece", "before", "Before", 0, 8),
+    out: regionOf("piece", "out", "Out", 0, 4),
+    cross: regionOf("piece", "cross", "Cross", 4, 10),
+    in: regionOf("piece", "in", "In", 10, 14),
+  };
+  return edit("groups/group_child_member", ...ids.map((id) => all[id as keyof typeof all]));
+};
+
+describe("an ancestor line's bands", () => {
+  const manifest = piecesBands("tempo", "before", "out", "cross", "in");
+  const layers = (extra: Graphical[] = []) => [
+    DEFAULT_LAYER,
+    HIDDEN_ANCESTOR_CARDS,
+    ...extra,
+    manifestLayer(manifest),
+  ];
+  const drawing = draw(manifest, DEFAULT_PLACEMENT, layers(), metrics);
+  const x0 = 120.61962890625;
+  const ya = 85.18359375;
+  const braces = (shown: Drawing) =>
+    inCard(shown, "second-half", at("cross"))
+      .concat(inCard(shown, "second-half", at("in")))
+      .flatMap((item) =>
+        item.type === "region"
+          ? [[item.address.id, item.x1, item.x2, item.xm, item.yb, item.ya]]
+          : [],
+      );
+
+  it("draws the map over the stretch above the line and keeps the line's row", () => {
+    expect((element(drawing, at("piece")) as { y: number }).y).toBe(ya);
+    expect(inCard(drawing, "second-half", at("tempo"))).toMatchObject([
+      { type: "map", xs: x0, xe: x0 + 400, yc: 79.68359375, spacing: 2 },
+    ]);
+  });
+
+  it("draws the regions meeting the stretch, clipped to it, below the line", () => {
+    expect(braces(drawing)).toEqual([
+      ["cross", x0, x0 + 100, x0 + 50, 90.68359375, 96.68359375],
+      ["in", x0 + 100, x0 + 300, x0 + 200, 90.68359375, 96.68359375],
+    ]);
+    const labels = ["cross", "in"].map((id) => element(drawing, at(id, "label")));
+    expect(labels).toMatchObject([
+      { text: "Cross", x: x0 + 50, baseline: 107.03759765625, anchor: "middle" },
+      { text: "In", x: x0 + 200, baseline: 107.03759765625, anchor: "middle" },
+    ]);
+    for (const id of ["before", "out"]) {
+      expect(all(drawing, at(id))).toEqual([]);
+      expect(all(drawing, at(id, "label"))).toEqual([]);
+    }
+    expect(card(drawing, "second-half").height).toBe(84.35546875);
+  });
+
+  it("fades what the bands draw with the line, each element at its own address", () => {
+    const drawn = ["tempo", "cross", "in"].map((id) => element(drawing, at(id)));
+    expect(drawn.map((item) => item.style.opacity)).toEqual([0.35, 0.35, 0.35]);
+    expect(["cross", "in"].map((id) => element(drawing, at(id, "label")).style.opacity)).toEqual([
+      0.35, 0.35,
+    ]);
+    const reached = draw(
+      manifest,
+      DEFAULT_PLACEMENT,
+      layers(only({ element: "region", inside: "ancestor" }, { stroke: "#ABCDEF" })),
+      metrics,
+    ).elements.filter((item) => item.type === "region" && item.style.stroke === "#ABCDEF");
+    expect(reached.map((item) => item.address)).toEqual([at("cross"), at("in")]);
+  });
+
+  it("writes the map and the braces first in the member's card, before the ancestor line", () => {
+    const range = drawing.boxes.find(
+      (box) =>
+        box.kind === "card" &&
+        box.key !== null &&
+        samePlaceKey(box.key, { item: "group_1", member: "second-half" }),
+    )?.range;
+    if (range === undefined) throw new Error("no card of second-half");
+    const drawn = drawing.elements.slice(range.start + 1, range.start + 5);
+    expect(drawn.map((item) => [item.type, item.address])).toEqual([
+      ["map", at("tempo")],
+      ["region", at("cross")],
+      ["region", at("in")],
+      ["ancestor", at("piece")],
+    ]);
+  });
+
+  it("hides the regions with their band, and gives their room back", () => {
+    const hidden = draw(
+      manifest,
+      DEFAULT_PLACEMENT,
+      layers(only({ addresses: [{ id: "piece", facet: "regions" }] }, { display: "none" })),
+      metrics,
+    );
+    expect(braces(hidden)).toEqual([]);
+    expect(all(hidden, at("cross", "label"))).toEqual([]);
+    expect(inCard(hidden, "second-half", at("tempo"))).toHaveLength(1);
+    expect(card(hidden, "second-half").height).toBe(67.37890625);
+  });
+
+  it("draws no band and takes no room where nothing meets the stretch", () => {
+    const outside = piecesBands("before", "out");
+    const shown = draw(
+      outside,
+      DEFAULT_PLACEMENT,
+      [DEFAULT_LAYER, HIDDEN_ANCESTOR_CARDS, manifestLayer(outside)],
+      metrics,
+    );
+    expect(card(shown, "second-half").height).toBe(67.37890625);
+    expect((element(shown, at("piece")) as { y: number }).y).toBe(ya);
+    expect(inCard(shown, "second-half", at("before"))).toEqual([]);
+    expect(inCard(shown, "second-half", at("out"))).toEqual([]);
+  });
+
+  it("is listed by core under the ancestor line, with what meets the stretch", () => {
+    // `piece`'s keys in the member's card (held by the frame), but its name and the secondary
+    // coordinates on it, which carry `coordinates`.
+    const listed = manifestElements(manifest).filter(
+      (key) =>
+        key.inside.includes("frame") &&
+        key.timeline === "piece" &&
+        key.type !== "name" &&
+        key.coordinates === undefined,
+    );
+    expect(listed.map((key) => [key.type, key.address])).toEqual([
+      ["ancestor", at("piece")],
+      ["band", { id: "piece", facet: "conversion_maps" }],
+      ["map", at("tempo")],
+      ["band", { id: "piece", facet: "regions" }],
+      ["region", at("cross")],
+      ["label", at("cross", "label")],
+      ["region", at("in")],
+      ["label", at("in", "label")],
+    ]);
+  });
+});
+
+describe("an ancestor line's bands and the ancestor card", () => {
+  const manifest = edit(
+    "groups/group_grandchild",
+    linearMap("score", "tempo"),
+    regionOf("movement", "dev", "Development", 8, 16),
+  );
+  const drawing = draw(
+    manifest,
+    DEFAULT_PLACEMENT,
+    [DEFAULT_LAYER, manifestLayer(manifest)],
+    metrics,
+  );
+  /** The ordinates in the card keyed `key`: each ancestor or root line, the map, the brace's arms. */
+  const ordinates = (key: PlaceKey) => {
+    const range = drawing.boxes.find(
+      (box) => box.kind !== "band" && box.key !== null && samePlaceKey(box.key, key),
+    )?.range;
+    if (range === undefined) throw new Error("no such card");
+    const within = drawing.elements.slice(range.start, range.end);
+    const y = (id: string, types: readonly string[]) => {
+      const found = within.find(
+        (item) => sameAddress(item.address, at(id)) && types.includes(item.type),
+      );
+      if (found === undefined) throw new Error(`no ${id}`);
+      return found.type === "map"
+        ? found.yc
+        : found.type === "region"
+          ? found.yb
+          : (found as { y: number }).y;
+    };
+    return {
+      movement: y("movement", ["ancestor", "child"]),
+      score: y("score", ["ancestor", "timeline"]),
+      tempo: y("tempo", ["map"]),
+      dev: y("dev", ["region"]),
+    };
+  };
+
+  it("lies on the card behind: each line and band at its height there", () => {
+    const member = ordinates({ item: "group_1", member: "theme" });
+    const behind = ordinates({ item: "group_1", member: "score" });
+    expect(member.score - member.movement).toBe(34.4765625);
+    expect(behind.score - behind.movement).toBe(34.4765625);
+    expect([member.score - member.tempo, member.dev - member.movement]).toEqual([5.5, 5.5]);
+    expect([behind.score - behind.tempo, behind.dev - behind.movement]).toEqual([5.5, 5.5]);
+    expect(card(drawing, "theme").height).toBe(101.85546875);
   });
 });

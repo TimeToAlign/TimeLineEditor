@@ -57,9 +57,16 @@ export const regionsAlone = (staged: StagedRegions): PreparedBand =>
  * whose start, end or midpoint lies in a gap is not drawn, nor is its label;
  * another is drawn at their elided x, its brace cut at every gap it spans
  * (section 6.6, Elisions). Its extents, which its timeline's extent holds,
- * are its regions' and their drawn labels'.
+ * are its regions' and their drawn labels'. `over` gives the span a region
+ * of a source is drawn over, undefined where it is not drawn: the scope's
+ * own (`Scope.over`) on a timeline's line, its part of the stretch on an
+ * ancestor line (section 8.3, Bands).
  */
-export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegions {
+export function regionsBand(
+  scope: Scope,
+  sources: readonly Entry[],
+  over: Scope["over"] = scope.over,
+): StagedRegions {
   const { owned, measured, relativeX, S, h, cascade, textOf } = scope;
   // On a switched card, and in a window of a virtual card, each region is drawn whole over its
   // played stretch in every piece it reaches into, with its label (section 8.10).
@@ -67,7 +74,7 @@ export function regionsBand(scope: Scope, sources: readonly Entry[]): StagedRegi
     shown(source.bands.regions.style)
       ? source.manifest.regions.flatMap((region) => {
           const type = source.manifest.number_type;
-          const span = scope.over(
+          const span = over(
             source,
             coordinateValue(region.start, type),
             coordinateValue(region.end, type),

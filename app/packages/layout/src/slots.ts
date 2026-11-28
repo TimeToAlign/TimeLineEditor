@@ -11,8 +11,7 @@
 
 import type { Side } from "./bands.ts";
 import type { Fitted } from "./children.ts";
-import { MAP_GAP, MAP_SPACING } from "./constants.ts";
-import { mapSlots, type Slots } from "./maps.ts";
+import { type Slots, slotsOver } from "./maps.ts";
 import { type Row, rowsBelow } from "./rows.ts";
 import type { PreparedTimeline } from "./timeline.ts";
 import { type Entry, known, nth } from "./traversal.ts";
@@ -33,17 +32,13 @@ function mapsLevel(prepared: PreparedTimeline): { side: Side; level: number } {
  */
 export function slotsOf(lines: readonly PreparedTimeline[]): Slots {
   const { side, level } = mapsLevel(nth(lines, 0));
-  const { slot, J } = mapSlots(lines.flatMap((line) => line.maps));
-  const w = Math.max(...lines.map((line) => line.line.style["stroke-width"]));
-  return {
+  return slotsOver(
     side,
     level,
-    lines: lines.map((line) => line.line),
-    slot,
-    J,
-    w,
-    width: w / 2 + J * (MAP_GAP + MAP_SPACING),
-  };
+    lines.map((line) => line.line),
+    lines.flatMap((line) => line.maps),
+    Math.max(...lines.map((line) => line.line.style["stroke-width"])),
+  );
 }
 
 /**

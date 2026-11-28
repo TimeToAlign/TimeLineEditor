@@ -290,16 +290,16 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
       ["score", [at("cmap_1"), at("cmap_2"), at("jump_1"), at("score")]],
       ["performance", [at("cmap_3"), at("performance")]],
       ["page", [at("cmap_4"), at("page")]],
-      ["excerpt", [at("cmap_6"), at("recording"), at("excerpt")]],
+      ["excerpt", [at("cmap_5"), at("cmap_6"), at("recording"), at("excerpt")]],
       ["annotations", [at("region_1"), at("region_2"), at("annotations")]],
     ];
     for (const [member, first] of opening) {
       const next = indexOf(at(member, "card")) + 1;
       expect(addresses.slice(next, next + first.length), member).toEqual(first);
     }
-    // The last member's name lies in its frame's range, 26 up to 47, 18 after the frame opens, as
+    // The last member's name lies in its frame's range, 27 up to 48, 18 after the frame opens, as
     // it lay in the range 2 up to 23 when that frame came first.
-    expect([indexOf(at("performance", "name")), indexOf(at("group_1"))]).toEqual([44, 26]);
+    expect([indexOf(at("performance", "name")), indexOf(at("group_1"))]).toEqual([45, 27]);
   });
 
   it("records the block, then each frame and card in drawing order, each with its holder", () => {
@@ -313,8 +313,8 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
         range,
       ]),
     ).toEqual([
-      ["block", null, BUNDLE_ADDRESS, null, { start: 0, end: 60 }],
-      ["frame", { item: "group_2" }, at("group_2"), null, { start: 2, end: 26 }],
+      ["block", null, BUNDLE_ADDRESS, null, { start: 0, end: 61 }],
+      ["frame", { item: "group_2" }, at("group_2"), null, { start: 2, end: 27 }],
       [
         "card",
         { item: "group_2", member: "page" },
@@ -327,28 +327,28 @@ describe("a titled manifest with two frames and an ungrouped root", () => {
         { item: "group_2", member: "excerpt" },
         at("excerpt", "card"),
         { item: "group_2" },
-        { start: 12, end: 26 },
+        { start: 12, end: 27 },
       ],
-      ["frame", { item: "group_1" }, at("group_1"), null, { start: 26, end: 47 }],
+      ["frame", { item: "group_1" }, at("group_1"), null, { start: 27, end: 48 }],
       [
         "card",
         { item: "group_1", member: "score" },
         at("score", "card"),
         { item: "group_1" },
-        { start: 28, end: 39 },
+        { start: 29, end: 40 },
       ],
       [
         "card",
         { item: "group_1", member: "performance" },
         at("performance", "card"),
         { item: "group_1" },
-        { start: 39, end: 47 },
+        { start: 40, end: 48 },
       ],
-      ["card", { item: "annotations" }, at("annotations", "card"), null, { start: 47, end: 58 }],
+      ["card", { item: "annotations" }, at("annotations", "card"), null, { start: 48, end: 59 }],
     ]);
-    expect(drawing.elements.length).toBe(60);
+    expect(drawing.elements.length).toBe(61);
     // The groupstamps of `excerpt` across `group_2`, after every item.
-    expect(drawing.elements.slice(58).map((item) => [item.type, item.address])).toEqual([
+    expect(drawing.elements.slice(59).map((item) => [item.type, item.address])).toEqual([
       ["cross_section", at("timestamp_3", "line")],
       ["cross_section", at("timestamp_4", "line")],
     ]);

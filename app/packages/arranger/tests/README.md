@@ -3157,7 +3157,9 @@ each result an address in block A, written below by its element address:
   rectangle, and nothing would be taken.
 - A rectangle 2 larger on every side than `excerpt`'s member card (as the
   drawing records it, moved and scaled onto the canvas) takes, in the
-  order their first drawings outside the card come: `cmap_6`, `cmap_7`,
+  order their first drawings outside the card come: `cmap_5` (`recording`'s
+  map, drawn on its ancestor line in the member card, section 8.3, Bands,
+  as well as in the ancestor card), `cmap_6`, `cmap_7`,
   `region_3`, `recording` (its ancestor line in the member card),
   `excerpt`, `dlt_1`, the names of `recording`, `dlt_1` and `excerpt` and
   `region_3`'s label: the member, its maps, its child and its name, though
@@ -3178,9 +3180,10 @@ each result an address in block A, written below by its element address:
   card covers the member card from above `dlt_1`'s row, whose map
   `cmap_7` reaches up to 290.3125 and whose name to 290.41015625, down to
   the ancestor line) takes, unraised, only what the member card draws
-  inside it: `cmap_6`, `cmap_7`, `region_3`, `recording`'s ancestor line,
+  inside it: `cmap_5` (its drawing on `recording`'s ancestor line in the
+  member card), `cmap_6`, `cmap_7`, `region_3`, `recording`'s ancestor line,
   `excerpt`, `dlt_1`, the names of `recording`, `dlt_1` and `excerpt` and
-  `region_3`'s label; never `cmap_5`, which only the card draws, nor
+  `region_3`'s label; never
   `timestamp_3` and `timestamp_4` (their lines reach into `page`'s card). Its part left
   of the frame
   (to 2 left of the frame's left edge), the only part of the card the
