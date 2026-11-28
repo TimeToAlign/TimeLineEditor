@@ -6095,7 +6095,18 @@ the parity table's manifest with its MeasureMap's expanded rows
    offset), and `rate` is invertible over the child's span, `[5, 105]` on
    the parent's axis. Without the offset `rate` gives 10/48000 = 1/4800
    at 10. What would be wrong: the parent's value read at the child's own
-   coordinate, or a position read back on the parent's axis.
+   coordinate, or a position read back on the parent's axis. **Inverted
+   to a float on a fraction axis**: an anchor `child` (quarters, fraction,
+   length 8) holding no map, its axis given the LinearMap `half` (quarters
+   onto seconds, scalar the Fraction 1/2, offset 0) of its parent with the
+   offset 1/3. The value read off the seconds row is a float, so the
+   inverse is taken in binary64: `(0.7 − 0) / 0.5 = 1.4` on the parent's
+   axis, less the offset as a double, `1.4 − 0.3333333333333333 =
+   1.0666666666666667`, which settles on the fraction axis to the nearest
+   multiple of 1/2520 (the granularity): 2688/2520 = 16/15 exactly, and
+   `half` reads 16/15 back as `(16/15 + 1/3) / 2 = 7/10`. What would be
+   wrong: the offset left out (7/5), added (26/15), or the float kept at
+   its binary value, not settled.
 3. **Ancestors** (`ancestorMembers(manifest, timeline)`): a timestamp
    carries its ancestors' coordinates, a parent's coordinate being its
    child's plus the child's offset, exactly, up to the root. Of

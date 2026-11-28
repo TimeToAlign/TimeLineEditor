@@ -905,8 +905,9 @@ offset 4, length 8, holding the LinearMap `beta` "Beta"; `p`'s unlocked
 children `c`, offset 2, length 8, holding the LinearMap `alpha` "Alpha",
 and `d`, offset 8, length 2, holding none. Adding `c` grows `p`'s length to
 10 (a length is never less than the farthest point a child reaches, so no
-command makes a part empty or clips one: every inherited map here spans
-the whole of its timeline); every band order the default, so each
+command makes a part empty or clips one through a child of known length:
+every inherited map here spans the whole of its timeline; a child of
+unknown length can, below); every band order the default, so each
 conversion maps band lies at level 1 above its line. On `g`'s axis `p`
 spans `[4, 14]`, `c` `[6, 14]` and `d` `[12, 14]`; one quarter is 25
 canvas units from `x0`, the root's line start. The names order the keys
@@ -939,7 +940,37 @@ LinearMap `cmap_6`, and `recording` the unnamed LinearMap `cmap_5`; on
 `excerpt`'s line in its card both span the whole line (one key, the type
 LinearMap, two overlapping extents: `cmap_6` sub-slot 1, `cmap_5` sub-slot
 2, 5.5 and 10.5 above the line), from the line's start to 400 beyond it,
-while `recording`'s ancestor line in that card draws no map.
+while `recording`'s ancestor line in that card draws no map and its axis
+lists none.
+
+**Clipped and empty stretches.** A child of unknown length reaches as far
+as its content (section 3.4), which no command bounds by its parent's
+length, so commands make both: the root `g` of 16 quarters holding
+`gamma` (as above); its unlocked child `p` at offset 12 of unknown
+length, holding the region `r` over `[0, 8]` (its reach 8, so it spans
+`[12, 20]` on `g`'s axis, past `g`'s end); its unlocked child `q` at
+offset 16 of unknown length, holding the region `s` over `[0, 4]`
+(`[16, 20]`). On `p`, `o = 12`, `λ = 8`: `te = −12 + 16 = 4 < λ`, so
+`gamma`'s stretch is `[0, 4]`, drawn from `x(12) = x0 + 300` to `x(16) =
+x0 + 400`, 5.5 above `p`'s line (slot 1), and `p`'s axis lists it (owner
+`p`, holder `g`, offset 12). On `q`, `te = −16 + 16 = 0` while `λ = 4`:
+the stretch is empty, so `q` draws no map and its axis lists none; `g`
+draws its own `gamma` from `x0` to `x0 + 400`. Core's `manifestElements`
+lists `gamma` under `p`'s conversion maps band and nothing under `q`'s.
+What would be wrong: `gamma` on `p` to `p`'s end (`x0 + 500`, the
+ancestor's end not read), or a zero-width `gamma` at `q`'s start.
+
+**An ancestor of unknown length above a member's root.** The root `g` of
+16 quarters holding `gamma`, its unlocked child `p` at offset 4, length 8,
+then `g`'s length set to unknown (`null`) and a group `pair` made with
+the member `p`. In `p`'s card in `pair`'s frame (ancestor cards hidden),
+`g` is an ancestor beyond the member's root: `ts = −4`, `te` none (an
+unknown length bounds nothing), so the stretch is `[0, λ] = [0, 8]`, the
+whole of `p`: `gamma` drawn from `p`'s line start to 400 beyond it, 5.5
+above the line, listed on `p`'s axis there with holder `g` and offset 4,
+and listed by core under the conversion maps band of `p`'s line in that
+card. What would be wrong: an unknown length read as 0 (`te = −4 < 0`,
+the map not drawn) or the ancestor's reach taken for its length.
 
 ## Jumps, a float axis and band orders (`placement.test.ts`)
 

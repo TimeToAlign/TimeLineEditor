@@ -216,6 +216,35 @@ describe("the cross-section", () => {
     expect(rowAxis(own, row("child", "rate"))?.valueAt(q(10))).toEqual(q(1, 4800));
   });
 
+  it("inverts an inherited map to a float and settles it on a fraction axis", () => {
+    const half: ConversionMap = {
+      type: "LinearMap",
+      id: "half",
+      name: null,
+      source_unit: "quarters",
+      target_unit: "seconds",
+      scalar: [1, 2],
+      offset: 0,
+    };
+    const anchor: TimelineAxis = {
+      timeline: "child",
+      name: "child",
+      unit: "quarters",
+      numberType: "fraction",
+      length: q(8),
+      maps: [half],
+    };
+    const shifted: CrossSectionSpec = {
+      block: A,
+      granularity: GRANULARITY,
+      anchor: { ...anchor, mapOffsets: new Map([["half", q(1, 3)]]) },
+      members: [],
+    };
+    const axis = rowAxis(shifted, row("child", "half"));
+    expect(axis?.positionOf(0.7)).toEqual(q(16, 15));
+    expect(axis?.valueAt(q(16, 15))).toEqual(q(7, 10));
+  });
+
   it("crosses a member of unknown length everywhere from its offset", () => {
     const unknown: CrossSectionSpec = {
       ...RECORDING,

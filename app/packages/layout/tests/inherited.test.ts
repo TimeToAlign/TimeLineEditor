@@ -16,12 +16,15 @@ import {
 } from "../src/index.ts";
 import {
   at,
+  BLOCK,
   build,
   drawWithoutAncestorCards,
+  HIDDEN_ANCESTOR_CARDS,
   linearMap,
   load,
   metrics,
   quarters,
+  set,
   target,
 } from "./support.ts";
 
@@ -42,6 +45,38 @@ const unlocked = (parent: string, id: string, offset: number, length: number) =>
   };
 };
 
+/** The `add` command for an unlocked quarters child of unknown length. */
+const unknown = (parent: string, id: string, offset: number) => {
+  const [timeline] = load("bare").timelines;
+  return {
+    type: "add",
+    into: target(parent),
+    child: { ...timeline, id, name: null, offset: quarters(offset), length: null, locked: false },
+  };
+};
+
+/** The `add` command for a region of `timeline` over `[start, end]` quarters. */
+const region = (timeline: string, id: string, start: number, end: number) => ({
+  type: "add",
+  into: target(timeline),
+  region: { id, name: null, start: quarters(start), end: quarters(end), meta: {} },
+});
+
+/** The `add` command for `g`'s TableMap `gamma` "Gamma", quarters to seconds over `[0, 16]`. */
+const GAMMA = {
+  type: "add",
+  into: target("g"),
+  map: {
+    type: "TableMap",
+    id: "gamma",
+    name: "Gamma",
+    source_unit: "quarters",
+    target_unit: "seconds",
+    x_values: [0, 16],
+    y_values: [0, 8],
+  },
+};
+
 /**
  * `g` 16 holding `gamma`, its child `p` holding `beta`, `p`'s children `c` holding `alpha` and `d`;
  * adding `c` grows `p` to 10.
@@ -49,19 +84,7 @@ const unlocked = (parent: string, id: string, offset: number, length: number) =>
 const manifest = build(
   "g",
   16,
-  {
-    type: "add",
-    into: target("g"),
-    map: {
-      type: "TableMap",
-      id: "gamma",
-      name: "Gamma",
-      source_unit: "quarters",
-      target_unit: "seconds",
-      x_values: [0, 16],
-      y_values: [0, 8],
-    },
-  },
+  GAMMA,
   unlocked("g", "p", 4, 8),
   linearMap("p", "beta", "Beta"),
   unlocked("p", "c", 2, 8),
@@ -72,12 +95,20 @@ const manifest = build(
 const drawn = (shown: Manifest, ...extra: Graphical[]): Drawing =>
   draw(shown, DEFAULT_PLACEMENT, [DEFAULT_LAYER, ...extra, manifestLayer(shown)], metrics);
 
-/** The axis of the line of `id`. */
-function axisOf(drawing: Drawing, id: string): DrawnAxis {
-  const found = drawing.axes.find((axis) => sameAddress(axis.address, at(id)));
+/** The axis of the line of `id`, in the card of the item `item` where given. */
+function axisOf(drawing: Drawing, id: string, item?: string): DrawnAxis {
+  const found = drawing.axes.find(
+    (axis) => sameAddress(axis.address, at(id)) && (item === undefined || axis.card.item === item),
+  );
   if (found === undefined) throw new Error(`no line of ${id}`);
   return found;
 }
+
+/** The maps core lists under the conversion maps band of `id`'s line, keyed with `id`. */
+const listed = (shown: Manifest, id: string) =>
+  manifestElements(shown)
+    .filter((key) => key.type === "map" && key.timeline === id && key.inside.at(-1) === "band")
+    .map((key) => key.address.id);
 
 /** The drawn maps, in descriptor order. */
 const maps = (drawing: Drawing) =>
@@ -149,16 +180,67 @@ describe("a timeline's inherited maps", () => {
   });
 
   it("is listed by core under each timeline's conversion maps band", () => {
-    const listed = (id: string) =>
-      manifestElements(manifest)
-        .filter((key) => key.type === "map" && key.timeline === id && key.inside.at(-1) === "band")
-        .map((key) => key.address.id);
-    expect([listed("g"), listed("p"), listed("c"), listed("d")]).toEqual([
+    const of = (id: string) => listed(manifest, id);
+    expect([of("g"), of("p"), of("c"), of("d")]).toEqual([
       ["gamma"],
       ["beta", "gamma"],
       ["alpha", "beta", "gamma"],
       ["beta", "gamma"],
     ]);
+  });
+});
+
+describe("an inherited map's stretch", () => {
+  // `p` at 12 and `q` at 16 in `g` (16), both of unknown length, reaching 8 and 4 by a region.
+  const clipped = build(
+    "g",
+    16,
+    GAMMA,
+    unknown("g", "p", 12),
+    region("p", "r", 0, 8),
+    unknown("g", "q", 16),
+    region("q", "s", 0, 4),
+  );
+  const drawing = drawn(clipped);
+  const x0 = axisOf(drawing, "g").xStart;
+  const y = (id: string) => axisOf(drawing, id).line;
+
+  it("is clipped where the ancestor ends inside the line, and empty where it ends at its start", () => {
+    expect(maps(drawing).map((map) => [map.address.id, map.xs, map.xe, map.yc])).toEqual([
+      ["gamma", x0, x0 + 400, y("g") - 5.5],
+      ["gamma", x0 + 300, x0 + 400, y("p") - 5.5],
+    ]);
+    const owned = (id: string) =>
+      axisOf(drawing, id).maps.map((map) => [map.id, map.owner, map.holder, String(map.offset)]);
+    expect([owned("p"), owned("q")]).toEqual([[["gamma", "p", "g", "12"]], []]);
+    expect([listed(clipped, "p"), listed(clipped, "q")]).toEqual([["gamma"], []]);
+  });
+});
+
+describe("an ancestor of unknown length above a member's root", () => {
+  // `p` at 4 in `g` (8 long), `g`'s length then unknown, `p` the member of the group `pair`.
+  const grouped = build("g", 16, GAMMA, unlocked("g", "p", 4, 8), set("g", { length: null }), {
+    type: "add",
+    into: { block: BLOCK },
+    group: { id: "pair", members: ["p"] },
+  });
+  const drawing = drawn(grouped, HIDDEN_ANCESTOR_CARDS);
+  const line = axisOf(drawing, "p", "pair");
+
+  it("bounds nothing: the member inherits its maps over its whole line", () => {
+    const own = drawing.elements.filter(
+      (item) => item.type === "map" && item.yc === line.line - 5.5,
+    );
+    expect(own.map((map) => (map.type === "map" ? [map.address.id, map.xs, map.xe] : []))).toEqual([
+      ["gamma", line.xStart, line.xStart + 400],
+    ]);
+    expect(line.maps.map((map) => [map.id, map.owner, map.holder, String(map.offset)])).toEqual([
+      ["gamma", "p", "g", "4"],
+    ]);
+    const inFrame = manifestElements(grouped).filter(
+      (key) => key.type === "map" && key.timeline === "p" && key.group === "pair",
+    );
+    expect(inFrame.map((key) => key.address.id)).toEqual(["gamma"]);
   });
 });
 
