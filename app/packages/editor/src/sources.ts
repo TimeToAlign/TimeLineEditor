@@ -19,7 +19,6 @@ import { compareCodePoints, isRelativePath } from "@timetoalign/tilie-core";
 export interface FolderSource {
   /** The granted folder's name (its last segment; a zip's name without `.zip`; the server root's last segment). */
   readonly name: string;
-  readonly kind: "folder" | "zip" | "server";
   /** Every file below the folder, POSIX paths relative to it, by code point; segments starting with "." and folders named node_modules skipped. */
   files(): Promise<readonly string[]>;
   /** The file's bytes; null where the folder holds no such file. Never throws for a missing file. */
@@ -72,26 +71,42 @@ function sorted(paths: Iterable<string>): string[] {
   return [...paths].sort(compareCodePoints);
 }
 
+/** The segment `part` of a URL's path, percent-decoded; `null` where it cannot be, or holds a `/` or a backslash once decoded. */
+function decoded(part: string): string | null {
+  let text: string;
+  try {
+    text = decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+  return /[/\\]/u.test(text) ? null : text;
+}
+
 /**
  * The path in a folder of the location `url`, relative to the file `from`
  * of that folder (as a manifest states its resources and a package its
- * entries): its query and fragment dropped, `.` and empty segments dropped,
- * `..` leading up. `null` for an absolute URL or path (a scheme, a leading
- * `/`, a backslash: core's `isRelativePath`) and for one leading above the
- * folder. A location ending in `/` names a folder; its path is the folder's,
- * `""` for the top.
+ * entries), the editor's one resolver of a location: its query and
+ * fragment dropped, each segment percent-decoded (`%20` a space, `%C3%BC`
+ * `ü`), `.` and empty segments dropped, `..` leading up. `null` for an
+ * absolute URL or path (a scheme, a leading `/`, a backslash: core's
+ * `isRelativePath`), for one leading above the folder, and for a segment
+ * that does not decode or decodes to a `/` or a backslash (`%2F`, `%5C`:
+ * a segment never names two). A location ending in `/` names a folder; its
+ * path is the folder's, `""` for the top.
  */
 export function resolveIn(from: string, url: string): string | null {
   const [location = ""] = url.split(/[?#]/u, 1);
   if (!isRelativePath(location)) return null;
-  const segments: string[] = [];
-  for (const part of [...folderOf(from).split("/"), ...location.split("/")]) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
+  const segments: string[] = [...folderOf(from).split("/")].filter((part) => part !== "");
+  for (const part of location.split("/")) {
+    const segment = decoded(part);
+    if (segment === null) return null;
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
       if (segments.pop() === undefined) return null;
       continue;
     }
-    segments.push(part);
+    segments.push(segment);
   }
   return segments.join("/");
 }
@@ -107,7 +122,6 @@ function heldSource(name: string, files: ReadonlyMap<string, Blob>): FolderSourc
   const paths = sorted(listed.keys());
   return {
     name,
-    kind: "folder",
     files: async () => paths,
     read: async (path) => listed.get(path) ?? null,
   };
@@ -220,12 +234,17 @@ export async function fromDroppedEntries(
   return { sources, files };
 }
 
+/** The folder macOS adds at the top of a zip it makes, holding its own metadata, never part of the folder packed. */
+const MACOS_METADATA = "__MACOSX";
+
 /**
  * The folder packed in the zip file `file`, named as the file without
- * `.zip`. Where every entry lies in one folder (as a GitHub release's
+ * `.zip`. A top-level `__MACOSX/` (macOS's metadata) is no part of it.
+ * Where every other entry lies in one folder (as a GitHub release's
  * archive does), that folder is the root. The archive is read once; an
  * entry is decompressed only when read. Entries that would lie outside
- * the folder (`..`, an absolute path) or in a hidden place are left out.
+ * the folder (`..`, an absolute path), hold a backslash or lie in a hidden
+ * place are left out.
  */
 export async function fromZip(file: File): Promise<FolderSource> {
   const { unzipSync } = await import("fflate");
@@ -233,7 +252,8 @@ export async function fromZip(file: File): Promise<FolderSource> {
   const entries: string[] = [];
   unzipSync(archive, {
     filter: (info) => {
-      if (!info.name.endsWith("/")) entries.push(info.name);
+      if (!info.name.endsWith("/") && info.name.split("/", 1)[0] !== MACOS_METADATA)
+        entries.push(info.name);
       return false;
     },
   });
@@ -251,7 +271,6 @@ export async function fromZip(file: File): Promise<FolderSource> {
   const paths = sorted(byPath.keys());
   return {
     name: isZip(file.name) ? file.name.slice(0, -".zip".length) : file.name,
-    kind: "zip",
     files: async () => paths,
     read: async (path) => {
       const entry = byPath.get(path);
@@ -275,8 +294,9 @@ const NOT_FOUND = 404;
  * The folder the local server serves (its root), named `name`, over its
  * file routes: `files` lists every folder from the root down (the server
  * lists the files of the kinds the editor opens and leaves hidden places
- * out), `read` reads a file, `null` where the server answers 404. Any other
- * failure rejects.
+ * out) once, at its first call, and gives that listing from then on (a
+ * source is one grant; a listing that failed is asked again), `read` reads
+ * a file, `null` where the server answers 404. Any other failure rejects.
  */
 export function fromServer(server: ServerFiles, name: string): FolderSource {
   const walk = async (folder: string, found: string[]): Promise<void> => {
@@ -288,13 +308,20 @@ export function fromServer(server: ServerFiles, name: string): FolderSource {
       else found.push(path);
     }
   };
+  let listing: Promise<readonly string[]> | null = null;
+  const list = async (): Promise<readonly string[]> => {
+    const found: string[] = [];
+    await walk("", found);
+    return sorted(found);
+  };
   return {
     name,
-    kind: "server",
-    files: async () => {
-      const found: string[] = [];
-      await walk("", found);
-      return sorted(found);
+    files: () => {
+      listing ??= list().catch((error: unknown) => {
+        listing = null;
+        throw error;
+      });
+      return listing;
     },
     read: async (path) => {
       if (!isListed(path)) return null;

@@ -115,7 +115,6 @@ export function heldFolder(
 ): FolderSource {
   return {
     name,
-    kind: "folder",
     files: async () => Object.keys(held).sort(),
     read: async (path) => {
       read.push(path);

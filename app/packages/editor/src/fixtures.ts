@@ -58,7 +58,6 @@ export function servedSource(served: Files): FolderSource {
   const paths = [...byPath.keys()].sort(compareCodePoints);
   return {
     name: SERVED_FOLDER,
-    kind: "folder",
     files: async () => paths,
     async read(path) {
       const url = byPath.get(path);

@@ -49,7 +49,7 @@ function refusedCode(run: () => unknown): string {
 describe("a file list", () => {
   it("is the folder its files lie in, hidden places and node_modules left out", async () => {
     const source = fromFileList(WORK);
-    expect([source.name, source.kind]).toEqual(["work", "folder"]);
+    expect(source.name).toBe("work");
     expect(await source.files()).toEqual(["Z.json", "a.tts.yaml", "sub/b.yaml"]);
     expect(await source.read("sub/b.yaml")).toBe(WORK[2]);
     expect(await source.read("missing.yaml")).toBe(null);
@@ -108,7 +108,7 @@ describe("a zip", () => {
         "release-1.0/node_modules/q/r.json": "r",
       }),
     );
-    expect([source.name, source.kind]).toEqual(["release-1.0", "zip"]);
+    expect(source.name).toBe("release-1.0");
     expect(await source.files()).toEqual(["m/a.tts.yaml", "package.yaml"]);
     expect(await (await source.read("m/a.tts.yaml"))?.text()).toBe("a");
     expect(await (await source.read("package.yaml"))?.text()).toBe("p");
@@ -119,6 +119,29 @@ describe("a zip", () => {
   it("keeps its paths where its entries share no folder", async () => {
     const source = await fromZip(zipOf("flat.zip", { "a.yaml": "a", "b/c.yaml": "c" }));
     expect([source.name, await source.files()]).toEqual(["flat", ["a.yaml", "b/c.yaml"]]);
+  });
+
+  it("leaves macOS's metadata folder out, so its one folder stays the root", async () => {
+    const source = await fromZip(
+      zipOf("mac.zip", {
+        "pkg/package.yaml": "p",
+        "pkg/a.tts.yaml": "a",
+        "__MACOSX/pkg/._a.tts.yaml": "m",
+        "__MACOSX/._pkg": "m",
+      }),
+    );
+    expect(await source.files()).toEqual(["a.tts.yaml", "package.yaml"]);
+    expect(await source.read("__MACOSX/pkg/._a.tts.yaml")).toBe(null);
+  });
+
+  it("leaves out entries outside the folder and entries that name no POSIX path", async () => {
+    const source = await fromZip(
+      zipOf("odd.zip", { "ok.yaml": "o", "../x": "x", "/x": "x", "a\\b": "b" }),
+    );
+    expect(await source.files()).toEqual(["ok.yaml"]);
+    expect([await source.read("../x"), await source.read("/x"), await source.read("a\\b")]).toEqual(
+      [null, null, null],
+    );
   });
 });
 
@@ -155,12 +178,35 @@ describe("the server's folder", () => {
   it("lists every file below its root, and reads them", async () => {
     const { server, listed, bytes } = served();
     const source = fromServer(server, "LayerIt");
-    expect([source.name, source.kind]).toEqual(["LayerIt", "server"]);
+    expect(source.name).toBe("LayerIt");
+    expect(await source.files()).toEqual(["story/a.yaml", "story/deep/b.parquet", "w.tle.json"]);
+    expect(listed).toEqual(["", "story", "story/deep"]);
     expect(await source.files()).toEqual(["story/a.yaml", "story/deep/b.parquet", "w.tle.json"]);
     expect(listed).toEqual(["", "story", "story/deep"]);
     expect(await source.read("story/a.yaml")).toBe(bytes);
     expect(await source.read("gone.yaml")).toBe(null);
     await expect(source.read("w.tle.json")).rejects.toThrow("Failed to fetch");
+  });
+
+  it("lists again after a listing that failed", async () => {
+    const { server, listed } = served();
+    let failing = true;
+    const source = fromServer(
+      {
+        ...server,
+        listFolder: (path) => {
+          if (failing) {
+            failing = false;
+            return Promise.reject(new ServerError("unreachable", null, "Failed to fetch"));
+          }
+          return server.listFolder(path);
+        },
+      },
+      "LayerIt",
+    );
+    await expect(source.files()).rejects.toThrow("Failed to fetch");
+    expect(await source.files()).toEqual(["story/a.yaml", "story/deep/b.parquet", "w.tle.json"]);
+    expect(listed).toEqual(["", "story", "story/deep"]);
   });
 });
 
@@ -225,12 +271,10 @@ describe("a drop", () => {
       ]),
     );
     expect(
-      await Promise.all(
-        sources.map(async (source) => [source.name, source.kind, await source.files()]),
-      ),
+      await Promise.all(sources.map(async (source) => [source.name, await source.files()])),
     ).toEqual([
-      ["drop", "folder", ["a.tts.yaml", "sub/b.yaml"]],
-      ["bundle", "zip", ["x.yaml"]],
+      ["drop", ["a.tts.yaml", "sub/b.yaml"]],
+      ["bundle", ["x.yaml"]],
     ]);
     expect(files).toEqual([loose]);
   });
@@ -258,6 +302,21 @@ describe("a location in a folder", () => {
       resolveIn("m.yaml", "/x"),
       resolveIn("m.yaml", "https://h/x"),
       resolveIn("m.yaml", "a\\b"),
+    ]).toEqual([null, null, null, null]);
+  });
+
+  it("decodes each segment as the server and TimeToShare do", () => {
+    expect([
+      resolveIn("s/m.yaml", "sub%20dir/t.parquet"),
+      resolveIn("s/m.yaml", "M%C3%BCller.parquet"),
+      resolveIn("s/m.yaml", "sub dir/t.parquet"),
+      resolveIn("s/m.yaml", "%2E%2E/t.parquet"),
+    ]).toEqual(["s/sub dir/t.parquet", "s/Müller.parquet", "s/sub dir/t.parquet", "t.parquet"]);
+    expect([
+      resolveIn("s/m.yaml", "a%2Fb.parquet"),
+      resolveIn("s/m.yaml", "a%5Cb.parquet"),
+      resolveIn("s/m.yaml", "%E0%A4%A.parquet"),
+      resolveIn("s/m.yaml", "%2E%2E/%2E%2E/t.parquet"),
     ]).toEqual([null, null, null, null]);
   });
 });
