@@ -15,10 +15,15 @@
  * engine reads the same coordinate; an ordinate is rounded to a whole
  * pixel, which decides only the line nearest. In its drawing (layout's record)
  * `melody` (8 quarters, fraction) runs at
- * y 40.5 from 63.53662109375 to 463.53662109375, 50 canvas units a
- * quarter, its map `tempo` (×1/2 to seconds) at y 35 over the same span;
- * its child `phrase` (4 quarters) at y 23 from 163.53662109375, with
- * `ticks` (×480 to ticks) at y 17.5. At zoom 1 and one device pixel per
+ * y 45 from 63.53662109375 to 463.53662109375, 50 canvas units a
+ * quarter, its map `tempo` (×1/2 to seconds) at y 39.5 over the same span;
+ * its child `phrase` (4 quarters at offset 2) at y 27.5 from
+ * 163.53662109375, its conversion maps band holding its own `ticks` (×480
+ * to ticks) and the `tempo` it inherits over its whole span (drawing.md
+ * section 6.4, Conversion maps), slots by name: Tempo slot 1 at y 22, Ticks
+ * slot 2 at y 17, the band `1.5 + 2 × 5 = 11.5` wide, so the children
+ * band's row is 4.5 wider than its minimum half 7 and both lines lie 4.5
+ * lower than with `ticks` alone. At zoom 1 and one device pixel per
  * CSS pixel a quarter covers 50 device pixels, so half a device pixel is
  * 0.01 quarters, and the default granularity (denominator 2520, 3
  * decimals) picks the simplest fraction within it.
@@ -36,7 +41,7 @@
  *   `tempo`'s row highlighted.
  * - 30 below the line nothing lies within 8 pixels: no flag, no marks.
  * - `phrase` at 263.53662109375: 2 quarters (`2 ♩`), `ticks` 960
- *   (`960 ticks`), no `tempo` row.
+ *   (`960 ticks`), its inherited `tempo` read at 2 + 2 quarters, `2″`.
  * - `melody` holds its default timestamps `origin` and `length`
  *   (`timestamp_1`, `timestamp_2`); a timestamp added at 4 on `melody`
  *   (given the ID `four`, or named in the tab, the store minting its ID)
@@ -90,9 +95,9 @@ const NODE = (() => {
   if (block === undefined) throw new Error(`block ${SMALL.map} is missing`);
   return nodePosition(block, drawingOf(block, workspace.view.graphical, FONT_METRICS));
 })();
-const MELODY = { y: 40.5, start: 63.53662109375 };
-const TEMPO_Y = 35;
-const PHRASE_Y = 23;
+const MELODY = { y: 45, start: 63.53662109375 };
+const TEMPO_Y = 39.5;
+const PHRASE_Y = 27.5;
 
 /**
  * The screen point of block `map`'s drawing point `(x, y)`, the ordinate
@@ -117,7 +122,9 @@ const flag = (page: Page) => page.getByTestId("coordinate-flag");
  */
 const coordinate = (page: Page, timeline = "melody") =>
   flag(page).locator(`[data-timeline="${timeline}"]`).getByTestId("coordinate");
-const row = (page: Page, map: string) => flag(page).locator(`[data-map="${map}"]`);
+/** The row of the map `map` in `timeline`'s part of the flag (a map inherited is listed under each line drawing it). */
+const row = (page: Page, map: string, timeline = "melody") =>
+  flag(page).locator(`[data-timeline="${timeline}"] [data-map="${map}"]`);
 const footer = (page: Page) => flag(page).getByTestId("coordinate-footer");
 /** The marks of the hovered (`hover`) or the pinned (`pin`) position. */
 const marks = (page: Page, kind: "hover" | "pin") =>
@@ -184,7 +191,8 @@ test("a map drawn above its line comes before the line's coordinate, in the flag
   const point = await onMap(page, MELODY.start + 123, MELODY.y);
   await page.mouse.move(point.x, point.y);
   await expect(coordinate(page)).toHaveText("2 7/15 ♩");
-  expect(await flagRows("phrase")).toEqual(["ticks", null]);
+  // `phrase` draws its own `ticks` and the `tempo` it inherits, Ticks in the outer slot.
+  expect(await flagRows("phrase")).toEqual(["ticks", "tempo", null]);
   expect(await flagRows("melody")).toEqual(["tempo", null]);
 
   await page.mouse.click(point.x, point.y);
@@ -195,7 +203,7 @@ test("a map drawn above its line comes before the line's coordinate, in the flag
       .locator(`tbody[data-timeline="${timeline}"] tr[data-row] th[scope="row"]`)
       .allTextContents();
   await expect.poll(() => tabRows("melody")).toEqual(["Tempo", "coordinate"]);
-  expect(await tabRows("phrase")).toEqual(["Ticks", "coordinate"]);
+  expect(await tabRows("phrase")).toEqual(["Ticks", "Tempo", "coordinate"]);
 });
 
 test("a child's flag lists what its line crosses in the card, the child's coordinate primary", async ({
@@ -203,7 +211,9 @@ test("a child's flag lists what its line crosses in the card, the child's coordi
 }) => {
   await hover(page, 263.53662109375, PHRASE_Y);
   await expect(coordinate(page, "phrase")).toHaveText("2 ♩");
-  await expect(row(page, "ticks")).toHaveText("Ticks 960 ticks");
+  await expect(row(page, "ticks", "phrase")).toHaveText("Ticks 960 ticks");
+  // Its inherited `tempo` at 2 + its offset 2 quarters.
+  await expect(row(page, "tempo", "phrase")).toHaveText("Tempo 2″");
   // The root `melody` and its map, drawn in the same card, are crossed too.
   await expect(coordinate(page, "melody")).toHaveText("4 ♩");
   await expect(row(page, "tempo")).toHaveText("Tempo 2″");

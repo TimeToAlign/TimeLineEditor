@@ -467,7 +467,7 @@ test("the form edits the selected frame's and card's places, never the block's",
         },
         {
           target: { block: BUNDLES.mixed, id: "annotations" },
-          values: { place: { x: 8, y: 369.2890625 } },
+          values: { place: { x: 8, y: 374.2890625 } },
         },
       ],
     },
@@ -530,7 +530,7 @@ test("the form follows a frame's Stretch live in the bundle editor", async ({ pa
   ).toEqual({
     group_1: { length: 420 },
     group_2: { x: 8, y: 28.8046875 },
-    annotations: { x: 8, y: 369.2890625 },
+    annotations: { x: 8, y: 374.2890625 },
   });
   await expect(length).toHaveValue("420");
   await expect(width).toHaveValue("581.05");

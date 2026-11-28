@@ -266,7 +266,8 @@ test.describe("on bundles", () => {
     await done(page, VIEW);
 
     await enter(page, { block: SHARED, id: child }, at);
-    expect(await bandsOf(page, SHARED, child)).toEqual([band(child, M, 1, 1)]);
+    // Its own `cmap_4` and `score`'s `cmap_1`, which it inherits.
+    expect(await bandsOf(page, SHARED, child)).toEqual([band(child, M, 1, 2)]);
     await tryPoint([conversionMaps], [{ block: SHARED, ...conversionMaps }]);
     await done(page, VIEW);
 
@@ -276,26 +277,36 @@ test.describe("on bundles", () => {
   });
 
   test("a root's order change moves a child without an entry of its own", async ({ page }) => {
+    // Every child of `score` also draws `score`'s `cmap_1`, which it inherits (README.md).
     const before = {
       exposition: [
-        band("exposition", M, 1, 2),
+        band("exposition", M, 1, 3),
         band("exposition", K, -1, 4),
         band("exposition", F, -2, 1),
       ],
-      recapitulation: [band("recapitulation", C, 1, 2), band("recapitulation", K, -1, 4)],
-      recapitulation_first: [band("recapitulation_first", M, 1, 0)],
-      recapitulation_second: [band("recapitulation_second", M, 1, 1)],
+      recapitulation: [
+        band("recapitulation", C, 2, 2),
+        band("recapitulation", M, 1, 1),
+        band("recapitulation", K, -1, 4),
+      ],
+      recapitulation_first: [band("recapitulation_first", M, 1, 1)],
+      recapitulation_second: [band("recapitulation_second", M, 1, 2)],
       take_1: [band("take_1", M, 1, 1), band("take_1", K, -1, 4)],
     };
     const after = {
       ...before,
       exposition: [
-        band("exposition", M, -1, 2),
+        band("exposition", M, -1, 3),
         band("exposition", K, -2, 4),
         band("exposition", F, -3, 1),
       ],
-      recapitulation_first: [band("recapitulation_first", M, -1, 0)],
-      recapitulation_second: [band("recapitulation_second", M, -1, 1)],
+      recapitulation: [
+        band("recapitulation", C, 1, 2),
+        band("recapitulation", M, -1, 1),
+        band("recapitulation", K, -2, 4),
+      ],
+      recapitulation_first: [band("recapitulation_first", M, -1, 1)],
+      recapitulation_second: [band("recapitulation_second", M, -1, 2)],
     };
     const shown = async () =>
       Object.fromEntries(

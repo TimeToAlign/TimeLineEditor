@@ -188,7 +188,7 @@ frame and are much wider than their frames. The positions above are chosen
 from the blocks as layout records them (the arranger's `drawingOf` at
 layout's default view, the nodes by `nodePosition`, width × height, node
 from (left, top) to (right, bottom)) so that no two nodes overlap (the
-narrowest gap is the `480 − 451.14453125 = 28.85546875` between
+narrowest gap is the `480 − 456.14453125 = 23.85546875` between
 `bmixed0000`, whose `annotations` lies below `recording`'s ancestor card,
 and `bungroup00`). No ancestor card of these blocks derives an elision or
 holds a stored one, so the initial `elision-mode` `custom` draws every one
@@ -207,8 +207,8 @@ starts beyond it); the positions above keep every node apart:
 | `ggrand0000` | 3452.96923828125 × 187.5625 | (1274.265625, 0) | (−1274.265625, 288) to (2178.70361328125, 475.5625) |
 | `gmixed0000` | 1887.838560814951 × 324.515625 | (528.5579618566177, 0) | (111.44203814338232, 544) to (1999.2805989583335, 868.515625) |
 | `gstyled000` | 546.1240234375 × 257.6796875 | (0, 0) | (640, 0) to (1186.1240234375, 257.6796875) |
-| `bmixed0000` | 2267.755615234375 × 451.14453125 | (271.70361328125, 0) | (−271.70361328125, 0) to (1996.052001953125, 451.14453125) |
-| `bshared000` | 2095.416097005208 × 519.4765625 | (826.0802408854167, 0) | (−186.08024088541674, 952) to (1909.3358561197913, 1471.4765625) |
+| `bmixed0000` | 2267.755615234375 × 456.14453125 | (271.70361328125, 0) | (−271.70361328125, 0) to (1996.052001953125, 456.14453125) |
+| `bshared000` | 2095.416097005208 × 527.9765625 | (826.0802408854167, 0) | (−186.08024088541674, 952) to (1909.3358561197913, 1479.9765625) |
 | `bungroup00` | 527.3271484375 × 249.65625 | (0, 0) | (0, 480) to (527.3271484375, 729.65625) |
 | `btwogroups` | 541.83056640625 × 323.9296875 | (0, 0) | (640, 560) to (1181.83056640625, 883.9296875) |
 
@@ -248,9 +248,16 @@ fixtures of the installed schema version):
 |---|---|---|---|---|
 | `bare` | 476.5771484375 | 67.37890625 | 49.5771484375 | 8, 8, 458.5771484375, 49.37890625 |
 | `nested` | 477.194580078125 | 95.9765625 | 49.91552734375 | 8, 8, 459.194580078125, 77.9765625 |
-| `map` | 490.53662109375 | 85.4765625 | 63.53662109375 | 8, 8, 472.53662109375, 67.4765625 |
-| `flow_control` | 518.256591796875 | 106.30078125 | 90.9775390625 | 8, 8, 500.256591796875, 88.30078125 |
-| `styled__score` | 528.080078125 | 129.25 | 98.080078125 | 8, 8, 510.080078125, 111.25 |
+| `map` | 490.53662109375 | 89.9765625 | 63.53662109375 | 8, 8, 472.53662109375, 71.9765625 |
+| `flow_control` | 518.256591796875 | 110.30078125 | 90.9775390625 | 8, 8, 500.256591796875, 92.30078125 |
+| `styled__score` | 528.080078125 | 133.25 | 98.080078125 | 8, 8, 510.080078125, 115.25 |
+
+Each child there draws its ancestors' conversion maps in its own
+conversion maps band (drawing.md section 6.4, Conversion maps), which is
+what makes `map`, `flow_control` and `styled__score` higher than their
+roots' own bands alone would: in `map`, `phrase`'s band holds its `ticks`
+and the inherited `tempo`, `1.5 + 2 × 5 = 11.5` wide, 4.5 beyond the
+children row's minimum half 7.
 
 `width − origin − length` is 27 for `bare` and `map` (the line's 17 to the
 card's right edge, `K` 8 and the shadow 2), 27.279052734375 for `nested` and
@@ -304,14 +311,16 @@ before, all at `x = 8`.
   `2 + h(12) + 2 = 17.96875`, the symbol gap on both sides of the glyph
   box, so `Eb = 26.9765625 + 4 + 17.96875 = 48.9453125`)
   76.4453125; `performance` and `page` (one map each) 49.4765625; `excerpt`
-  (one map, `y_root = 8 + 6.5`, then `recording`'s ancestor row below
-  it) `14.5 + 52.9765625 = 67.4765625`; `annotations` (both regions in one
+  (its own `cmap_6` and `recording`'s `cmap_5`, which it inherits over its
+  whole span (drawing.md section 6.4, Conversion maps): one key, two
+  sub-slots, `Ea = 11.5`, `y_root = 8 + 11.5`, then `recording`'s ancestor
+  row below it) `19.5 + 52.9765625 = 72.4765625`; `annotations` (both regions in one
   row, a regions band `6 + 2 + h(9) + 4 − 4 = 18.4765625` wide, 4 beyond
   the wedges) 71.85546875. The items lie in name order (drawing.md
   section 8.1: `group_2` "Facsimile" before `group_1` "Performance", then
-  the ungrouped root), so `group_2` is 157.7578125 high at `y` 28.8046875,
-  ending at 186.5625, and `group_1` 166.7265625 high at 194.5625, ending
-  at 361.2890625. `recording`'s ancestor card behind `group_2`, drawn
+  the ungrouped root), so `group_2` is 162.7578125 high at `y` 28.8046875,
+  ending at 191.5625, and `group_1` 166.7265625 high at 199.5625, ending
+  at 366.2890625. `recording`'s ancestor card behind `group_2`, drawn
   whole under the initial `elision-mode` `custom` (drawing.md section
   8.9: it derives no elision and holds no stored one), lies from
   `excerpt`'s card's top 111.0859375 and is 66.87890625 high (the
@@ -319,38 +328,45 @@ before, all at `x = 8`.
   `recording`'s ancestor card), ending at 177.96484375, inside
   `group_2`'s frame; an item lies 8 below every item before it and their
   ancestor cards (drawing.md sections 8.6 and 8.8, No room), so
-  `annotations`' card lies at `361.2890625 + 8 = 369.2890625` and the
-  block is `8 + (369.2890625 + 71.85546875 + 2) = 451.14453125` high.
-- `bshared000`: `exposition` (two maps, its own `cmap_2` and then its
-  segment `exposition_second`'s `cmap_3`, and the boundary of
-  `exposition_second`: its line reaches `11.5 + 2 + h(9) = 23.9765625`
+  `annotations`' card lies at `366.2890625 + 8 = 374.2890625` and the
+  block is `8 + (374.2890625 + 71.85546875 + 2) = 456.14453125` high.
+- `bshared000` (every child of `score` draws `score`'s `cmap_1`, which
+  it inherits, drawing.md section 6.4, Conversion maps): `exposition`
+  (three maps, its own `cmap_2`, its segment `exposition_second`'s
+  `cmap_3` and the inherited `cmap_1`, and the boundary of
+  `exposition_second`: its line reaches `16.5 + 2 + h(9) = 28.9765625`
   above, its maps and one tier of segment labels, and its conversion maps
   band at level 1 shares that room; `score`'s row below the line) `8 +
-  23.9765625 + 52.9765625 = 84.953125`; `take_1` (one map and a boundary: its line
+  28.9765625 + 52.9765625 = 89.953125`; `take_1` (one map and a boundary: its line
   reaches `8 + 2 + h(9) = 20.4765625` above, its boundary and one tier of
   segment labels, its conversion maps band sharing that room; no
-  ancestor) 63.453125; `recapitulation` (no map, so no conversion maps
-  band; the boundary of `recapitulation_second` and one tier of segment
-  labels: its line reaches 20.4765625 above, and its children band, at
-  level 1, starts `B` beyond, at 24.4765625; it holds the segment lines
+  ancestor) 63.453125; `recapitulation` (no map of its own: its
+  conversion maps band, at level 1, draws the inherited `cmap_1`, one
+  slot, and shares the room of the boundary of `recapitulation_second` and
+  one tier of segment labels: its line reaches `max(6.5, 8) + 2 + h(9) =
+  20.4765625` above, and its children band, at level 2, starts `B`
+  beyond, at 24.4765625; it holds the segment lines
   `recapitulation_first` and `recapitulation_second` in one row, its inner
-  half 8 (their boundaries) and its outer half 20.4765625 (a boundary,
-  `recapitulation_second`'s map and one tier of phrase labels), so it ends
-  at 52.953125; `score`'s row below the line) `8 + 52.953125 + 52.9765625
-  = 113.9296875`; `take_2` (plain) 49.37890625. `exposition`, a child of
+  half 8 (their boundaries) and its outer half 23.9765625 (a boundary,
+  `recapitulation_second`'s two maps, its `cmap_4` and the inherited
+  `cmap_1`, `max(11.5, 8) + 2 + h(9)`, and one tier of phrase labels), so
+  it ends at 56.453125; `score`'s row below the line) `8 + 56.453125 +
+  52.9765625 = 117.4296875`; `take_2` (plain) 49.37890625. `exposition`, a child of
   `score`, draws in its member card's flow control band the repeat of
   `score`'s tree lying on its stretch (drawing.md section 6.4, Gathering),
   its symbol row `2 + h(12) + 2 = 17.96875` beyond the band spacing 4, so
-  its card is `84.953125 + 21.96875 = 106.921875` high. So `group_1` is
-  211.1796875 high at `y` 28.8046875 and `group_2` 204.11328125 at
-  `28.8046875 + 211.1796875 + 8 = 247.984375`. `score`'s ancestor cards
-  lie from 43.6015625 and 269.7890625 and are 181.3515625 high (`score`'s
-  movements in one row of one band order, section 6.4; the schema
-  package's drawing `bundle__bundle_shared_parent` draws them at
-  `y="43.6016"` and `y="269.7891"`), each inside its frame, so the block's
+  its card is `89.953125 + 21.96875 = 111.921875` high. So `group_1` is
+  216.1796875 high at `y` 28.8046875 and `group_2` 207.61328125 at
+  `28.8046875 + 216.1796875 + 8 = 252.984375` (the schema package's
+  drawing `bundle__bundle_shared_parent` draws the frames 216.1797 and
+  207.6133 high, `group_2` at `y="252.9844"`). `score`'s ancestor cards
+  lie from 40.1015625 and 269.7890625 and are 164.375 high (`score`'s
+  movements in one row of one band order, section 6.4; an ancestor line
+  draws no map; that drawing draws them at `y="40.1016"` and
+  `y="269.7891"`, `height="164.375"`), each inside its frame, so the block's
   origin is the place origin, and `page`'s card lies 8 below `group_2`'s
-  frame, at `247.984375 + 204.11328125 + 8 = 460.09765625`; the block is
-  `460.09765625 + 49.37890625 + 2 + 8 = 519.4765625` high.
+  frame, at `252.984375 + 207.61328125 + 8 = 468.59765625`; the block is
+  `468.59765625 + 49.37890625 + 2 + 8 = 527.9765625` high.
 
 Their widths are those of the names, the ancestor lines' chevrons and the
 labels at the lines' ends: maps span their lines (a plain segment's map its
@@ -2312,12 +2328,16 @@ regions`; a root's order change (`score` of `bshared000` to `children,
 line, conversion_maps, markers, regions, flow_control`) moves a child
 without an entry of its own below its line: `exposition`'s member card,
 whose flow control band draws the one repeat of `score`'s tree on its
-stretch (section 6.4, Gathering), has its conversion maps, markers and
-flow control bands at levels 1, −1 and −2 before and −1, −2 and −3
-after, and `recapitulation_first`, in one row of one band order with
-`recapitulation_second` (section 6.4, Rows of one band order), has an
-empty conversion maps band, present since its neighbour's is, at level 1
-before and −1 after, as `recapitulation_second`'s; Escape during a drag
+stretch (section 6.4, Gathering), has its conversion maps (three
+elements: its own `cmap_2`, its segment `exposition_second`'s `cmap_3`
+and `score`'s `cmap_1`, which every child of `score` inherits, section
+6.4, Conversion maps), markers and flow control bands at levels 1, −1
+and −2 before and −1, −2 and −3 after; `recapitulation`, holding no map
+of its own, draws the inherited `cmap_1` in a conversion maps band at
+level 1 before and −1 after, its children band at 2 before and 1 after;
+and `recapitulation_first` (the inherited `cmap_1`) and
+`recapitulation_second` (its own `cmap_4` and the inherited `cmap_1`)
+have their conversion maps bands at level 1 before and −1 after; Escape during a drag
 dispatches nothing, the wedge of `score`'s `origin` timestamp
 (`timestamp_9`, in the markers band against the line: the schema fixture
 numbers the `origin` and then the `length` timestamp of each timeline
@@ -2327,8 +2347,8 @@ with the preview and back to its drawn `points`; in the bundle and group
 editors and on the arranger, the pointer moved off the canvas (no band
 marked) and then onto `score`'s flow control band marks that band, and a
 click there selects `score`'s card, the mark staying; at a point of
-`recapitulation_second`'s conversion maps band (its one band, level 1, one
-element) in `bshared000`, the hover marks that band in the bundle editor,
+`recapitulation_second`'s conversion maps band (its one band, level 1, two
+elements: its own `cmap_4` and the inherited `cmap_1`) in `bshared000`, the hover marks that band in the bundle editor,
 in `group_2`'s editor and on the arranger (of the bands of the card under
 the pointer, the last record holding the point: the child's band before its
 parent's children band), a click there selecting `recapitulation`'s card;
@@ -2576,9 +2596,14 @@ CSS pixel, with the toolbar's "Show coordinates" button pressed. The
 points are block `map0000000`'s drawing points (layout's record, the
 values the arranger's unit tests pin) placed where the arranger puts the
 block's node for the fixture's drawing: `melody` (8 quarters, fraction)
-at y 40.5 from 63.53662109375, 50 canvas units a quarter, its map
-`tempo` (×1/2 to seconds) at y 35, its child `phrase` at y 23 with
-`ticks` (×480 to ticks). The viewport's abscissa is then moved right by
+at y 45 from 63.53662109375, 50 canvas units a quarter, its map
+`tempo` (×1/2 to seconds) at y 39.5, its child `phrase` (offset 2) at y
+27.5, its conversion maps band drawing its own `ticks` (×480 to ticks)
+and the `tempo` it inherits over its whole span (drawing.md section 6.4,
+Conversion maps), in the slots their names give (Tempo slot 1 at 22,
+Ticks slot 2 at 17); that band, `1.5 + 2 × 5 = 11.5` wide, widens the
+children band's row 4.5 beyond its minimum half 7, so both lines lie 4.5
+lower than with `ticks` alone. The viewport's abscissa is then moved right by
 less than a pixel so that `melody`'s start lies on a whole screen pixel,
 and every pointer position lies a whole number of pixels from it:
 Playwright hands Firefox and WebKit whole pixels only (it floors a
@@ -2597,7 +2622,7 @@ one part per timeline the cross-section crosses (`data-timeline`), listed
 top to bottom as their lines lie, so each coordinate is read from its
 timeline's part, never by its place in the flag: at `xStart + 123` on
 `melody` (2.46 quarters; divisors 1 to 14 miss, 15 gives 37/15) the flag
-lists `phrase` (the child the line crosses, drawn above it at y 23) and
+lists `phrase` (the child the line crosses, drawn above it at y 27.5) and
 then `melody`, exactly in that order, and `melody`'s
 coordinate reads `2 7/15 ♩` and `tempo`'s row `Tempo 1.233″`
 (the float 37/30 rounded to three places), with one hovered wedge and the
@@ -2606,19 +2631,23 @@ where the wedge stands); at `xStart + 200` `4 ♩` and `Tempo 2″` (the float
 2.0); the same abscissa on `tempo`'s drawing still reads `melody` at 4
 with `tempo`'s row highlighted (`data-hovered`); 30 below the line
 nothing is within 8 pixels: no flag and no marks; on `phrase` at
-263.53662109375 `2 ♩` with the row `Ticks 960 ticks`, and the root
+263.53662109375 `2 ♩` with the rows `Ticks 960 ticks` and `Tempo 2″`
+(its inherited `tempo` at 2 + its offset 2 quarters; a map's row is read
+in its timeline's part, a map inherited being listed under every line
+drawing it), and the root
 `melody` its line crosses in the same card, `4 ♩` with the row `Tempo
 2″`; exactly one row is marked primary (`data-primary`), `phrase`'s
 coordinate `2 ♩`, the timeline read on.
 Within one timeline's part the rows follow the drawn order too, top to
 bottom: a map is drawn above its line (its drawing's ordinate `yc`,
-`tempo` at 35 above `melody` at 40.5, `ticks` at 17.5 above `phrase` at
-23), so at `xStart + 123` `melody`'s part lists the row of `tempo`, then
-its coordinate, and `phrase`'s the row of `ticks`, then its coordinate
+`tempo` at 39.5 above `melody` at 45, `ticks` at 17 and `tempo` at 22
+above `phrase` at 27.5), so at `xStart + 123` `melody`'s part lists the
+row of `tempo`, then its coordinate, and `phrase`'s the rows of `ticks`
+and `tempo`, then its coordinate
 (rows read in DOM order, a map's by `data-map`, the coordinate's without
 it); after the click that pins the reading the Timestamp tab's
 Coordinates list the same rows in the same order (`tbody[data-timeline]`,
-row headers `Tempo`, `coordinate` and `Ticks`, `coordinate`). The former
+row headers `Tempo`, `coordinate` and `Ticks`, `Tempo`, `coordinate`). The former
 order, the coordinate first and its maps after, is what would be wrong.
 C toggles the flag. A click on a line pins the reading: the Timestamp tab
 is selected and shows the pinned timestamp's name header
