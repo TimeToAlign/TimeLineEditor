@@ -4436,7 +4436,9 @@ holding `bare.yaml`, two moves of `A`) and an injected clock.
    were, each `invalid_value` at its member's path: a `path` `""` (never
    empty), `"/home/x.yaml"` (no absolute path), `"file:x.yaml"` and
    `"C:\\x.yaml"` (no scheme or drive), `"a\\b.yaml"` (a POSIX path, so no
-   backslash) and `5` (a string); a `folder` `""` and `"a/b"` (a folder's
+   backslash), `"a/./b.yaml"`, `"../b.yaml"` and `"a/.."` (no `.` or `..`
+   segment: a path is one file's place in its folder, compared as text, so
+   it is never spelled two ways) and `5` (a string); a `folder` `""` and `"a/b"` (a folder's
    own name holds no `/`); a `sha256` of 63 digits and one in upper case;
    a `folder` without a `path` (at `[…, "folder"]`, "a folder is stated
    with the path in it"). A `location` given to `configure` is
@@ -4447,12 +4449,21 @@ holding `bare.yaml`, two moves of `A`) and an injected clock.
    `{minimal: true, serialization: "yaml", styling: true}`; written at
    version 7, its `meta.version` since restated as 8, the one change,
    which holds because its one command creates no ID) reads with no
-   problem and keeps its entry unchanged. The same file with the entry's
-   `location` `"../story/step1.yaml"` (as files of the version before
-   folders state it) reads the entry as `{minimal: true, path:
-   "../story/step1.yaml", serialization: "yaml", styling: true}`: the
-   `location` read as `path`, no `folder`; written again, its text holds
-   `"path"` and no `"location"`.
+   problem and keeps its entry unchanged, and `outsideLocations` of it is
+   `[]`. The same file with the entry's `location` (as files of the
+   version before folders state it, relative to the workspace file's
+   folder) `"./story/../story/step1.yaml"` reads the entry as `{minimal:
+   true, path: "story/step1.yaml", serialization: "yaml", styling: true}`:
+   the `location` read as `path`, its `.` dropped and its `..` taking back
+   the segment before it, no `folder`; written again, its text holds
+   `"path": "story/step1.yaml"` and no `"location"`; `outsideLocations` is
+   `[]`. With the `location` `"../story/step1.yaml"`, which leads above
+   the workspace's folder so that no granted folder holds the file, the
+   entry reads as `{minimal: true, serialization: "yaml", styling: true}`
+   (no path, no problem: the block keeps its file form) and
+   `outsideLocations` of the text is exactly `[{block: "block00001",
+   location: "../story/step1.yaml"}]`; so is it for `"/story/step1.yaml"`
+   (no relative path). Of a text that does not parse it is `[]`.
 8. **Which MatchClaims a block shows** (`matchClaimFilters`, by block ID,
    each entry `{timelines, beliefs}` whole; the MatchClaim table itself is
    never a setting). A new workspace holds `{}`, and

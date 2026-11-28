@@ -37,6 +37,7 @@ import type { Workspace } from "./store.ts";
 import type { CanvasArrangement, View, WorkspaceSettings } from "./view.ts";
 import {
   createView,
+  locationPath,
   PLACEMENT_READERS,
   readCanvasArrangement,
   readItemArrangement,
@@ -270,6 +271,40 @@ function sessionProblems(journal: readonly Entry[], sessions: Sessions): Problem
     }
   }
   return problems;
+}
+
+/** An old `location` (`locationPath`) of a block's manifest file that leads above the workspace's folder. */
+export interface OutsideLocation {
+  readonly block: string;
+  readonly location: string;
+}
+
+/**
+ * The old `location`s of the workspace file `text` (files written before
+ * folders) that lead above the workspace file's folder, by block in the
+ * file's order: `readWorkspace` reads each such entry without a path, so
+ * no granted folder serves its manifest's file. Empty for a file that does
+ * not parse, and for one stating no such location.
+ */
+export function outsideLocations(text: string): readonly OutsideLocation[] {
+  if (!text.includes('"location"')) return [];
+  let value: unknown;
+  try {
+    value = parseJson(text);
+  } catch {
+    return [];
+  }
+  const settings = isJsonObject(value) ? value.settings : undefined;
+  const manifests = isJsonObject(settings) ? settings.manifests : undefined;
+  if (!isJsonObject(manifests)) return [];
+  return Object.entries(manifests).flatMap(([block, entry]) =>
+    isJsonObject(entry) &&
+    !Object.hasOwn(entry, "path") &&
+    typeof entry.location === "string" &&
+    locationPath(entry.location) === null
+      ? [{ block, location: entry.location }]
+      : [],
+  );
 }
 
 /** Read a workspace file: the workspace, or every problem found. */

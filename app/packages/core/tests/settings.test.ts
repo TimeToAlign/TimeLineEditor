@@ -5,7 +5,7 @@ import { apply } from "../src/commands/apply.ts";
 import type { Command, SetCommand } from "../src/commands/types.ts";
 import { isCommandError, isLoadError } from "../src/errors.ts";
 import { NEW_MANIFEST_FILE } from "../src/manifest/io.ts";
-import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
+import { outsideLocations, readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import { isSessionEntry } from "../src/workspace/sessions.ts";
 import type { SettingsChange, Store } from "../src/workspace/store.ts";
 import { createStore, replay } from "../src/workspace/store.ts";
@@ -346,6 +346,9 @@ describe("which file each block's manifest came from", () => {
     ["a scheme", "path", "file:x.yaml"],
     ["a drive", "path", "C:\\x.yaml"],
     ["a backslash", "path", "a\\b.yaml"],
+    ["a . segment", "path", "a/./b.yaml"],
+    ["a leading .. segment", "path", "../b.yaml"],
+    ["a closing .. segment", "path", "a/.."],
     ["a number", "path", 5],
     ["an empty folder", "folder", ""],
     ["a folder holding a slash", "folder", "a/b"],
@@ -393,22 +396,45 @@ describe("which file each block's manifest came from", () => {
     expect(read.view.settings.manifests).toEqual({ block00001: FORM });
     expect(Object.keys(read.view.blocks)).toEqual(["block00001"]);
     expect(createStore(read).view.blocks).toEqual(read.view.blocks);
+    expect(outsideLocations(text)).toEqual([]);
   });
 
-  it("reads the location of a file written before folders as its path, and writes a path", () => {
+  /** The file `before-locations.tle.json` with its one entry's `location` `location`. */
+  function located(location: string): string {
     const text = readFileSync(new URL("./data/before-locations.tle.json", import.meta.url), "utf8");
     const value = JSON.parse(text) as {
       settings: { manifests: { [block: string]: Record<string, unknown> } };
     };
-    value.settings.manifests.block00001 = { ...FORM, location: "../story/step1.yaml" };
-    const read = readWorkspace(JSON.stringify(value, null, 2));
+    value.settings.manifests.block00001 = { ...FORM, location };
+    return JSON.stringify(value, null, 2);
+  }
+
+  it("reads the location of a file written before folders as its path, and writes a path", () => {
+    const text = located("./story/../story/step1.yaml");
+    const read = readWorkspace(text);
     if (isLoadError(read)) throw new Error(JSON.stringify(read.problems));
     expect(read.view.settings.manifests).toEqual({
-      block00001: { ...FORM, path: "../story/step1.yaml" },
+      block00001: { ...FORM, path: "story/step1.yaml" },
     });
     const again = writeWorkspace(read);
-    expect(again.includes('"path": "../story/step1.yaml"')).toBe(true);
+    expect(again.includes('"path": "story/step1.yaml"')).toBe(true);
     expect(again.includes('"location"')).toBe(false);
+    expect(outsideLocations(text)).toEqual([]);
+  });
+
+  it.each(["../story/step1.yaml", "/story/step1.yaml"])(
+    "reads the location %s, outside the workspace's folder, as no path, and names it",
+    (location) => {
+      const text = located(location);
+      const read = readWorkspace(text);
+      if (isLoadError(read)) throw new Error(JSON.stringify(read.problems));
+      expect(read.view.settings.manifests).toEqual({ block00001: FORM });
+      expect(outsideLocations(text)).toEqual([{ block: "block00001", location }]);
+    },
+  );
+
+  it("names no location of a text that does not parse", () => {
+    expect(outsideLocations('{"location": ')).toEqual([]);
   });
 });
 

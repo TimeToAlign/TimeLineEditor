@@ -320,7 +320,13 @@ export {
 } from "./workspace/address.ts";
 export type { Block, BlockId, ItemArrangement, ItemDirection } from "./workspace/blocks.ts";
 export { ITEM_DIRECTIONS } from "./workspace/blocks.ts";
-export { emptyWorkspace, readWorkspace, writeWorkspace } from "./workspace/file.ts";
+export type { OutsideLocation } from "./workspace/file.ts";
+export {
+  emptyWorkspace,
+  outsideLocations,
+  readWorkspace,
+  writeWorkspace,
+} from "./workspace/file.ts";
 export type { IdMinter, IdMinterOptions } from "./workspace/ids.ts";
 export { createIdMinter, mintBlockId } from "./workspace/ids.ts";
 export { indexBetween, indicesBetween, isIndex } from "./workspace/order.ts";

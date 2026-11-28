@@ -338,11 +338,36 @@ export function isRelativePath(path: string): boolean {
   );
 }
 
-/** A manifest file's path (`isRelativePath`). */
+/** Whether no segment of the POSIX path `path` is `.` or `..`. */
+function isPlainPath(path: string): boolean {
+  return path.split("/").every((segment) => segment !== "." && segment !== "..");
+}
+
+/** A manifest file's path (`isRelativePath`), no segment `.` or `..`. */
 function readPath(value: unknown, path: readonly PathSegment[]): string | Problem {
-  return typeof value === "string" && isRelativePath(value)
+  if (typeof value !== "string" || !isRelativePath(value)) {
+    return problem(ErrorCode.invalidValue, "expected a relative POSIX path", path);
+  }
+  return isPlainPath(value)
     ? value
-    : problem(ErrorCode.invalidValue, "expected a relative POSIX path", path);
+    : problem(ErrorCode.invalidValue, "a path holds no . or .. segment", path);
+}
+
+/**
+ * The path in the workspace's own folder of an old `location` (relative to
+ * the workspace file's folder): its `.` and empty segments dropped, each
+ * `..` taking back the segment before it; `null` where it leads above that
+ * folder, or is no relative path, so no granted folder holds the file.
+ */
+export function locationPath(location: string): string | null {
+  if (!isRelativePath(location)) return null;
+  const segments: string[] = [];
+  for (const segment of location.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment !== "..") segments.push(segment);
+    else if (segments.pop() === undefined) return null;
+  }
+  return segments.length === 0 ? null : segments.join("/");
 }
 
 /** A granted folder's name: a non-empty string holding no `/` and no backslash. */
@@ -362,10 +387,13 @@ function readDigest(value: unknown, path: readonly PathSegment[]): string | Prob
 /**
  * A block's manifest file entry: the file form's three members exactly, and
  * `folder`, `path` and `sha256` where stated; a `folder` without a `path`
- * is refused. With `lenient`, as a workspace file is read, an entry stating
- * the `location` of a file written before folders (a path relative to the
- * workspace file's folder) and no `path` reads it as its `path`, without a
- * `folder`; it is never written again.
+ * is refused, and so is a `path` holding a `.` or `..` segment. With
+ * `lenient`, as a workspace file is read, an entry stating the `location`
+ * of a file written before folders (a path relative to the workspace
+ * file's folder) and no `path` reads it as its `path` (`locationPath`),
+ * without a `folder`; a `location` leading above the workspace's folder
+ * reads as no path (`outsideLocations` names those). It is never written
+ * again.
  */
 function readManifestEntry(
   value: unknown,
@@ -379,7 +407,12 @@ function readManifestEntry(
   }
   const old = lenient && !Object.hasOwn(value, "path") && Object.hasOwn(value, "location");
   const { location, ...rest } = value;
-  const entry: { readonly [member: string]: unknown } = old ? { ...rest, path: location } : value;
+  const moved = old && typeof location === "string" ? locationPath(location) : null;
+  const entry: { readonly [member: string]: unknown } = !old
+    ? value
+    : moved === null
+      ? rest
+      : { ...rest, path: moved };
   const { folder, path: stated, sha256, ...form } = entry;
   // Every member was read by the reader of its type.
   const read = readExact(form, path, FILE_FORM_READERS, problems) as ManifestFile | undefined;
