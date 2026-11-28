@@ -5802,7 +5802,9 @@ or a frame's, ancestor card's or block's `none` taken for a colour.
 
 The package exports its exact name `"@timetoalign/tilie-arranger"`; its
 surface is `Canvas`, `liveStore`, `addCommand`, the canvas's order of
-blocks `blocksInOrder` and of its shown blocks `shownBlocksInOrder`, the readers of a typed
+blocks `blocksInOrder` and of its shown blocks `shownBlocksInOrder`, where
+the canvas places them `blockPlaces` (an export lands where the canvas
+draws), the readers of a typed
 axis value `axisValueAt` and `typedValue` (the inspector's fields and the
 flow editor's "+ Gap" share them), the selection helpers
 `resolveSelection`, `blockOf`, `existing`, `editedSelection`,
