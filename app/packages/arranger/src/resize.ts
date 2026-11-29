@@ -86,11 +86,16 @@ export interface Solved<R> {
  * the extent starts to grow, never at the floor. An extent that never grows
  * past the target leaves `start`.
  *
- * Search over the lattice: a Newton guess from `start` (the slope over one
+ * Search over the lattice, keeping the largest value known to fit and the
+ * smallest known not to: a Newton guess from `start` (the slope over one
  * step) and its neighbour, which settle an affine piece in four
- * evaluations, then bisection between the largest value known to fit and
- * the smallest known not to. `f` is evaluated at most once per lattice
- * point.
+ * evaluations; while nothing known exceeds the target, steps along the
+ * secant through the last two values that fit, at least doubling, short of
+ * `REACH` (which decides an extent that never grows, as it always has);
+ * then within the bracket the secant's value and its neighbour, or the
+ * middle where the secant does not halve it. On a non-decreasing extent the
+ * value found is the one bisection finds, with fewer evaluations; `f` is
+ * evaluated at most once per lattice point.
  */
 export function solve<R>(
   f: (x: number) => R,
@@ -118,6 +123,11 @@ export function solve<R>(
     if (at(k) <= goal) lo = k;
     else hi = k;
   };
+  /** The lattice value where the secant through `a` and `b` reaches the goal; `null` where it is flat. */
+  const secant = (a: number, b: number): number | null => {
+    const rise = at(b) - at(a);
+    return rise > 0 ? a + Math.floor(((goal - at(a)) * (b - a)) / rise) : null;
+  };
   const begin = Math.max(first, Math.round(start / GRID_FREE));
   probe(begin);
   const slope = at(begin + 1) - at(begin);
@@ -128,10 +138,30 @@ export function solve<R>(
   }
   if (hi === Number.POSITIVE_INFINITY) {
     const far = lo + REACH / GRID_FREE;
-    if (at(far) <= goal) return { value: start, result: evaluate(start) };
-    hi = far;
+    let below = lo === begin ? first : begin;
+    let step = 1;
+    while (hi === Number.POSITIVE_INFINITY) {
+      const along = below < lo ? secant(below, lo) : null;
+      const next = Math.max(lo + step, along === null ? lo : along + 1);
+      if (next >= far) break;
+      below = lo;
+      probe(next);
+      step *= 2;
+    }
+    if (hi === Number.POSITIVE_INFINITY) {
+      if (at(far) <= goal) return { value: start, result: evaluate(start) };
+      hi = far;
+    }
   }
-  while (hi - lo > 1) probe(Math.floor((lo + hi) / 2));
+  while (hi - lo > 1) {
+    const width = hi - lo;
+    const along = secant(lo, hi);
+    const k = along === null ? lo + 1 : Math.min(hi - 1, Math.max(lo + 1, along));
+    probe(k);
+    if (k === lo) probe(k + 1);
+    else if (k === hi) probe(k - 1);
+    if (hi - lo > width / 2) probe(Math.floor((lo + hi) / 2));
+  }
   return { value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) };
 }
 

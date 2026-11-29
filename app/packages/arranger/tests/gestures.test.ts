@@ -436,6 +436,8 @@ describe("the slot hears whether boxes are moved", () => {
       mode: () => "box",
       locked: () => false,
       viewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      bounds: () => ({ x: 0, y: 0, width: 0, height: 0 }),
+      element: () => null,
       autoPan: () => Promise.resolve(false),
     };
     expect([

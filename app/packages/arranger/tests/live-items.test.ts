@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { itemOf } from "../src/boxes.ts";
 import Canvas from "../src/Canvas.svelte";
 import { drawingOf } from "../src/drawing.ts";
+import { REST } from "../src/gestures/resize.ts";
 import { liveStore } from "../src/liveStore.svelte.ts";
 import type { LivePlacement } from "../src/node.ts";
 import { selectionOf } from "../src/selection.ts";
@@ -34,6 +35,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** The canvas on `mixedPlain()` in A's bundle editor, `selected` selected, at zoom 1. */
@@ -91,8 +93,14 @@ describe("the live placement of a gesture inside a block", () => {
     expect(reported).toEqual([]);
     const handle = document.querySelector('[data-testid="handle-right"]');
     if (handle === null) throw new Error("no resize handle");
+    // A resize is laid out once the pointer rests.
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout"],
+    });
     pointer(handle, "pointerdown", 0, 0);
     pointer(handle, "pointermove", 60, 0);
+    vi.advanceTimersByTime(REST);
+    vi.useRealTimers();
     await settle();
     const live = last();
     if (live == null) throw new Error("nothing reported during the stretch");

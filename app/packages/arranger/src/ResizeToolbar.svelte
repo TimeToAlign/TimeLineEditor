@@ -6,8 +6,9 @@
  * whatever its drawing at the previewed placement measures. Each handle is
  * the canvas's one pointer gesture with the resize strategy: the pointer
  * yields a delta in canvas units, the strategy turns it into the command,
- * and the canvas draws the block as that command leaves it, so the preview
- * is exactly what the release stores.
+ * and the canvas draws the block as that command leaves it once the pointer
+ * rests, so the preview is exactly what the release stores; while the
+ * pointer moves, the box follows it (the strategy's motion preview).
  */
 import type { Block } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
@@ -128,6 +129,11 @@ const host: ResizeHost = {
   mode: () => shown,
   locked: () => locked,
   viewport: () => flow.viewport,
+  bounds: () => bounds,
+  element: () => {
+    const nodes = flow.domNode?.querySelectorAll<HTMLElement>(".svelte-flow__node[data-id]") ?? [];
+    return [...nodes].find((node) => node.dataset.id === block.id) ?? null;
+  },
   autoPan(screen) {
     const pane = flow.domNode?.getBoundingClientRect();
     if (pane === undefined) return Promise.resolve(false);

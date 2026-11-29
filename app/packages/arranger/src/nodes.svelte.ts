@@ -4,16 +4,22 @@
  * gesture drawn as the gesture's preview, or else with the block of the
  * host's transient command (`TransientCommand`) drawn as that command
  * leaves it. A preview never projects the view again: only the previewed
- * block's node is replaced.
+ * block's node is replaced. A resize's motion preview (`previewMotion`)
+ * draws nothing: it shows the very node of an earlier preview, so Svelte
+ * Flow and the block node see no change, and only the resized box's bounds
+ * follow the pointer (the resize strategy moves the node's element itself).
  */
 
 import type { BlockId, View } from "@timetoalign/tilie-core";
+import { samePlaceKey } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { keyedBox } from "./boxes.ts";
 import { arrangedOf } from "./containers.ts";
 import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
 import type { Editing } from "./editing.ts";
+import type { Motion } from "./gestures/host.ts";
+import { motionOf } from "./gestures/host.ts";
 import type { Rect } from "./marquee.ts";
 import { rectOnCanvas } from "./marquee.ts";
 import type { BlockNode, LivePlacement } from "./node.ts";
@@ -62,10 +68,44 @@ function drawnAt(
   };
 }
 
+/** Whether `box` is the box `motion` resizes. */
+function movedBox(motion: Motion, box: DrawnBox): boolean {
+  const moved = motion.box;
+  if (moved.kind !== box.kind) return false;
+  return moved.key === null || box.key === null
+    ? moved.key === box.key
+    : samePlaceKey(moved.key, box.key);
+}
+
+/** The previewed block's node as shown (at a motion's `from` while it moves), and the motion. */
+interface Shown {
+  readonly node: BlockNode;
+  readonly motion: Motion | null;
+  /** Whether the canvas's blocks are arranged, so a block's node keeps its packed place. */
+  readonly arranged: boolean;
+}
+
+/** A node drawn at a view, as `drawnAt` drew it last. */
+interface Drawn {
+  readonly node: BlockNode;
+  readonly view: View;
+  readonly metrics: FontMetrics;
+  readonly pane: PaneSource | undefined;
+  readonly drawn: BlockNode;
+}
+
 /** The nodes of a canvas, read from `input` whenever it changes. */
 export class CanvasNodes {
   /** The last projection: `project` reuses the nodes of unchanged blocks. */
   #previous: BlockNode[] = [];
+  /**
+   * The node drawn last for a preview: a motion that starts from that
+   * preview's view shows the same node object, so its block node draws
+   * nothing again.
+   */
+  #drawn: Drawn | null = null;
+  /** The placement `live` gave last and the node it read. */
+  #live: { readonly node: BlockNode; readonly placement: LivePlacement } | null = null;
   readonly #input: () => Projected;
   readonly #transient: () => Preview | null;
 
@@ -89,17 +129,30 @@ export class CanvasNodes {
     new Map(this.projected.map((node) => [node.id, node])),
   );
 
-  /**
-   * The previewed block's node, drawn at its preview: a gesture's, else the
-   * transient command's; `null` without either.
-   */
-  readonly previewed: BlockNode | null = $derived.by(() => {
+  /** The previewed block's node as shown, with the node it moves; `null` without a preview. */
+  readonly #shown: Shown | null = $derived.by(() => {
     const preview = this.preview ?? this.#transient();
     const node = preview === null ? undefined : this.byId.get(preview.id);
     if (preview === null || node === undefined) return null;
     const { metrics, pane } = this.#input();
-    return drawnAt(node, preview.view, metrics, pane);
+    const motion = motionOf(preview.view) ?? null;
+    const arranged = arrangedOf(preview.view, null) !== null;
+    if (motion === null) {
+      return { node: this.#drawnAt(node, preview.view, metrics, pane), motion, arranged };
+    }
+    const { from } = motion;
+    // Before the pointer has first rested, the motion starts from the block as stored.
+    const base =
+      from.blocks[node.id] === node.data.block ? node : this.#drawnAt(node, from, metrics, pane);
+    return { node: base, motion, arranged };
   });
+
+  /**
+   * The previewed block's node, drawn at its preview: a gesture's, else the
+   * transient command's; `null` without either. The same object for every
+   * motion that starts from one preview, so the nodes are not renewed.
+   */
+  readonly previewed: BlockNode | null = $derived(this.#shown?.node ?? null);
 
   /**
    * The nodes Svelte Flow shows: the projection, the previewed block's node
@@ -129,6 +182,14 @@ export class CanvasNodes {
   boundsOf(id: BlockId, box: DrawnBox): Rect | undefined {
     const node = this.shown(id);
     if (node === undefined) return undefined;
+    const previewed = this.#shown;
+    const motion = previewed?.node.id === id ? previewed.motion : null;
+    if (motion !== null && movedBox(motion, box)) {
+      // A block's node keeps its packed place on an arranged canvas, wherever the pointer is.
+      const packed = box.kind === "block" && previewed?.arranged === true;
+      const { x, y } = packed ? node.position : motion.bounds;
+      return { ...motion.bounds, x, y };
+    }
     if (box.kind === "block") {
       const { x, y } = node.position;
       return { x, y, width: node.width ?? 0, height: node.height ?? 0 };
@@ -139,13 +200,41 @@ export class CanvasNodes {
 
   /**
    * The placement of the previewed block, or else of block `dragged`, as
-   * shown, with the drawing its node shows; `null` without either.
+   * shown, with the drawing its node shows; `null` without either. While a
+   * resize moves, the placement of the drawing it shows, the last laid out:
+   * the same object for as long as that node is shown.
    */
   live(dragged: BlockId | null): LivePlacement | null {
     const id = this.preview?.id ?? dragged;
     const node = id === null ? undefined : this.shown(id);
     if (node === undefined) return null;
-    return livePlacement(node.data.block, node.position, {}, node.data.drawing);
+    if (this.#live?.node !== node) {
+      const placement = livePlacement(node.data.block, node.position, {}, node.data.drawing);
+      this.#live = { node, placement };
+    }
+    return this.#live.placement;
+  }
+
+  /** `drawnAt`, the same node again for the node and view it drew last. */
+  #drawnAt(
+    node: BlockNode,
+    view: View,
+    metrics: FontMetrics,
+    pane: PaneSource | undefined,
+  ): BlockNode {
+    const last = this.#drawn;
+    if (
+      last !== null &&
+      last.node === node &&
+      last.view === view &&
+      last.metrics === metrics &&
+      last.pane === pane
+    ) {
+      return last.drawn;
+    }
+    const drawn = drawnAt(node, view, metrics, pane);
+    this.#drawn = { node, view, metrics, pane, drawn };
+    return drawn;
   }
 
   /**

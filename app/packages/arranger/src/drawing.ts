@@ -83,8 +83,9 @@ export function styleLayers(
  * `overrides` replace members of the block's placement (a resize measuring
  * the content at another length or with no size request). Every drawing is
  * also kept by its manifest and its placement's values, the `RECENT` last
- * of a manifest: a resize measures one block at many placements on every
- * pointer move, and the block its preview stores draws one of them again.
+ * of a manifest: a resize measures one block at many placements whenever
+ * the pointer rests and on release, and the block its preview stores draws
+ * one of them again.
  */
 export function drawingOf(
   block: Block,

@@ -6,9 +6,11 @@ import {
   inBlock,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
+import { GRID_FREE } from "../src/numbers.ts";
 import { project } from "../src/project.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
 import {
@@ -371,6 +373,121 @@ describe("solve", () => {
     const { seen, f, extent } = counted();
     expect(solve(f, extent, 8, 4, 1)).toEqual({ value: 5, result: { extent: 10 } });
     expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  /**
+   * The search as it was before the secant steps: Newton from the start,
+   * then `REACH` and bisection. The oracle the property compares with.
+   */
+  function bisecting<R>(
+    f: (x: number) => R,
+    extent: (result: R) => number,
+    start: number,
+    target: number,
+    floor: number,
+  ): { value: number; result: R } {
+    const NOISE = 2 ** -30;
+    const REACH = 2 ** 20;
+    const results = new Map<number, R>();
+    const evaluate = (x: number): R => {
+      const found = results.get(x);
+      if (found !== undefined) return found;
+      const result = f(x);
+      results.set(x, result);
+      return result;
+    };
+    const at = (k: number) => extent(evaluate(k * GRID_FREE));
+    const first = Math.ceil(floor / GRID_FREE);
+    const goal = Math.max(target, at(first)) + NOISE;
+    let lo = first;
+    let hi = Number.POSITIVE_INFINITY;
+    const probe = (k: number) => {
+      if (k <= lo || k >= hi) return;
+      if (at(k) <= goal) lo = k;
+      else hi = k;
+    };
+    const begin = Math.max(first, Math.round(start / GRID_FREE));
+    probe(begin);
+    const slope = at(begin + 1) - at(begin);
+    if (slope > 0) {
+      const guess = Math.max(first, begin + Math.floor((goal - at(begin)) / slope));
+      probe(guess);
+      probe(guess + 1);
+    }
+    if (hi === Number.POSITIVE_INFINITY) {
+      const far = lo + REACH / GRID_FREE;
+      if (at(far) <= goal) return { value: start, result: evaluate(start) };
+      hi = far;
+    }
+    while (hi - lo > 1) probe(Math.floor((lo + hi) / 2));
+    return { value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) };
+  }
+
+  /**
+   * A non-decreasing extent: at least `level`, growing from `base` by each
+   * slope past its knee and by each jump at its place, as a stretched
+   * block's width grows piece by piece.
+   */
+  const extents = fc
+    .record({
+      level: fc.integer({ min: 0, max: 500 }),
+      base: fc.integer({ min: 0, max: 300 }),
+      slopes: fc.array(
+        fc.record({
+          knee: fc.integer({ min: 0, max: 1000 }),
+          slope: fc.integer({ min: 0, max: 40 }),
+        }),
+        { maxLength: 3 },
+      ),
+      jumps: fc.array(
+        fc.record({ at: fc.integer({ min: 0, max: 1000 }), rise: fc.integer({ min: 0, max: 60 }) }),
+        { maxLength: 3 },
+      ),
+    })
+    .map(
+      ({ level, base, slopes, jumps }) =>
+        (x: number) =>
+          Math.max(
+            level,
+            base +
+              slopes.reduce(
+                (sum, { knee, slope }) => sum + (Math.max(0, x - knee) * slope) / 8,
+                0,
+              ) +
+              jumps.reduce((sum, { at, rise }) => sum + (x >= at ? rise : 0), 0),
+          ),
+    );
+
+  it("finds what the bisecting search found on every non-decreasing extent, past a knee in far fewer evaluations", () => {
+    fc.assert(
+      fc.property(
+        extents,
+        fc.integer({ min: 1, max: 1000 }),
+        fc.integer({ min: 0, max: 4000 }),
+        fc.integer({ min: 0, max: 50 }),
+        (width, start, target, floor) => {
+          const f = (x: number) => ({ extent: width(x) });
+          const extent = (result: { extent: number }) => result.extent;
+          expect(solve(f, extent, start, target, floor)).toEqual(
+            bisecting(f, extent, start, target, floor),
+          );
+        },
+      ),
+      { numRuns: 1000 },
+    );
+    // A concave start (slope 4 up to 410, then 1): the Newton guess falls short of the target,
+    // where bisection then probes `REACH` and halves its way back over 2^31 lattice values.
+    const counts = (search: typeof solve) => {
+      let evaluations = 0;
+      const f = (x: number) => {
+        evaluations += 1;
+        return x <= 410 ? 4 * x : 1640 + (x - 410);
+      };
+      const found = search(f, (value) => value, 400, 1700, 8);
+      return { value: found.value, evaluations };
+    };
+    expect(counts(solve)).toEqual({ value: 470, evaluations: 8 });
+    expect(counts(bisecting)).toEqual({ value: 470, evaluations: 37 });
   });
 
   it("leaves the start where the extent never grows past the target", () => {

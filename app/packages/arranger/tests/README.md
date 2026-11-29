@@ -367,8 +367,8 @@ ancestor card hidden, has the origin `(38, 0)`, overridden with no places
 `(0, 0)`.
 
 **Equal placements share a drawing.** A resize measures the block at many
-placements on every pointer move, and the preview then draws the block it
-stores, so drawings are also remembered by the manifest and the values of
+placements whenever the pointer rests and on release, and the preview then
+draws the block it stores, so drawings are also remembered by the manifest and the values of
 the placement (`length`, `spacing`, `margin`, `width`, `height` and
 `places`, compared by value), the 32 placements of a
 manifest drawn last. What proves it: `bare` overridden to length 800 twice
@@ -619,10 +619,31 @@ half the travel, floored at 0. A block of two or more items changes its
 `spacing` exactly as before, and a block of none its `spacing` (drawing
 alike). Vertically only the block's `spacing` or `margin` changes: every
 stated `y` and `height` is kept, and neither changes the other. So the search is bracketed on the lattice (a Newton guess and its
-neighbour, then bisection), evaluates each lattice value once, and
+neighbour; while nothing known exceeds the target, steps along the secant
+of the last two values that fit, at least doubling, short of `REACH`;
+then the secant's value inside the bracket and its neighbour, or the
+middle where that does not halve it), evaluates each lattice value once, and
 returns the value with what it measured there: on the extent `max(10,
 2x)` from 8, the target 30 gives 15, the target 4 the knee 5, never the
-floor; an extent that never grows leaves the start. A target below the
+floor; an extent that never grows leaves the start. **The secant steps
+find what bisection found.** The search before them (a Newton guess and
+its neighbour, then `REACH` and bisection) is kept in the test as the
+oracle: on 1,000 non-decreasing extents (at least a level, growing from a
+base by up to three slopes past their knees and up to three jumps), any
+start, target and floor, both return the same value and result, since
+both keep a value that fits below one that does not until they are
+neighbours, and decide "never grows" by the same `REACH` value. Past a
+knee they differ in cost: on the extent `4x` up to 410, `1640 + (x − 410)`
+beyond, from 400 to the target 1700 with the floor 8, both find 470
+(`1640 + 60`); the Newton guess from the slope 4 at 400 is 425, which
+fits, as does its neighbour, so bisection evaluates `REACH` and halves
+2^31 lattice values back, 37 evaluations (the floor, 400, its neighbour,
+the guess and its neighbour, `REACH`, 31 halvings), where the secant
+through 400 and the guess's neighbour (its slope above 1) reaches a value
+short of 470, which fits; the secant through the last two values that
+fit, both on the slope 1, reaches 470, so 470 + 1/2048 is evaluated and
+does not fit; inside that bracket the secant gives 470, which fits: 8
+(the five, the two steps, 470). A target below the
 smallest extent stops at the knee of a flat piece, since every value
 below draws the same and would be invisible state. **The block follows the
 content**: a request larger than the content keeps its proportion,
@@ -6268,9 +6289,68 @@ from its corners, the edited block and its cards in the bundle editor,
 the edited frame and its held cards in a group's editor, and the edited
 card in a timeline editor. Nothing is shown where the level does not
 resize the box, and a locked canvas shows no handle and disables the
-modes. A handle's drag by (60, 0) previews and stores exactly the command
-the resize sections derive for that delta, for a block and for a frame.
-A click and an Escape store nothing.
+modes. A handle's drag by (60, 0) shows, at the next animation frame and
+not before, the motion of the block as stored with its box at the
+pointer, (0, 0, 160, 50) from the bounds (0, 0, 100, 50); once the pointer has rested `REST` (120 ms) it previews, and
+on release stores, exactly the command the resize sections derive for
+that delta, for a block and for a frame. A click and an Escape store
+nothing. The canvas's pane is given a rectangle far around every point
+pressed, so the auto-pan never moves the viewport.
+
+### Layouts during a resize (`resize-draws.test.ts`)
+
+While the pointer moves, a resize lays nothing out: each pointer move is
+held until the next animation frame, which shows the box at the pointer
+(the dragged edges moved by the travel, in Scale mode the larger axis
+ratio from the opposite corner) with the last exact drawing: the same
+node object, so neither Svelte Flow nor the block node renders anything
+again, its element scaled to the box (CSS `translate` and `scale`, so
+nothing changes size and Svelte Flow measures nothing), in Box mode its
+content scaled back by the inverse so the drawing keeps its size; the
+command's view is drawn
+once the pointer has rested 120 ms, and the release computes the command
+itself, exactly as before. What proves it is the number of times layout's
+`draw` runs, counted through a passthrough mock of the layout package
+(each call still draws): a cost, not a timing, so exact. On
+`bundle_mixed` (its ancestor card hidden) with `{block: A}` selected at
+zoom 1, its pane far around the pointer, a handle is pressed and moved
+five times by a step, each move followed by a frame; then the pointer
+rests; five more moves; a rest; the release there; then a second resize
+of five moves released without a rest.
+
+| mode, handle, step | moves | first rest | second rest | release after a rest | release without a rest |
+|---|---:|---:|---:|---:|---:|
+| Stretch, right, (12, 0) | 0 | 4 | 2 | 0 | 2 |
+| Box, right, (12, 0) | 0 | 1 | 1 | 0 | 1 |
+| Scale, bottom-right, (12, 6) | 0 | 0 | 0 | 0 | 0 |
+
+Derivation. A Stretch from the right solves the length (the resize
+sections): A's width grows one for one with its length from 400, so the
+target 60 further lies at length 460. Its first solve draws the floor
+(length 8, the extent a shrink stops at), the neighbour of the stored
+length (400 + 1/2048, the slope's second point; the stored length is the
+block's own drawing), the Newton guess 460 and its neighbour
+460 + 1/2048, which proves 460 the largest length that fits: 4; the
+preview's block is drawn at 460 already. The second rest, at 520, draws
+only its guess and the neighbour, the floor and the slope being
+remembered (equal placements share a drawing): 2. The release at the
+rested point finds every drawing of its solve remembered: 0, and the
+stored block (length 520) draws the drawing of its preview. The second
+resize starts from 520, its floor and slope remembered, and its release
+draws 580 and its neighbour: 2. A Box from the right draws the content
+at no size request, A's own drawing (its `width` is `null`), and then the
+block at the new `width`: 1 per rest and per release without one. A
+Scale changes no placement member a drawing depends on: 0.
+
+The node follows the pointer without being drawn again: after the five
+moves of a Stretch by 12 its node keeps its width and its `<svg>`
+element, and carries `scale: sx 1` with `sx = (width + 60) / width` and
+`translate: (40 − sx × 40)px 0px`, in that order of operations (Svelte
+Flow's `transform-origin` is `0 0` and its own `translate(40, 80)`
+comes after, so the scaled node starts at A's node position, 40, the
+motion's corner); once the pointer rests the node carries neither and is
+as wide as the drawing of the block `resize` gives for the travel
+(60, 0).
 
 ### The resize toolbar while boxes move (`resize-toolbar-moves.test.ts`, `gestures.test.ts`)
 
@@ -6373,7 +6453,8 @@ store. The store is subscribed only while an effect reads it.
 
 Nothing is reported before a gesture. In the bundle editor of
 `bundle_mixed` (opened on `{block: A}`), with `{block: A, id: "group_1"}`
-selected, a Stretch of `group_1` by 60 px reports the block's
+selected, a Stretch of `group_1` by 60 px, the pointer then at rest
+(`REST`, the timers faked for it alone), reports the block's
 placement as stored, with the drawing its node shows; that drawing equals
 the drawing of the places stored on release, `group_1` at length 460,
 the other items at their drawn positions (`group_2` (8, 28.8046875),

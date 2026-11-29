@@ -2,8 +2,9 @@
 /**
  * The resize toolbar (README, "The resize toolbar"): the modes and handles
  * the level allows for a block, a frame or a card of its drawing, and a
- * handle's gesture: a click stays a click, a drag previews the view its
- * command gives and stores that command once, Escape through the canvas's
+ * handle's gesture: a click stays a click, a drag shows the box at the
+ * pointer at the next frame, previews the view its command gives once the
+ * pointer rests and stores that command once, Escape through the canvas's
  * slot stores nothing. Mounted inside a Svelte Flow canvas of one node.
  */
 
@@ -23,6 +24,8 @@ import { boxOf } from "../src/boxes.ts";
 import type { Level } from "../src/containers.ts";
 import { LEVELS } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
+import { motionOf } from "../src/gestures/host.ts";
+import { REST } from "../src/gestures/resize.ts";
 import { itemResizeCommand, itemResizeValues } from "../src/items.ts";
 import type { ResizeMode } from "../src/resize.ts";
 import { resize, resizeCommand } from "../src/resize.ts";
@@ -57,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   clear();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 interface Shown {
@@ -81,6 +85,12 @@ function mountOn(level: Level, mode: ResizeMode, address: ElementAddress, locked
   };
   mounted = mount(Harness, { target: document.body, props: { toolbar, actions } });
   flushSync();
+  // The pane far around every point a case presses, so no resize pans the canvas.
+  const pane = document.querySelector(".svelte-flow");
+  if (pane === null) throw new Error("no canvas");
+  vi.spyOn(pane, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: -1000, y: -1000, width: 3000, height: 3000 }),
+  );
   return calls;
 }
 
@@ -220,17 +230,51 @@ describe("the modes and handles", () => {
   });
 });
 
+/** One animation frame, then Svelte's updates. */
+function frame(): void {
+  vi.advanceTimersByTime(16);
+  flushSync();
+}
+
+/** The pointer at rest: the frame and the rest's timer run, then Svelte's updates. */
+function rest(): void {
+  vi.advanceTimersByTime(REST);
+  flushSync();
+}
+
 describe("a handle's gesture", () => {
-  it("resizes the block: previews the view its command gives and stores the command once", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("resizes the block: the box follows at the next frame, the view its command gives at rest, the command stored once", () => {
     const calls = mountOn("arranger", "box", BUNDLE_ADDRESS);
     const right = handle("right");
     pointer(right, "pointerdown", 100, 25);
     pointer(right, "pointermove", 160, 25);
+    expect(calls).toEqual([]);
+    frame();
+    // The motion: the block as stored, its box 60 wider at the pointer.
+    const [moving] = calls;
+    const view = moving !== undefined && "with" in moving ? moving.with?.view : undefined;
+    if (view === undefined) throw new Error("no motion previewed");
+    expect(motionOf(view)).toEqual({
+      from: VIEW,
+      box: box(BUNDLE_ADDRESS),
+      bounds: { x: 0, y: 0, width: 160, height: 50 },
+    });
+    rest();
     pointer(right, "pointerup", 160, 25);
     const { values } = resize(BLOCK, VIEW.graphical, metrics, "box", "right", { dx: 60, dy: 0 });
     const command = resizeCommand(BLOCK, values);
     if (command === null) throw new Error("the resize changes nothing");
-    expect(calls).toEqual([
+    expect(calls.slice(1)).toEqual([
       { preview: A, with: { view: after(VIEW, command) } },
       { dispatch: command },
       { preview: A, with: null },
@@ -241,6 +285,8 @@ describe("a handle's gesture", () => {
     const calls = mountOn("arranger", "box", idAddress("group_1"));
     const right = handle("right");
     pointer(right, "pointerdown", 100, 25);
+    pointer(right, "pointermove", 160, 25);
+    rest();
     pointer(right, "pointerup", 160, 25);
     const places = itemResizeValues(
       VIEW,
@@ -254,7 +300,8 @@ describe("a handle's gesture", () => {
     );
     const command = itemResizeCommand(VIEW, A, places, "arranger", metrics);
     if (command === null) throw new Error("the resize changes nothing");
-    expect(calls).toEqual([
+    // The frame's motion shows the drawing as stored, the exact view at rest.
+    expect(calls.slice(1)).toEqual([
       { preview: A, with: { view: after(VIEW, command) } },
       { dispatch: command },
       { preview: A, with: null },
@@ -273,8 +320,10 @@ describe("a handle's gesture", () => {
     const escaped = mountOn("arranger", "box", BUNDLE_ADDRESS);
     pointer(handle("right"), "pointerdown", 100, 25);
     pointer(handle("right"), "pointermove", 160, 25);
+    frame();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
     flushSync();
+    rest();
     pointer(handle("right"), "pointerup", 160, 25);
     expect(kinds(escaped)).toEqual(["preview", "preview"]);
     expect(escaped[1]).toEqual({ preview: A, with: null });
