@@ -615,7 +615,7 @@
           "end_repeat": false,
           "next": [3],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -630,7 +630,7 @@
           "end_repeat": false,
           "next": [4],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "4",
@@ -645,7 +645,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     },
@@ -665,7 +665,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -680,7 +680,7 @@
           "end_repeat": false,
           "next": [3],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -695,7 +695,7 @@
           "end_repeat": false,
           "next": [4],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "4",
@@ -725,7 +725,7 @@
           "end_repeat": false,
           "next": [6],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "6",
@@ -740,7 +740,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     },
@@ -760,7 +760,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -775,7 +775,7 @@
           "end_repeat": true,
           "next": [1],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -805,7 +805,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     },
@@ -825,7 +825,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -840,7 +840,7 @@
           "end_repeat": false,
           "next": [3],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -870,7 +870,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     },
@@ -890,7 +890,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -905,7 +905,7 @@
           "end_repeat": true,
           "next": [1],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -935,7 +935,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     },
@@ -955,7 +955,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -970,7 +970,7 @@
           "end_repeat": true,
           "next": [1, 3],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -1000,7 +1000,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     }

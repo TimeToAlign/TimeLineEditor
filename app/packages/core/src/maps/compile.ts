@@ -274,6 +274,11 @@ function exactPair(pair: QuarterPair): Rational {
   return Rational.of(pair);
 }
 
+/** A row's stated offset within its measure, 0 where it states none. */
+function offsetOf(row: MeasureKnot): Rational {
+  return row.offset_within_measure === null ? Rational.of(0) : exactPair(row.offset_within_measure);
+}
+
 /** The measure view of `type` over the expanded rows of its MeasureMap. */
 function measureView(type: ConversionMap["type"], rows: readonly MeasureKnot[]): Evaluate {
   if (rows.length === 0) return NOTHING;
@@ -347,9 +352,27 @@ function fillsSplitBar(row: MeasureKnot, end: Rational, following: MeasureKnot):
   return (
     exactPair(following.nominal_length).equals(nominal) &&
     end.compare(nominal) < 0 &&
-    exactPair(following.offset_within_measure).equals(end) &&
+    offsetOf(following).equals(end) &&
     end.add(exactPair(following.actual_length)).equals(nominal)
   );
+}
+
+/**
+ * The offset within its bar at which floating measures read the first row
+ * of the first run, which holds `runLength` rows. Where the row states an
+ * offset, that offset, 0 included. Where it states none, the floating
+ * measures' anacrusis convention: a first run of one row shorter than its
+ * nominal length is the closing part of bar 0, at offset nominal length
+ * minus actual length, whatever its number; otherwise 0.
+ */
+function firstOffset(first: MeasureKnot, runLength: number): Rational {
+  if (first.offset_within_measure !== null) return exactPair(first.offset_within_measure);
+  if (runLength !== 1 || first.nominal_length === null || first.actual_length === null) {
+    return Rational.of(0);
+  }
+  const nominal = exactPair(first.nominal_length);
+  const actual = exactPair(first.actual_length);
+  return actual.compare(nominal) < 0 ? nominal.subtract(actual) : Rational.of(0);
 }
 
 /**
@@ -357,19 +380,23 @@ function fillsSplitBar(row: MeasureKnot, end: Rational, following: MeasureKnot):
  * one notated bar (a single row is a run of one): a row joins the run before
  * it when it carries the number of the run's last row (`sameNumber`) or,
  * numbered apart, completes the bar the run leaves incomplete
- * (`fillsSplitBar`). So the rows of a split bar read as that one bar, and
- * the endings under different volta brackets count through as separate
- * floating measures. One knot per run at its first row's nominal downbeat
- * (its qstamp minus its offset within the measure) carrying the run's
- * ordinal, and one at the end of the last row; the first run is ordinal 0
- * when it is an anacrusis. Linear between and beyond the knots in exact
- * arithmetic, truncated to three decimals; knots that do not increase give
- * no floating measures. Rows that do not add up to their bars are read as
- * stated, without a word.
+ * (`fillsSplitBar`), both reading the offsets the rows state (none read as
+ * 0). So the rows of a split bar read as that one bar, and the endings under
+ * different volta brackets count through as separate floating measures. One
+ * knot per run at its first row's nominal downbeat (its qstamp minus its
+ * offset within the measure) carrying the run's ordinal, and one at the end
+ * of the last row. The first run's first row is read at `firstOffset`, so a
+ * short first row stating no offset lies in bar 0; the first run is ordinal
+ * 0 when it is an anacrusis: read at an offset above 0, its rows together
+ * shorter than that row's nominal length. Linear between and beyond the
+ * knots in exact arithmetic, truncated to three decimals; knots that do not
+ * increase give no floating measures. Rows that do not add up to their bars
+ * are read as stated, without a word.
  */
 function floatingMeasures(rows: readonly MeasureKnot[]): Evaluate {
   const xs: Rational[] = [];
   let firstExtent = Rational.of(0);
+  let firstRun = 0;
   let end = Rational.of(0);
   let previous: MeasureKnot | undefined;
   for (const row of rows) {
@@ -378,16 +405,22 @@ function floatingMeasures(rows: readonly MeasureKnot[]): Evaluate {
       previous === undefined ||
       !(sameNumber(previous, row) || fillsSplitBar(previous, end, row))
     ) {
-      xs.push(exactPair(row.qstamp).subtract(exactPair(row.offset_within_measure)));
-      end = exactPair(row.offset_within_measure);
+      xs.push(exactPair(row.qstamp).subtract(offsetOf(row)));
+      end = offsetOf(row);
     }
     end = end.add(exactPair(row.actual_length));
-    if (xs.length === 1) firstExtent = firstExtent.add(exactPair(row.actual_length));
+    if (xs.length === 1) {
+      firstExtent = firstExtent.add(exactPair(row.actual_length));
+      firstRun += 1;
+    }
     previous = row;
   }
   const first = nth(rows, 0);
+  if (first.qstamp === null) return NOTHING;
+  const offset = firstOffset(first, firstRun);
+  xs[0] = exactPair(first.qstamp).subtract(offset);
   const anacrusis =
-    exactPair(first.offset_within_measure).compare(Rational.of(0)) > 0 &&
+    offset.compare(Rational.of(0)) > 0 &&
     first.nominal_length !== null &&
     firstExtent.compare(exactPair(first.nominal_length)) < 0;
   const last = nth(rows, rows.length - 1);

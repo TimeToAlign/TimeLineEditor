@@ -36,7 +36,8 @@ export interface MeasureKnot {
   readonly actual_length: QuarterPair | null;
   /** The pass or passes of the row's volta bracket, `null` under none. */
   readonly volta: number | readonly number[] | null;
-  readonly offset_within_measure: QuarterPair;
+  /** Where the row's content begins in its bar, `null` where the row states none. */
+  readonly offset_within_measure: QuarterPair | null;
 }
 
 /** The expanded rows of one MeasureMap of a manifest, named by its ID. */

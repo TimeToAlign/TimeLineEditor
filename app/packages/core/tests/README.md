@@ -6043,11 +6043,19 @@ a Fraction, a `number` a float.
    its `offset_within_measure` is the end, and the end plus its
    `actual_length` is the nominal length. timetoalign warns about rows
    that do not add up to their bars; core reads them as stated and says
-   nothing. The run places one knot, at its first row's
+   nothing. A row's `offset_within_measure` is `null` where the row states
+   none, as the server answers it; runs are formed from the stated offsets,
+   none read as 0. The run places one knot, at its first row's
    nominal downbeat (qstamp minus offset), and ordinals count runs, from 0
-   when the first run is an anacrusis (its first row offset, its rows
-   together shorter than that row's nominal length). The rows are written
-   out by hand, as the server answers them:
+   when the first run is an anacrusis (its first row read at an offset
+   above 0, its rows together shorter than that row's nominal length). The
+   first row is read at the offset it states, 0 included; where it states
+   none, by the floating measures' anacrusis convention (TimeToShare's
+   `FloatingMeasureMap`): a first run of that one row, shorter than its
+   nominal length, lies in bar 0 at offset nominal length − actual length,
+   whatever its number; a first run of several rows, or a row filling its
+   bar, is read at 0. The rows are written out by hand, as the server
+   answers them (offset `null` unless one is named):
    - Op. 106/II up to bar 47 (3/4): count 1 the anacrusis (number 0, qstamp
      0, actual 1, offset 2: ordinal 0); counts 2–46, numbers 1–45, at
      `1 + 3(count − 2)`; counts 47 (qstamp 136, actual 2) and 48 (qstamp
@@ -6063,7 +6071,20 @@ a Fraction, a `number` a float.
    - Fourteen 4/4 bars and the volta pair 15a, 15b (both number 15, volta 1
      and volta 2): the endings under different volta brackets count through
      as two measures (56 → 15.0, 60 → 16.0, 64 → 17.0).
-   - Two rows, the first 1/2 of a 2/4 bar at 0, the second 3/2 at 1/2:
+   - The anacrusis convention, the cases of timetoalign's
+     `TestAnacrusisConvention`: a 4/4 opening row (qstamp 0, nominal 4),
+     then whole 4/4 bars at 1 and 5, the last ending at 9. The opening
+     sounding 1 and stating no offset, unnumbered, numbered 0 or numbered
+     1: knots −3 → 0, 1 → 1, 5 → 2, 9 → 3, so 0 → 0.75, 1 → 1.0,
+     5 → 2.0. Stating the offset 2: knots −2 → 0, 1 → 1, so 0 → 0.666,
+     1 → 1.0, 5 → 2.0. Stating the offset 0: the opening begins where its
+     bar begins and is ordinal 1, knots 0 → 1, 1 → 2, 5 → 3, so 0 → 1.0,
+     1 → 2.0, 5 → 3.0. A full first bar (qstamp 0 and 4, stating no
+     offset): 0 → 1.0, 4 → 2.0. A first bar split into two rows of one
+     number (sounding 2, stating no offset, then 2 at offset 2), then bar
+     2 at 4: one run, read at 0, so 0 → 1.0, 2 → 1.5, 4 → 2.0.
+   - Two rows, the first 1/2 of a 2/4 bar stating the offset 0, the second
+     3/2 at 1/2:
      numbered 5 and 5 with the second at offset 1/2 (both nominal
      downbeats 0), one 2/4 bar: 0 → 1.0, 1 → 1.5, 2 → 2.0; the same with
      the second a 3/4 bar (nominal 3, its downbeat still 0), one bar across

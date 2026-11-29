@@ -114,8 +114,6 @@ function knotsOf(value: unknown): readonly MeasureKnots[] {
     id: String(member(entry, "id")),
     rows: list(member(entry, "rows")).map((row) => {
       const number = member(row, "number");
-      const offset = pair(member(row, "offset_within_measure"));
-      if (offset === null) throw new Error("a row states its offset");
       return {
         ID: String(member(row, "ID")),
         name: String(member(row, "name")),
@@ -125,7 +123,7 @@ function knotsOf(value: unknown): readonly MeasureKnots[] {
         nominal_length: pair(member(row, "nominal_length")),
         actual_length: pair(member(row, "actual_length")),
         volta: voltaOf(member(row, "volta")),
-        offset_within_measure: offset,
+        offset_within_measure: pair(member(row, "offset_within_measure")),
       };
     }),
   }));
@@ -327,14 +325,14 @@ describe("outputs one by one", () => {
 
 describe("compound floating measures", () => {
   type Pair = readonly [number, number];
-  /** One expanded row; `number` null for a row without one. */
+  /** One expanded row; `number` null for a row without one, `offset` null for a row stating none. */
   const row = (
     count: number,
     number: number | null,
     qstamp: Pair,
     nominal: Pair,
     actual: Pair,
-    offset: Pair = [0, 1],
+    offset: Pair | null = null,
     volta: number | null = null,
   ): MeasureKnot => ({
     ID: String(count),
@@ -395,8 +393,8 @@ describe("compound floating measures", () => {
     for (let count = 1; count <= 14; count += 1) {
       rows.push(row(count, count, [4 * (count - 1), 1], four, four));
     }
-    rows.push(row(15, 15, [56, 1], four, four, [0, 1], 1));
-    rows.push(row(16, 15, [60, 1], four, four, [0, 1], 2));
+    rows.push(row(15, 15, [56, 1], four, four, null, 1));
+    rows.push(row(16, 15, [60, 1], four, four, null, 2));
     expect([56n, 60n, 64n].map(reader(rows))).toEqual([15, 16, 17]);
   });
 
@@ -422,6 +420,46 @@ describe("compound floating measures", () => {
     expect([q(3125, 2), q(3131, 2), q(3137, 2), q(3139, 2), q(3147, 2)].map(read)).toEqual([
       1, 2, 2.75, 3, 4,
     ]);
+  });
+
+  describe("the anacrusis convention", () => {
+    /** A 4/4 opening row, then whole 4/4 bars at 1 and 5, the last ending at 9. */
+    const opening = (number: number | null, offset: Pair | null = null) => {
+      const next = (number ?? 0) + 1;
+      return reader([
+        row(1, number, [0, 1], four, [1, 1], offset),
+        row(2, next, [1, 1], four, four),
+        row(3, next + 1, [5, 1], four, four),
+      ]);
+    };
+
+    it("reads a short opening stating no offset in bar 0, whatever its number", () => {
+      for (const number of [null, 0, 1]) {
+        expect([0n, 1n, 5n, 9n].map(opening(number))).toEqual([0.75, 1, 2, 3]);
+      }
+    });
+
+    it("reads a stated offset as stated", () => {
+      expect([0n, 1n, 5n].map(opening(0, [2, 1]))).toEqual([0.666, 1, 2]);
+    });
+
+    it("reads a stated offset of 0 as stated: the opening is bar 1", () => {
+      expect([0n, 1n, 5n].map(opening(0, [0, 1]))).toEqual([1, 2, 3]);
+    });
+
+    it("reads a full first bar as bar 1", () => {
+      const read = reader([row(1, 1, [0, 1], four, four), row(2, 2, [4, 1], four, four)]);
+      expect([0n, 4n].map(read)).toEqual([1, 2]);
+    });
+
+    it("reads a first bar split into rows that join as bar 1", () => {
+      const read = reader([
+        row(1, 1, [0, 1], four, [2, 1]),
+        row(2, 1, [2, 1], four, [2, 1], [2, 1]),
+        row(3, 2, [4, 1], four, four),
+      ]);
+      expect([0n, 2n, 4n].map(read)).toEqual([1, 1.5, 2]);
+    });
   });
 
   const twoRows = (
