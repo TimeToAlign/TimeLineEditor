@@ -29,6 +29,7 @@ export {
 } from "./axes.ts";
 export type { PresentBands } from "./bands.ts";
 export { ancestorLineBands, presentBands } from "./bands.ts";
+export { sizedDrawing } from "./block/emit.ts";
 export { draw } from "./block.ts";
 export type {
   AncestorBand,

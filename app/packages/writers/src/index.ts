@@ -27,7 +27,7 @@ export type {
   Tag,
   TextDescriptor,
 } from "./descriptors.ts";
-export { ADDRESS_ATTRIBUTES, toDescriptors } from "./descriptors.ts";
+export { ADDRESS_ATTRIBUTES, elementDescriptors, toDescriptors } from "./descriptors.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
 export type { DescriptorSource } from "./source.ts";

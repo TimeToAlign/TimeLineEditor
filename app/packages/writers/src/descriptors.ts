@@ -319,8 +319,11 @@ function piecesOf(x1: number, x2: number, cuts: readonly Cut[]): (readonly [numb
   return pieces.filter(([left, right]) => right > left);
 }
 
-/** The descriptors of one element (sections 7.2 and 8.5). */
-function elementDescriptors(element: DrawnElement, index: number): Descriptor[] {
+/**
+ * The descriptors of one element, `index` its place in its drawing (sections 7.2 and 8.5):
+ * what `toDescriptors` writes for it, which reads nothing else of the drawing.
+ */
+export function elementDescriptors(element: DrawnElement, index: number): Descriptor[] {
   const writer = writerOf(element, index);
   const { filled, stroked, open } = writer;
   switch (element.type) {

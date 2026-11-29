@@ -153,8 +153,6 @@ export function emitDrawing(
   const Yb = edges.length === 0 ? P : P + Math.max(...edges);
   const Wb = Xr - Xl;
   const Hb = Yb - Yt;
-  const W = placement.width === null ? Wb : Math.max(Wb, placement.width);
-  const H = placement.height === null ? Hb : Math.max(Hb, placement.height);
   const inBlock = elements.map((element) => placedAt(element, Ox, Oy));
   const blockAxes = axes.map((axis) => placedAxis(axis, Ox, Oy));
   const blockBoxes = boxes.map((record) => placedBox(record, Ox, Oy));
@@ -163,8 +161,8 @@ export function emitDrawing(
     type: "block",
     address: BUNDLE_ADDRESS,
     style: block.style,
-    width: W,
-    height: H,
+    width: Wb,
+    height: Hb,
   });
   const own: DrawnBox = {
     kind: "block",
@@ -173,8 +171,8 @@ export function emitDrawing(
     holder: null,
     x: 0,
     y: 0,
-    width: W,
-    height: H,
+    width: Wb,
+    height: Hb,
     range: { start: 0, end: inBlock.length },
     displayed: true,
     contentCount: laid.length,
@@ -185,15 +183,48 @@ export function emitDrawing(
     ...block.ancestors.map((card) => card.exposure),
     ...laid.flatMap((item) => item.exposures),
   ].map((exposure) => placedExposure(exposure, Ox, Oy));
-  return {
-    width: W,
-    height: H,
+  const content: Drawing = {
+    width: Wb,
+    height: Hb,
     origin: { x: Ox, y: Oy },
     boxes: [own, ...blockBoxes],
     axes: blockAxes,
     elements: inBlock,
     elisions: exposures,
     unmapped: [...measure.unmapped].sort((left, right) => left - right),
+  };
+  return sizedDrawing(content, placement);
+}
+
+/**
+ * The drawing of a block at a placement that differs from that of
+ * `content`, its drawing with no size request (`width` and `height`
+ * `null`), only by the request `width` and `height` (section 8.4): the block
+ * as large as its content and at least as large as the request on each axis,
+ * the block's own element and its box that size, and every other element,
+ * box and line those of `content`, the same objects. A request changes
+ * nothing else a block draws, so a block resized around its content is
+ * drawn without laying it out again. `content` itself where the request
+ * leaves its size.
+ */
+export function sizedDrawing(
+  content: Drawing,
+  { width, height }: Pick<Placement, "width" | "height">,
+): Drawing {
+  const W = width === null ? content.width : Math.max(content.width, width);
+  const H = height === null ? content.height : Math.max(content.height, height);
+  if (W === content.width && H === content.height) return content;
+  const [element, ...elements] = content.elements;
+  const [own, ...boxes] = content.boxes;
+  if (element?.type !== "block" || own?.kind !== "block") {
+    throw new RangeError("a drawing starts with its block's own element and box");
+  }
+  return {
+    ...content,
+    width: W,
+    height: H,
+    boxes: [{ ...own, width: W, height: H }, ...boxes],
+    elements: [{ ...element, width: W, height: H }, ...elements],
   };
 }
 

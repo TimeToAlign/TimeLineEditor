@@ -5334,6 +5334,23 @@ keeps those definitions as the oracle and proves the reads equal to them, value 
 - For every key an axis has (an axis without an ID included, which no list holds) and for a
   key no line has, at the axis's start: each of the five reads equals the definition's.
 
+## A block sized around its content (`sized.test.ts`)
+
+A block's size request (`width`, `height`, section 8.4) sets the block's
+size alone: the block is as large as its content and at least as large as
+the request on each axis, and nothing it holds moves. So the drawing at a
+request is the drawing without one with the block's own element, its own
+box and the drawing's size changed (`sizedDrawing`), which a Box resize
+draws without laying out again. On every fixture, drawn at the default
+placement, for the requests 10 below the content's width, at it, 37.5 and
+1/2048 above it, a height 12.25 above, and a width 1 above with a height 1
+below: the sized drawing's text (every member in order, every number's
+exact value) equals that of `draw` at the request; every element, box and
+the axes but the block's own are the content's very objects; and no
+request (`null`, `null`) gives the content's drawing itself. Every fixture
+is drawn seven times (2.6 s measured), so the test's timeout is 20 s, as
+the other fixture-wide tests' under load.
+
 ## Budgets (`budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite: `pnpm test` excludes the
