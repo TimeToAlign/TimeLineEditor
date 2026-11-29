@@ -126,9 +126,11 @@ export interface MeasureRow {
   readonly volta: number | readonly number[] | null;
   /**
    * Where the measure's content begins in its bar, `null` where the map
-   * gives no offset; a stated 0 is `[0, 1]`, a statement of its own, and a
-   * row the compression omitted after a row stating 0 keeps that 0, while
-   * one omitted after a row stating another offset or none has none.
+   * gives no offset; a stated 0 is `[0, 1]`, a statement of its own. A row
+   * that leaves the field out, whether the whole row is omitted or only the
+   * key, takes the default successor's value: it keeps its predecessor's
+   * stated 0, and has none after a nonzero offset or none. A stated `null`
+   * states no offset.
    */
   readonly offset_within_measure: FractionPair | null;
 }
