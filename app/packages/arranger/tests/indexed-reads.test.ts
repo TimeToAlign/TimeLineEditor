@@ -31,9 +31,10 @@ import {
   resolveElement,
   samePlaceKey,
   timelineAxisOf,
+  timestampAt,
 } from "@timetoalign/tilie-core";
 import { manifestElements, orderedChildren, virtualDrawing } from "@timetoalign/tilie-core/drawing";
-import { addReal, type Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
+import { addReal, Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { crossedLines, lineAxes } from "@timetoalign/tilie-layout";
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
@@ -42,7 +43,16 @@ import { affectedBy } from "../src/affected.ts";
 import { zeroOf } from "../src/cardAxis.ts";
 import { axesOf, crossSectionSpec } from "../src/coordinates.ts";
 import { drawingOf } from "../src/drawing.ts";
-import { A, blockIn, metrics, viewOf, withFullCards, withoutAncestorCards } from "./support.ts";
+import {
+  A,
+  blockIn,
+  metrics,
+  skeletonView,
+  viewOf,
+  withAutoElisions,
+  withFullCards,
+  withoutAncestorCards,
+} from "./support.ts";
 
 const fixturesDir = path.join(
   path.dirname(createRequire(import.meta.url).resolve("@timetoalign/timetoshare/package.json")),
@@ -281,30 +291,67 @@ const CASES = FIXTURES.flatMap((fixture) =>
 const viewWith = (fixture: string, variant: (view: View) => View): View =>
   variant(viewOf({ id: A, fixture }));
 
+/**
+ * The timelines of the timestamp read on `spec` at the start, the middle
+ * and the end of `line`'s drawn span, exact on the anchor's axis: as the
+ * shared index finds them, and as the definition's spec, whose members are
+ * indexed on their own, does.
+ */
+function timestampsOn(line: LineAxis, spec: CrossSectionSpec, oracle: CrossSectionSpec) {
+  const start = toRational(line.start);
+  const length = toRational(line.drawnLength);
+  const at = [start, start.add(length.divide(Rational.fromParts(2n, 1n))), start.add(length)];
+  const timelines = (of: CrossSectionSpec) =>
+    at.map((position) => timestampAt(of, position).parts.map((part) => part.timeline));
+  return { read: timelines(spec), oracle: timelines(oracle) };
+}
+
+/**
+ * Every line a pointer reads in `drawing` and every cross-section read on
+ * it equal the definitions, and so do the timelines its timestamps list.
+ */
+function expectReadsAsDefined(manifest: Manifest, drawing: Drawing): void {
+  const axes = axesOf(drawing);
+  expect([...axes]).toEqual([...oldAxesOf(drawing)]);
+  for (const [key, line] of axes) {
+    // Anchored on the line's own timeline, on each segment it holds, and on its root.
+    const anchors = [undefined, ...line.segments.map(({ id }) => id), manifest.timelines[0]?.id];
+    for (const anchor of anchors) {
+      const spec = crossSectionSpec(manifest, A, drawing, key, DEFAULT_GRANULARITY, anchor);
+      const oracle = oldCrossSectionSpec(manifest, drawing, key, anchor);
+      expect(spec).toEqual(oracle);
+      const { read, oracle: defined } = timestampsOn(line, spec, oracle);
+      expect(read).toEqual(defined);
+    }
+  }
+}
+
 describe("the lines a pointer reads and their cross-sections", () => {
   it.each(CASES)(
     "equal the definitions in $fixture, ancestor cards $cards",
     ({ fixture, variant }) => {
       const view = viewWith(fixture, variant);
       const block = blockIn(view, A);
-      const drawing = drawingOf(block, view.graphical, metrics);
-      const axes = axesOf(drawing);
-      expect([...axes]).toEqual([...oldAxesOf(drawing)]);
-      for (const [key, line] of axes) {
-        // Anchored on the line's own timeline, on each segment it holds, and on its root.
-        const anchors = [
-          undefined,
-          ...line.segments.map(({ id }) => id),
-          block.manifest.timelines[0]?.id,
-        ];
-        for (const anchor of anchors) {
-          expect(
-            crossSectionSpec(block.manifest, A, drawing, key, DEFAULT_GRANULARITY, anchor),
-          ).toEqual(oldCrossSectionSpec(block.manifest, drawing, key, anchor));
-        }
+      expectReadsAsDefined(block.manifest, drawingOf(block, view.graphical, metrics));
+      // The same manifest redrawn: at another length, where a card drawn alike keeps the
+      // timelines it read, then with the ancestor cards' elisions derived and with the cards
+      // hidden, where the cards' lines change.
+      const longer = { ...block, length: (block.length * 3) / 2 };
+      expectReadsAsDefined(block.manifest, drawingOf(longer, view.graphical, metrics));
+      for (const redrawn of [withAutoElisions(view), withoutAncestorCards(view)]) {
+        expectReadsAsDefined(block.manifest, drawingOf(block, redrawn.graphical, metrics));
       }
     },
   );
+
+  it("equal the definitions on a skeleton, drawn, then redrawn at another length", () => {
+    const view = skeletonView();
+    const block = blockIn(view, A);
+    const drawing = drawingOf(block, view.graphical, metrics);
+    expectReadsAsDefined(block.manifest, drawing);
+    const longer = drawingOf({ ...block, length: (block.length * 3) / 2 }, view.graphical, metrics);
+    expectReadsAsDefined(block.manifest, longer);
+  });
 });
 
 describe("what removing a selection takes away", () => {

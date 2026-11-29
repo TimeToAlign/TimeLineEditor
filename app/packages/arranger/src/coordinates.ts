@@ -61,6 +61,7 @@ import {
   resolveVirtualTimeline,
   samePlaceKey,
   saveManifest,
+  shiftedMembers,
   skeletonWords,
   snapOnRow,
   timelineAxisOf,
@@ -73,6 +74,7 @@ import {
   addReal,
   axisCoordinate,
   compareCoordinates,
+  compareReal,
   Rational,
   realOf,
   toFloat,
@@ -433,8 +435,9 @@ function cardLinesOf(drawing: Drawing): CardLines {
 /**
  * Every timeline the card drawing the line keyed `lineKey` (a key of
  * `lineAxes`) of `drawing`, a drawing of `manifest`, draws, once per drawing
- * and card: each drawn there as a line of its own, as an ancestor line
- * (section 8.3) or as a segment without a line of its own on its segment
+ * and card, and the same list for a redraw of `manifest` drawing the
+ * card's lines alike (`sameLines`): each drawn there as a line of its own,
+ * as an ancestor line (section 8.3) or as a segment without a line of its own on its segment
  * line, once, in traversal order (pre-order, children by offset). All of
  * them share one root (the card's member drawing and its ancestor lines),
  * so each one's `zero` places it against every other. A timeline's
@@ -467,6 +470,18 @@ function cardTimelines(
   const known = byCard.get(card);
   if (known !== undefined) return known;
   const lines = byCardLines.get(card) ?? [];
+  // A redraw that draws the card's lines alike (at another length, say) reads the same timelines.
+  let kept = keptCards.get(manifest);
+  if (kept === undefined) {
+    kept = new Map();
+    keptCards.set(manifest, kept);
+  }
+  const before = kept.get(card);
+  if (before !== undefined && sameLines(before.lines, lines)) {
+    byCard.set(card, before.timelines);
+    kept.set(card, { lines, timelines: before.timelines });
+    return before.timelines;
+  }
   const ordinates = new Map<string, number>();
   const ends = new Map<string, Real>();
   for (const each of lines) {
@@ -500,10 +515,10 @@ function cardTimelines(
     }
   }
   const ranks = traversalRankOf(manifest);
-  const rankOf = (id: string): number => ranks.get(id) ?? ranks.size;
   const found = [...ordinates]
-    .sort(([left], [right]) => rankOf(left) - rankOf(right))
-    .map(([id, ordinate]): CardTimeline => {
+    .map(([id, ordinate]) => ({ id, ordinate, rank: ranks.get(id) ?? ranks.size }))
+    .sort((left, right) => left.rank - right.rank)
+    .map(({ id, ordinate }): CardTimeline => {
       const timeline = drawnTimeline(manifest, id);
       const reach = timeline.length === null ? ends.get(id) : undefined;
       return {
@@ -511,13 +526,78 @@ function cardTimelines(
         zero: zeroIn(manifest, id),
         ordinate,
         ...(reach === undefined ? {} : { reach }),
-        maps: maps.get(id) ?? [],
-        mapOrdinates: mapOrdinates.get(id) ?? new Map(),
-        mapOffsets: mapOffsets.get(id) ?? new Map(),
+        maps: maps.get(id) ?? NO_MAPS,
+        mapOrdinates: mapOrdinates.get(id) ?? NO_ORDINATES,
+        mapOffsets: mapOffsets.get(id) ?? NO_OFFSETS,
       };
     });
   byCard.set(card, found);
+  kept.set(card, { lines, timelines: found });
   return found;
+}
+
+/**
+ * The lines each card of the last drawing of a manifest read
+ * (`cardTimelines`) drew, by the card's key, and the timelines read from
+ * them.
+ */
+const keptCards = new WeakMap<
+  Manifest,
+  Map<string, { readonly lines: readonly LineAxis[]; readonly timelines: readonly CardTimeline[] }>
+>();
+
+/**
+ * Whether the lines `left` and `right` of a card give it the same
+ * timelines (`cardTimelines`): line by line the same timeline at the same
+ * ordinate over the same span on its axis, with the same segments and the
+ * same maps at the same ordinates and offsets; where they lie on the
+ * canvas does not count.
+ */
+function sameLines(left: readonly LineAxis[], right: readonly LineAxis[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((one, at) => {
+    const other = right[at];
+    if (other === undefined) return false;
+    if (one === other) return true;
+    return (
+      one.timeline === other.timeline &&
+      one.y === other.y &&
+      sameReal(one.start, other.start) &&
+      sameReal(one.drawnLength, other.drawnLength) &&
+      sameList(one.segments, other.segments, (a, b) => {
+        return a.id === b.id && sameReal(a.length, b.length);
+      }) &&
+      sameList(one.maps, other.maps, (a, b) => {
+        return (
+          a.id === b.id &&
+          a.owner === b.owner &&
+          a.holder === b.holder &&
+          a.yc === b.yc &&
+          sameReal(a.offset, b.offset)
+        );
+      })
+    );
+  });
+}
+
+/** Whether `left` and `right` are one value written alike: both exact, or both the same float. */
+const sameReal = (left: Real, right: Real): boolean =>
+  typeof left === "number" || typeof right === "number"
+    ? Object.is(left, right)
+    : compareReal(left, right) === 0;
+
+/** Whether `left` and `right` hold the same items in order, by `same`. */
+function sameList<T>(
+  left: readonly T[],
+  right: readonly T[],
+  same: (one: T, other: T) => boolean,
+): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  return left.every((one, at) => {
+    const other = right[at];
+    return other !== undefined && (one === other || same(one, other));
+  });
 }
 
 /**
@@ -533,6 +613,22 @@ function cardAxis(item: CardTimeline): TimelineAxis {
     bare = timelineAxisOf(item.timeline, []);
     bareAxes.set(item.timeline, bare);
   }
+  // Drawn with no map and no reach, the axis depends on the timeline and its ordinate alone.
+  const plain = item.maps.length === 0 && item.reach === undefined && item.mapOffsets.size === 0;
+  if (plain) {
+    let byOrdinate = plainAxes.get(item.timeline);
+    if (byOrdinate === undefined) {
+      byOrdinate = new Map();
+      plainAxes.set(item.timeline, byOrdinate);
+    }
+    let axis = byOrdinate.get(item.ordinate);
+    if (axis === undefined) {
+      axis = crossedAt({ ...bare, maps: NO_MAPS }, item.ordinate, item.mapOrdinates);
+      byOrdinate.set(item.ordinate, axis);
+    }
+    cardAxes.set(item, axis);
+    return axis;
+  }
   const own = { ...bare, maps: item.maps };
   const axis = item.mapOffsets.size === 0 ? own : { ...own, mapOffsets: item.mapOffsets };
   const found = crossedAt(
@@ -545,6 +641,16 @@ function cardAxis(item: CardTimeline): TimelineAxis {
 }
 
 const cardAxes = new WeakMap<CardTimeline, TimelineAxis>();
+/**
+ * The axes of the timelines drawn with no map and no reach (`cardAxis`),
+ * by timeline object and ordinate, so a redraw that keeps a line's
+ * ordinate, at another length, reads the same axis.
+ */
+const plainAxes = new WeakMap<TimelineManifest, Map<number, TimelineAxis>>();
+/** The maps, map ordinates and map offsets of a timeline drawn with none (`CardTimeline`). */
+const NO_MAPS: readonly ConversionMap[] = [];
+const NO_ORDINATES: ReadonlyMap<string, number> = new Map();
+const NO_OFFSETS: ReadonlyMap<string, Real> = new Map();
 /** Each timeline's axis without maps (`timelineAxisOf`), once per timeline object: a manifest is never changed. */
 const bareAxes = new WeakMap<TimelineManifest, TimelineAxis>();
 
@@ -578,22 +684,64 @@ export function crossSectionSpec(
   if (line === undefined) throw new Error(`the drawing draws no line ${lineKey}`);
   const id = anchor ?? line.timeline;
   const timelines = cardTimelines(manifest, drawing, lineKey);
-  const own = timelines.find((item) => item.timeline.id === id);
+  const at = timelines.findIndex((item) => item.timeline.id === id);
+  const own = timelines[at];
   const zero = own?.zero ?? zeroIn(manifest, id);
-  const drawn = timelines
-    .filter((item) => item !== own)
-    .map((item): CrossSectionMember => ({ ...cardAxis(item), offset: item.zero.subtract(zero) }));
-  const listed = new Set(timelines.map((item) => item.timeline.id));
+  const { members: base, listed } = cardMembersOf(timelines);
   return {
     block,
     granularity,
     anchor: own === undefined ? timelineAxisOf(drawnTimeline(manifest, id), []) : cardAxis(own),
-    members: [
-      ...drawn,
-      ...ancestorMembers(manifest, id).filter((ancestor) => !listed.has(ancestor.timeline)),
-    ],
+    // Every anchor of the card reads the members' spans through one index of `base`.
+    members: shiftedMembers(
+      base,
+      zero,
+      at,
+      ancestorMembers(manifest, id).filter((ancestor) => !listed.has(ancestor.timeline)),
+    ),
   };
 }
+
+/**
+ * The timelines a card draws (`cardTimelines`) as members of a
+ * cross-section on the axis of the card's root, each at its zero there,
+ * with its axis in the card (`cardAxis`), and their IDs; once per card:
+ * the members of the cross-section of any anchor of the card are these,
+ * shifted by the anchor's zero (core's `shiftedMembers`).
+ */
+function cardMembersOf(timelines: readonly CardTimeline[]): CardMembers {
+  let found = cardMembers.get(timelines);
+  if (found === undefined) {
+    found = {
+      members: timelines.map((item) => memberAt(cardAxis(item), item.zero)),
+      listed: new Set(timelines.map((item) => item.timeline.id)),
+    };
+    cardMembers.set(timelines, found);
+  }
+  return found;
+}
+
+interface CardMembers {
+  readonly members: readonly CrossSectionMember[];
+  readonly listed: ReadonlySet<string>;
+}
+
+const cardMembers = new WeakMap<readonly CardTimeline[], CardMembers>();
+
+/**
+ * The member of a card's cross-section of axis `axis` at its zero `zero` on
+ * the card root's axis (`cardMembersOf`), kept per axis object while its
+ * zero is the same: a redraw that keeps the axis keeps the member.
+ */
+function memberAt(axis: TimelineAxis, zero: Rational): CrossSectionMember {
+  const known = membersAt.get(axis);
+  if (known !== undefined && known.offset === zero) return known;
+  const member = { ...axis, offset: zero };
+  membersAt.set(axis, member);
+  return member;
+}
+
+const membersAt = new WeakMap<TimelineAxis, CrossSectionMember & { readonly offset: Rational }>();
 /** Where a timestamp's wedge and cross-section line are drawn: on a line, at an abscissa. */
 export interface MarkPlace {
   /** The key of the line in `lineAxes`. */
@@ -987,13 +1135,21 @@ function withGroupMembers(
   raised: string | null,
 ): CrossSectionSpec {
   const stacking = stackingOf(drawing, raised);
-  const offsets = new Map<string, Real>([
-    [spec.anchor.timeline, ZERO],
-    ...spec.members.map((member) => [member.timeline, member.offset] as const),
-  ]);
-  const taken = new Set(offsets.keys());
+  // The offsets of `spec`'s timelines and the timelines taken, listed once a frame holds a line.
+  let listed: { readonly offsets: Map<string, Real>; readonly taken: Set<string> } | undefined;
+  const listedOf = () => {
+    if (listed === undefined) {
+      const offsets = new Map<string, Real>([
+        [spec.anchor.timeline, ZERO],
+        ...spec.members.map((member) => [member.timeline, member.offset] as const),
+      ]);
+      listed = { offsets, taken: new Set(offsets.keys()) };
+    }
+    return listed;
+  };
   const members: CrossSectionMember[] = [];
   const add = (member: CrossSectionMember): void => {
+    const { taken } = listedOf();
     if (taken.has(member.timeline)) return;
     taken.add(member.timeline);
     members.push(member);
@@ -1037,6 +1193,7 @@ function withGroupMembers(
     const holder = own.card.member;
     if (holder === undefined || !holds(own)) continue;
     const lines = frameMemberLines(drawing.axes, own.card.item);
+    const { offsets, taken } = listedOf();
     const offset = offsets.get(holder);
     const held = lines.find((line) => line.address.id === holder);
     if (offset === undefined || held === undefined) continue;

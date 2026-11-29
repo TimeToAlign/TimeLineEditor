@@ -4678,9 +4678,23 @@ again for each read. The test keeps the definitions as the oracle and proves the
    with the first root edited, and for every drawn address selected at once: what removing the
    selection takes away equals the definition's, key for key and in order.
 
+A card's timelines are read once for every anchor of the card: as members on the axis of the
+card's root, each at its zero there, whose spans one index holds, and an anchor's members are
+those shifted by its zero (core's `shiftedMembers`). A redraw of the same manifest that draws a
+card's lines alike (each the same timeline at the same ordinate over the same span of its axis,
+with the same segments and maps: at another length, say) reads the timelines that card read
+before, and a timeline drawn without maps and reach keeps its axis per ordinate. So item 1 also
+holds after redraws of one manifest object: each fixture is read drawn, redrawn at 3/2 of its
+length (its cards drawn alike), with the ancestor cards' elisions derived and with the ancestor
+cards hidden (the cards' lines changed), and for every cross-section read the timelines its
+timestamp lists at the start, the middle and the end of the line's drawn span equal those of
+the definition's cross-section, whose members are indexed on their own; and so on the skeleton
+of core's README, "A skeleton's levels and unit" (`skeletonView`), drawn and redrawn at 3/2 of
+its length.
+
 The counts of the exact checks per position are core's (the members a position crosses); the
 equality of every reading at every point of every line, on the fixtures holding a grouped child,
-is `reading-places.test.ts`'s, which this leaves unchanged.
+is `reading-places.test.ts`'s.
 
 ## Show matches (`matches.test.ts`, `matches-budget.test.ts`)
 

@@ -7,7 +7,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { CrossSectionMember, CrossSectionSpec, TimelineAxis } from "../src/maps/timestamp.ts";
-import { crossingCandidates, nearestDouble, spanEnd, timestampAt } from "../src/maps/timestamp.ts";
+import {
+  crossingCandidates,
+  nearestDouble,
+  shiftedMembers,
+  spanEnd,
+  timestampAt,
+} from "../src/maps/timestamp.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Real } from "../src/number/real.ts";
 import { compareReal, toFloat, toRational } from "../src/number/real.ts";
@@ -239,4 +245,86 @@ describe("a position on a skeleton of 5,000 members", () => {
       );
     }
   }, 60_000);
+});
+
+/** The definition of `shiftedMembers`, kept as the oracle: `base` but `own`, each offset less `zero`, then `rest`. */
+const oracleShifted = (
+  base: readonly CrossSectionMember[],
+  zero: Rational,
+  own: number,
+  rest: readonly CrossSectionMember[],
+): CrossSectionMember[] => [
+  ...base.flatMap((each, at) =>
+    at === own ? [] : [{ ...each, offset: toRational(each.offset).subtract(zero) }],
+  ),
+  ...rest,
+];
+
+describe("the members of an anchor shifted from a common axis", () => {
+  it("equal the definition and are crossed as it crosses them, on random members, anchors and positions", () => {
+    fc.assert(
+      fc.property(
+        fc.array(member, { minLength: 1, maxLength: 24 }),
+        fc.array(member, { maxLength: 3 }),
+        fc.integer({ min: -1, max: 24 }),
+        rational,
+        fc.array(rational, { maxLength: 6 }),
+        (drawn, extra, chosen, shift, positions) => {
+          const base = drawn.map((each, at) => ({ ...each, timeline: `member_${at}` }));
+          const rest = extra.map((each, at) => ({ ...each, timeline: `ancestor_${at}` }));
+          // The anchor: one of `base` (its zero its offset there), or none (zero `shift`).
+          const own = chosen < base.length ? chosen : -1;
+          const anchor = base[own];
+          const zero = anchor === undefined ? shift : toRational(anchor.offset);
+          const members = shiftedMembers(base, zero, own, rest);
+          const expected = oracleShifted(base, zero, own, rest);
+          expect(members).toEqual(expected);
+          const spec: CrossSectionSpec = {
+            block: "0000000000",
+            granularity: { denominator: 2520, decimals: 3 },
+            anchor: axisNamed("anchor", null),
+            members,
+          };
+          for (const position of [...positions, ...expected.flatMap(boundariesOf)]) {
+            const crossed = expected.flatMap((each, at) =>
+              oracleCrosses(each, position) ? [at] : [],
+            );
+            const candidates = crossingCandidates(members, position);
+            expect(crossed.filter((at) => !candidates.includes(at))).toEqual([]);
+            expect(candidates).toEqual([...new Set(candidates)].sort((l, r) => l - r));
+            expect(timestampAt(spec, position).parts.map((part) => part.timeline)).toEqual(
+              oracleTimelines(spec, position),
+            );
+          }
+        },
+      ),
+      { numRuns: 200 },
+    );
+  }, 120_000);
+
+  it("read a skeleton's card through one index for every anchor, checking the members holding a position alone", () => {
+    // The members on the root's axis, the root itself first at its zero 0.
+    const { spec, measures, accolade } = skeleton(2, 20, 4, 30);
+    const base = [{ ...spec.anchor, offset: q(0) }, ...spec.members];
+    // Each anchor: the root (index 0), the first part, a page, an accolade and a measure.
+    for (const own of [0, 1, 2, 3, 4, base.length - 1]) {
+      const anchor = base[own] as CrossSectionMember;
+      const zero = toRational(anchor.offset);
+      const members = shiftedMembers(base, zero, own);
+      expect(members).toHaveLength(5002);
+      const shifted: CrossSectionSpec = { ...spec, anchor, members };
+      // `3/2` on the root's axis lies inside the first accolade's second measure: the root, the
+      // first part, page and accolade and that measure hold it, less the anchor where it is one of
+      // them (the root, the part, the page, the accolade: indices 0 to 3; the first measure, at 4,
+      // and the last are not).
+      const inside = q(3, 2).subtract(zero);
+      expect(crossingCandidates(members, inside)).toHaveLength(own <= 3 ? 4 : 5);
+      for (const k of [0, 1, 4 * accolade, 4 * measures - 1, 4 * measures]) {
+        const position = q(k, 4).subtract(zero);
+        expect(timestampAt(shifted, position).parts.map((part) => part.timeline)).toEqual(
+          oracleTimelines(shifted, position),
+        );
+      }
+    }
+  });
 });

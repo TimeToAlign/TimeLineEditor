@@ -596,18 +596,79 @@ function spanIndexOf(members: readonly CrossSectionMember[]): SpanIndex {
 }
 
 /**
+ * How the members of a cross-section derive from those of another one on a
+ * common axis (`shiftedMembers`): `base`'s members but its anchor's (`own`,
+ * −1 for none), in order, each at its offset less `zero` (the anchor's zero
+ * on that axis), then `rest`, `count` of them in all.
+ */
+interface Shifted {
+  readonly base: readonly CrossSectionMember[];
+  readonly zero: Rational;
+  readonly own: number;
+  readonly count: number;
+}
+
+const shiftedFrom = new WeakMap<readonly CrossSectionMember[], Shifted>();
+
+/**
+ * The members of a cross-section anchored on a timeline whose zero lies at
+ * `zero` on the axis `base`'s members are placed on (each one's offset its
+ * zero there): `base`'s members but the anchor itself (at the index `own`,
+ * −1 where it is none of them), in order, each at its offset less `zero`,
+ * exactly, then `rest`. The members' spans are then found through `base`'s
+ * index, kept once per `base` array however many anchors read it: a
+ * position `p` on the anchor's axis lies at `p + zero` on `base`'s, exactly,
+ * so a member's shifted span holds `p` exactly where its span in `base`
+ * holds `p + zero`; each of `rest` is tested at every position.
+ */
+export function shiftedMembers(
+  base: readonly CrossSectionMember[],
+  zero: Rational,
+  own: number,
+  rest: readonly CrossSectionMember[] = [],
+): readonly CrossSectionMember[] {
+  const origin = zero.numerator === 0n;
+  const members: CrossSectionMember[] = [];
+  base.forEach((member, at) => {
+    if (at === own) return;
+    // At a zero of 0 a member whose offset is exact already is its own shift.
+    const { offset } = member;
+    members.push(
+      origin && offset instanceof Rational
+        ? member
+        : { ...member, offset: toRational(offset).subtract(zero) },
+    );
+  });
+  members.push(...rest);
+  shiftedFrom.set(members, { base, zero, own, count: members.length });
+  return members;
+}
+
+/**
  * The indices, ascending, of the members of `members` that `position` may
  * cross: every one whose double span holds the double nearest to
  * `position`, and every unindexed one. Rounding to the nearest double keeps
  * the order (`a ≤ b` gives `nearestDouble(a) ≤ nearestDouble(b)`) and each
  * double end bounds the nearest double to the exact end (`spanEnd`), so
  * every member whose exact span holds `position` is among them; `crosses`
- * decides, exactly, on these alone.
+ * decides, exactly, on these alone. Members made by `shiftedMembers` are
+ * found through their base's index at the shifted position, and every one
+ * of their `rest`.
  */
 export function crossingCandidates(
   members: readonly CrossSectionMember[],
   position: Rational,
 ): number[] {
+  const shifted = shiftedFrom.get(members);
+  if (shifted !== undefined && shifted.count === members.length) {
+    const { base, zero, own } = shifted;
+    const derived = base.length - (own >= 0 && own < base.length ? 1 : 0);
+    const found = crossingCandidates(base, position.add(zero)).flatMap((at) =>
+      at === own ? [] : [own >= 0 && at > own ? at - 1 : at],
+    );
+    for (let at = derived; at < members.length; at += 1) found.push(at);
+    return found;
+  }
   const { starts, ends, reach, members: order, unindexed } = spanIndexOf(members);
   const at = nearestDouble(position);
   const found = [...unindexed];

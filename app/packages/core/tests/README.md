@@ -6800,6 +6800,24 @@ member the definition crosses; it is useful when it holds little more. What prov
 5. On that skeleton the timestamp's timelines equal the definition's at every quarter of the
    first accolade and of the two accolades meeting at the parts' seam, at every 389th quarter
    and at the root's end.
+6. The members of one card are read by every anchor of the card: `shiftedMembers` gives an
+   anchor's members from the card's members on its root's axis (each at its zero there), less
+   the anchor itself, each offset less the anchor's zero, exactly, then the members the card
+   does not hold, and their spans are found through the one index of the card's members at the
+   position plus that zero, which is exact, so a shifted span holds a position exactly where
+   the card's span holds the shifted one. Fast-check, 200 runs: random card members (as in 3),
+   an anchor among them or none at a random zero, up to 3 further members, at random positions
+   and at every member's own ends: the members equal the definition's (the card's but the
+   anchor, each at its offset less the zero, then the further ones), the candidates are
+   ascending and distinct and hold every member the definition crosses, and the timestamp lists
+   the definition's timelines. On the skeleton of 4 with its root as the card's first member,
+   anchored on the root, the first part, page, accolade and measure and the last measure: 5,002
+   members each, and at `3/2` on the root's axis (inside the first accolade's second measure)
+   exactly the members holding it are candidates, 5 (root, part, page, accolade, measure) less
+   the anchor where it is one of them: 4 for the root, part, page and accolade, 5 for the first
+   and the last measure; the timestamps equal the definition's at 0, 1/4, 30 (the first
+   accolade's end), 4,800 − 1/4 and 4,800 (the root's end) on the root's axis, each read on the
+   anchor's axis.
 
 ## Removal and the drawing's elements, once per manifest (`removal-index.test.ts`, fast-check)
 

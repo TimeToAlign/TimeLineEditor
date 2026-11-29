@@ -223,6 +223,7 @@ export {
   measureText,
   pinAt,
   positionFor,
+  shiftedMembers,
   snapOnRow,
   timelineAxisOf,
   timestampAt,
