@@ -161,6 +161,35 @@ export interface Reach {
 }
 
 /**
+ * The stacking rule (section 8.8, Vertically and No room): the top of an item of scale `scale`
+ * reaching as far as `reach` that lies under others, `spacing` below `lowest`, the largest bottom
+ * edge of the items above it, and lower by as far as its cards rise above it; `first` where
+ * nothing lies above it.
+ */
+export function stackedTop(
+  lowest: number | undefined,
+  first: number,
+  spacing: number,
+  scale: number,
+  reach: Reach | undefined,
+): number {
+  return lowest === undefined ? first : lowest + spacing - scale * Math.min(0, reach?.top ?? 0);
+}
+
+/**
+ * The bottom edge an item of scale `scale` and height `height` (item coordinates) at the top `y`
+ * gives the items under it: its cards' where they reach lower than its frame (`reach`).
+ */
+export function stackedBottom(
+  y: number,
+  scale: number,
+  height: number,
+  reach: Reach | undefined,
+): number {
+  return y + scale * Math.max(height, reach?.bottom ?? height);
+}
+
+/**
  * The title at `address` of a group or the manifest named `name`, held by
  * `holder` (section 8.1): its name, else its whole ID, unless its
  * style's `content` replaces it; undefined when it is not displayed. Its
@@ -377,11 +406,8 @@ export function placeItems(
     const reach = reaches.get(placeKeyText(key));
     const x = (free ? stated.x : undefined) ?? P;
     const y =
-      (free ? stated.y : undefined) ??
-      (lowest === undefined
-        ? top
-        : lowest + placement.spacing - scale * Math.min(0, reach?.top ?? 0));
-    const bottom = y + scale * Math.max(height, reach?.bottom ?? height);
+      (free ? stated.y : undefined) ?? stackedTop(lowest, top, placement.spacing, scale, reach);
+    const bottom = stackedBottom(y, scale, height, reach);
     lowest = lowest === undefined ? bottom : Math.max(lowest, bottom);
     // A block-held card is as high as its item.
     const cards = frame === null ? laid.cards.map((card) => ({ ...card, height })) : laid.cards;

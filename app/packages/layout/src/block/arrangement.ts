@@ -50,7 +50,7 @@ import {
 import { axesOf } from "./axes.ts";
 import { columnsOf, contentRight, type Horizontal, horizontalOf } from "./horizontal.ts";
 import { type ItemDrawing, type LaidItem, type LaidOut, laidOut } from "./items.ts";
-import { type Item, placeItems } from "./places.ts";
+import { type Item, placeItems, stackedBottom, stackedTop } from "./places.ts";
 
 /** The half of the standard gap a gap or seam between two anchors keeps on either side of `c`. */
 const HALF_GAP = STANDARD_GAP / 2;
@@ -384,13 +384,9 @@ export function rowLayout(
         for (const id of drawnItems(column)) {
           const item = nth(laid.items, indexAt(id));
           const reach = reaches.get(placeKeyText(item.key));
-          const h =
-            (lowest === undefined
-              ? 0
-              : lowest + spacing - item.scale * Math.min(0, reach?.top ?? 0)) +
-            (grown.get(id) ?? 0);
+          const h = stackedTop(lowest, 0, spacing, item.scale, reach) + (grown.get(id) ?? 0);
           tops.set(id, h);
-          const bottom = h + item.scale * Math.max(item.height, reach?.bottom ?? item.height);
+          const bottom = stackedBottom(h, item.scale, item.height, reach);
           lowest = lowest === undefined ? bottom : Math.max(lowest, bottom);
         }
       }
@@ -527,7 +523,7 @@ export function rowLayout(
     const bottomOf = (id: string, y: number) => {
       const item = nth(padded, indexAt(id));
       const reach = reaches.get(placeKeyText(item.key));
-      return y + item.scale * Math.max(item.height, reach?.bottom ?? item.height);
+      return stackedBottom(y, item.scale, item.height, reach);
     };
     let shift: number;
     if (stacked && row.roots.length === 0) {
@@ -535,10 +531,7 @@ export function rowLayout(
       const [id] = ids;
       const item = id === undefined ? undefined : nth(padded, indexAt(id));
       const reach = item === undefined ? undefined : reaches.get(placeKeyText(item.key));
-      const y =
-        lowest === undefined || item === undefined
-          ? top
-          : lowest + spacing - item.scale * Math.min(0, reach?.top ?? 0);
+      const y = item === undefined ? top : stackedTop(lowest, top, spacing, item.scale, reach);
       shift = y - (id === undefined ? 0 : known(tops, id));
     } else {
       const ownTops = own.flatMap((card) => {
