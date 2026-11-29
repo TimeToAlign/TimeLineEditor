@@ -297,7 +297,32 @@ export function arrangementInEffect(
   return hasSharedRoot(manifest) ? BY_DEFAULT : null;
 }
 
-const foundRows = new WeakMap<Manifest, Map<string, Row | ArrangementConflict>>();
+/**
+ * `compute` memoised by manifest and stored order, the order compared by value: what `rowOf` and
+ * `stackOf` give, read by the drawing, the commands and the canvas at every pointer move.
+ */
+function byManifestAndOrder<T extends object>(
+  compute: (manifest: Manifest, order: readonly string[]) => T,
+): (manifest: Manifest, order: readonly string[]) => T {
+  const found = new WeakMap<Manifest, Map<string, T>>();
+  return (manifest, order) => {
+    let byOrder = found.get(manifest);
+    if (byOrder === undefined) {
+      byOrder = new Map();
+      found.set(manifest, byOrder);
+    }
+    const key = JSON.stringify(order);
+    const known = byOrder.get(key);
+    if (known !== undefined) return known;
+    const computed = compute(manifest, order);
+    byOrder.set(key, computed);
+    return computed;
+  };
+}
+
+const rows = byManifestAndOrder((manifest, order) =>
+  arranged(manifest, columnsIn(manifest, itemOrder(manifest, order), "horizontal")),
+);
 
 /**
  * A bundle's items side by side, starting from the stored order `order`
@@ -311,19 +336,16 @@ const foundRows = new WeakMap<Manifest, Map<string, Row | ArrangementConflict>>(
  * Stretches that overlap never refuse. Memoised by manifest and order.
  */
 export function rowOf(manifest: Manifest, order: readonly string[]): Row | ArrangementConflict {
-  let byOrder = foundRows.get(manifest);
-  if (byOrder === undefined) {
-    byOrder = new Map();
-    foundRows.set(manifest, byOrder);
-  }
-  const key = JSON.stringify(order);
-  const known = byOrder.get(key);
-  if (known !== undefined) return known;
-  const items = itemOrder(manifest, order);
-  const found = arranged(manifest, columnsIn(manifest, items, "horizontal"));
-  byOrder.set(key, found);
-  return found;
+  return rows(manifest, order);
 }
+
+const stacks = byManifestAndOrder((manifest, order): readonly Row[] =>
+  columnsIn(manifest, itemOrder(manifest, order), "vertical").map((column) => {
+    const found = arranged(manifest, [column]);
+    if (isArrangementConflict(found)) throw new Error(`a column was refused: ${found.reason}`);
+    return found;
+  }),
+);
 
 /**
  * A bundle's items one under another, starting from the stored order `order`
@@ -331,15 +353,10 @@ export function rowOf(manifest: Manifest, order: readonly string[]): Row | Arran
  * through a shared root in one column with it, every other item alone in one,
  * each column as the row of that column alone (sections 8.6 and 8.8). Never
  * refused: no two columns share a shared root, and the anchors of one name
- * each root once.
+ * each root once. Memoised by manifest and order.
  */
 export function stackOf(manifest: Manifest, order: readonly string[]): readonly Row[] {
-  const items = itemOrder(manifest, order);
-  return columnsIn(manifest, items, "vertical").map((column) => {
-    const found = arranged(manifest, [column]);
-    if (isArrangementConflict(found)) throw new Error(`a column was refused: ${found.reason}`);
-    return found;
-  });
+  return stacks(manifest, order);
 }
 
 /**
@@ -580,49 +597,23 @@ function arranged(manifest: Manifest, columns: readonly Column[]): Row | Arrange
   return { row: items, columns: placed, roots: stacked.order, above: pairs, anchors: ordered };
 }
 
-/** The anchors of `manifest` on its shared roots, the roots two or more groups hang on. */
+const foundShared = new WeakMap<Manifest, readonly Anchor[]>();
+
+/**
+ * The anchors of `manifest` on its shared roots, the roots two or more groups hang on, in the
+ * order of `anchorsOf`; memoised by manifest.
+ */
 function sharedAnchors(manifest: Manifest): readonly Anchor[] {
+  const known = foundShared.get(manifest);
+  if (known !== undefined) return known;
   const all = anchorsOf(manifest);
   const groupsOn = new Map<string, Set<string>>();
   for (const { root, group } of all) {
-    const known = groupsOn.get(root) ?? new Set<string>();
-    known.add(group);
-    groupsOn.set(root, known);
+    const groups = groupsOn.get(root) ?? new Set<string>();
+    groups.add(group);
+    groupsOn.set(root, groups);
   }
-  return all.filter((anchor) => (groupsOn.get(anchor.root)?.size ?? 0) > 1);
-}
-
-/**
- * Why giving group `group` the display order `order` would change one of
- * its anchors on a shared root: `would anchor "<member>" on "<root>" instead
- * of "<anchor>"` for the first root, in the group's present display order of
- * its anchors, whose anchor would change; `null` when every such anchor
- * stays. A drop that changes an anchor on a shared root is refused while the
- * bundle is arranged side by side; an anchor on a root that one group hangs
- * on is bound by no rule.
- */
-export function anchorChange(
-  manifest: Manifest,
-  group: string,
-  order: readonly string[],
-): string | null {
-  const shown = displayOrder(manifest, group);
-  const own = sharedAnchors(manifest)
-    .filter((anchor) => anchor.group === group)
-    .sort((a, b) => shown.indexOf(a.member) - shown.indexOf(b.member));
-  const drawn = memberDrawings(manifest).frames.find((frame) => frame.group.id === group);
-  const members = new Map(
-    (drawn?.members ?? []).map((member) => [member.timeline.id, member] as const),
-  );
-  const timeline = (id: string) => present(members.get(id), `member '${id}'`).timeline;
-  for (const anchor of own) {
-    const first = order.find(
-      (member) => members.get(member)?.ancestors[0]?.timeline.id === anchor.root,
-    );
-    if (first !== undefined && first !== anchor.member) {
-      const root = present(members.get(first)?.ancestors[0], `the root of '${first}'`).timeline;
-      return `would anchor ${quoted(timeline(first))} on ${quoted(root)} instead of ${quoted(timeline(anchor.member))}`;
-    }
-  }
-  return null;
+  const shared = all.filter((anchor) => (groupsOn.get(anchor.root)?.size ?? 0) > 1);
+  foundShared.set(manifest, shared);
+  return shared;
 }

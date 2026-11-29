@@ -3796,11 +3796,16 @@ text does (`5–10 ♩`).
     holds `R` above `A`: exactly the same conflict, `{groups: [G1, G2],
     roots: [R, S], reason: "\"G1\" holds \"R\" above \"S\", \"G2\" holds
     \"S\" above \"R\""}`.
-16. **A drop that changes an anchor.** On case 2's manifest,
-    `anchorChange(manifest, G1, [r2, r1])` is `would anchor "r2" on "R"
-    instead of "r1"`; `[r1, r2]` gives `null`. On case 8's first manifest,
-    `G1`'s order `[x1, r1, s1]` gives `null` (a card that anchors nothing
-    moves freely).
+16. **Memoised by manifest and order.** The drawing, the commands and
+    the canvas read the rules at every pointer move, so `rowOf` and
+    `stackOf` decide once per manifest object and stored order, the order
+    compared by value: on case 13's manifest, `stackOf` of `[]` called
+    twice, and of `[G2]` called twice with two arrays built anew, gives
+    the same object each time (`toBe`), and so does `rowOf`; a copy of the
+    manifest equal in value (another object) is decided anew, its `stackOf`
+    of `[]` another object equal to the first (`toEqual`, not `toBe`).
+    Without the memo the repeated call returns another object and the
+    first identity fails.
 17. **Setting a block's arrangement.** Block `A` holds case 6's manifest.
     `set {block: A} {arrangement: {direction: "horizontal", order: [G3, G1,
     G2]}}` leaves `arrangement` exactly `{direction: "horizontal", order:

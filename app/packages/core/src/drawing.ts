@@ -17,7 +17,6 @@ export type {
   Row,
 } from "./manifest/arrangement.ts";
 export {
-  anchorChange,
   anchorsOf,
   arrangementInEffect,
   hasSharedRoot,

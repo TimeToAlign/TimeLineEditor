@@ -3,7 +3,6 @@ import { apply } from "../src/commands/apply.ts";
 import { isCommandError, isLoadError, JournalMismatchError } from "../src/errors.ts";
 import type { Anchor, ArrangementConflict, Column, Row } from "../src/manifest/arrangement.ts";
 import {
-  anchorChange,
   anchorsOf,
   arrangementInEffect,
   hasSharedRoot,
@@ -610,25 +609,6 @@ describe("the rules of items side by side", () => {
     });
     expect(conflict(below)).toEqual(cycle);
   });
-
-  it("tells a drop that changes an anchor", () => {
-    expect(anchorChange(FIRST_INSIDE, "G1", ["r2", "r1"])).toBe(
-      'would anchor "r2" on "R" instead of "r1"',
-    );
-    expect(anchorChange(FIRST_INSIDE, "G1", ["r1", "r2"])).toBeNull();
-    expect(anchorChange(TWO_ROOTS, "G1", ["x1", "r1", "s1"])).toBeNull();
-    // A root one group hangs on is bound by no rule: its anchor may change.
-    const alone = built({
-      roots: {
-        R: [
-          ["r1", 0, 10],
-          ["r2", 20, 10],
-        ],
-      },
-      groups: { G1: ["r1", "r2"] },
-    });
-    expect(anchorChange(alone, "G1", ["r2", "r1"])).toBeNull();
-  });
 });
 
 // ---------------------------------------------------------------- the fixtures
@@ -763,6 +743,18 @@ describe("one under another", () => {
       { items: ["G1", "G2"], roots: ["R"] },
       { items: ["G3", "G4"], roots: ["S"] },
     ]);
+  });
+});
+
+describe("the rules memoised", () => {
+  it("decides once per manifest object and stored order, the order compared by value", () => {
+    const stacked = stackOf(OVERLAP, []);
+    expect(stackOf(OVERLAP, [])).toBe(stacked);
+    expect(stackOf(OVERLAP, ["G2"])).toBe(stackOf(OVERLAP, ["G2"]));
+    expect(rowOf(OVERLAP, ["G2"])).toBe(rowOf(OVERLAP, ["G2"]));
+    const copy: Manifest = { ...OVERLAP };
+    expect(stackOf(copy, [])).not.toBe(stacked);
+    expect(stackOf(copy, [])).toEqual(stacked);
   });
 });
 
