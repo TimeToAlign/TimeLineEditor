@@ -699,6 +699,8 @@ describe("two columns side by side by default: the shape of BWV 846", () => {
       ["midi_a_group", "notes_a"],
       ["midi_b_group", "notes_b"],
     ] as const) {
+      expect(itemOf(upper).height).toBe(182.13671875);
+      expect(itemOf(lower).y).toBe(218.94140625);
       expect(itemOf(lower).y).toBe(itemOf(upper).y + itemOf(upper).height + 8);
     }
     expect([c1.y, c2.y, original.y]).toEqual([28.8046875, 28.8046875, 28.8046875]);
@@ -725,12 +727,16 @@ describe("two columns side by side by default: the shape of BWV 846", () => {
       drawing.elements.find(
         (element) => element.type === type && "address" in element && element.address.id === id,
       );
-    for (const root of ["recordings", "aligned"]) {
+    for (const [root, y] of [
+      ["recordings", 112.98828125],
+      ["aligned", 187.94140625],
+    ] as const) {
       const line = first("timeline", root);
       const ancestor = first("ancestor", root);
-      expect(line !== undefined && "y" in line && line.y).toBe(
-        ancestor !== undefined && "y" in ancestor && ancestor.y,
-      );
+      expect(line !== undefined && "y" in line && line.y).toBe(y);
+      expect(ancestor !== undefined && "y" in ancestor && ancestor.y).toBe(y);
     }
+    // Each once card's left edge `xG − s0'` (README): the recordings' at exactly `P`.
+    expect(cards.map((box) => box.x)).toEqual([8, 9.482421875]);
   });
 });

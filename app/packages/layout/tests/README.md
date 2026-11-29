@@ -2811,20 +2811,68 @@ specification orders the operations.
    the recordings root A's two groups overlap (0–5320862 and 0–5369311), as
    B's do, so the drawing states the columns `[[A aligned, A annotations],
    [B aligned, B annotations], [original]]` and the roots `[recordings,
-   aligned]` (A aligned holds its span above its aligned MIDI file). Both
-   groups of a column start at its stretch's start, so they stand at one
-   `x`, the lower exactly the spacing below the upper; the columns lie at
-   182.18408203125, 882.25830078125 and the card at 1582.33251953125, each
-   the row gap 48 right of the previous one's right edge, the values the
-   drawing specification's derivation gives for the manifest itself (the
-   first frame's `s0` plus `400t/5320862` its recordings run, `x0 +
-   400(t − 5369311)/5663150` the second's); every item's top lies at the
-   first item's default top 28.8046875. Two once cards are recorded, the
+   aligned]` (A aligned holds its span above its aligned MIDI file). Every
+   value below is compared exactly, derived by section 8.8 (Drawn once:
+   Horizontally first, Vertically) from the frames as section 8.4 lays
+   them out, item coordinates measured from a frame's top:
+   - **The frames' layout.** Each "recording and aligned MIDI" frame,
+     unpadded, is `24.8046875 + 74.37890625 + 8 + 43.40234375 + 8 =
+     158.5859375` high (`Q + h(s) + 4` above the first card, the span's
+     card, the frame's spacing, the aligned MIDI file's card, the bottom
+     padding `Q`, the margins 0); the
+     recordings' ancestor line in the span's card lies at `yM = 24.8046875
+     + 59.37890625 = 84.18359375`, the aligned MIDI root's in the aligned
+     file's card at `24.8046875 + 74.37890625 + 8 + 28.40234375 =
+     135.5859375`. The recordings' once card is `Hm = 84.953125` high,
+     its line at `yR = 46.4765625` (so `aR = 46.4765625`, `bR = 84.953125
+     − 46.4765625 = 38.4765625`, at the scale 1); the aligned MIDI root's
+     line at `yR = 28.4765625` of its card (`aR = 28.4765625`).
+   - **Abscissas.** Each once card starts where its root starts, at its
+     first stretch's start 0 (the span of A's recording, A's aligned MIDI
+     file), so its left edge lies at `X(0) − s1 × (OL + s0') = (xG + x0) −
+     (x0 + s0') = xG − s0'` (`OL = x0`, section 8.8, Drawing a once card),
+     `xG` A aligned's `x`; its start `s0' = K + N' + G' = 8 + N' + 8`
+     (section 8.2), `N'` the width of its widest name as drawn, cut to its
+     `max-width`: 158.18408203125 for the recordings, 156.70166015625 for
+     the aligned MIDI root. Packed from `P`, the recordings' card's left
+     edge lies at `8 − 174.18408203125`, the leftmost, so the row is packed
+     again from `P + δx = 8 + 174.18408203125 = 182.18408203125`, the
+     first column's `x` (the recordings' card at exactly `P`, the aligned
+     MIDI root's at `182.18408203125 − 172.70166015625 = 9.482421875`);
+     each next item lies the row gap 48 right of the previous one's right
+     edge, the frames 652.07421875 wide: `182.18408203125 + 652.07421875
+     + 48 = 882.25830078125`, then the card at `882.25830078125 +
+     652.07421875 + 48 = 1582.33251953125`. Both groups of a column start
+     at its stretch's start, so they stand at one `x`.
+   - **Lines** (Vertically, steps 1 and 2): the recordings take the first
+     line, at 0; the aligned MIDI root, below it by the column's anchors,
+     the next, at the larger of `(0 + 38.4765625) + 8 + 28.4765625 =
+     74.953125` (its card clear of the recordings') and `0 + (135.5859375 −
+     84.18359375) = 51.40234375` (the column lying on both roots): 74.953125.
+   - **Padding** (step 3): in each column the gap above the aligned MIDI
+     file's card grows by `δ = (74.953125 − 0) − 51.40234375 =
+     23.55078125`, so each upper frame is `158.5859375 + 23.55078125 =
+     182.13671875` high, and the lower frame, the spacing 8 below the
+     upper frame unpadded (`hG = 158.5859375 + 8 = 166.5859375`), moves
+     with the gap: `hG = 190.13671875`.
+   - **Tops** (step 4): each column's top is `0 − 84.18359375`, its first
+     anchor's line less `ŷM`; the once cards' tops are `0 − 46.4765625`
+     and `74.953125 − 28.4765625 = 46.4765625`, so `T` = `T0` =
+     −84.18359375, the original MIDI files' card (hanging on nothing) at
+     `T0`, and everything moves by `Y − T = 28.8046875 + 84.18359375 =
+     112.98828125`: the upper frames and the card at 28.8046875, the lower
+     frames at `28.8046875 + 190.13671875 = 218.94140625` (the upper
+     frame's bottom plus the spacing 8), the recordings' line at
+     112.98828125 and the aligned MIDI root's at `112.98828125 + 74.953125
+     = 187.94140625`.
+   Two once cards are recorded, the
    recordings' and the aligned MIDI root's, both behind A aligned, with the
    groups `[A aligned, A annotations, B aligned, B annotations]` and `[A
    aligned, B aligned]`; each root's line lies at the ordinate of its
    ancestor line in the first frame written, A aligned's, in its anchor's
-   card.
+   card. The manifest of BWV 846 itself draws its lower frames, and so its
+   lines, lower: its conversion maps add bands to the cards, which this
+   shape leaves out.
 
 ## Labels in tiers and leader lines (`labels.test.ts`)
 

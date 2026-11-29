@@ -1077,6 +1077,56 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
     });
   });
 
+  it("on an ancestor line and an ancestor card lists the maps each line draws", () => {
+    // `score` split into two roots of one name, each hung on by one group (README).
+    const view = withFullCards(splitSharedParent(viewWith("bundles/bundle_shared_parent")));
+    const drawing = drawingIn(view);
+    const readAt = (timeline: string) => {
+      const places = placesAt(drawing, timeline, q(9), null);
+      const [place] = places;
+      if (place === undefined) throw new Error(`${timeline} has no place`);
+      const reading = readWith(view, place.x, place.axis.y, editorOf(null));
+      if (reading === null) throw new Error(`nothing is read on ${timeline}`);
+      return {
+        places: places.map(({ axis }) => [axis.y, axis.ancestor !== undefined]),
+        read: [reading.hit.key === place.key, reading.position],
+        rows: rowsOf(reading.pin),
+      };
+    };
+    const row = (timeline: string, ...cells: (readonly [string, string])[]) => [timeline, cells];
+    // `exposition`'s line inherits its root's map in either root, its third sub-slot, above.
+    expect(readAt("score")).toEqual({
+      places: [[150.53125, false]],
+      read: [true, q(9)],
+      rows: [
+        row(
+          "exposition",
+          ["cmap_1", "4 320 ticks"],
+          ["cmap_2", "4 320 ticks"],
+          ["coordinate", "9 ♩"],
+        ),
+        row("exposition_second", ["cmap_3", "1.5″"], ["coordinate", "3 ♩"]),
+        // The ancestor line draws no map: `score` gives its coordinate alone.
+        row("score", ["coordinate", "9 ♩"]),
+      ],
+    });
+    expect(readAt("score_b")).toEqual({
+      places: [[380.21875, true]],
+      read: [true, q(9)],
+      rows: [
+        row(
+          "exposition_b",
+          ["cmap_101", "4 320 ticks"],
+          ["cmap_102", "4 320 ticks"],
+          ["coordinate", "9 ♩"],
+        ),
+        row("exposition_second_b", ["cmap_103", "1.5″"], ["coordinate", "3 ♩"]),
+        // The card draws `score_b`'s own line with its own map.
+        row("score_b", ["cmap_101", "4 320 ticks"], ["coordinate", "9 ♩"]),
+      ],
+    });
+  });
+
   it("reads the first place where the line preferred is no place of the position", () => {
     const view = viewWith("groups/group_grandchild");
     const raised = raisedRoot(blockIn(view, A), editorOf("score"));

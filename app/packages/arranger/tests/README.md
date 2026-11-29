@@ -2223,7 +2223,9 @@ the columns, and an item sharing its column within it, which changes the
 item order. Side by side only a cycle refuses the row; a drop or step that
 would put a column on the wrong side of another along a shared root is
 refused with the stretches' reason. A group editor's cards keep their
-display order, but side by side two of their drops are refused.
+display order, every card is reordered, an anchor's included, and side by
+side a drop is refused only where the new display order gives the rules a
+cycle.
 What proves the canvas's side is that each value below follows from the
 records of the drawings (node sizes are a drawing's `width` and `height`
 times its block's scale, items' rectangles their boxes) by the arithmetic
@@ -2358,18 +2360,38 @@ is the pointer's drawing point):
   stores `{direction: vertical, order: [page, group_2, group_1, group_3]}`
   (the others in their drawn order, by name: "Development", "Exposition",
   "Recapitulation"); nothing is refused.
-- **Anchors pinned side by side** (`isPinned`, anchors on the roots the drawing draws once alone): side by side `recapitulation` and `take_b` (anchors of
-  `group_3`) are pinned, `annotations` (a root member) is not; on the
-  block stated Vertical none is. In `group_3`'s editor a press on
-  `recapitulation` is not taken; `annotations` dropped above it gives the
-  order `[annotations, recapitulation, take_b]`, accepted (`heldRefusal`
+- **A member moved inside its group** (`gestures/held.ts` `heldRefusal`,
+  `reorder.ts` `sideBySideRefusal`): a drop applies the new display order,
+  the `set` the release stores previewed through core's reducer, the
+  columns follow from it as the drawing recomputes them, and side by side
+  the drop is refused exactly where the rules then refuse the row (core's
+  `rowOf`: only a cycle), with their reason. In `group_3`'s editor: a press
+  on `recapitulation`, its anchor on `score`, is taken; `annotations`
+  dropped at the drawing ordinate 40 (above `recapitulation`'s middle)
+  gives `[annotations, recapitulation, take_b]`, accepted (`refused`
   `null`), one `set` of `group_3`'s `order`: `null`, that order being the
-  group's `members`.
-- **An order changing an anchor** (`heldRefusal`): `score` given a child `coda` at 40, 8 quarters,
-  joined to `group_3` (core's `add` and `set groups`), the order `[coda,
-  recapitulation, annotations, take_b]` is refused `would anchor "coda" on
-  "Score" instead of "Recapitulation"` (core's `anchorChange`); a refused
-  drop stores nothing and shows the reason.
+  group's `members`. `take_b`, its anchor on `session`, dropped at 40
+  gives `[take_b, recapitulation, annotations]`: `group_3`'s anchors would
+  then hold `session` above `score` and `group_1`'s (Exposition's) hold
+  `score` above `session`, the roots in a cycle, so the drop is refused
+  `"Exposition" holds "Score" above "Session", "Recapitulation" holds
+  "Session" above "Score"` (the cycle named from `score`, first by name,
+  each step by the group of its upper anchor); the preview shows the block
+  as stored, the release stores nothing and shows that reason
+  (`NodeActions.refuse`), and the same drop on the block stated Vertical is
+  accepted (one under another is never refused).
+- **A move that changes the columns**: `score` given a child `coda` at
+  20, 8 quarters (core's `add`), joined to `group_3` (`set groups`) and
+  listed first in its display order (`set order: [coda, recapitulation,
+  annotations, take_b]`): `group_3` anchors `coda` on `score`, 20–28,
+  which overlaps Development's 16–32, so the columns are `[[group_1],
+  [group_2, group_3], [page]]`. `recapitulation` pressed and dropped at
+  `coda`'s card's top in the drawing at the press (above its middle)
+  gives `[recapitulation, coda, annotations, take_b]`, accepted, one
+  `set` of that `order`; after it `group_3` anchors `recapitulation`,
+  32–48, which only touches Development's stretch, and the columns are
+  `[[group_1], [group_2], [group_3], [page]]`, every stretch in a column
+  of its own as on the fixture.
 - **Items by key**: `page` selected, Left stores the order `[group_1,
   group_2, page, group_3]` (`page` hangs on nothing); `group_3` selected,
   Left is refused with `"Recapitulation" stays right of "Development" on
@@ -2451,7 +2473,8 @@ drawn before and after it is set is the same drawing.
 What would be wrong: a block or an item snapping to a free place while
 arranged, an order stored that the rules repair into another (the
 preview would then lie), an item leaving the column its stretch overlaps,
-a pinned card that moves, a refused drop that stores anything, a reason
+an anchor's card that is not taken, a drop refused that gives the rules
+no cycle, a refused drop that stores anything, a reason
 that names a group on the wrong side, overlapping stretches refused.
 
 ## The Arrange menu's model (`arrange-menu.test.ts`)
@@ -3939,6 +3962,21 @@ behind `group_2`'s frame), no longer exist, a root two groups hang on
 being drawn once (section 8.8, Drawn once); of the fixtures, a member of
 two groups is the one case left (every value of `bundle_shared_member`'s
 `t`, and no other value of the fixtures with groups, has two places).
+
+**An ancestor line and an ancestor card list the maps their lines draw.**
+On `bundle_shared_parent` with `score` split into two roots of one name
+(`splitSharedParent`, in the fixture facts: each hung on by one group, so
+each keeps its ancestor card behind its group's frame, the rows where the
+one root's two cards drew them), drawn in the Full view, the value 9 of
+each root has one place, read there exactly (9) on that place's line:
+
+| Root, value | Place (y) | Rows of the reading |
+|---|---|---|
+| `score` 9 | its ancestor line in `exposition`'s card, 150.53125 | exposition [`cmap_1` 4 320 ticks (inherited from `score`, its third sub-slot, above), `cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [9 ♩]: the ancestor line draws none of `score`'s maps (drawing specification section 8.3, Bands), so `score` gives its coordinate alone |
+| `score_b` 9 | its line in its card behind `group_2`'s frame, `252.984375 + 24.8046875 + (8 + 56.453125) + 37.9765625 = 380.21875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 216.1796875`; `Q`, the title and its gap; `recapitulation`'s line, its band holding the inherited map; `score_b`'s ancestor row below it, as in "A later ancestor card over an earlier one") | exposition_b [`cmap_101` 4 320 ticks (inherited), `cmap_102` 4 320 ticks, 9 ♩] / exposition_second_b [`cmap_103` 1.5″, 3 ♩] / score_b [`cmap_101` 4 320 ticks, 9 ♩]: the card draws `score_b`'s own line with its own map (`cmap_1` renamed by the split) |
+
+What would be wrong: the ancestor line listing `cmap_1`, the card's line
+leaving its map out, a member's line losing the map it inherits.
 
 The reading hovers the place's own line and reads the value exactly. A
 preferred line that is no place of the position (`theme`'s line for
