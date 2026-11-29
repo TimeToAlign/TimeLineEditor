@@ -160,8 +160,9 @@
  * holding). A band draws nothing, so its mark is the outline of its
  * rectangle. A box's outline is a screen pixel at any block scale and any
  * zoom: its stroke does not scale with the block, and its width is divided
- * by the canvas zoom (`--tilie-zoom`, set on the canvas); a boundary's copy
- * keeps the line's own width.
+ * by the canvas zoom (`--tilie-zoom`, which the canvas sets on the marks and
+ * ribbons alone, never on an ancestor of the drawing: `Canvas.svelte`
+ * `zoomRule`); a boundary's copy keeps the line's own width.
  */
 .tilie-canvas .tilie-block .tilie-mark {
   pointer-events: none;

@@ -6162,6 +6162,31 @@ Mounted on a store holding `bundle_mixed` at (40, 80) and `bare` at
    conversion_maps, markers, line, regions, flow_control]`, stepped down
    again the entry goes (the inherited order).
 
+### The canvas zoom on the marks alone (`zoom-scope.test.ts`)
+
+The marks and the ribbons divide their widths and dashes by the canvas
+zoom, `--tilie-zoom`. A zoom step must restyle those few elements and no
+element of a drawing: an inherited property changed on the canvas, or on
+any ancestor of a drawing, restyles every element below it at each step.
+So what proves it is where the property is declared, never a timing:
+
+1. No element of the page carries `--tilie-zoom` in its own style, the
+   canvas and every ancestor of a drawing included.
+2. Exactly one rule of the page's style sheets declares it, its value the
+   zoom the canvas holds, as the harness reads it back: once mounted (in
+   jsdom's empty pane the canvas starts at its smallest zoom, 0.05), and
+   `2.5` after the view is set to zoom 2.5.
+3. The elements that rule selects are exactly the marks, ribbons and lit
+   chunks of this canvas: on `bundle_mixed` with `score` selected, the
+   three holding marks (block, frame `group_1`, card `score`, the ones the
+   end-to-end selection test lists), and no element of the drawing.
+4. Two canvases on one page each hold their own rule, selecting only
+   their own marks; unmounted, a canvas leaves no rule and no style
+   element behind.
+
+The look this keeps (the widths and dashes as computed at zoom 1 and 2) is
+the end-to-end selection test's; jsdom computes neither.
+
 ### The gesture engine (`gestures.test.ts`, `motion.test.ts`)
 
 A recording strategy stands for the four the canvas uses (an item, a held
