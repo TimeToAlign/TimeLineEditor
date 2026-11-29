@@ -452,6 +452,20 @@ describe("compound floating measures", () => {
       expect([0n, 4n].map(read)).toEqual([1, 2]);
     });
 
+    it("reads an opening of two rows stating no offset, completing one bar, as one bar", () => {
+      for (const numbers of [
+        [null, null, null],
+        [0, 1, 2],
+      ] as const) {
+        const read = reader([
+          row(1, numbers[0], [0, 1], four, [1, 1]),
+          row(2, numbers[1], [1, 1], four, [3, 1]),
+          row(3, numbers[2], [4, 1], four, four),
+        ]);
+        expect([0n, 1n, 4n, 8n].map(read)).toEqual([1, 1.25, 2, 3]);
+      }
+    });
+
     it("reads a first bar split into rows that join as bar 1", () => {
       const read = reader([
         row(1, 1, [0, 1], four, [2, 1]),
@@ -467,7 +481,7 @@ describe("compound floating measures", () => {
     second: number | null,
     secondNominal: Pair = [2, 1],
     voltas: readonly [number | null, number | null] = [null, null],
-    secondOffset: Pair = [1, 2],
+    secondOffset: Pair | null = [1, 2],
     secondActual: Pair = [3, 2],
   ) =>
     reader([
@@ -531,6 +545,17 @@ describe("compound floating measures", () => {
       [null, 6],
     ] as const) {
       expect([0n, 1n, 2n].map(twoRows(first, second))).toEqual([1, 1.5, 2]);
+    }
+  });
+
+  it("joins the same pairs where the second row states no offset", () => {
+    for (const [first, second] of [
+      [null, null],
+      [5, null],
+      [null, 6],
+    ] as const) {
+      const read = twoRows(first, second, [2, 1], [null, null], null);
+      expect([0n, 1n, 2n].map(read)).toEqual([1, 1.5, 2]);
     }
   });
 

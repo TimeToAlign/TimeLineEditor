@@ -6139,6 +6139,11 @@ a Fraction, a `number` a float.
      offset): 0 → 1.0, 4 → 2.0. A first bar split into two rows of one
      number (sounding 2, stating no offset, then 2 at offset 2), then bar
      2 at 4: one run, read at 0, so 0 → 1.0, 2 → 1.5, 4 → 2.0.
+     An opening of two rows that state no offset, sounding 1 and then 3,
+     then a full bar at 4 (numbers none and none, or 0, 1 and 2): the two
+     rows complete the 4/4 bar, so they join whatever their numbers and
+     the run is read at 0 (bar 1), knots 0 → 1, 4 → 2, 8 → 3, so 0 → 1.0,
+     1 → 1.25, 4 → 2.0, 8 → 3.0.
    - Two rows, the first 1/2 of a 2/4 bar stating the offset 0, the second
      3/2 at 1/2:
      numbered 5 and 5 with the second at offset 1/2 (both nominal
@@ -6154,7 +6159,9 @@ a Fraction, a `number` a float.
      2 → 3, so 1/4 → 1.5, 1/2 → 2.0, 2 → 3.0. Without numbers, or with
      only one of them numbered (5 and none, none and 6), the second at
      offset 1/2, the two complete one 2/4 bar and join, read as numbered:
-     0 → 1.0, 1 → 1.5, 2 → 2.0. Numbered 5 and 6 with the second sounding
+     0 → 1.0, 1 → 1.5, 2 → 2.0; the same three pairs with the second row
+     stating no offset (`null`) read the same, the bar being complete at
+     the first row's end. Numbered 5 and 6 with the second sounding
      1 (1/2 + 1 fills no bar), without numbers with the second sounding 1,
      or numbered 5 and 5 under volta 1 and volta 2, all at the nominal
      downbeat 0, the rows never join, the knots do not increase and the map is `undefined`
