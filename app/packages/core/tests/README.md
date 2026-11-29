@@ -6762,6 +6762,45 @@ changes one answer, one error message or one error path fails.
   offset and then ID in code-point order, and a second call returns the same array object: the
   order is kept per timeline object, which a manifest never changes.
 
+## The members a position crosses, by their spans (`timestamp-index.test.ts`, fast-check)
+
+A timestamp lists the anchor, then every member whose closed span on the anchor's axis holds the
+position. Testing every member exactly costs one exact subtraction per member and position: on a
+whole card of five thousand timelines, five thousand per pointer move. The members are therefore
+indexed once per cross-section by their spans as doubles, and only the members whose double
+span holds the position are tested exactly. The index is correct when it never leaves out a
+member the definition crosses; it is useful when it holds little more. What proves it:
+
+1. The double of an exact value is the nearest one, ties to even, so rounding keeps the order:
+   `nearestDouble` equals `toFloat` (the correctly rounded conversion the number module owns)
+   on every rational fast-check draws, small fractions, values near 2^53, values beyond the
+   doubles' range and below the normal doubles, and on every pair of numerator and denominator
+   at the edge of its fast path (2^53 − 1, 2^53, 2^53 + 1 and their negatives over denominators
+   1, 3, 2^53 − 1, 2^53, 2^53 + 1).
+2. A span's end computed in doubles bounds the double nearest to the exact end `offset +
+   length / scale` from above, for 3,000 random triples of those rationals (checked once at
+   100,000); where it gives no bound it says so, exactly where the scale is no finite normal
+   positive double (0, −1, 2^-1023, the smallest subnormal, NaN, infinity: all five refused) or
+   where its double sum is no number or negative infinity.
+3. On random cross-sections of up to 24 members (offsets, lengths and reaches exact or floats,
+   lengths unknown with or without a reach, scales absent, positive, zero, negative or floats),
+   at random positions and at every member's own start and end, the candidates are ascending
+   and distinct and hold every member the definition crosses, and the timestamp lists exactly
+   the definition's timelines in its order. The definition is kept in the test as the oracle:
+   a member is crossed where `(position − offset) × scale` lies on `[0, bound]`, `bound` its
+   length, else its reach, else unbounded above.
+4. Exact counts on a skeleton's whole card: 2 parts × 20 pages × 4 accolades × 30 measures of
+   one quarter each, contiguous, 5,002 members (2 + 40 + 160 + 4,800). Inside a measure
+   (`m + 1/2`) exactly 4 members are checked exactly: its part, page, accolade and the measure.
+   At a measure's start `m` the measure before shares it, and the accolade, page and part before
+   where one of those starts there too: 5 checked inside an accolade, 6 where an accolade
+   starts, 7 where a page starts, 8 at the seam of the parts (`m = 2,400`); 4 at `m = 0` and at
+   the root's end (4,800), and none before the root's start or after its end. So a position is
+   checked exactly on the members holding it and on nothing else.
+5. On that skeleton the timestamp's timelines equal the definition's at every quarter of the
+   first accolade and of the two accolades meeting at the parts' seam, at every 389th quarter
+   and at the root's end.
+
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite, whose

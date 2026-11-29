@@ -32,7 +32,7 @@ import { coordinateDict } from "../number/display.ts";
 import { clampValue, nearest, snapValue } from "../number/grid.ts";
 import { Rational } from "../number/rational.ts";
 import type { Real } from "../number/real.ts";
-import { compareReal, fromFloat, realOf, toRational } from "../number/real.ts";
+import { compareReal, fromFloat, realOf, toFloat, toRational } from "../number/real.ts";
 import type { BlockId } from "../workspace/blocks.ts";
 import type { Granularity } from "../workspace/view.ts";
 import type { CompileContext, MapEvaluator } from "./compile.ts";
@@ -466,6 +466,164 @@ function crosses(member: CrossSectionMember, position: Rational): boolean {
   return withinSpan(ownAt(member, position), member.length ?? member.reach ?? null);
 }
 
+/**
+ * The members of a cross-section by the spans they hold on the anchor's
+ * axis, as doubles: the members of positive or no scale, whose span is the
+ * interval `[offset, offset + bound / scale]` (`bound` their length, else
+ * their reach, else unbounded above), its start the double nearest to the
+ * exact offset and its end a double no smaller than the double nearest to
+ * the exact end (`spanEnd`), sorted by start (`starts`, `ends`, `members`
+ * the member's index), with the largest end of every subtree of the
+ * implicit balanced tree over that order at its middle (`reach`); and the
+ * other members (`unindexed`: of a scale that is no finite normal positive
+ * double, or whose end no double bounds), which every position tests.
+ */
+interface SpanIndex {
+  readonly starts: Float64Array;
+  readonly ends: Float64Array;
+  readonly reach: Float64Array;
+  readonly members: Int32Array;
+  readonly unindexed: readonly number[];
+}
+
+const spanIndices = new WeakMap<readonly CrossSectionMember[], SpanIndex>();
+
+const DOUBLE_EXACT = 2n ** 53n;
+
+/**
+ * The double nearest to `value`, ties to even (`toFloat`): where its
+ * numerator and denominator are both doubles exactly, their quotient as a
+ * double, which IEEE 754 division rounds so; else `toFloat`.
+ */
+export function nearestDouble(value: Rational): number {
+  const { numerator, denominator } = value;
+  return numerator <= DOUBLE_EXACT && numerator >= -DOUBLE_EXACT && denominator <= DOUBLE_EXACT
+    ? Number(numerator) / Number(denominator)
+    : toFloat(value);
+}
+
+/** The double nearest to a value of a `Real`: a float as it is (its value is exact). */
+const nearestOf = (value: Real): number =>
+  typeof value === "number" ? value : nearestDouble(value);
+
+/** The smallest positive normal double: below it a double holds its value only to an absolute error. */
+const SMALLEST_NORMAL = 2 ** -1022;
+
+/**
+ * An upper bound, as a double, of the double nearest to `offset + length /
+ * scale`, each operand given as the double nearest to its exact value
+ * (rounding keeps the order, so an exact value below the smallest normal
+ * double rounds below it too): a length below the smallest normal double
+ * is taken as that double, an upper bound of it; the bound computed in
+ * doubles, then raised by 2^-48 of the operands' magnitudes, beyond the
+ * error of the roundings of the operands, of the division and of the sum
+ * (each within 2^-53 of its result) and of the nearest double to the exact
+ * end, and by eight of the smallest subnormal, beyond their error where
+ * they underflow. Positive infinity where it overflows; null where no
+ * double bounds it: a scale that is not a finite normal positive double
+ * (a scale beyond the doubles' range rounds to an infinity, which says
+ * nothing of its quotient), or an infinite operand making the bound not a
+ * number or negative infinity.
+ */
+export function spanEnd(offset: number, length: number, scale: number): number | null {
+  if (!(scale >= SMALLEST_NORMAL && scale < Number.POSITIVE_INFINITY)) return null;
+  const quotient = Math.max(length, SMALLEST_NORMAL) / scale;
+  const end = offset + quotient;
+  const raised = end + (Math.abs(offset) + Math.abs(quotient)) * 2 ** -48 + 8 * Number.MIN_VALUE;
+  return Number.isNaN(raised) || raised === Number.NEGATIVE_INFINITY ? null : raised;
+}
+
+/** The span index of `members`, once per members array (a cross-section is never changed). */
+function spanIndexOf(members: readonly CrossSectionMember[]): SpanIndex {
+  const known = spanIndices.get(members);
+  if (known !== undefined) return known;
+  const count = members.length;
+  const starts = new Float64Array(count);
+  const ends = new Float64Array(count);
+  const indexed: number[] = [];
+  const unindexed: number[] = [];
+  for (let at = 0; at < count; at += 1) {
+    const member = members[at] as CrossSectionMember;
+    const scale = member.scale === undefined ? 1 : nearestOf(member.scale);
+    const start = nearestOf(member.offset);
+    const bound = member.length ?? member.reach ?? null;
+    const end =
+      bound === null
+        ? scale >= SMALLEST_NORMAL && scale < Number.POSITIVE_INFINITY
+          ? Number.POSITIVE_INFINITY
+          : null
+        : spanEnd(start, nearestOf(bound), scale);
+    if (end === null || Number.isNaN(start)) {
+      unindexed.push(at);
+    } else {
+      starts[at] = start;
+      ends[at] = end;
+      indexed.push(at);
+    }
+  }
+  // Compared, not subtracted: two starts beyond the doubles' range are equal infinities.
+  indexed.sort((left, right) => {
+    const a = starts[left] as number;
+    const b = starts[right] as number;
+    return a < b ? -1 : a > b ? 1 : left - right;
+  });
+  const sorted = indexed.length;
+  const index: SpanIndex = {
+    starts: new Float64Array(sorted),
+    ends: new Float64Array(sorted),
+    reach: new Float64Array(sorted),
+    members: Int32Array.from(indexed),
+    unindexed,
+  };
+  indexed.forEach((member, at) => {
+    index.starts[at] = starts[member] as number;
+    index.ends[at] = ends[member] as number;
+  });
+  const build = (low: number, high: number): number => {
+    if (low >= high) return Number.NEGATIVE_INFINITY;
+    const middle = (low + high) >>> 1;
+    const reach = Math.max(
+      index.ends[middle] as number,
+      build(low, middle),
+      build(middle + 1, high),
+    );
+    index.reach[middle] = reach;
+    return reach;
+  };
+  build(0, sorted);
+  spanIndices.set(members, index);
+  return index;
+}
+
+/**
+ * The indices, ascending, of the members of `members` that `position` may
+ * cross: every one whose double span holds the double nearest to
+ * `position`, and every unindexed one. Rounding to the nearest double keeps
+ * the order (`a ≤ b` gives `nearestDouble(a) ≤ nearestDouble(b)`) and each
+ * double end bounds the nearest double to the exact end (`spanEnd`), so
+ * every member whose exact span holds `position` is among them; `crosses`
+ * decides, exactly, on these alone.
+ */
+export function crossingCandidates(
+  members: readonly CrossSectionMember[],
+  position: Rational,
+): number[] {
+  const { starts, ends, reach, members: order, unindexed } = spanIndexOf(members);
+  const at = nearestDouble(position);
+  const found = [...unindexed];
+  const visit = (low: number, high: number): void => {
+    if (low >= high) return;
+    const middle = (low + high) >>> 1;
+    if ((reach[middle] as number) < at) return;
+    visit(low, middle);
+    if ((starts[middle] as number) > at) return;
+    if ((ends[middle] as number) >= at) found.push(order[middle] as number);
+    visit(middle + 1, high);
+  };
+  visit(0, starts.length);
+  return found.sort((left, right) => left - right);
+}
+
 function partOf(
   spec: CrossSectionSpec,
   member: CrossSectionMember,
@@ -517,7 +675,10 @@ export function timestampAt(
 ): Timestamp {
   const reading = readingOf(knots);
   const anchor: CrossSectionMember = { ...spec.anchor, offset: ZERO };
-  const crossed = spec.members.filter((member) => crosses(member, position));
+  const crossed = crossingCandidates(spec.members, position).flatMap((at) => {
+    const member = spec.members[at] as CrossSectionMember;
+    return crosses(member, position) ? [member] : [];
+  });
   return {
     block: spec.block,
     timeline: spec.anchor.timeline,
