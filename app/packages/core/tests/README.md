@@ -7134,6 +7134,17 @@ of the set counts too:
 4. `manifestElements` returns the same list object on a second call with the same manifest,
    and for another manifest object holding the same members (a shallow copy) another list,
    equal to the first entry for entry.
+5. Removing elements (`withoutElements`) copied every timeline of the manifest, so the
+   completion, order and schema check that follow every command read the whole tree again:
+   about 300 ms for one region removed from a manifest of five thousand timelines. It now
+   copies only the parts that lose something. The definition it replaced is kept as the oracle.
+   On every manifest of item 1, for no element, every ID at once, an ID naming nothing and each
+   ID alone, the result is the oracle's, text for text (`compactJson`: members, their order
+   and number kinds); and every root timeline, group, measure map and resource of the manifest
+   holding none of the IDs removed (`removedBy`, at any depth for a timeline: its own ID, its
+   descendants' and its entries') is the object it was, and a removal that removes nothing
+   (every manifest of item 1 but its 4 variants, asked for no element) gives the manifest
+   itself.
 
 ## The edition skeleton (`skeleton.ts`, `skeleton.test.ts`)
 

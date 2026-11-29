@@ -166,34 +166,67 @@ function withoutRemovedFlow(rule: Rule, removed: ReadonlySet<string>): Rule | un
   return Object.keys(rest).length === 0 ? undefined : { ...rule, set: rest };
 }
 
-/** `manifest` with `elements` removed, and everything `removedBy` names with them. */
+/** `items` without those whose ID `removed` holds: `items` itself where it holds none. */
+function withoutRemoved<T extends { readonly id: string }>(
+  items: readonly T[],
+  removed: ReadonlySet<string>,
+): readonly T[] {
+  return items.some((item) => removed.has(item.id))
+    ? items.filter((item) => !removed.has(item.id))
+    : items;
+}
+
+/** `items`, each given by `each`: `items` itself where `each` gives every item back as itself. */
+function mappedOrSame<T>(items: readonly T[], each: (item: T) => T): readonly T[] {
+  const made = items.map(each);
+  return made.every((item, index) => item === items[index]) ? items : made;
+}
+
+/**
+ * `manifest` with `elements` removed, and everything `removedBy` names with
+ * them. Every part that loses nothing is the part of `manifest` (a timeline
+ * whose subtree holds nothing removed, a list from which nothing goes, a
+ * group keeping all its members), so the parts a removal leaves are never
+ * copied.
+ */
 export function withoutElements(manifest: Manifest, elements: Iterable<string>): Manifest {
   const removed = removedBy(manifest, elements);
   if (removed.size === 0) return manifest;
-  const kept = (item: { readonly id: string }) => !removed.has(item.id);
-  const prune = <T extends TimelineManifest>(timeline: T): T => ({
-    ...timeline,
-    children: timeline.children.filter(kept).map(prune),
-    conversion_maps: timeline.conversion_maps.filter(kept),
-    regions: timeline.regions.filter(kept),
-    flow_control: timeline.flow_control.filter(kept),
-  });
+  const prune = <T extends TimelineManifest>(timeline: T): T => {
+    const children = mappedOrSame(withoutRemoved(timeline.children, removed), prune);
+    const maps = withoutRemoved(timeline.conversion_maps, removed);
+    const regions = withoutRemoved(timeline.regions, removed);
+    const flow = withoutRemoved(timeline.flow_control, removed);
+    if (
+      children === timeline.children &&
+      maps === timeline.conversion_maps &&
+      regions === timeline.regions &&
+      flow === timeline.flow_control
+    ) {
+      return timeline;
+    }
+    return { ...timeline, children, conversion_maps: maps, regions, flow_control: flow };
+  };
   const pruned: Manifest = {
     ...manifest,
-    timelines: manifest.timelines.filter(kept).map(prune),
-    groups: manifest.groups
-      .filter((group) => !removed.has(group.id))
-      .map((group) => ({ ...group, members: group.members.filter((id) => !removed.has(id)) })),
-    measure_maps: manifest.measure_maps.filter((map) => !removed.has(map.id)),
-    resources: manifest.resources.map((resource) =>
+    timelines: mappedOrSame(withoutRemoved(manifest.timelines, removed), prune),
+    groups: mappedOrSame(withoutRemoved(manifest.groups, removed), (group) =>
+      group.members.some((id) => removed.has(id))
+        ? { ...group, members: group.members.filter((id) => !removed.has(id)) }
+        : group,
+    ),
+    measure_maps: withoutRemoved(manifest.measure_maps, removed),
+    resources: mappedOrSame(manifest.resources, (resource) =>
       resource.timelines.some((id) => removed.has(id))
         ? { ...resource, timelines: resource.timelines.filter((id) => !removed.has(id)) }
         : resource,
     ),
-    ...(manifest.flow_maps === undefined ? {} : { flow_maps: manifest.flow_maps.filter(kept) }),
+    ...(manifest.flow_maps === undefined
+      ? {}
+      : { flow_maps: withoutRemoved(manifest.flow_maps, removed) }),
     ...(manifest.virtual_timelines === undefined
       ? {}
-      : { virtual_timelines: manifest.virtual_timelines.filter(kept) }),
+      : { virtual_timelines: withoutRemoved(manifest.virtual_timelines, removed) }),
   };
   const result = withoutReferencesTo(pruned, removed);
   const { graphical } = manifest;
@@ -209,13 +242,13 @@ export function withoutElements(manifest: Manifest, elements: Iterable<string>):
     );
   }
   if (graphical.timestamps !== undefined) {
-    changed.timestamps = graphical.timestamps.filter(kept);
+    changed.timestamps = withoutRemoved(graphical.timestamps, removed);
   }
   if (graphical.matchstamps !== undefined) {
-    changed.matchstamps = graphical.matchstamps.filter(kept);
+    changed.matchstamps = withoutRemoved(graphical.matchstamps, removed);
   }
   if (graphical.elisions !== undefined) {
-    changed.elisions = graphical.elisions.filter(kept);
+    changed.elisions = withoutRemoved(graphical.elisions, removed);
   }
   if (graphical.rules !== undefined) {
     changed.rules = graphical.rules.flatMap((stated) => {

@@ -5,12 +5,15 @@
  * ("Removal and the drawing's elements, once per manifest").
  */
 
+import type { Rule } from "@timetoalign/timetoshare";
+import { compactJson } from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { manifestElements } from "../src/manifest/elements.ts";
 import { ENTRY_KINDS, entriesOf } from "../src/manifest/files.ts";
-import { removedBy } from "../src/manifest/remove.ts";
-import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
+import { removedBy, withoutElements } from "../src/manifest/remove.ts";
+import { withoutReferencesTo } from "../src/manifest/statements.ts";
+import type { Manifest, ManifestGraphical, TimelineManifest } from "../src/manifest/types.ts";
 import { allFixtures, loadText } from "./support.ts";
 
 // The definition the index replaced, kept as the oracle: it walks the whole manifest.
@@ -66,6 +69,83 @@ function oracleRemovedBy(manifest: Manifest, elements: Iterable<string>): Set<st
     if (matchstamp && !named.has(id)) removed.add(id);
   }
   return removed;
+}
+
+/** A rule without its `flow` where that names a removed FlowMap or virtual timeline, as the definition cut it. */
+function oracleWithoutRemovedFlow(rule: Rule, removed: ReadonlySet<string>): Rule | undefined {
+  const { set } = rule;
+  if (typeof set === "string" || set.flow === undefined || !removed.has(set.flow)) return rule;
+  const { flow: _, ...rest } = set;
+  return Object.keys(rest).length === 0 ? undefined : { ...rule, set: rest };
+}
+
+/** The removal's definition before it copied only what loses something: every timeline copied. */
+function oracleWithoutElements(manifest: Manifest, elements: Iterable<string>): Manifest {
+  const removed = removedBy(manifest, elements);
+  if (removed.size === 0) return manifest;
+  const kept = (item: { readonly id: string }) => !removed.has(item.id);
+  const prune = <T extends TimelineManifest>(timeline: T): T => ({
+    ...timeline,
+    children: timeline.children.filter(kept).map(prune),
+    conversion_maps: timeline.conversion_maps.filter(kept),
+    regions: timeline.regions.filter(kept),
+    flow_control: timeline.flow_control.filter(kept),
+  });
+  const pruned: Manifest = {
+    ...manifest,
+    timelines: manifest.timelines.filter(kept).map(prune),
+    groups: manifest.groups
+      .filter((group) => !removed.has(group.id))
+      .map((group) => ({ ...group, members: group.members.filter((id) => !removed.has(id)) })),
+    measure_maps: manifest.measure_maps.filter((map) => !removed.has(map.id)),
+    resources: manifest.resources.map((resource) =>
+      resource.timelines.some((id) => removed.has(id))
+        ? { ...resource, timelines: resource.timelines.filter((id) => !removed.has(id)) }
+        : resource,
+    ),
+    ...(manifest.flow_maps === undefined ? {} : { flow_maps: manifest.flow_maps.filter(kept) }),
+    ...(manifest.virtual_timelines === undefined
+      ? {}
+      : { virtual_timelines: manifest.virtual_timelines.filter(kept) }),
+  };
+  const result = withoutReferencesTo(pruned, removed);
+  const { graphical } = manifest;
+  if (graphical === undefined) return result;
+  const changed: { -readonly [key in keyof ManifestGraphical]: ManifestGraphical[key] } = {
+    ...graphical,
+  };
+  if (graphical.order !== undefined) {
+    changed.order = Object.fromEntries(
+      Object.entries(graphical.order)
+        .filter(([group]) => !removed.has(group))
+        .map(([group, members]) => [group, members.filter((id) => !removed.has(id))]),
+    );
+  }
+  if (graphical.timestamps !== undefined) {
+    changed.timestamps = graphical.timestamps.filter(kept);
+  }
+  if (graphical.matchstamps !== undefined) {
+    changed.matchstamps = graphical.matchstamps.filter(kept);
+  }
+  if (graphical.elisions !== undefined) {
+    changed.elisions = graphical.elisions.filter(kept);
+  }
+  if (graphical.rules !== undefined) {
+    changed.rules = graphical.rules.flatMap((stated) => {
+      const rule = oracleWithoutRemovedFlow(stated, removed);
+      if (rule === undefined) return [];
+      const { addresses, within } = rule.select;
+      if (within !== undefined && removed.has(within)) return [];
+      if (addresses === undefined) return [rule];
+      const [first, ...more] = addresses.filter(
+        (address) => address.id === undefined || !removed.has(address.id),
+      );
+      if (first === undefined) return [];
+      if (more.length + 1 === addresses.length) return [rule];
+      return [{ ...rule, select: { ...rule.select, addresses: [first, ...more] } }];
+    });
+  }
+  return { ...result, graphical: changed as ManifestGraphical };
 }
 
 /** Every string `id` anywhere in `value`, in the order met, each once. */
@@ -151,6 +231,41 @@ describe("what removing elements removes", () => {
       { numRuns: 2000 },
     );
   });
+});
+
+/** Every ID a timeline's subtree holds: its own, its descendants' and their entries'. */
+function subtreeIds(timeline: TimelineManifest): string[] {
+  return [timeline.id, ...oracleEntryIds(timeline), ...timeline.children.flatMap(subtreeIds)];
+}
+
+describe("removing elements", () => {
+  it.each(MANIFESTS)(
+    "gives the definition's manifest, copying only what loses something, in $name",
+    ({ manifest }) => {
+      const ids = [...idsIn(manifest)];
+      // Removing nothing removes the match timestamps no MatchStamp names, in the 4 variants.
+      if (removedBy(manifest, []).size === 0) expect(withoutElements(manifest, [])).toBe(manifest);
+      for (const asked of [[], ids, ["no element"], ...ids.map((id) => [id])]) {
+        const result = withoutElements(manifest, asked);
+        expect(compactJson(result)).toBe(compactJson(oracleWithoutElements(manifest, asked)));
+        const removed = removedBy(manifest, asked);
+        const untouched = <T>(items: readonly T[], idsOf: (item: T) => readonly string[]) =>
+          items.filter((item) => idsOf(item).every((id) => !removed.has(id)));
+        for (const root of untouched(manifest.timelines, subtreeIds)) {
+          expect(result.timelines).toContain(root);
+        }
+        for (const group of untouched(manifest.groups, (group) => [group.id, ...group.members])) {
+          expect(result.groups).toContain(group);
+        }
+        for (const map of untouched(manifest.measure_maps, (map) => [map.id])) {
+          expect(result.measure_maps).toContain(map);
+        }
+        for (const resource of untouched(manifest.resources, (resource) => resource.timelines)) {
+          expect(result.resources).toContain(resource);
+        }
+      }
+    },
+  );
 });
 
 describe("the elements of a manifest's drawing", () => {
