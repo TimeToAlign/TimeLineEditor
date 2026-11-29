@@ -50,6 +50,19 @@ function drawnAddresses(manifest: Manifest): DrawnAddresses {
   return found;
 }
 
+/**
+ * Read once what `affectedBy` reads of `manifest` whatever is selected: its
+ * drawn addresses with their keys, the key of each ID's own address, and
+ * core's index of its timeline tree (`removedBy`). Run while the browser is
+ * idle after a manifest is drawn, so the first selection costs what any
+ * later one does.
+ */
+export function prepareAffected(manifest: Manifest): void {
+  const drawn = drawnAddresses(manifest);
+  for (const owner of drawn.byOwner.keys()) ownKey(drawn, owner);
+  removedBy(manifest, []);
+}
+
 /** The key of the address of the ID `id` itself (`idAddress`), kept in `drawn`. */
 function ownKey(drawn: DrawnAddresses, id: string): string {
   let key = drawn.own.get(id);

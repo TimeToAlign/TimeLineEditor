@@ -1063,6 +1063,16 @@ the selected flow-control elements a removed timeline takes along (core's
 (`{id}`) are among the affected. The rule is compared against core's own removal, never
 against itself.
 
+What the affected addresses read of a manifest whatever is selected (its
+drawn addresses, listed by core's `manifestElements`, and the removal index)
+is read once per manifest, and a block node reads it while the browser is
+idle after its manifest is drawn, so the first selection costs what a later
+one does. Counted through a passthrough mock of `manifestElements` on
+`nested`: preparing the manifest lists its elements once, preparing it again
+lists nothing, and two selections after it (`clt_1`, then `clt_3`) list
+nothing more; the first gives what the same selection gives on a manifest
+never prepared, the second its row of the table above.
+
 ## The selection (`selection.test.ts`)
 
 A selection holds addresses under their keys (`addressKey`), each once,

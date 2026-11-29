@@ -8,6 +8,7 @@ import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { prepareAffected } from "./affected.ts";
 import { CardMotions } from "./animation/cardMotions.svelte.ts";
 import { placedAttributes } from "./animation/elide.ts";
 import type { CardUnfold } from "./animation/raise.ts";
@@ -58,6 +59,8 @@ import { bandGesture } from "./gestures/band.ts";
 import { cardDrawing, heldGesture } from "./gestures/held.ts";
 import type { Ghost, NodeHost } from "./gestures/host.ts";
 import { movedItemGesture } from "./gestures/item.ts";
+import { prepareRegions } from "./gestures/region.ts";
+import { whenIdle } from "./idle.ts";
 import { OUT_OF_DATE_MARK } from "./matches.ts";
 import { settle, slide } from "./motion.ts";
 import NameFlag from "./NameFlag.svelte";
@@ -322,6 +325,21 @@ const nameFlag = $derived.by(() => {
     (item) => item.descriptor.source.type === "name" && item.descriptor.source.element === element,
   );
   return entry === undefined ? null : nameFlagOf(drawing, element, shapeOf(entry), measure);
+});
+
+/**
+ * While the browser is idle after the block's manifest is drawn, what a
+ * selection reads of it whatever is selected is read once (what removing it
+ * takes away, its regions by ID), so the first click selecting something
+ * costs no more than a later one. Every read is kept per manifest, so this
+ * changes nothing a selection shows.
+ */
+$effect(() => {
+  const shown = manifest;
+  return whenIdle(() => {
+    prepareAffected(shown);
+    prepareRegions(shown);
+  });
 });
 
 /** Where the pointer shows a chunk (`chunkZones`), read once per drawing. */

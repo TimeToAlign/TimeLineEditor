@@ -1,8 +1,17 @@
 import type { ElementAddress, Part } from "@timetoalign/tilie-core";
 import { addressKey, cardAddress, idAddress, TITLE_ADDRESS } from "@timetoalign/tilie-core";
-import { describe, expect, it } from "vitest";
-import { affectedBy } from "../src/affected.ts";
+import { manifestElements } from "@timetoalign/tilie-core/drawing";
+import { describe, expect, it, vi } from "vitest";
+import { affectedBy, prepareAffected } from "../src/affected.ts";
 import { A, blockIn, CHILD_MEMBER, groupNamed, load, MPM, numbersView } from "./support.ts";
+
+vi.mock("@timetoalign/tilie-core/drawing", async (original) => {
+  const module = await original<typeof import("@timetoalign/tilie-core/drawing")>();
+  return { ...module, manifestElements: vi.fn(module.manifestElements) };
+});
+
+/** The calls of core's `manifestElements`, the one pass over a manifest's elements `affectedBy` makes. */
+const listings = vi.mocked(manifestElements);
 
 /** The group of corpus_mpm's score timelines, whose ID the loader mints. */
 const MPM_SCORE = groupNamed(MPM, "score");
@@ -108,4 +117,21 @@ it("takes nothing away for a selected virtual card, which Delete hides", () => {
   expect(
     affectedBy(load("flow/virtual_cards"), selected([cardAddress("allegro_default")]), null),
   ).toEqual(new Set());
+});
+
+describe("what a selection takes away, prepared before the first selection", () => {
+  it("lists the manifest's elements once, when prepared, and gives what it gives unprepared", () => {
+    const chosen = selected([at("clt_1")]);
+    const unprepared = affectedBy(load("nested"), chosen, null);
+    const manifest = load("nested");
+    listings.mockClear();
+    prepareAffected(manifest);
+    expect(listings.mock.calls.length).toBe(1);
+    prepareAffected(manifest);
+    expect(affectedBy(manifest, chosen, null)).toEqual(unprepared);
+    expect(affectedBy(manifest, selected([at("clt_3")]), null)).toEqual(
+      keysOf([at("clt_2"), at("clt_2", "name")]),
+    );
+    expect(listings.mock.calls.length).toBe(1);
+  });
 });

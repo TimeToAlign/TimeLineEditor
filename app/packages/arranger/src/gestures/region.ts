@@ -88,6 +88,11 @@ function regionsOf(manifest: Manifest): ReadonlyMap<string, Held> {
   return found;
 }
 
+/** Index the regions of `manifest` by ID (`regionsOf`), as the first region handles would. */
+export function prepareRegions(manifest: Manifest): void {
+  regionsOf(manifest);
+}
+
 /**
  * The region `id` of `manifest` and its timeline; `undefined` where no timeline holds one.
  * Read from an index of the manifest's regions (`regionsOf`), so that asking
