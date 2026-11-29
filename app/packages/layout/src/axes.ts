@@ -55,45 +55,87 @@ export interface LineAxis {
 }
 
 /**
- * The key of a drawn line: the place key text of the card `card` drawing it followed by the
- * address key of its timeline's address `address`, and, from a line's second full run between
- * gaps on, the run's number.
+ * The key of a drawn line's first run: the place key text of the card `card` drawing it followed
+ * by the address key of its timeline's address `address`. From a line's second full run between
+ * gaps on, a run's key adds `#` and the run's number (`keysOf`).
  */
-const axisKey = (card: PlaceKey, address: ElementAddress, run?: number): string =>
-  placeKeyText(card) + addressKey(address) + (run === undefined ? "" : `#${run}`);
+const axisKey = (card: PlaceKey, address: ElementAddress): string =>
+  placeKeyText(card) + addressKey(address);
 
-/** The key of a drawn axis, as `lineAxes` keys it. */
-const keyOf = (axis: DrawnAxis): string => axisKey(axis.card, axis.address, axis.run);
+/**
+ * The keys of a drawing's axes, computed once per drawing: each axis's key
+ * (`axisKey`) and its first run's (without the run's number), in `axes`'
+ * order; the first axis of each key; the entries of `lineAxes`
+ * (`linesOf`); and the keys of every line's runs by its first run's key
+ * (`runsOf`).
+ */
+interface AxisKeys {
+  readonly keys: readonly string[];
+  readonly firsts: readonly string[];
+  readonly byKey: ReadonlyMap<string, DrawnAxis>;
+  lines?: readonly (readonly [string, LineAxis])[];
+  runs?: ReadonlyMap<string, readonly string[]>;
+}
+
+const axisKeys = new WeakMap<Drawing, AxisKeys>();
+
+/** The keys of `drawing`'s axes (`AxisKeys`), once per drawing: a drawing is never changed. */
+function keysOf(drawing: Drawing): AxisKeys {
+  const known = axisKeys.get(drawing);
+  if (known !== undefined) return known;
+  const keys: string[] = [];
+  const firsts: string[] = [];
+  const byKey = new Map<string, DrawnAxis>();
+  for (const axis of drawing.axes) {
+    const first = axisKey(axis.card, axis.address);
+    const key = axis.run === undefined ? first : `${first}#${axis.run}`;
+    keys.push(key);
+    firsts.push(first);
+    if (!byKey.has(key)) byKey.set(key, axis);
+  }
+  const found: AxisKeys = { keys, firsts, byKey };
+  axisKeys.set(drawing, found);
+  return found;
+}
 
 /**
  * Every drawn line of `drawing` (its `axes`, in their order) for a hit test,
  * keyed by the place key text of the card drawing it followed by the address
  * key of its timeline, so that a timeline drawn in two cards has two entries;
  * the lines of an ancestor card (section 8.8) come last and are marked so.
+ * Each call returns new line objects; their values are computed once per
+ * drawing (`linesOf`).
  */
 export function lineAxes(drawing: Drawing): ReadonlyMap<string, LineAxis> {
-  return new Map(
-    drawing.axes.flatMap((axis) => {
-      const { id } = axis.address;
-      if (id === undefined) return [];
-      const line: LineAxis = {
-        timeline: id,
-        card: axis.card,
-        y: axis.line,
-        xStart: axis.xStart,
-        xEnd: axis.xEnd,
-        start: axis.start,
-        length: axis.end === null ? null : add(axis.end, negate(axis.start)),
-        drawnLength: add(axis.drawnEnd, negate(axis.start)),
-        numberType: axis.numberType,
-        unit: axis.unit,
-        segments: axis.segments,
-        maps: axis.maps,
-        ...(axis.ancestor === undefined ? {} : { ancestor: axis.ancestor }),
-      };
-      return [[keyOf(axis), line]];
-    }),
-  );
+  return new Map(linesOf(drawing).map(([key, line]) => [key, { ...line }]));
+}
+
+/** The entries of `lineAxes`, computed once per drawing. */
+function linesOf(drawing: Drawing): readonly (readonly [string, LineAxis])[] {
+  const known = keysOf(drawing);
+  if (known.lines !== undefined) return known.lines;
+  const { keys } = known;
+  known.lines = drawing.axes.flatMap((axis, at): (readonly [string, LineAxis])[] => {
+    const { id } = axis.address;
+    if (id === undefined) return [];
+    const line: LineAxis = {
+      timeline: id,
+      card: axis.card,
+      y: axis.line,
+      xStart: axis.xStart,
+      xEnd: axis.xEnd,
+      start: axis.start,
+      length: axis.end === null ? null : add(axis.end, negate(axis.start)),
+      drawnLength: add(axis.drawnEnd, negate(axis.start)),
+      numberType: axis.numberType,
+      unit: axis.unit,
+      segments: axis.segments,
+      maps: axis.maps,
+      ...(axis.ancestor === undefined ? {} : { ancestor: axis.ancestor }),
+    };
+    return [[keys[at] as string, line]];
+  });
+  return known.lines;
 }
 
 /**
@@ -134,7 +176,7 @@ function markedLine(
   drawing: Drawing,
   lineKey: string,
 ): { readonly axis: DrawnAxis; readonly marker: AxisMarker } | null {
-  const axis = drawing.axes.find((each) => keyOf(each) === lineKey);
+  const axis = keysOf(drawing).byKey.get(lineKey);
   return axis === undefined || axis.marker === null ? null : { axis, marker: axis.marker };
 }
 
@@ -254,24 +296,22 @@ export function crossedLines(drawing: Drawing, lineKey: string): readonly string
   ];
 }
 
-const runKeys = new WeakMap<Drawing, ReadonlyMap<string, readonly string[]>>();
-
 /**
  * The keys of every drawn line of `drawing` by the key of its first run: a
  * line drawn in runs between gaps has one per run, from the left; memoised
  * by the drawing.
  */
 function runsOf(drawing: Drawing): ReadonlyMap<string, readonly string[]> {
-  const known = runKeys.get(drawing);
-  if (known !== undefined) return known;
+  const known = keysOf(drawing);
+  if (known.runs !== undefined) return known.runs;
   const runs = new Map<string, string[]>();
-  for (const axis of drawing.axes) {
-    const first = axisKey(axis.card, axis.address);
+  known.firsts.forEach((first, at) => {
+    const key = known.keys[at] as string;
     const keys = runs.get(first);
-    if (keys === undefined) runs.set(first, [keyOf(axis)]);
-    else keys.push(keyOf(axis));
-  }
-  runKeys.set(drawing, runs);
+    if (keys === undefined) runs.set(first, [key]);
+    else keys.push(key);
+  });
+  known.runs = runs;
   return runs;
 }
 
@@ -291,7 +331,7 @@ function runsOf(drawing: Drawing): ReadonlyMap<string, readonly string[]> {
  * names no line.
  */
 export function wedgeAt(drawing: Drawing, lineKey: string, x: number): WedgeMark | null {
-  const axis = drawing.axes.find((each) => keyOf(each) === lineKey);
+  const axis = keysOf(drawing).byKey.get(lineKey);
   const wedge = axis?.marker?.wedge ?? axis?.mark;
   if (wedge === undefined || wedge === null) return null;
   const { style, ...geometry } = wedge;

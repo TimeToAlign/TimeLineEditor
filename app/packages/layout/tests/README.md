@@ -5258,3 +5258,20 @@ names that class (and not the same key without its region classes), and a
 rule naming a line's address and the element `band` does not style the
 line.
 
+## Reading a line by its key (`axes-index.test.ts`)
+
+A drawn line is named by its key: the place key text of its card, its timeline's address key and,
+from a line's second run between gaps on, the run's number. The reads of one line by its key
+(its cross-section line, its groupstamp lines, its cross-section segment, the lines its
+cross-section line crosses, its wedge) and the list of lines for a hit test find the line in a
+map built once per drawing; the definitions they replaced computed the key of every axis anew
+for each read, so reading every line of a drawing once was quadratic in its lines. The test
+keeps those definitions as the oracle and proves the reads equal to them, value for value:
+
+- On every manifest fixture drawn three times (the defaults, which show the ancestor cards; the
+  ancestor cards hidden; the ancestor cards elided in auto mode), 192 axes among them drawn as
+  a later run between gaps, so that run keys are read too (a count of the fixtures' drawings,
+  not a derived geometry).
+- The list of lines for a hit test equals the definition's, entry for entry and in order.
+- For every key an axis has (an axis without an ID included, which no list holds) and for a
+  key no line has, at the axis's start: each of the five reads equals the definition's.
