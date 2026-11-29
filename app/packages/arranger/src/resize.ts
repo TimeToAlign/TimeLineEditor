@@ -173,9 +173,16 @@ export class Extents {
  * neighbour of `start` or the secant across the bracket. Upwards each step
  * goes at least twice as far as the one before, short of `REACH`, and
  * within a bracket the middle is taken where a step does not halve it.
- * Under the precondition the value found is the one bisection finds; the
- * floor's extent is evaluated only where `start`'s exceeds the target, as
- * it is the smallest under the precondition.
+ * Under the precondition the value found is the one bisection finds
+ * wherever the extent grows past the target within `REACH` of the points
+ * evaluated. An extent flat at or below the target for more than `REACH`
+ * (2^20 quarters) and growing past it beyond may differ: the "never grows,
+ * keep `start`" verdict reaches `REACH` from the bracket's lower end, where
+ * the bisection reaches it from its Newton guess, and a later search over
+ * the same `known` may start from a lower end an earlier one found, so two
+ * rests at one target in a drag may differ too. The floor's extent is
+ * evaluated only where `start`'s exceeds the target, as it is the smallest
+ * under the precondition.
  *
  * Where the precondition fails, the steps may settle on another value than
  * bisection. So every evaluation is checked against the extents known

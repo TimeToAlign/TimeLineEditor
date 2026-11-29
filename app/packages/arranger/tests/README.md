@@ -650,7 +650,14 @@ result, since both keep a value that fits below one that does not until
 they are neighbours (a value that fits below its neighbour that does not
 is the one value both find on a non-decreasing extent), and decide "never
 grows" by a `REACH` beyond a value that fits, which no target of these
-extents comes near. Past a knee they differ in cost: on the extent `4x` up
+extents comes near. The equality holds where the extent grows past the
+target within `REACH` (2^20 quarters) of the values evaluated: on an
+extent flat at or below the target for more than `REACH` and growing past
+it beyond, the two may differ, since the steps reach `REACH` from their
+bracket's lower end and the oracle from its Newton guess (and a later
+search over one `Extents` from a lower end an earlier one found); no
+generated extent has such a flat width, so the property claims nothing
+there. Past a knee they differ in cost: on the extent `4x` up
 to 410, `1640 + (x − 410)` beyond, from 400 to the target 1700 with the
 floor 8, both find 470 (`1640 + 60`); the Newton guess from the slope 4 at
 400 is 425, which fits, as does its neighbour, so bisection evaluates
