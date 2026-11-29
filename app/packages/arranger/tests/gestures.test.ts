@@ -18,6 +18,7 @@ import {
   drawn,
   GestureSlot,
   pointerGesture,
+  SOURCE_ATTRIBUTE,
   sourceAt,
 } from "../src/gesture.ts";
 import { bandGesture } from "../src/gestures/band.ts";
@@ -488,10 +489,17 @@ describe("pointer targets", () => {
       address: { id: "score", part: ["card"] },
       role: "primary",
     } as const;
-    const stop = drawn(source)(scene.element);
+    // The element names its source by its index among those its <svg> draws.
+    const other = { ...source, element: 4 };
+    scene.element.setAttribute(SOURCE_ATTRIBUTE, "1");
+    expect(sourceAt(scene.element)).toBeNull();
+    const stop = drawn([other, source])(scene.svg);
     expect(sourceAt(scene.element)).toBe(source);
     expect(sourceAt(scene.svg)).toBeNull();
     expect(sourceAt(null)).toBeNull();
+    scene.element.setAttribute(SOURCE_ATTRIBUTE, "2");
+    expect(sourceAt(scene.element)).toBeNull();
+    scene.element.setAttribute(SOURCE_ATTRIBUTE, "1");
     stop?.();
     expect(sourceAt(scene.element)).toBeNull();
   });

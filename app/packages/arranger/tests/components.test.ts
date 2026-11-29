@@ -35,7 +35,7 @@ import {
 } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import { sourceAt } from "../src/gesture.ts";
+import { SOURCE_ATTRIBUTE, sourceAt } from "../src/gesture.ts";
 import type { BlockNodeData } from "../src/node.ts";
 import { roving } from "../src/roving.ts";
 import NodeHarness from "./NodeHarness.svelte";
@@ -96,13 +96,17 @@ interface Tree {
 /**
  * Elements as tag, namespace, attributes in document order, and text (null
  * when empty: Svelte keeps an empty text node in every element it renders).
+ * The index naming an element's source (`SOURCE_ATTRIBUTE`) is the node's
+ * own, never part of the drawing, and is left out.
  */
 function trees(elements: Iterable<Element>, ignore: readonly string[] = []): Tree[] {
   return Array.from(elements, (element) => ({
     tag: element.localName,
     namespace: element.namespaceURI,
     attrs: Array.from(element.attributes)
-      .filter((attribute) => !ignore.includes(attribute.name))
+      .filter(
+        (attribute) => attribute.name !== SOURCE_ATTRIBUTE && !ignore.includes(attribute.name),
+      )
       .map((attribute) => [attribute.name, attribute.value] as const),
     text: element.textContent === "" ? null : element.textContent,
   }));

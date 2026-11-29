@@ -816,15 +816,16 @@ export function holdingOf(
 }
 
 /**
- * Whether a descriptor shows the selection: it carries a selected address
- * and is not a card's shadow, so a selected card glows on its own rectangle.
+ * Whether a descriptor shows the selection: the address it carries, keyed
+ * `key` (`addressKey`, computed once per drawing), is selected and it is not
+ * a card's shadow, so a selected card glows on its own rectangle.
  */
 export function showsSelection(
   role: Role,
-  address: ElementAddress,
+  key: string,
   selected: ReadonlyMap<string, ElementAddress>,
 ): boolean {
-  return role !== "block" && role !== "shadow" && selected.has(addressKey(address));
+  return role !== "block" && role !== "shadow" && selected.has(key);
 }
 
 /**

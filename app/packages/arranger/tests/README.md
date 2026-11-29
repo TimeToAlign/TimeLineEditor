@@ -5849,7 +5849,9 @@ screen position chosen for the case or a value derived above.
    the case's `figure.svg` (its `data-id`, `data-facet` and `data-part`
    included). Text and attribute values are set as text, never parsed as
    markup. A test reads the address a drawn element draws from the source
-   of its descriptor (`sourceAt`), never from its attributes.
+   of its descriptor (`sourceAt`), never from its attributes; the index an
+   element names its source by (`data-source`) is the node's own and left
+   out of the comparison.
 2. **A selection marks, and changes nothing else.** On `styled__score`
    with the region `{id: "intro"}` selected, exactly that element carries
    `data-selected`, the block's node alone carries
@@ -5990,7 +5992,8 @@ screen position chosen for the case or a value derived above.
    everything (below an ancestor card leaving) and never moved by a
    reorder: on `bundle_mixed` in `group_1`'s editor 110 descriptors (its
    jump drawing its symbol 𝄇 alone, the defaults hiding its arc), 96
-   slide.
+   slide. The elements are measured only for a redraw while a reorder
+   slides; any other redraw measures none and starts no animation.
 8. **An affordance follows the raised card.** The node draws the
    affordances of the named timestamps displaying nothing at their places
    with the root its editor raises (`affordancesOf` with `raisedRoot` of
@@ -6070,6 +6073,42 @@ screen position chosen for the case or a value derived above.
     (`display: none` on `{id: "second-half", part: ["name"]}`) leaves none.
     What would be wrong: the flag gone or at another element after a
     redraw that shifts indices while the pointer rests on the name.
+
+### The block node's renders (`block-node-renders.test.ts`)
+
+The canvas hands a node a new `data` object at every change of its block,
+its selection or its preview, and a drawing of a large manifest holds
+thousands of elements; so a change must render again only the elements it
+changes. Each drawn element writes all its attributes through one call of
+`elementAttributes` (its own attributes, its motion's, its flags, its
+source's index), counted through a passthrough mock of its module: the
+calls after a change are exactly the elements rendered again. A mutation
+observer on the `<svg>` records, independently of that count, which drawn
+elements' attributes changed. The expected elements are read from the
+node's input, never from its output: a descriptor is flagged when the
+selected element addresses hold its address and it is no block nor shadow,
+or when the affected addresses hold it.
+
+On `bundle_mixed` on the arranger (block A, 100 descriptors):
+
+1. **Mounting** renders each of the 100 elements once.
+2. **A selection change renders the elements it flags or unflags.**
+   Selecting `{id: "score"}` flags 10: the line, start dot and arrowhead of
+   `score` (selected), `cmap_1`, `cmap_2`, the wedges and coordinate labels
+   of `timestamp_9` and `timestamp_10` and the symbol of `jump_1`
+   (affected); its name, a part of the selected element, is neither. Exactly
+   these 10 render again and change. Moving the selection to
+   `{id: "performance"}` unflags those 10 and flags 8 (`cmap_3`, the line,
+   start dot and arrowhead of `performance`, the wedges and labels of
+   `timestamp_7` and `timestamp_8`): 18 render again and change. Selecting
+   nothing renders the 8 again.
+3. **A change that keeps the drawing and every flag renders nothing**: the
+   same selection projected again (new maps of the same members), and a
+   box's preview (a new block at scale 1.5, the same drawing), the `<svg>`'s
+   `width` then the drawing's times 1.5.
+
+What would be wrong: every element rendered again at each change (the 100,
+or the thousands of a large manifest), or a flagged element not rendered.
 
 ### The canvas in an editor (`canvas-editors.test.ts`)
 

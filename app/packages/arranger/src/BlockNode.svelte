@@ -1,12 +1,11 @@
 <script lang="ts">
-import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
 import { addressKey, placedElement, placeKeyText, samePlaceKey } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
-import type { AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
+import type { Descriptor } from "@timetoalign/tilie-writers";
 import { ADDRESS_ATTRIBUTES, attributeText } from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { CardMotions } from "./animation/cardMotions.svelte.ts";
 import { placedAttributes } from "./animation/elide.ts";
@@ -14,7 +13,7 @@ import type { CardUnfold } from "./animation/raise.ts";
 import { raiseUnfold } from "./animation/raise.ts";
 import { AT_REST, composed, frameAt, framePlaced, rectAt } from "./animation/unfold.ts";
 import { Unfolding } from "./animation/unfolding.svelte.ts";
-import type { BandBox, Hover, Role } from "./boxes.ts";
+import type { BandBox, CanvasSource, Hover } from "./boxes.ts";
 import {
   bandUnder,
   boxKey,
@@ -31,19 +30,28 @@ import {
   NO_HOVER,
   pressSelection,
   raisedRoot,
-  roleOf,
-  shapeBox,
   showsContainedSelection,
-  showsSelection,
 } from "./boxes.ts";
 import { LEVELS } from "./containers.ts";
 import { affordancesOf, HIT_TOLERANCE } from "./coordinates.ts";
 import { raisedLayers } from "./drawing.ts";
 import { addressParts, bandTimelineOf } from "./editing.ts";
+import type { Entry } from "./entries.svelte.ts";
+import {
+  domValue,
+  EntryFlags,
+  elementAttributes,
+  entriesOf,
+  flagsOf,
+  isBoxShape,
+  SELECTED,
+  Slides,
+  splitBelow,
+} from "./entries.svelte.ts";
 import { flowOverlays, OVERLAY_LABEL_SIZE } from "./flowOverlay.ts";
 import { SwitchMotion } from "./flowSwitchMotion.svelte.ts";
 import type { GestureOptions } from "./gesture.ts";
-import { drawingPoint, drawn, pointerGesture, sourceAt } from "./gesture.ts";
+import { drawingPoint, drawn, pointerGesture, SOURCE_ATTRIBUTE, sourceAt } from "./gesture.ts";
 import { bandGesture } from "./gestures/band.ts";
 import { cardDrawing, heldGesture } from "./gestures/held.ts";
 import type { Ghost, NodeHost } from "./gestures/host.ts";
@@ -73,78 +81,23 @@ const uid = $props.id();
 
 const actions = getNodeActions();
 
-const width = $derived(data.drawing.width * data.block.scale);
-const height = $derived(data.drawing.height * data.block.scale);
-
-/**
- * A descriptor attribute as the DOM receives it: numbers, points and path
- * data are written as the SVG writer writes them; strings are passed as they
- * are, since the DOM escapes nothing it sets through `setAttribute`.
+/*
+ * Each member of `data` on its own: the canvas gives a node a new `data`
+ * object at every change of its block, its selection or its preview, and
+ * what reads only the members a change keeps is not computed again.
  */
-function domValue(value: AttributeValue): string {
-  return typeof value === "string" ? value : attributeText(value);
-}
+const block = $derived(data.block);
+const blockId = $derived(data.block.id);
+const manifest = $derived(data.block.manifest);
+const drawing = $derived(data.drawing);
+const descriptors = $derived(data.descriptors);
+const selectedElements = $derived(data.selectedElements);
+const affectedElements = $derived(data.affectedElements);
+const editing = $derived(data.editing);
+const inside = $derived(data.inside);
 
-/** One drawn descriptor with what every render reads of it, computed once per drawing. */
-interface Entry {
-  readonly descriptor: Descriptor;
-  /**
-   * `<address key>#<tag>#<n>`, `n` counting the earlier descriptors of that address and tag
-   * (`addressKey`).
-   */
-  readonly key: string;
-  /** The element address it carries (its source's), `{}` for the background. */
-  readonly address: ElementAddress;
-  /** Its address's key (`addressKey`), computed once per drawing. */
-  readonly addressKey: string;
-  readonly role: Role;
-  readonly attributes: Readonly<Record<string, string>>;
-  /** The frame or card whose own rectangle it draws; `undefined` for anything else. */
-  readonly box: DrawnBox | undefined;
-  /** The named timestamp or MatchStamp it draws a part of (`ownerOf`); `null` for anything else. */
-  readonly owner: Owner | null;
-  /**
-   * The keys of the addresses whose selection it shows: its owner's and what
-   * a press on it selects (`Owner.selects`); none without an owner.
-   */
-  readonly ownerKeys: readonly string[];
-}
-
-/** Whether a role is a box's own rectangle: a frame's or a card's, never a card's shadow. */
-function isBoxShape(role: Role): boolean {
-  return role === "frame" || role === "card";
-}
-
-/**
- * Each descriptor with a key that survives a redraw, so that a reorder of a
- * group's members or of a timeline's bands moves their elements, which
- * slide to their new places, rather than redrawing them.
- */
-function keyed(manifest: Manifest, drawing: Drawing, descriptors: readonly Descriptor[]): Entry[] {
-  const seen = new Map<string, number>();
-  return descriptors.map((descriptor) => {
-    const { address, element } = descriptor.source;
-    const role = roleOf(descriptor);
-    const owner = ownerOf(manifest, address);
-    const key = addressKey(address);
-    const pair = `${key}#${descriptor.tag}`;
-    const n = seen.get(pair) ?? 0;
-    seen.set(pair, n + 1);
-    return {
-      descriptor,
-      key: `${pair}#${n}`,
-      address,
-      addressKey: key,
-      role,
-      attributes: Object.fromEntries(
-        descriptor.attrs.map(([name, value]) => [name, domValue(value)]),
-      ),
-      box: isBoxShape(role) ? shapeBox(drawing, element) : undefined,
-      owner,
-      ownerKeys: owner === null ? [] : [...new Set([owner.address, owner.selects].map(addressKey))],
-    };
-  });
-}
+const width = $derived(drawing.width * block.scale);
+const height = $derived(drawing.height * block.scale);
 
 /** The canvas's text measure, for the out-of-date marks and the bounds of a raised card. */
 const measure = new TextMeasure(actions.metrics);
@@ -155,7 +108,7 @@ const measure = new TextMeasure(actions.metrics);
  * the member cards and folding back into them (decision record 0034).
  */
 const unfolding = new Unfolding(
-  () => raisedRoot(data.block, data.editing),
+  () => raisedRoot(block, editing),
   () => actions.reducedMotion(),
 );
 
@@ -167,10 +120,10 @@ const unfolding = new Unfolding(
  * control puts it, nor under reduced motion.
  */
 const cardMotions = new CardMotions(
-  () => ({ manifest: data.block.manifest, drawing: data.drawing, descriptors: data.descriptors }),
+  () => ({ manifest, drawing, descriptors }),
   measure,
   () => actions.reducedMotion(),
-  () => actions.previewing(data.block.id),
+  () => actions.previewing(blockId),
 );
 
 /**
@@ -179,9 +132,9 @@ const cardMotions = new CardMotions(
  * never for a preview nor under reduced motion.
  */
 const switchMotion = new SwitchMotion(
-  () => ({ manifest: data.block.manifest, drawing: data.drawing }),
+  () => ({ manifest, drawing }),
   () => actions.reducedMotion(),
-  () => actions.previewing(data.block.id),
+  () => actions.previewing(blockId),
 );
 
 /** The `transform` an entry takes while its chunk moves (`SwitchMotion`), before its own; nothing at rest. */
@@ -199,29 +152,29 @@ function switchAttributes(entry: Entry): Record<string, string> {
 const ownOpacity = (entry: Entry): number => Number(entry.attributes.opacity ?? 1);
 
 /**
- * The drawing's entries (`drawnEntries`, keyed once per drawing) in the
+ * The drawing's entries (`entriesOf`, keyed once per drawing) in the
  * layers the block shows them in (`raisedLayers`): every entry no raised
  * card draws, then each raised card of the root `unfolding` shows, with how
  * it unfolds (`raiseUnfold`).
  */
-const drawnEntries = $derived(keyed(data.block.manifest, data.drawing, data.descriptors));
-const layers = $derived(raisedLayers(drawnEntries, data.drawing, unfolding.root));
+const drawnEntries = $derived(entriesOf(manifest, drawing, descriptors));
+const layers = $derived(raisedLayers(drawnEntries, drawing, unfolding.root));
 const raisedCards = $derived(
   layers.raised.map((card) => ({
     ...card,
     key: boxKey(card.box) ?? addressKey(card.box.address),
-    unfold: raiseUnfold(data.block.manifest, data.drawing, card.box, measure),
+    unfold: raiseUnfold(manifest, drawing, card.box, measure),
   })),
 );
 
 /**
  * The entries below the raised cards, split where the cards an elision
- * change hides fold back: the block's own rectangle first, then the rest.
+ * change hides fold back: the block's own rectangle first, then the rest
+ * (`splitBelow`, once per array of entries).
  */
-const backdrop = $derived(layers.below.filter((entry) => entry.role === "block"));
-const drawnBelow = $derived(layers.below.filter((entry) => entry.role !== "block"));
-/** The selected strokes below the raised cards, whose halos the layer after them draws. */
-const belowHalos = $derived(drawnBelow.filter(haloed));
+const below = $derived(splitBelow(layers.below));
+const backdrop = $derived(below.backdrop);
+const drawnBelow = $derived(below.rest);
 
 /** Every entry in the order the block shows it: below the raised cards, then theirs. */
 const entries = $derived(
@@ -286,21 +239,20 @@ function onpointermove(event: PointerEvent & { currentTarget: SVGSVGElement }) {
   const point = drawingPoint(event.currentTarget, { x: event.clientX, y: event.clientY });
   if (point === null) return;
   const source = sourceAt(event.target);
-  const hit = hitOf(data.block.id, data.drawing, source, point, data.editing);
+  const hit = hitOf(blockId, drawing, source, point, editing);
   // A band is highlighted in every view, where the press lies inside the edited element.
-  const inside = pressSelection(hit, data.editing, data.inside) !== null;
-  show(hoverOf(hit, inside ? bandUnder(data.drawing, hit, point, data.editing) : null));
+  const pressedInside = pressSelection(hit, editing, inside) !== null;
+  show(hoverOf(hit, pressedInside ? bandUnder(drawing, hit, point, editing) : null));
   const nextNamed =
     source !== null && !isAffordance(source) && source.type === "name"
-      ? nameDrawingOf(data.drawing, source.element)
+      ? nameDrawingOf(drawing, source.element)
       : null;
   if (!sameNameDrawing(named, nextNamed)) named = nextNamed;
-  const chunk =
-    source === null || isAffordance(source) ? null : chunkOf(data.block.manifest, source.address);
+  const chunk = source === null || isAffordance(source) ? null : chunkOf(manifest, source.address);
   hoverChunks(
     chunk !== null
       ? [chunk]
-      : chunksAt(zones, point, HIT_TOLERANCE / (actions.zoom() * data.block.scale)),
+      : chunksAt(zones, point, HIT_TOLERANCE / (actions.zoom() * block.scale)),
   );
 }
 
@@ -325,16 +277,16 @@ let named: NameDrawing | null = $state.raw(null);
  */
 const nameFlag = $derived.by(() => {
   if (named === null) return null;
-  const element = nameIndexOf(data.drawing, named);
+  const element = nameIndexOf(drawing, named);
   if (element === null) return null;
   const entry = entries.find(
     (item) => item.descriptor.source.type === "name" && item.descriptor.source.element === element,
   );
-  return entry === undefined ? null : nameFlagOf(data.drawing, element, shapeOf(entry), measure);
+  return entry === undefined ? null : nameFlagOf(drawing, element, shapeOf(entry), measure);
 });
 
 /** Where the pointer shows a chunk (`chunkZones`), read once per drawing. */
-const zones = $derived(chunkZones(data.block.manifest, data.drawing));
+const zones = $derived(chunkZones(manifest, drawing));
 
 /**
  * The chunks of virtual cards under the pointer: the chunk of the element
@@ -358,17 +310,6 @@ function hoverChunks(next: readonly ChunkRef[]): void {
 }
 
 /**
- * Whether an entry shows the selection: its own address selected, or the
- * named timestamp or MatchStamp it draws a part of.
- */
-function isSelected(entry: Entry): boolean {
-  return (
-    showsSelection(entry.role, entry.address, data.selectedElements) ||
-    entry.ownerKeys.some((key) => data.selectedElements.has(key))
-  );
-}
-
-/**
  * Whether an entry lets the pointer through: every part of a named
  * timestamp or MatchStamp while "Show coordinates" is on, so the lines
  * beneath are read wherever they lie; a MatchStamp's or a match
@@ -379,7 +320,7 @@ function passes(owner: Owner | null): boolean {
 }
 
 /** How this block's named MatchStamps are painted over their style (`namedPaint`), by address key. */
-const paint = $derived(actions.matchPaint(data.block.id));
+const paint = $derived(actions.matchPaint(blockId));
 
 /**
  * An entry's attributes, a part of a named MatchStamp painted by belief or as
@@ -406,7 +347,7 @@ const outOfDate = $derived.by(() => {
   if (paint.size === 0) return [];
   return entries.flatMap((entry) => {
     const painted = paint.get(entry.addressKey);
-    const label = data.drawing.elements[entry.descriptor.source.element];
+    const label = drawing.elements[entry.descriptor.source.element];
     const { text } = entry.descriptor;
     if (painted?.marked !== true || text === null || label === undefined) return [];
     if (label.type !== "label" && label.type !== "name") return [];
@@ -417,26 +358,9 @@ const outOfDate = $derived.by(() => {
   });
 });
 
-/** Whether an element shows the selection on itself: any but a box, whose selection is a mark. */
-function glows(entry: Entry): boolean {
-  return !isBoxShape(entry.role) && isSelected(entry);
-}
-
 /** How much wider than its stroke a selected stroke's halo is, and how opaque. */
 const HALO_WIDENING = 3;
 const HALO_OPACITY = "0.35";
-
-/**
- * Whether a selected element is a stroke with a halo: a line, path or
- * polygon drawn by its stroke (a stroked rectangle is a box, outlined; a
- * shape or text without a stroke glows behind its fill).
- */
-function haloed(entry: Entry): boolean {
-  const { stroke } = entry.attributes;
-  return (
-    entry.descriptor.tag !== "rect" && stroke !== undefined && stroke !== "none" && glows(entry)
-  );
-}
 
 /**
  * The halo of a selected stroke: a copy of its shape, no address, a wider
@@ -470,21 +394,105 @@ function haloOf(entry: Entry): Record<string, string> {
  * is raised; each with its key in the node and the key of the timestamp it
  * shows.
  */
-const affordances = $derived.by(() => {
-  const raised = raisedRoot(data.block, data.editing);
-  return affordancesOf(data.block.manifest, data.drawing, raised).map((affordance) => {
+const raised = $derived(raisedRoot(block, editing));
+const affordances = $derived(
+  affordancesOf(manifest, drawing, raised).map((affordance) => {
     const timestamp = addressKey(affordance.address);
-    const owner = ownerOf(data.block.manifest, affordance.address);
+    const owner = ownerOf(manifest, affordance.address);
     return { affordance, timestamp, owner, key: `${timestamp}#${affordance.line}` };
-  });
-});
+  }),
+);
+
+/**
+ * What the node's elements draw, by the index each writes
+ * (`SOURCE_ATTRIBUTE`): the descriptors' sources, then the affordances'.
+ */
+const sources: readonly CanvasSource[] = $derived([
+  ...drawnEntries.map((entry) => entry.descriptor.source),
+  ...affordances.map(({ affordance }) => affordance),
+]);
 
 /** The block itself, and its cards and frames, holding part of the selection. */
-const holding = $derived(holdingOf(data.drawing, data.selectedElements));
+const holding = $derived(holdingOf(drawing, selectedElements));
 
 function holdsSelection(entry: Entry): boolean {
   return showsContainedSelection(entry.role, entry.box, holding.boxes);
 }
+
+/**
+ * What an editor edits in this block: `null` for the whole block (the
+ * bundle editor), `undefined` when no editor is open on this block.
+ */
+const edited = $derived.by(() => {
+  if (editing === null) return undefined;
+  const { block: edits, element } = addressParts(editing.target);
+  return edits === blockId ? element : undefined;
+});
+
+/**
+ * Whether the element keyed `key` (`addressKey`) lies outside the edited
+ * group or timeline, and so is faded and lets the pointer through. Another
+ * block is outside as a whole, through its node; the bundle editor edits
+ * everything its block draws.
+ */
+function isOutside(key: string): boolean {
+  if (edited == null) return false;
+  return !inside.has(key);
+}
+
+/** The copy of a held card that follows the pointer while it is reordered, then settles. */
+let ghost = $state.raw<Ghost | null>(null);
+
+/** The descriptors of the reordered card where the preview draws it, hidden under its copy. */
+const hidden: ReadonlySet<Descriptor> = $derived(
+  new Set(ghost === null ? [] : cardDrawing(drawing, descriptors, ghost.card)),
+);
+
+/**
+ * The flags of every drawn element (`flagsOf`): selected, affected, outside
+ * the edited element, hidden under a reordered card's copy; by entry index.
+ */
+const flagged = $derived(
+  flagsOf(drawnEntries, {
+    selected: selectedElements,
+    affected: affectedElements,
+    inside: edited == null ? null : inside,
+    hidden,
+  }),
+);
+
+/**
+ * The flags per element key, each element reading its own (`EntryFlags`):
+ * held before the drawing is rendered, so a change of the selection
+ * re-renders only the elements whose flags it changes.
+ */
+const flags = new EntryFlags();
+$effect.pre(() => {
+  const held = drawnEntries;
+  const next = flagged;
+  untrack(() => flags.hold(held, next));
+});
+
+/**
+ * Whether an entry shows the selection: its own address selected, or the
+ * named timestamp or MatchStamp it draws a part of.
+ */
+function isSelected(entry: Entry): boolean {
+  return ((flagged[entry.index] ?? 0) & SELECTED) !== 0;
+}
+
+/** Whether an element shows the selection on itself: any but a box, whose selection is a mark. */
+function glows(entry: Entry): boolean {
+  return !isBoxShape(entry.role) && isSelected(entry);
+}
+
+/** Whether a selected element is a stroke with a halo (`Entry.stroked`). */
+function haloed(entry: Entry): boolean {
+  return entry.stroked && glows(entry);
+}
+
+/** The selected strokes below the raised cards, whose halos the layer after them draws. */
+const belowHalos = $derived(drawnBelow.filter(haloed));
 
 /**
  * The boxes whose holding mark is drawn: the block's background when the
@@ -528,7 +536,7 @@ const hoverMarks: readonly Mark[] = $derived(
     key === null
       ? []
       : (shapes.get(key) ?? []).flatMap((entry) =>
-          data.inside.has(entry.addressKey) && (entry.role === "boundary" || !isSelected(entry))
+          inside.has(entry.addressKey) && (entry.role === "boundary" || !isSelected(entry))
             ? [{ entry, mark: "hover" as const }]
             : [],
         ),
@@ -554,40 +562,12 @@ function shapeOf(entry: Entry): Record<string, string> {
   );
 }
 
-/** Whether the element lies under a selected one, and so goes with it on Delete. */
-function isAffected(entry: Entry): boolean {
-  return data.affectedElements.has(entry.addressKey);
-}
-
-/**
- * What the open editor edits in this block: `null` for the whole block (the
- * bundle editor), `undefined` when no editor is open on this block.
- */
-const edited = $derived.by(() => {
-  if (data.editing === null) return undefined;
-  const { block, element } = addressParts(data.editing.target);
-  return block === data.block.id ? element : undefined;
-});
-
-/**
- * Whether the element keyed `key` (`addressKey`) lies outside the edited
- * group or timeline, and so is faded and lets the pointer through. Another
- * block is outside as a whole, through its node; the bundle editor edits
- * everything its block draws.
- */
-function isOutside(key: string): boolean {
-  if (edited == null) return false;
-  return !data.inside.has(key);
-}
-
 /**
  * The read-only flow control bands shown beside a child in its timeline
  * editor (`flowOverlays`): an overlay like the marks, drawn without
  * addresses, letting the pointer through, never part of the drawing.
  */
-const overlays = $derived(
-  flowOverlays(data.block, data.drawing, data.descriptors, data.editing, actions.metrics),
-);
+const overlays = $derived(flowOverlays(block, drawing, descriptors, editing, actions.metrics));
 
 /**
  * The chunks of virtual cards whose ribbons are drawn (`ribbons.ts`): the
@@ -595,9 +575,7 @@ const overlays = $derived(
  */
 const shownChunks: readonly ChunkRef[] = $derived.by(() => {
   const chunks: ChunkRef[] = [];
-  const found = [...data.selectedElements.values()].map((address) =>
-    chunkOf(data.block.manifest, address),
-  );
+  const found = [...selectedElements.values()].map((address) => chunkOf(manifest, address));
   for (const chunk of [...found, ...hoveredChunks]) {
     if (chunk === null) continue;
     if (chunks.some((one) => one.timeline === chunk.timeline && one.index === chunk.index))
@@ -608,11 +586,11 @@ const shownChunks: readonly ChunkRef[] = $derived.by(() => {
 });
 
 /** The ribbons of the shown chunks and the chunks they light (`allLights`), an overlay like the marks. */
-const lights = $derived(allLights(data.block.manifest, data.drawing, shownChunks));
-const litChunks: readonly LitChunk[] = $derived(litSpans(data.drawing, lights.lit));
+const lights = $derived(allLights(manifest, drawing, shownChunks));
+const litChunks: readonly LitChunk[] = $derived(litSpans(drawing, lights.lit));
 
 /** The timeline whose bands this block offers (`bandTimelineOf`), else `null`. */
-const bandTimeline = $derived(bandTimelineOf(data.block.id, data.editing));
+const bandTimeline = $derived(bandTimelineOf(blockId, editing));
 
 /** A band marked over the drawing, with the selection's mark or the hover's. */
 interface BandMark {
@@ -627,10 +605,10 @@ interface BandMark {
  * pointer too. A band draws nothing of its own; only its mark shows it.
  */
 const bandMarks: readonly BandMark[] = $derived(
-  data.drawing.boxes.flatMap((box): BandMark[] => {
+  drawing.boxes.flatMap((box): BandMark[] => {
     if (!isBand(box)) return [];
     const offered = bandTimeline !== null && box.band.timeline === bandTimeline;
-    if (offered && data.selectedElements.has(addressKey(box.address))) {
+    if (offered && selectedElements.has(addressKey(box.address))) {
       return [{ band: box, mark: "selection" }];
     }
     return isHoveredBand(box, hover) ? [{ band: box, mark: "hover" }] : [];
@@ -641,10 +619,10 @@ const bandMarks: readonly BandMark[] = $derived(
  * A band mark's corner radius: that of the card holding the band, as the
  * cascade styles it; square where the card is not drawn.
  */
-function radiusOf(drawing: Drawing, band: BandBox): number {
-  const card = band.holder === null ? undefined : keyedBox(drawing, band.holder);
+function radiusOf(shown: Drawing, band: BandBox): number {
+  const card = band.holder === null ? undefined : keyedBox(shown, band.holder);
   if (card === undefined || !isDisplayed(card)) return 0;
-  const element = drawing.elements[card.range.start];
+  const element = shown.elements[card.range.start];
   return element?.type === "card" ? element.style.rx : 0;
 }
 
@@ -654,29 +632,54 @@ function radiusOf(drawing: Drawing, band: BandBox): number {
  * through the redraw of its drop or its abort, never under reduced motion.
  * Any other redraw (a resize's preview, an item drag, an edit, an undo)
  * moves them at once, so a preview is always exactly where the pointer put
- * it. Read by `slide`'s parameters when Svelte measures a move, so it is no
- * state.
+ * it. Read when a redraw is about to be rendered, so it is no state.
  */
 let sliding = false;
 
+/** The node's `<svg>`, whose elements a sliding redraw measures; read when a redraw is rendered, no state. */
+let svg: SVGSVGElement | undefined;
+
+/** Keep the node's `<svg>` (`svg`) while it is mounted. */
+const keepSvg: Attachment<SVGSVGElement> = (element) => {
+  svg = element;
+  return () => {
+    svg = undefined;
+  };
+};
+
 /**
- * `slide`'s parameters for a move of `entry` measured now: a hidden element
- * (the dragged card, which its copy stands for) never slides, so it always
- * lies where it drops and its copy settles there.
+ * The slide of a reorder (`Slides`): the elements below the raised cards
+ * are measured before a redraw only while the elements slide, and after it
+ * each that moved slides to its new place; a hidden element (the dragged
+ * card, which its copy stands for) never slides, so it always lies where
+ * it drops and its copy settles there. Any other redraw measures nothing.
  */
-function slideParams(entry: Entry): { duration?: number } {
-  return sliding && !actions.reducedMotion() && !hidden.has(entry.descriptor)
-    ? {}
-    : { duration: 0 };
-}
+const slides = new Slides();
 
-/** The copy of a held card that follows the pointer while it is reordered, then settles. */
-let ghost = $state.raw<Ghost | null>(null);
+$effect.pre(() => {
+  void drawnBelow;
+  untrack(() => {
+    if (!sliding || actions.reducedMotion() || svg === undefined) return;
+    slides.measure(
+      Array.from(svg.children).filter((element) => element.hasAttribute(SOURCE_ATTRIBUTE)),
+    );
+  });
+});
 
-/** The descriptors of the reordered card where the preview draws it, hidden under its copy. */
-const hidden: ReadonlySet<Descriptor> = $derived(
-  new Set(ghost === null ? [] : cardDrawing(data.drawing, data.descriptors, ghost.card)),
-);
+$effect(() => {
+  void drawnBelow;
+  untrack(() =>
+    slides.play((element, rects) => {
+      const entry = drawnEntries[Number(element.getAttribute(SOURCE_ATTRIBUTE))];
+      if (entry === undefined || entry.role === "block" || hidden.has(entry.descriptor)) {
+        return null;
+      }
+      return sliding && !actions.reducedMotion() ? slide(element, rects) : null;
+    }),
+  );
+});
+
+$effect(() => () => slides.stop());
 
 /** The node's side of its gestures. */
 const host: NodeHost = {
@@ -729,17 +732,17 @@ function once(key: string, make: () => Attachment<Element>): Attachment<Element>
  * question (`rulesOf`), never the attachment's.
  */
 function gestureOf(box: DrawnBox | undefined): Attachment<Element> | undefined {
-  if (box === undefined || box.key === null || edited === undefined || data.editing === null) {
+  if (box === undefined || box.key === null || edited === undefined || editing === null) {
     return undefined;
   }
-  const offered = LEVELS[data.editing.kind];
+  const offered = LEVELS[editing.kind];
   const { key } = box;
   if (offered.move && isItem(box)) {
     return once(`item ${placeKeyText(key)}`, () =>
       pointerGesture(movedItemGesture(host, key), options),
     );
   }
-  const member = placedElement(data.block.manifest, key);
+  const member = placedElement(manifest, key);
   const group = edited?.id;
   const inEdited =
     group !== undefined && box.holder !== null && samePlaceKey(box.holder, { item: group });
@@ -786,25 +789,26 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
 >
   <!--
     The pointer handlers only show which box, boundary or band the pointer
-    is over; they act on nothing, so the drawing keeps its own role.
+    is over; they act on nothing, so the drawing keeps its own role. Each
+    drawn element names what it draws by its index (`SOURCE_ATTRIBUTE`)
+    among the sources the `<svg>` holds (`drawn`), so no element carries a
+    listener or an attachment of its own but a box that a press moves.
   -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg
     {width}
     {height}
-    viewBox="0 0 {data.drawing.width} {data.drawing.height}"
+    viewBox="0 0 {drawing.width} {drawing.height}"
     {onpointermove}
     {onpointerleave}
     {@attach bandMoves}
+    {@attach drawn(sources)}
+    {@attach keepSvg}
   >
     {#each backdrop as entry (entry.key)}
       <svelte:element
         this={entry.descriptor.tag}
-        {...attributesOf(entry)}
-        data-selected={glows(entry) ? "" : undefined}
-        data-affected={isAffected(entry) ? "" : undefined}
-        data-outside={isOutside(entry.addressKey) ? "" : undefined}
-        {@attach drawn(entry.descriptor.source)}
+        {...elementAttributes(entry, attributesOf(entry), {}, flags.of(entry.key), false)}
         {@attach gestureOf(entry.box)}>{entry.descriptor.text}</svelte:element
       >
     {/each}
@@ -831,23 +835,22 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
       {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
       <svelte:element
         this={entry.descriptor.tag}
-        {...attributesOf(entry)}
-        {...placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry))}
-        visibility={hidden.has(entry.descriptor) ? "hidden" : undefined}
-        data-selected={glows(entry) ? "" : undefined}
-        data-affected={isAffected(entry) ? "" : undefined}
-        data-outside={isOutside(entry.addressKey) ? "" : undefined}
-        pointer-events={passes(entry.owner) || placed !== null ? "none" : undefined}
-        {@attach drawn(entry.descriptor.source)}
-        {@attach gestureOf(entry.box)}
-        animate:slide={slideParams(entry)}>{entry.descriptor.text}</svelte:element
+        {...elementAttributes(
+          entry,
+          attributesOf(entry),
+          placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry)),
+          flags.of(entry.key),
+          passes(entry.owner) || placed !== null,
+        )}
+        {@attach gestureOf(entry.box)}>{entry.descriptor.text}</svelte:element
       >
     {/each}
     <!--
-      The halos of the selected strokes drawn above: a keyed element that
-      slides is the only child of its loop, so its halo cannot precede it
-      there; the halo is the stroke's own colour, translucent, so the stroke
-      shows through it as over it. Each takes its stroke's motion.
+      The halos of the selected strokes drawn above: the layer below the
+      raised cards is one loop of the drawing's elements, so a halo cannot
+      precede its stroke there; the halo is the stroke's own colour,
+      translucent, so the stroke shows through it as over it. Each takes its
+      stroke's motion.
     -->
     {#each belowHalos as entry (entry.key)}
       {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
@@ -905,13 +908,13 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
           {/if}
           <svelte:element
             this={entry.descriptor.tag}
-            {...attributesOf(entry)}
-            {...unfoldAttributes(entry, unfold, t)}
-            data-selected={glows(entry) ? "" : undefined}
-            data-affected={isAffected(entry) ? "" : undefined}
-            data-outside={isOutside(entry.addressKey) ? "" : undefined}
-            pointer-events={passes(entry.owner) ? "none" : undefined}
-            {@attach drawn(entry.descriptor.source)}>{entry.descriptor.text}</svelte:element
+            {...elementAttributes(
+              entry,
+              attributesOf(entry),
+              unfoldAttributes(entry, unfold, t),
+              flags.of(entry.key),
+              passes(entry.owner),
+            )}>{entry.descriptor.text}</svelte:element
           >
         {/each}
       </g>
@@ -926,15 +929,16 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         pointer-events="none">{OUT_OF_DATE_MARK}</text
       >
     {/each}
-    {#each affordances as { affordance, timestamp, owner, key } (key)}
+    <!-- An affordance's source follows the descriptors' (`sources`), named as theirs are (`SOURCE_ATTRIBUTE`). -->
+    {#each affordances as { affordance, timestamp, owner, key }, at (key)}
       <polygon
         class="tilie-timestamp-affordance"
         data-affordance={timestamp}
         points={attributeText(affordance.points)}
-        data-selected={data.selectedElements.has(timestamp) ? "" : undefined}
+        data-selected={selectedElements.has(timestamp) ? "" : undefined}
         data-outside={isOutside(timestamp) ? "" : undefined}
         pointer-events={passes(owner) ? "none" : undefined}
-        {@attach drawn(affordance)}
+        data-source={drawnEntries.length + at}
       />
     {/each}
     {#each overlays as overlay (overlay.key)}
@@ -997,7 +1001,7 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         y={band.y}
         width={band.width}
         height={band.height}
-        rx={radiusOf(data.drawing, band)}
+        rx={radiusOf(drawing, band)}
         aria-hidden="true"
       />
     {/each}

@@ -152,26 +152,45 @@ export function drawingPoint(target: EventTarget | null, client: Point): Point |
   return matrix === null ? null : pointIn(matrix, client.x, client.y);
 }
 
-/** The source of each element a block node draws, by its DOM element (`drawn`). */
-const sources = new WeakMap<Element, CanvasSource>();
+/**
+ * The attribute an element of a block node's drawing names what it draws
+ * by: the index of its source among those the element holding it draws
+ * (`drawn`). One attribute per element, written with its other attributes,
+ * so no element needs a listener or an attachment of its own.
+ */
+export const SOURCE_ATTRIBUTE = "data-source";
+
+/** The sources each holder of drawn elements draws (`drawn`), by the holder. */
+const drawings = new WeakMap<Element, readonly CanvasSource[]>();
 
 /**
- * Record that the element it is attached to draws `source`, so a pointer
- * target is read back as what it draws (`sourceAt`), never from the DOM's
- * attributes.
+ * Record that the elements inside the element it is attached to (a block
+ * node's `<svg>`) draw `sources`, each the one at the index its
+ * `SOURCE_ATTRIBUTE` names, so a pointer target is read back as what it
+ * draws (`sourceAt`), never from the DOM's other attributes.
  */
-export function drawn(source: CanvasSource): Attachment<Element> {
+export function drawn(sources: readonly CanvasSource[]): Attachment<Element> {
   return (element) => {
-    sources.set(element, source);
+    drawings.set(element, sources);
     return () => {
-      sources.delete(element);
+      if (drawings.get(element) === sources) drawings.delete(element);
     };
   };
 }
 
-/** The source a pointer target draws (`drawn`); `null` for anything else. */
+/**
+ * The source a pointer target draws: the one at its `SOURCE_ATTRIBUTE`
+ * among those its nearest holder draws (`drawn`); `null` for anything else.
+ */
 export function sourceAt(target: EventTarget | null): CanvasSource | null {
-  return target instanceof Element ? (sources.get(target) ?? null) : null;
+  if (!(target instanceof Element)) return null;
+  const index = target.getAttribute(SOURCE_ATTRIBUTE);
+  if (index === null) return null;
+  for (let holder = target.parentElement; holder !== null; holder = holder.parentElement) {
+    const sources = drawings.get(holder);
+    if (sources !== undefined) return sources[Number(index)] ?? null;
+  }
+  return null;
 }
 
 /** Whether two values are the same plain data: equal primitives, arrays and records member by member. */
