@@ -26,6 +26,8 @@ import {
   DEFAULT_GRANULARITY,
   findTimeline,
   idAddress,
+  isLoadError,
+  loadManifest,
   placeKeyText,
   removedBy,
   resolveElement,
@@ -39,10 +41,12 @@ import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { crossedLines, lineAxes } from "@timetoalign/tilie-layout";
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
+import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";
 import { affectedBy } from "../src/affected.ts";
 import { zeroOf } from "../src/cardAxis.ts";
 import { axesOf, crossSectionSpec } from "../src/coordinates.ts";
 import { drawingOf } from "../src/drawing.ts";
+import { regionOf } from "../src/gestures/region.ts";
 import {
   A,
   blockIn,
@@ -69,6 +73,21 @@ const FIXTURES = ["", "groups/", "bundles/", "flow/"].flatMap((prefix) =>
 );
 
 // The definitions the indexes replaced, kept as the oracle.
+
+type HeldRegion = { timeline: TimelineManifest; region: TimelineManifest["regions"][number] };
+
+function oldRegionOf(manifest: Manifest, id: string): HeldRegion | undefined {
+  const search = (timelines: readonly TimelineManifest[]): HeldRegion | undefined => {
+    for (const timeline of timelines) {
+      const region = timeline.regions.find((each) => each.id === id);
+      if (region !== undefined) return { timeline, region };
+      const found = search(timeline.children);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  return search(manifest.timelines);
+}
 
 function oldDrawnAddresses(manifest: Manifest): ElementAddress[] {
   return manifestElements(manifest).flatMap(({ address, type }) =>
@@ -372,4 +391,42 @@ describe("what removing a selection takes away", () => {
     const all = new Map(drawn.map((address) => [addressKey(address), address]));
     expect([...affectedBy(manifest, all, null)]).toEqual([...oldAffectedBy(manifest, all, null)]);
   });
+
+  it("equals the definition on the edition skeleton, a part, a page and a measure selected", () => {
+    const manifest = loadManifest(skeletonText());
+    if (isLoadError(manifest)) throw new Error("the skeleton is refused");
+    const part = `${SKELETON_ROOT}_2`;
+    const page = findTimeline(manifest, part)?.children[0]?.id;
+    const measure =
+      page === undefined ? undefined : findTimeline(manifest, page)?.children[0]?.children[0]?.id;
+    if (page === undefined || measure === undefined)
+      throw new Error("the second part has no measure");
+    // The part takes most of the manifest away (read off the ranked addresses), the page a few
+    // dozen elements and the measure its own (both gathered and sorted).
+    for (const id of [part, page, measure]) {
+      const selected = new Map([[addressKey(idAddress(id)), idAddress(id)]]);
+      expect([...affectedBy(manifest, selected, null)]).toEqual([
+        ...oldAffectedBy(manifest, selected, null),
+      ]);
+    }
+  });
+});
+
+describe("the region a selected ID names", () => {
+  it.each(FIXTURES)(
+    "equals the definition in %s for every ID the manifest's elements carry",
+    (fixture) => {
+      const { manifest } = blockIn(viewOf({ id: A, fixture }), A);
+      const ids = new Set(
+        oldDrawnAddresses(manifest).flatMap(({ id }) => (id === undefined ? [] : [id])),
+      );
+      for (const id of [...ids, "no_such_id"]) {
+        const found = regionOf(manifest, id);
+        const defined = oldRegionOf(manifest, id);
+        // The same region object and timeline object, or none for both.
+        expect(found?.region).toBe(defined?.region);
+        expect(found?.timeline).toBe(defined?.timeline);
+      }
+    },
+  );
 });

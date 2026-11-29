@@ -4899,7 +4899,7 @@ Show coordinates reads the lines a pointer reads and, per hovered line, the cros
 card; a selection lists what removing it would take away. These reads now answer from maps built
 once per drawing (each line's card, the first marked line of each timeline in each card, each
 card's timelines) and once per manifest (each timeline's zero and own axis, the drawn addresses
-by the ID they carry), where the definitions listed every line or every element of the manifest
+by the ID they carry, the regions by ID), where the definitions listed every line or every element of the manifest
 again for each read. The test keeps the definitions as the oracle and proves the answers equal:
 
 1. On every manifest fixture as block A, its ancestor cards shown whole and hidden: the lines a
@@ -4910,7 +4910,16 @@ again for each read. The test keeps the definitions as the oracle and proves the
    first root.
 2. On every manifest fixture, for every drawn address selected alone, with no element edited and
    with the first root edited, and for every drawn address selected at once: what removing the
-   selection takes away equals the definition's, key for key and in order.
+   selection takes away equals the definition's, key for key and in order; and so on core's
+   edition skeleton (`tests/skeleton.ts`) for its second part, that part's first page and that
+   page's first measure selected alone. The removed owners' drawn addresses are read off the
+   manifest's ranked list where they are at least a sixteenth of it and gathered and sorted
+   otherwise: the part and a whole manifest selected take the first way, the page and the
+   measure the second, and both must give the definition's order.
+3. On every manifest fixture, for every ID a drawn address carries and for an ID naming nothing:
+   the region a selected ID names (the region handles' read, from an index of the manifest's
+   regions by ID) is the definition's (the first region of that ID, the timelines searched
+   depth first), the same region object on the same timeline object, or none for both.
 
 A card's timelines are read once for every anchor of the card: as members on the axis of the
 card's root, each at its zero there, whose spans one index holds, and an anchor's members are
@@ -6409,42 +6418,60 @@ screen position chosen for the case or a value derived above.
 The canvas hands a node a new `data` object at every change of its block,
 its selection or its preview, and a drawing of a large manifest holds
 thousands of elements; so a change must render again only the elements it
-changes. Each drawn element writes all its attributes through one call of
-`elementAttributes` (its own attributes, its motion's, its flags, its
-source's index), counted through a passthrough mock of its module: the
-calls after a change are exactly the elements rendered again. A mutation
-observer on the `<svg>` records, independently of that count, which drawn
-elements' attributes changed. The expected elements are read from the
-node's input, never from its output: a descriptor is flagged when the
-selected element addresses hold its address and it is no block nor shadow,
-or when the affected addresses hold it.
+changes, and a change of the selection, which flags or unflags thousands
+of elements where a part with all its pages and measures is selected,
+must render none and write only the attributes it changes. Each drawn
+element renders its attributes through one call of `elementAttributes`
+(its own attributes, its motion's, its source's index), counted through a
+passthrough mock of its module: the calls after a change are exactly the
+elements rendered again. Its flags (`data-selected`, `data-affected`,
+`data-outside`, `visibility`) are written onto it apart from that. A
+mutation observer on the `<svg>` records, independently of that count,
+each attribute written on a drawn element (one record per write) and so
+which drawn elements' attributes changed. The expected elements are read
+from the node's input, never from its output: a descriptor is flagged
+when the selected element addresses hold its address and it is no block
+nor shadow, or when the affected addresses hold it.
 
 On `bundle_mixed` on the arranger (block A, 100 descriptors):
 
 1. **Mounting** renders each of the 100 elements once.
-2. **A selection change renders the elements it flags or unflags.**
+2. **A selection change renders nothing and writes the flags it changes.**
    Selecting `{id: "score"}` flags 10: the line, start dot and arrowhead of
    `score` (selected), `cmap_1`, `cmap_2`, the wedges and coordinate labels
    of `timestamp_9` and `timestamp_10` and the symbol of `jump_1`
-   (affected); its name, a part of the selected element, is neither. Exactly
-   these 10 render again and change. Moving the selection to
-   `{id: "performance"}` unflags those 10 and flags 8 (`cmap_3`, the line,
-   start dot and arrowhead of `performance`, the wedges and labels of
-   `timestamp_7` and `timestamp_8`): 18 render again and change. Selecting
-   nothing renders the 8 again.
-3. **A change that keeps the drawing and every flag renders nothing**: the
-   same selection projected again (new maps of the same members), and a
-   box's preview (a new block at scale 1.5, the same drawing), the `<svg>`'s
-   `width` then the drawing's times 1.5.
+   (affected); its name, a part of the selected element, is neither. None
+   renders again; exactly these 10 change, by 10 writes (no element is both
+   selected and affected). Moving the selection to `{id: "performance"}`
+   unflags those 10 and flags 8 (`cmap_3`, the line, start dot and
+   arrowhead of `performance`, the wedges and labels of `timestamp_7` and
+   `timestamp_8`): 18 change by 18 writes. Selecting nothing changes the 8
+   by 8 writes.
+3. **A change that keeps the drawing and every flag renders and writes
+   nothing**: the same selection projected again (new maps of the same
+   members), and a box's preview (a new block at scale 1.5, the same
+   drawing), the `<svg>`'s `width` then the drawing's times 1.5.
 4. **A block sized around its content renders its own rectangle alone**: a
    Box resize's preview, a `width` 50 and a `height` 30 above the
    content's, draws every element but the block's own as the content's
    drawing does, the same objects (layout's `sizedDrawing`), so exactly one
-   element renders again and changes, the block's `rect` (address `{}`);
+   element renders again and changes, the block's `rect` (address `{}`),
+   with no flag written;
    back to the content's drawing, the same one.
+5. **An element mounted later takes the flags held**, as one the culling
+   renders when the view moves to it: with `{id: "score"}` selected, the
+   flags (`flagsOf`) of `score`'s line are "selected" and of `cmap_1`
+   "affected"; held first, then an element attached for the line's key,
+   that element carries `data-selected` and no other flag; detached, it is
+   no longer written when the flags change; a second element attached for
+   the key is written by the next change. The attachment of a key is one
+   function, so a redraw keeps it. A box's rectangle selected and affected
+   writes `data-affected` alone: its selection is its mark's.
 
 What would be wrong: every element rendered again at each change (the 100,
-or the thousands of a large manifest), or a flagged element not rendered.
+or the thousands of a large manifest), a flag written onto an element
+whose flags did not change, a flagged element left unwritten, or an
+element mounted after the change missing its flags.
 
 ### Entries kept across drawings (`kept-entries.test.ts`)
 

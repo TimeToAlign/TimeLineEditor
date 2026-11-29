@@ -63,18 +63,38 @@ export interface Held {
   readonly region: Region;
 }
 
-/** The region `id` of `manifest` and its timeline; `undefined` where no timeline holds one. */
-export function regionOf(manifest: Manifest, id: string): Held | undefined {
-  const search = (timelines: readonly TimelineManifest[]): Held | undefined => {
+const regionsByManifest = new WeakMap<Manifest, ReadonlyMap<string, Held>>();
+
+/**
+ * The regions of `manifest` and their timelines by region ID, once per
+ * manifest (which is never changed): the timelines depth first, each
+ * timeline's regions before its children's, the first region of an ID kept.
+ */
+function regionsOf(manifest: Manifest): ReadonlyMap<string, Held> {
+  let found = regionsByManifest.get(manifest);
+  if (found !== undefined) return found;
+  const regions = new Map<string, Held>();
+  const visit = (timelines: readonly TimelineManifest[]): void => {
     for (const timeline of timelines) {
-      const region = timeline.regions.find((each) => each.id === id);
-      if (region !== undefined) return { timeline, region };
-      const found = search(timeline.children);
-      if (found !== undefined) return found;
+      for (const region of timeline.regions) {
+        if (!regions.has(region.id)) regions.set(region.id, { timeline, region });
+      }
+      visit(timeline.children);
     }
-    return undefined;
   };
-  return search(manifest.timelines);
+  visit(manifest.timelines);
+  found = regions;
+  regionsByManifest.set(manifest, found);
+  return found;
+}
+
+/**
+ * The region `id` of `manifest` and its timeline; `undefined` where no timeline holds one.
+ * Read from an index of the manifest's regions (`regionsOf`), so that asking
+ * for an ID that names no region (a selected timeline's) searches nothing.
+ */
+export function regionOf(manifest: Manifest, id: string): Held | undefined {
+  return regionsOf(manifest).get(id);
 }
 
 /** One brace of a region drawn, with the card drawing it and the map of that card's axis. */
