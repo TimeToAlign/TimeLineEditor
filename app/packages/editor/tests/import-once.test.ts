@@ -37,6 +37,9 @@ async function imported(name: string, text: string) {
   };
 }
 
+/** An import of the edition skeleton took 12.0 s at a load average of 19 on 12 cores (README, item 13). */
+const IMPORT_TIMEOUT = 30_000;
+
 describe("an import", () => {
   it("reads a file stating its graphical object once and checks it once", async () => {
     expect(await imported("bare.yaml", fixtureText("bare"))).toEqual({
@@ -46,7 +49,9 @@ describe("an import", () => {
     });
   });
 
-  it("reads a file stating none once and checks it as read and as given its timestamps", async () => {
+  it("reads a file stating none once and checks it as read and as given its timestamps", {
+    timeout: IMPORT_TIMEOUT,
+  }, async () => {
     expect(await imported("skeleton.tts.json", skeletonText())).toEqual({
       loads: 1,
       validate: 2,

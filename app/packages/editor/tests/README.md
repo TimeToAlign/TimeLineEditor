@@ -706,7 +706,8 @@ test builds. Digests are computed in the test by Node's
    edition skeleton, as a `.tts.json` file) twice, as the file holds it and
    once given its roots' default timestamps (the preview placing the block
    and the `add` read that one manifest once). One block is added either
-   way.
+   way. The skeleton's case is given 30 s: it took 12.0 s at a load
+   average of 19 on 12 cores, beside the other test files.
 
 ## Folders on the page (`folders.test.ts`)
 
