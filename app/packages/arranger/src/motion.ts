@@ -44,17 +44,17 @@ export function pointIn(matrix: Matrix, x: number, y: number): { x: number; y: n
 }
 
 /**
- * An `animate:` function for the elements of a block's drawing: on a keyed
- * reorder, each element slides from where it was to where it now is.
- * Svelte measures both places as screen rectangles; `flip` would apply
- * their offset as CSS pixels, which inside the scaled SVG are drawing
+ * The motion of an element of a block's drawing that a reorder moved, as
+ * `Slides.play` runs it: the element slides from where it was to where it
+ * now is. `Slides` measures both places as screen rectangles; `flip` would
+ * apply their offset as CSS pixels, which inside the scaled SVG are drawing
  * units, so this converts the offset through the element's screen CTM.
  * Only the position moves; an element keeps its size on a reorder.
  *
  * `duration` is in milliseconds, or a function of the screen distance in
- * pixels (by default `√d × 120`, as `flip`'s); the block node passes 0
- * whenever its elements are not to slide. No animation when the element
- * has no screen CTM.
+ * pixels (by default `√d × 120`, as `flip`'s). The block node asks for it
+ * only while its elements are to slide and returns no motion otherwise. No
+ * motion (a duration of 0) when the element has no screen CTM.
  */
 export function slide(
   node: Element,
