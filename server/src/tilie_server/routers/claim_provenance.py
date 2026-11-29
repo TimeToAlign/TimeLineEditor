@@ -184,9 +184,9 @@ def provenance_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
 
     Returns:
         ``{"claims": [{"id", "provenance"}]}`` in the order the request names
-        them, ``provenance`` the entry the MatchClaim is read with (its row's
-        own, else the file's), its absent members left out, or ``None`` for
-        a MatchClaim stated without one. Each belief's actor is the IRI
+        them, ``provenance`` the entry its row's ``provenance`` cell holds, its
+        absent members left out, or ``None`` for a MatchClaim stated without
+        one. Each belief's actor is the IRI
         timetoalign compares it as, expanded under the manifest's
         ``@context``, as the MatchClaims route answers actors.
 
@@ -279,54 +279,31 @@ def checked_belief(
     return claim, actor, belief, checked_date(parameters["date"])
 
 
-def believed_table(tables: Any, read: ManifestRows, believed: Any) -> Any:
+def believed_table(read: ManifestRows, believed: Any) -> Any:
     """The posted table with the provenance of the table timetoalign wrote.
 
     ``believed`` is the manifest's MatchClaims (``read.rows``) as timetoalign
     holds them after recording a belief: the same rows in the same order,
-    the columns the table type declares. Its provenance replaces the posted
-    provenance of those rows; the rows passed over, other manifests'
+    the columns the table type declares. Its provenance cells replace the
+    posted cells of those rows; the rows passed over, other manifests'
     MatchClaims, keep theirs, and every row stays in its place. Every other
     column, the columns the table type does not declare included, and the
-    file's other metadata are kept.
-
-    The file's provenance for every row is the one ``believed`` states, if
-    any (timetoalign keeps a shared entry only while it is every row's).
-    Where rows were passed over and the posted file or ``believed`` states a
-    shared entry, no entry can be every row's: each row then holds its
-    provenance as its own cell (TimeToShare's ``row_provenance``), so the
-    rows passed over read as they did.
+    file's metadata are kept.
     """
     import pyarrow as pa
     import pyarrow.compute as pc
-    from timetoshare.tables import PROVENANCE_METADATA_KEY
 
     posted = read.posted
-    key = PROVENANCE_METADATA_KEY.encode()
     index = posted.schema.get_field_index("provenance")
     field = posted.schema.field(index)
-    metadata = {
-        name: value
-        for name, value in (posted.schema.metadata or {}).items()
-        if name != key
-    }
-    old = (posted.schema.metadata or {}).get(key)
-    shared = (believed.schema.metadata or {}).get(key)
+    kept = believed.column("provenance").cast(field.type).combine_chunks()
     if len(read.passed) == 0:
-        column = believed.column("provenance").cast(field.type)
-        if shared is not None:
-            metadata[key] = shared
+        column = kept
     else:
-        if old is None and shared is None:
-            kept = believed.column("provenance").cast(field.type).combine_chunks()
-            over = posted.column(index).take(read.passed).combine_chunks()
-        else:
-            kept = pa.array(tables.row_provenance(believed), field.type)
-            over = pa.array(tables.row_provenance(posted.take(read.passed)), field.type)
+        over = posted.column(index).take(read.passed).combine_chunks()
         order = pc.sort_indices(pa.concat_arrays([read.positions, read.passed]))
         column = pa.concat_arrays([kept, over]).take(order)
-    new = posted.set_column(index, field, column)
-    return new.replace_schema_metadata(metadata or None)
+    return posted.set_column(index, field, column)
 
 
 def succeeding(tables: Any, old: Any, new: Any) -> None:
@@ -382,7 +359,7 @@ def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
         bundle.add_match_claim_belief(claim, actor=actor, belief=belief, date=date)
     except (KeyError, ValueError) as error:
         raise Refusal([], str(error.args[0] if error.args else error)) from error
-    new = believed_table(tables, read, bundle.match_claim_table.package_table)
+    new = believed_table(read, bundle.match_claim_table.package_table)
     checked_rows(tables, field_class, new, manifest)
     succeeding(tables, read.posted, new)
     sink = pa.BufferOutputStream()

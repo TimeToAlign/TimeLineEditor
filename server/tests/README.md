@@ -710,7 +710,8 @@ anchor are zero.
 | the fixture's table with one more column, `note` | the same bytes: a column the table type does not declare is kept by the checks and no part of a MatchClaim |
 | the fixture's table with one more column, `scope`, holding `bundle_1` in the even rows and `bundle_2` in the odd ones | the same bytes: a MatchClaim is its ID alone, so a `scope` column is a further column like `note`, kept and never checked |
 | the fixture's table with `claim_2`'s ID written `claim_1` and the same `scope` column, which gives the two rows two scopes | 422 at path `[]` with the one problem `duplicate_id` at row 1, column `["id"]`, whose message is the answer's and quotes `'claim_1'`: a scope tells no two MatchClaims apart, TimeToShare's check |
-| the fixture's table without row provenance, the file's metadata `timetoshare:provenance` stating `{"method": "imported", "date": "2026-11-20", "beliefs": [A false, B true]}` (A, B the two actors) | `actors` `[B, A]`, `belief_offsets` 0, 2, … 36, `belief_actors` `1 0` per row and `belief_words` `1 0` per row: every row holds the file's beliefs |
+| the fixture's table, the file's metadata also holding the key `timetoshare:provenance` with `{"method": "imported", "date": "2026-11-20", "beliefs": [A false, B true]}` (A, B the two actors) | the fixture's bytes: a MatchClaim's provenance lies in its row alone, and nothing of a file's metadata but its type and version is read |
+| the fixture's table with its `provenance` column all null, the file's metadata holding that key | the fixture's header but `actors` `[]`, and every array of its answer but the beliefs: `belief_offsets` 0 nineteen times, no `belief_actors` and no `belief_words`: no row states a belief |
 | the fixture's table with A in `claim_1`'s belief written compactly, `orcid:0000-0002-1825-0097`, against the fixture's manifest, whose `@context` declares `orcid` as `https://orcid.org/`, a prefix no statement uses (timetoalign compares actors under every prefix a manifest declares) | the fixture's bytes: actors are answered as timetoalign compares them, expanded under the manifest's `@context`, so the compact and the full spelling are one actor, A |
 | the same table against the fixture's manifest with `orcid` left out of its `@context` | `actors` `[B, A, "orcid:0000-0002-1825-0097"]` and `belief_actors` `2 1 1 1 0 0`: a prefix the context does not declare expands to nothing, and the actor is compared as written |
 | a table built in the test on a samples, a quarters and a seconds timeline: 2^53 + 1 samples, the unreduced `[2, 4]` quarters, `[2^62 + 1, 3]` quarters and −0.0 seconds, each cell in the package form (its number once, in the member its number type names) | numerator 9007199254740993 with position 2^53 (the double nearest it, ties to even); the stated `[2, 4]` read by value and answered reduced as `1/2` with 0.5; the pair unchanged with Python's `float` of the fraction, the correctly rounded quotient; 0.0 with its sign bit clear |
@@ -742,8 +743,8 @@ Parquet file of the fixture's schema:
 | `F[0:9]`, `F[9:18]` | the fixture's bytes: two files holding the fixture's rows in order are the fixture's table |
 | `F[0:1]`, `F[1:2]`, … `F[9:10]`, `F[10:18]` (eleven files) | the fixture's bytes: the eleventh file's rows come last, after the tenth's, as posted |
 | `F[9:18]`, `F[0:9]` | the bytes the route answers for the one file of those rows in that order: `claim_10` … `claim_18`, then `claim_1` … `claim_9` |
-| `F[0:9]` with its `provenance` column all null and the file's metadata `timetoshare:provenance` stating `{"method": "imported", "date": "2026-11-20", "beliefs": [B false]}`, then `F[9:18]` | every array of the fixture's answer but the beliefs; `actors` the fixture's `[B, A]`; `belief_offsets` 0 1 2 3 4 5 6 7 8 9 9 10 10 12 13 13 13 13 13, `belief_actors` 0 nine times then 1 1 1 0 0, `belief_words` 1 nine times then 0 1 0 0: the first file's provenance is each of its own nine rows', the second file's rows keep theirs (`claim_11` A true, `claim_13` A false and B true, `claim_14` B true) |
-| `F[0:9]`, then `F[9:18]` with the same metadata `timetoshare:provenance` | 422 at path `[]` with the one problem `invalid_provenance` at row 9, column `["provenance"]`, the answer's message: `claim_10`, the second file's first row, states its own provenance beside its file's, and its row is counted in the table read, after the first file's nine |
+| `F[0:9]` with its `provenance` column all null and the file's metadata holding the key `timetoshare:provenance` with `{"method": "imported", "date": "2026-11-20", "beliefs": [B false]}`, then `F[9:18]` | every array of the fixture's answer but the beliefs; `actors` the fixture's `[B, A]`; `belief_offsets` 0 eleven times then 1 1 3 4 4 4 4 4, `belief_actors` 1 1 0 0, `belief_words` 0 1 0 0: the first file's nine rows state no belief, whatever its metadata holds, the second file's rows keep theirs (`claim_11` A true, `claim_13` A false and B true, `claim_14` B true) |
+| `F[0:9]`, then `F[9:18]` with the same key in its metadata | the fixture's bytes: a file's metadata states no provenance beside its rows' |
 | `F[0:9]`, then `F[9:18]` without its `certainty` column | 200; the events route answers `claim_1`'s certainty 1.0 and `claim_11`'s `null`, every other member as for the one file: a column a file lacks reads as null |
 | `F[0:9]`, then `F[9:18]` with `certainty` as strings (`"1.0"`) | 422 at path `[]` with the one problem `column_type_mismatch` at row `null`, column `["certainty"]`, the answer's message, quoting `'certainty'`, `'0.parquet'` and `'1.parquet'`: the files are named by their index |
 
@@ -796,7 +797,7 @@ compares actors (`stated_by` is answered as written).
 | --- | --- |
 | `claims` `["claim_6", "claim_15", "claim_1"]` | 200 `{"claims": [{"id": "claim_6", "provenance": {"date": "2026-11-20", "method": "imported", "service": "https://example.org/aligner", "beliefs": [{"actor": A, "belief": "unlikely", "date": "2026-11-21", "note": "the onset is blurred"}]}}, {"id": "claim_15", "provenance": null}, {"id": "claim_1", "provenance": {"stated_by": [A], "date": "2026-11-20", "method": "manual", "beliefs": [{"actor": A, "belief": "true", "date": "2026-11-20"}]}}]}`: in the order asked, never more than asked |
 | `claims` `[]` | 200 `{"claims": []}` |
-| the fixture's table without row provenance, the file stating `{"method": "imported", "date": "2026-11-20", "beliefs": [A false, B true]}`, both beliefs of 2026-11-21; `claims` `["claim_4"]` | the file's entry as `claim_4`'s |
+| the fixture's table with its `provenance` column all null, the file's metadata holding the key `timetoshare:provenance` with `{"method": "imported", "date": "2026-11-20", "beliefs": [A false, B true]}`, both beliefs of 2026-11-21; `claims` `["claim_4"]` | `claim_4`'s provenance `null`: a row states its provenance in its cell alone |
 | `claims` `["claim_1", "claim_99"]` | 422 `{"detail": {"path": ["claims", 1], "message": "the MatchClaim table has no MatchClaim 'claim_99'"}}` |
 | `claims` `"claim_1"` | 422 at `["claims"]`, `the parameter 'claims' is no list of MatchClaim IDs` |
 | the fixture against its manifest without `clt_2` | 422 with the table route's problems (`unknown_timeline`, row 14) |
@@ -818,10 +819,12 @@ the believed one; the believed row's cell is written in the test:
 | A `unlikely` in `claim_2` (no beliefs) | `[A unlikely 2026-11-22]`, the paradata kept |
 | B `true` in `claim_15` (no provenance) | an entry holding `[B true 2026-11-22]` alone, every other member null |
 
-A table whose file states the provenance of every row (as above) and B's
-`false` in `claim_3`: the answer's schema metadata no longer holds
-`timetoshare:provenance`, every row holds the file's entry as its own, and
-row 2 holds `[A false 2026-11-21, B false 2026-11-22]`. A column the table
+In every case above the answer's schema metadata is the posted file's.
+The table with its `provenance` column all null and that key in its
+metadata (as above), and B's `false` in `claim_3`: row 2 holds an entry of
+`[B false 2026-11-22]` alone, every other member null, every other row
+null, and the schema metadata is the posted file's, the key kept as one
+more entry no reader reads. A column the table
 type does not declare (`note`, and so `scope`, two scopes over the rows)
 is kept with its values. The answer posted
 to `POST /api/match-claims` is accepted, and its beliefs are the
@@ -985,9 +988,10 @@ The oracle is TimeToShare's package fixture `packages/0.2.0/shared`
 both) and `handel.tts.yaml` (`clt_2` quarters with the child `clt_3`,
 `dpt_2` samples, its resource listing `clt_2` and `dpt_2`), sharing the
 folder `tables/MatchClaim/` of the one file `part_a.parquet`, whose
-metadata states the provenance of every row, `{"date": "2026-11-20",
-"method": "imported", "service": "https://example.org/aligner"}` (S
-below), and whose rows' own `provenance` is null. Its five rows, written
+metadata states its type and version alone and every one of whose rows
+states in its `provenance` cell `{"date": "2026-11-20", "method":
+"imported", "service": "https://example.org/aligner"}` (S below), every
+other member null. Its five rows, written
 out by hand in the test, never read off an answer; every one synchronous,
 certainty 1.0, without event names:
 
@@ -1044,22 +1048,19 @@ stay in the file it answers, in their place, so saving a belief in one
 manifest loses no other manifest's MatchClaims. A's `true` in `claim_1` on
 2026-11-22 against Bach answers a Parquet file of five rows, `claim_1` …
 `claim_5` in the file's order, every column but `provenance` equal to the
-posted file's (the columns compared whole). S can no longer be every
-row's, so the file states no `timetoshare:provenance` (its schema metadata
-is exactly the posted file's `timetoshare:type` and `timetoshare:version`)
-and every row holds its provenance as its own cell: `claim_1` S with the
-beliefs `[A true 2026-11-22]` (every other member of the cell null), the
-four others S itself, each cell's members S's and every other null. So
+posted file's (the columns compared whole), its schema metadata exactly
+the posted file's `timetoshare:type` and `timetoshare:version`: `claim_1`
+S with the beliefs `[A true 2026-11-22]` (every other member of the cell
+null), the four others S itself, each cell's members S's and every other
+null, and rows 2 and 3 equal the posted file's rows 2 and 3 in every
+column, `provenance` included, compared whole: a row passed over is
+written back as it was read. So
 Handel's rows read as they did: posted again with `handel.tts.yaml` to the
 table route, the answer equals, byte for byte, the answer to the posted
 file; with `bach.tts.yaml`, it is the Bach answer above but `actors` `[A]`,
 `belief_offsets` 0 1 1 1, `belief_actors` 0 and `belief_words` 0.
 
-Where the posted rows hold their own provenance (the fixture's file with
-S written into every row's cell and no `timetoshare:provenance`), the same
-belief answers a file whose rows 2 and 3 equal the posted file's rows 2
-and 3 in every column, `provenance` included, compared whole: a row passed
-over is written back as it was read. Against Bach, A's `true` in
+Against Bach, A's `true` in
 `claim_3` answers 422 at `["claim"]`, `the MatchClaim 'claim_3' is no
 MatchClaim of the manifest: its MatchClaim resource lists neither of its
 timelines`; in `claim_99`, `the MatchClaim table has no MatchClaim

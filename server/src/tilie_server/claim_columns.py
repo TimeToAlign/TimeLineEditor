@@ -9,7 +9,6 @@ imports it only when a request needs it.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -20,7 +19,6 @@ from timetoalign.alignment import AlignmentBundle
 from timetoalign.alignment.filters import belief_context
 from timetoalign.core.provenance import actor_iri
 from timetoshare import BELIEFS, number_type_of, with_file_ids
-from timetoshare.tables import PROVENANCE_METADATA_KEY
 from timetoshare.validation.diagnostics import axes_by_id
 
 from tilie_server.manifests import Refusal
@@ -133,8 +131,7 @@ def actor_context(manifest: Mapping[str, Any]) -> dict[str, Any] | None:
 def row_beliefs(
     table: pa.Table, context: Mapping[str, Any] | None
 ) -> tuple[list[str], Arrays]:
-    """Every row's beliefs: its own, or the file's where the file states them
-    (the checks refuse a table stating both).
+    """Every row's beliefs, from its ``provenance`` cell.
 
     Args:
         table: A checked MatchClaim table.
@@ -149,19 +146,12 @@ def row_beliefs(
         actors and its word's index in ``BELIEFS``, both in the row's order.
     """
     rows = table.num_rows
-    shared = (table.schema.metadata or {}).get(PROVENANCE_METADATA_KEY.encode())
-    if shared is not None:
-        stated = json.loads(shared).get("beliefs") or []
-        actors_of = [belief["actor"] for belief in stated] * rows
-        words_of = [belief["belief"] for belief in stated] * rows
-        counts = np.full(rows, len(stated), "<u4")
-    else:
-        provenance = table.column("provenance").combine_chunks()
-        lists = provenance.flatten()[provenance.type.get_field_index("beliefs")]
-        counts = pc.list_value_length(lists).fill_null(0).to_numpy()
-        flat = pc.list_flatten(lists)
-        actors_of = flat.field("actor").to_pylist()
-        words_of = flat.field("belief").to_pylist()
+    provenance = table.column("provenance").combine_chunks()
+    lists = provenance.flatten()[provenance.type.get_field_index("beliefs")]
+    counts = pc.list_value_length(lists).fill_null(0).to_numpy()
+    flat = pc.list_flatten(lists)
+    actors_of = flat.field("actor").to_pylist()
+    words_of = flat.field("belief").to_pylist()
     written = sorted(set(actors_of))
     iris = [actor_iri(actor, context) for actor in written]
     actors = sorted(set(iris))

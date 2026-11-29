@@ -174,10 +174,9 @@ def folder_table(tables: Any, files: Sequence[bytes]) -> Any:
 
     TimeToShare's ``read_table`` is the reader: the files' schemas unified
     by column name, a column a file lacks read as null, one column of two
-    Arrow types in two files refused, each file's provenance for every row
-    filled into its own rows. It reads a folder on disk, so the files are
-    written, in the order posted, into a temporary folder that is removed
-    before this returns, each named by its index (``0.parquet``,
+    Arrow types in two files refused. It reads a folder on disk, so the
+    files are written, in the order posted, into a temporary folder that is
+    removed before this returns, each named by its index (``0.parquet``,
     ``1.parquet``, …, padded with zeros to one width, so that the folder's
     order is the order posted and a refusal names a file by its index),
     each through :func:`~tilie_server.paths.write_placed`, as every file

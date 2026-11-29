@@ -38,7 +38,7 @@ SHARED = {
     "method": "imported",
     "service": "https://example.org/aligner",
 }
-"""S: the provenance the fixture's file states for every row."""
+"""S: the provenance every row of the fixture states."""
 
 PROVENANCE_KEYS = (
     "stated_by",
@@ -134,9 +134,11 @@ def believed(claim: str) -> dict[str, Any]:
 
 def test_the_fixture_is_as_the_readme_writes_it() -> None:
     table = posted_table()
-    metadata = table.schema.metadata
-    assert json.loads(metadata[tables.PROVENANCE_METADATA_KEY.encode()]) == SHARED
-    assert table.column("provenance").to_pylist() == [None] * 5
+    assert table.schema.metadata == {
+        b"timetoshare:type": b"MatchClaim",
+        b"timetoshare:version": b"0.2.0",
+    }
+    assert table.column("provenance").to_pylist() == [cell(SHARED)] * 5
     assert table.column("id").to_pylist() == [f"claim_{n}" for n in range(1, 6)]
     for row in table.to_pylist():
         a, b = ROWS[row["id"]]
@@ -316,6 +318,7 @@ def test_a_belief_keeps_every_row_passed_over_in_its_place(
     belief = {"actor": A, "belief": "true", "date": DAY, "note": None}
     first = cell({**SHARED, "beliefs": [belief]})
     assert new.column("provenance").to_pylist() == [first] + [cell(SHARED)] * 4
+    assert new.slice(2, 2).equals(posted.slice(2, 2))
 
 
 def test_handels_rows_read_as_they_did_after_a_belief_in_bach(
@@ -330,24 +333,6 @@ def test_handels_rows_read_as_they_did_after_a_belief_in_bach(
         belief_actors=[0],
         belief_words=[0],
     )
-
-
-def test_rows_holding_their_own_provenance_are_written_back_as_read(
-    server: TestClient,
-) -> None:
-    posted = posted_table()
-    index = posted.schema.get_field_index("provenance")
-    field = posted.schema.field(index)
-    own = posted.set_column(index, field, pa.array([cell(SHARED)] * 5, field.type))
-    own = own.replace_schema_metadata(
-        {
-            name: value
-            for name, value in posted.schema.metadata.items()
-            if name != tables.PROVENANCE_METADATA_KEY.encode()
-        }
-    )
-    new = believed_file(server, parquet(own))
-    assert new.slice(2, 2).equals(own.slice(2, 2))
 
 
 @pytest.mark.parametrize(

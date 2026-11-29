@@ -196,16 +196,21 @@ SHARED = {
         {"actor": B, "belief": "true", "date": "2026-11-21"},
     ],
 }
-"""The provenance a file states for every row."""
+"""A provenance written under the key ``timetoshare:provenance`` of a file's
+metadata, which no reader reads."""
+
+SHARED_METADATA = {b"timetoshare:provenance": json.dumps(SHARED).encode()}
+"""The metadata of :func:`shared_table`."""
 
 
 def shared_table() -> pa.Table:
-    """The fixture's table, no row stating provenance, the file :data:`SHARED`."""
+    """The fixture's table, no row stating provenance, the file's metadata
+    :data:`SHARED_METADATA`."""
     table = fixture_table()
     index = table.schema.get_field_index("provenance")
     field = table.schema.field(index)
     table = table.set_column(index, field, pa.nulls(table.num_rows, field.type))
-    return table.replace_schema_metadata({"timetoshare:provenance": json.dumps(SHARED)})
+    return table.replace_schema_metadata(SHARED_METADATA)
 
 
 # --- Provenance ----------------------------------------------------------------
@@ -256,10 +261,10 @@ def test_no_claims_asked_for_answer_none(server: TestClient) -> None:
     assert response.json() == {"claims": []}
 
 
-def test_the_files_provenance_is_every_rows(server: TestClient) -> None:
+def test_a_files_metadata_states_no_rows_provenance(server: TestClient) -> None:
     response = post(server, PROVENANCE, body({"claims": ["claim_4"]}, shared_table()))
     assert response.status_code == 200
-    assert response.json() == {"claims": [{"id": "claim_4", "provenance": SHARED}]}
+    assert response.json() == {"claims": [{"id": "claim_4", "provenance": None}]}
 
 
 @pytest.mark.parametrize(
@@ -417,9 +422,7 @@ def test_a_belief_is_recorded_in_its_row_alone(
     provenance = list(FIXTURE_PROVENANCE)
     provenance[row] = expected
     assert table.column("provenance").to_pylist() == provenance
-    assert table.schema.metadata is None or b"timetoshare:provenance" not in (
-        table.schema.metadata
-    )
+    assert table.schema.metadata == fixture_table().schema.metadata
 
 
 @pytest.mark.parametrize(
@@ -463,21 +466,18 @@ def test_one_actor_in_two_spellings_is_one_actor(
     provenance = list(FIXTURE_PROVENANCE)
     provenance[5] = cell(beliefs=expected)
     assert table.column("provenance").to_pylist() == provenance
-    assert table.schema.metadata is None or b"timetoshare:provenance" not in (
-        table.schema.metadata
-    )
+    assert table.schema.metadata == fixture_table().schema.metadata
 
 
-def test_the_files_provenance_becomes_every_rows(server: TestClient) -> None:
+def test_a_belief_in_a_row_stating_no_provenance_is_its_cell_alone(
+    server: TestClient,
+) -> None:
     table = believed(server, body(belief("claim_3", B, "false"), shared_table()))
-    assert b"timetoshare:provenance" not in (table.schema.metadata or {})
+    assert table.schema.metadata == SHARED_METADATA
     assert without_provenance(table) == without_provenance(fixture_table())
-    beliefs = [held(A, "false", "2026-11-21"), held(B, "true", "2026-11-21")]
-    common = cell(service=None, beliefs=beliefs)
-    provenance = [common] * 18
+    provenance: list[dict[str, Any] | None] = [None] * 18
     provenance[2] = cell(
-        service=None,
-        beliefs=[held(A, "false", "2026-11-21"), held(B, "false", DAY)],
+        date=None, method=None, service=None, beliefs=[held(B, "false", DAY)]
     )
     assert table.column("provenance").to_pylist() == provenance
 

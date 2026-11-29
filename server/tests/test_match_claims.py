@@ -280,33 +280,46 @@ def test_a_scope_tells_no_two_ids_apart(server: TestClient) -> None:
     )
 
 
-def test_the_files_provenance_gives_every_row_its_beliefs(server: TestClient) -> None:
-    table = fixture_table()
-    index = table.schema.get_field_index("provenance")
-    table = table.set_column(
-        index,
-        table.schema.field(index),
-        pa.nulls(table.num_rows, table.schema.field(index).type),
-    )
-    shared = {
-        "method": "imported",
-        "date": "2026-11-20",
-        "beliefs": [
-            {"actor": A, "belief": "false", "date": "2026-11-21"},
-            {"actor": B, "belief": "true", "date": "2026-11-21"},
-        ],
+SHARED_A_FALSE_B_TRUE = {
+    "method": "imported",
+    "date": "2026-11-20",
+    "beliefs": [
+        {"actor": A, "belief": "false", "date": "2026-11-21"},
+        {"actor": B, "belief": "true", "date": "2026-11-21"},
+    ],
+}
+"""A provenance written under the key ``timetoshare:provenance`` of a file's
+metadata, which no reader reads."""
+
+
+def with_provenance_key(table: pa.Table, entry: dict[str, Any]) -> pa.Table:
+    """The table, its metadata also holding ``entry`` under the key
+    ``timetoshare:provenance``."""
+    metadata = {
+        **(table.schema.metadata or {}),
+        b"timetoshare:provenance": json.dumps(entry).encode(),
     }
-    table = table.replace_schema_metadata(
-        {"timetoshare:provenance": json.dumps(shared)}
+    return table.replace_schema_metadata(metadata)
+
+
+def test_a_files_metadata_states_no_provenance(server: TestClient) -> None:
+    table = with_provenance_key(fixture_table(), SHARED_A_FALSE_B_TRUE)
+    response = post(server, body(fixture_manifest(), parquet(table)))
+    assert response.status_code == 200
+    assert response.content == fixture_answer(server)
+
+
+def test_rows_stating_no_provenance_hold_no_beliefs(server: TestClient) -> None:
+    table = with_provenance_key(
+        without_row_provenance(fixture_table()), SHARED_A_FALSE_B_TRUE
     )
     response = post(server, body(fixture_manifest(), parquet(table)))
     assert response.status_code == 200
     header, arrays = decoded(response.content)
-    assert header == FIXTURE_HEADER
-    assert arrays["belief_offsets"] == list(range(0, 37, 2))
-    assert arrays["belief_actors"] == [1, 0] * 18
-    assert arrays["belief_words"] == [1, 0] * 18
-    assert values(arrays, "a.start") == FIXTURE_VALUES["a.start"]
+    _, fixture_arrays = decoded(fixture_answer(server))
+    assert header == {**FIXTURE_HEADER, "actors": []}
+    beliefs = {"belief_offsets": [0] * 19, "belief_actors": [], "belief_words": []}
+    assert arrays == {**fixture_arrays, **beliefs}
 
 
 COMPACT_A = "orcid:0000-0002-1825-0097"
@@ -585,7 +598,8 @@ SHARED_B_FALSE = {
     "date": "2026-11-20",
     "beliefs": [{"actor": B, "belief": "false", "date": "2026-11-20"}],
 }
-"""A file's provenance for every row: B believes it false."""
+"""A provenance under the metadata key ``timetoshare:provenance``: B believes
+it false."""
 
 
 def without_row_provenance(table: pa.Table) -> pa.Table:
@@ -594,14 +608,8 @@ def without_row_provenance(table: pa.Table) -> pa.Table:
     return table.set_column(index, field, pa.nulls(table.num_rows, field.type))
 
 
-def with_shared(table: pa.Table) -> pa.Table:
-    return table.replace_schema_metadata(
-        {"timetoshare:provenance": json.dumps(SHARED_B_FALSE)}
-    )
-
-
-def test_each_files_provenance_is_its_own_rows(server: TestClient) -> None:
-    first = with_shared(without_row_provenance(rows(0, 9)))
+def test_a_files_metadata_gives_its_rows_no_provenance(server: TestClient) -> None:
+    first = with_provenance_key(without_row_provenance(rows(0, 9)), SHARED_B_FALSE)
     response = folder(server, first, rows(9, 18))
     assert response.status_code == 200
     header, arrays = decoded(response.content)
@@ -611,24 +619,19 @@ def test_each_files_provenance_is_its_own_rows(server: TestClient) -> None:
     assert {k: v for k, v in arrays.items() if k not in beliefs} == {
         k: v for k, v in fixture_arrays.items() if k not in beliefs
     }
-    assert arrays["belief_offsets"] == [
-        *range(10),
-        *(9, 10, 10, 12, 13, 13, 13, 13, 13),
-    ]
-    assert arrays["belief_actors"] == [0] * 9 + [1, 1, 0, 0]
-    assert arrays["belief_words"] == [1] * 9 + [0, 1, 0, 0]
+    assert arrays["belief_offsets"] == [0] * 11 + [1, 1, 3, 4, 4, 4, 4, 4]
+    assert arrays["belief_actors"] == [1, 1, 0, 0]
+    assert arrays["belief_words"] == [0, 1, 0, 0]
 
 
-def test_a_row_stating_provenance_beside_its_files_is_counted_in_the_table(
+def test_a_files_metadata_states_no_provenance_beside_its_rows(
     server: TestClient,
 ) -> None:
-    response = folder(server, rows(0, 9), with_shared(rows(9, 18)))
-    assert_refused_in_timetoshares_words(
-        response,
-        [],
-        [],
-        [{"code": "invalid_provenance", "row": 9, "column": ["provenance"]}],
+    response = folder(
+        server, rows(0, 9), with_provenance_key(rows(9, 18), SHARED_B_FALSE)
     )
+    assert response.status_code == 200
+    assert response.content == fixture_answer(server)
 
 
 def test_one_column_of_two_types_in_two_files_is_refused(server: TestClient) -> None:
