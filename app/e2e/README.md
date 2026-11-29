@@ -3018,6 +3018,11 @@ or wheel events with two frames rendered on each side, divided by 60. The
 budgets are 3 ms per move for a block drag, 1 ms per move for a pan, 1 ms
 per Ctrl+wheel zoom and per plain wheel pan, and 1 ms per command with a
 single-block redraw within one frame; each test prints its measurement.
+The zoom is held to its style recalculation too (`RecalcStyleDuration`,
+read with the script time): at most 1.25 ms per wheel event, 0.45 to 0.59
+ms measured in three runs at a load average of 3.5 to 14 on 12 cores; a
+step that restyled every drawn element would pass the script budget and
+fail this one.
 The coordinate flag's budget opens `small` at viewport (40, 40), zoom 1,
 adds to `melody` (block `map0000000`, 8 quarters) a PiecewiseMap "Pieces"
 of 10^5 breaks `8k / 99999` with a LinearMap between each two, built and
@@ -3059,8 +3064,54 @@ holds the same number of DOM nodes and of event listeners after rounds 2,
 use after three garbage collections grows by at most 4 MiB from round 2
 to round 4: 2.5 MiB measured, the journal's 100 entries and the views the
 store keeps, against 10.8 MiB when the store kept the view of every change
-(each holding the manifest that change made), which the budget refuses. These `≤` comparisons are budgets by
-definition.
+(each holding the manifest that change made), which the budget refuses.
+
+**The 5,000-timeline skeleton** (`budgets on a 5,000-timeline skeleton`):
+core's edition skeleton (`packages/core/tests/skeleton.ts`, derived in
+core's `tests/README.md`: 4,960 timelines on four levels, 242 regions,
+6,419 SVG elements drawn), imported through Import manifest… as
+`skeleton.tts.json`, its block shown at (40, 80), zoom 1, drawn. The tests
+of this describe run one after another in one worker, since each draws
+some 6,400 elements. Each budget is about 2.5 times (2 to 3 times) the
+shortest of four runs, three with one worker (`TILIE_E2E_WORKERS=1`) and
+one of the whole `pnpm e2e:budget`, the machine shared at a load average of
+3.5 to 16 on 12 cores; each figure is script time unless stated, the
+range measured in parentheses.
+
+- **A resize drag** in each mode (the block selected, its mode chosen, its
+  right handle, for Scale the bottom-right one, dragged 150 pixels, for
+  Scale 50 down as well, in 30 moves): the page's clock is installed and
+  paused at the press, each move followed by 32 ms of it, so the pointer
+  never rests during the drag, however slowly the machine answers. Per
+  move, the node scaled to the box it follows (`scale` not `none`): Stretch
+  1.5 ms (0.49 to 0.58), Box 1.2 ms (0.41 to 0.57), Scale 1 ms (0.37 to
+  0.86). The clock then run by the rest delay (`REST`) until the exact
+  preview replaces the scale: Stretch 400 ms (151 to 310), Box 400 ms (152
+  to 287), Scale 7 ms (2.4 to 5.6: a scale keeps its length, so nothing is
+  laid out again). The release, until the journal holds the resize: Stretch
+  20 ms (6.8 to 13.8), Box 25 ms (8.9 to 13.2), Scale 10 ms (3.3 to 9.0).
+- **A click selecting a timeline** (the second part's line, at the first
+  pixel right of its middle where the line and no tick is hit, until the
+  selection is that timeline): 350 ms (127 to 316).
+- **Show coordinates**: 60 moves along the root's line, two frames each,
+  5 ms per move (1.8 to 4.6); then the block lengthened by 40 and the
+  first move on the redrawn line, 5 ms (1.7 to 3.4), the flag shown.
+- **Ctrl+wheel zoom**, 60 events over the block's centre as at 300 blocks:
+  4.5 ms of script (1.7 to 3.2) and 2 ms of style (0.72 to 1.2) per event.
+- **A pan at zoom 8** (the block's centre kept at the window's centre), 60
+  horizontal wheel events: 2 ms per event (0.76 to 1.29); the elements
+  rendered are printed (6,420: all of them, nothing outside the window is
+  left out yet).
+- **An undo** of a lengthening, the change's own autosave written first,
+  with the page's clock run by the autosave delay (1 s) and the idle
+  moment's timeout (2 s) and a frame, so the autosave the undo schedules
+  runs within the measured span: 250 ms (91 to 192); the slot then holds
+  the block at its old length.
+
+Not yet reached (the goals the budgets would tighten to): a selecting
+click of at most 16 ms, a zoom of at most 1 ms of script and 1 ms of
+style, at zoom 8 at most 1,000 elements rendered, and the exact preview at
+rest has no goal yet. These `≤` comparisons are budgets by definition.
 
 **`visual.spec.ts`** (`@visual`, the pinned container only) compares
 zero-tolerance screenshots: each of `small`'s five nodes and the pane at
