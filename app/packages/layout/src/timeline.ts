@@ -34,8 +34,8 @@ import {
 import type { AxisTimestamp } from "./boxes.ts";
 import { P } from "./constants.ts";
 import type { Cut } from "./elements.ts";
-import { type Extent, tieredFit, widen } from "./fit.ts";
-import { flowControlBand } from "./flow.ts";
+import { type Extent, tieredFit } from "./fit.ts";
+import { type FlowSource, flowControlBand, flowSource } from "./flow.ts";
 import {
   drawnEntries,
   type LevelZero,
@@ -44,9 +44,31 @@ import {
   type StagedZero,
   segmentTiers,
 } from "./line.ts";
-import { conversionMapsBand, drawMaps, type MapMember, mapMembers, type Slots } from "./maps.ts";
-import { type MarkersBand, markersBand, type StagedMarkers, wedgeElement } from "./markers.ts";
-import { regionsAlone, regionsBand, type StagedRegions } from "./regions.ts";
+import {
+  conversionMapsBand,
+  drawMaps,
+  type MapMember,
+  type MapSource,
+  mapMembers,
+  mapSources,
+  type Slots,
+} from "./maps.ts";
+import {
+  type MarkersBand,
+  type MarkersSource,
+  markersBand,
+  markersSource,
+  type StagedMarkers,
+  wedgeElement,
+} from "./markers.ts";
+import type { TextMeasure } from "./metrics.ts";
+import {
+  type RegionsSource,
+  regionsAlone,
+  regionsBand,
+  regionsSource,
+  type StagedRegions,
+} from "./regions.ts";
 import { gapOf, tiersOf } from "./stacks.ts";
 import { type Entry, keptSize, nth, type Scope, shown } from "./traversal.ts";
 
@@ -76,6 +98,8 @@ export interface PreparedTimeline {
   readonly line: Entry;
   /** Its band order (core's `bandOrderOf`): `line` and its five facets, top to bottom. */
   readonly order: readonly string[];
+  /** The facets of its bands that are present though they may draw nothing (`explicitOf`). */
+  readonly explicit: ReadonlySet<Facet>;
   /** The side of its line each of its bands lies on, by its band order (section 6.4, The band order). */
   readonly sides: Readonly<Record<Facet, Side>>;
   /**
@@ -358,6 +382,122 @@ export function placeBands(
 }
 
 /**
+ * What the first pass finds for the line of a timeline that no length,
+ * spacing, margin or elided axis changes (`lineSourceOf`): its band order,
+ * the timelines its bands draw (`sourcesOf`), the child lines its children
+ * band places, and what its conversion maps, markers, regions and flow
+ * control bands draw, their texts measured; and the code points of those
+ * texts that the font's advance table does not map, which every drawing
+ * measuring them reports.
+ */
+interface LineSource {
+  readonly order: readonly string[];
+  readonly sources: readonly Entry[];
+  readonly children: readonly Entry[];
+  readonly maps: readonly MapSource[];
+  readonly markers: MarkersSource;
+  readonly regions: RegionsSource;
+  readonly flow: FlowSource;
+  readonly explicit: ReadonlySet<Facet>;
+  /** Its children band, which places `children` (`childrenBand`). */
+  readonly childrenBand: PreparedBand;
+  /** Its conversion maps band, which holds `maps` (`conversionMapsBand`). */
+  readonly mapsBand: PreparedBand;
+  readonly unmapped: readonly number[];
+}
+
+/** A line's source kept with what it was found under besides its traversal. */
+interface KeptLine {
+  readonly reading: Scope["reading"];
+  readonly metrics: Scope["measure"]["metrics"];
+  readonly member: Scope["member"];
+  readonly frame: Scope["frame"];
+  readonly source: LineSource;
+}
+
+/**
+ * The sources of the lines of the traversals `traverse` keeps, by line entry:
+ * such an entry belongs to one manifest, cascade, root and holder, so its
+ * line's source is the same under the same reading of flow control, font
+ * metrics, member drawing and frame at every length, spacing and margin.
+ */
+const keptLines = new WeakMap<Entry, KeptLine>();
+
+/**
+ * The code points of `texts`, each measured by `measure`, that the font does
+ * not map: those of their points `measure` lists as unmapped, read from what
+ * it measured, without reading the font again.
+ */
+function unmappedIn(measure: TextMeasure, texts: readonly string[]): number[] {
+  const unmapped = new Set<number>();
+  if (measure.unmapped.size === 0) return [];
+  for (const text of texts) {
+    for (const point of measure.advances(text).points) {
+      const code = point.codePointAt(0) ?? 0;
+      if (measure.unmapped.has(code)) unmapped.add(code);
+    }
+  }
+  return [...unmapped];
+}
+
+/**
+ * The source of the line `line` (`LineSource`), found once for a card that
+ * draws no FlowMap's chunks and lies on no elided axis; the code points its
+ * texts hold that the font does not map are reported to the scope's text
+ * measure either way.
+ */
+function lineSourceOf(scope: Scope, line: Entry): LineSource {
+  const keeps = scope.flow === null && scope.unfolding === null && scope.axis === undefined;
+  const { reading, member, frame, measure } = scope;
+  if (keeps) {
+    const kept = keptLines.get(line);
+    if (
+      kept !== undefined &&
+      kept.reading === reading &&
+      kept.metrics === measure.metrics &&
+      kept.member === member &&
+      kept.frame === frame
+    ) {
+      for (const point of kept.source.unmapped) measure.unmapped.add(point);
+      return kept.source;
+    }
+  }
+  // The texts the bands measure: each code point of theirs the font does not map is one the
+  // scope's measure, having measured them, lists.
+  const texts: string[] = [];
+  const recording: Scope = keeps
+    ? {
+        ...scope,
+        measured: (owner, text) => {
+          const measured = scope.measured(owner, text);
+          texts.push(measured.clean);
+          return measured;
+        },
+      }
+    : scope;
+  const sources = sourcesOf(scope, line);
+  const children = sources.flatMap((each) =>
+    (scope.index.childrenByParent.get(each) ?? []).filter((entry) => entry.line && entry.drawn),
+  );
+  const maps = mapSources(recording, sources);
+  const source: LineSource = {
+    order: bandOrderOf(scope.manifest, line.manifest.id),
+    sources,
+    children,
+    maps,
+    markers: markersSource(recording, line, sources),
+    regions: regionsSource(recording, sources),
+    flow: flowSource(recording, line),
+    explicit: explicitOf(scope, line),
+    childrenBand: childrenBand(children),
+    mapsBand: conversionMapsBand(maps),
+    unmapped: unmappedIn(measure, texts),
+  };
+  if (keeps) keptLines.set(line, { reading, metrics: measure.metrics, member, frame, source });
+  return source;
+}
+
+/**
  * The first pass for the timeline drawn with the line `line` (section 6.4):
  * its band order (core's `bandOrderOf` over the scope's manifest), the side
  * of each band, each band prepared by its module from `sourcesOf` (markers,
@@ -369,23 +509,19 @@ export function placeBands(
  * `prepareRow` places the first fits of a row of one band order together.
  */
 export function prepareTimeline(scope: Scope, line: Entry): PreparedTimeline {
-  const id = line.manifest.id;
-  const order = bandOrderOf(scope.manifest, id);
-  const sources = sourcesOf(scope, line);
-  const children = sources.flatMap((source) =>
-    (scope.index.childrenByParent.get(source) ?? []).filter((entry) => entry.line && entry.drawn),
-  );
-  const maps = mapMembers(scope, sources);
+  const source = lineSourceOf(scope, line);
+  const { order, sources, children, explicit } = source;
+  const maps = mapMembers(scope, sources, source.maps);
   const stages: Stages = {
-    markers: markersBand(scope, line, sources),
-    regions: regionsBand(scope, sources),
+    markers: markersBand(scope, line, sources, source.markers),
+    regions: regionsBand(scope, sources, scope.over, source.regions),
     zero: levelZero(scope, line),
-    children: childrenBand(children),
-    conversion_maps: conversionMapsBand(maps),
-    flow_control: flowControlBand(scope, line),
+    children: source.childrenBand,
+    conversion_maps: source.mapsBand,
+    flow_control: flowControlBand(scope, line, source.flow),
   };
   return assembled(
-    { scope, line, order, children, maps, stages },
+    { scope, line, order, explicit, children, maps, stages },
     stages.markers.band(tiersOf(stages.markers.stacks)),
     regionsAlone(stages.regions),
     stages.zero.zero(ownTiers(stages.zero)),
@@ -424,6 +560,7 @@ interface Unfitted {
   readonly scope: Scope;
   readonly line: Entry;
   readonly order: readonly string[];
+  readonly explicit: ReadonlySet<Facet>;
   readonly children: readonly Entry[];
   readonly maps: readonly MapMember[];
   readonly stages: Stages;
@@ -443,10 +580,11 @@ function assembled(
   zero: LevelZero,
   present?: ReadonlySet<Facet>,
 ): PreparedTimeline {
-  const { scope, stages, order } = base;
-  const explicit = explicitOf(scope, base.line);
+  const { scope, stages, order, explicit } = base;
   const empty = (band: PreparedBand) => emptied(scope, band, explicit);
-  const markersBand: MarkersBand = { ...markers, width: empty(markers).width };
+  const emptiedMarkers = empty(markers);
+  const markersBand: MarkersBand =
+    emptiedMarkers === markers ? markers : { ...markers, width: emptiedMarkers.width };
   const bands: Record<Facet, PreparedBand> = {
     children: empty(stages.children),
     conversion_maps: empty(stages.conversion_maps),
@@ -454,24 +592,94 @@ function assembled(
     regions: empty(regions),
     flow_control: empty(stages.flow_control),
   };
-  const levels = levelsOf(
-    order,
-    present ?? new Set(FACETS.filter((facet) => bands[facet].elements > 0 || explicit.has(facet))),
-  );
-  const own = [...zero.extents, ...FACETS.flatMap((facet) => bands[facet].extents)];
-  const [firstExtent, ...otherExtents] = own;
-  if (firstExtent === undefined) throw new Error("a timeline has no extent");
+  // The facets of its present bands, as bits in facet order: those drawing an element or shown
+  // explicitly, or those `present` lists.
+  let bits = 0;
+  FACETS.forEach((facet, index) => {
+    const shown =
+      present === undefined ? bands[facet].elements > 0 || explicit.has(facet) : present.has(facet);
+    if (shown) bits += 2 ** index;
+  });
+  const levels = levelsIn(order, bits);
+  const extent = extentOf([zero.extents, ...FACETS.map((facet) => bands[facet].extents)]);
+  // Level 0's centred labels, then each band's, in facet order.
+  let centred = zero.centred;
+  for (const facet of FACETS) {
+    const own = bands[facet].centred;
+    if (own.length > 0) centred = [...centred, ...own];
+  }
   return {
     ...base,
-    sides: bandSides(order),
+    sides: sidesIn(order),
     bands,
     markers: markersBand,
     levels,
     levelZero: zero,
     lineExtent: stages.zero.lineExtent,
-    extent: wholeExtent(firstExtent, otherExtents),
-    centred: [...zero.centred, ...FACETS.flatMap((facet) => bands[facet].centred)],
+    extent,
+    centred,
   };
+}
+
+/** The sides of each band order (`bandSides`), found once for each order a line's source keeps. */
+const sidesOf = new WeakMap<readonly string[], Readonly<Record<Facet, Side>>>();
+
+/** `bandSides` of `order` (`sidesOf`). */
+function sidesIn(order: readonly string[]): Readonly<Record<Facet, Side>> {
+  const found = sidesOf.get(order);
+  if (found !== undefined) return found;
+  const sides = bandSides(order);
+  sidesOf.set(order, sides);
+  return sides;
+}
+
+/** The levels of each band order by the facets present (`levelsOf`), the facets written as bits. */
+const levelsByOrder = new WeakMap<
+  readonly string[],
+  Map<number, Readonly<Record<Side, readonly Facet[]>>>
+>();
+
+/** `levelsOf` of `order` with the bands whose facets `bits` holds, in facet order (`levelsByOrder`). */
+function levelsIn(
+  order: readonly string[],
+  bits: number,
+): Readonly<Record<Side, readonly Facet[]>> {
+  let byPresent = levelsByOrder.get(order);
+  if (byPresent === undefined) {
+    byPresent = new Map();
+    levelsByOrder.set(order, byPresent);
+  }
+  const found = byPresent.get(bits);
+  if (found !== undefined) return found;
+  const present = new Set(FACETS.filter((_, index) => Math.floor(bits / 2 ** index) % 2 === 1));
+  const levels = levelsOf(order, present);
+  byPresent.set(bits, levels);
+  return levels;
+}
+
+/**
+ * `wholeExtent` of the first of the extents of `lists`, taken in order, and
+ * every one after it: a timeline's own extent from those of its level 0 and
+ * its bands.
+ */
+function extentOf(lists: readonly (readonly Extent[])[]): Extent {
+  let first: Extent | undefined;
+  let more = false;
+  let [a, b] = [0, 0];
+  for (const list of lists) {
+    for (const extent of list) {
+      if (first === undefined) {
+        first = extent;
+        [a, b] = extent;
+        continue;
+      }
+      more = true;
+      a = Math.min(a, extent[0]);
+      b = Math.max(b, extent[1]);
+    }
+  }
+  if (first === undefined) throw new Error("a timeline has no extent");
+  return more ? [a, b] : first;
 }
 
 /**
@@ -533,8 +741,10 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
       ),
     ),
   };
+  const segmentIndex = new Map(segmentLines.map((line, index) => [line, index]));
   const fitted = lines.map((line, index) => {
     const { zero } = line.stages;
+    const segment = segmentIndex.get(line);
     return {
       line,
       markers: line.stages.markers.band({ first: nth(firsts, index), lines: markers.lines }),
@@ -548,15 +758,13 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
         regionSize,
       ),
       zero: zero.zero(
-        zero.segmentLine
-          ? { ...shared, tier: nth(segmentTier, segmentLines.indexOf(line)) }
-          : ownTiers(zero),
+        segment !== undefined ? { ...shared, tier: nth(segmentTier, segment) } : ownTiers(zero),
       ),
     };
   });
   const present = new Set(
     fitted.flatMap(({ line, markers: band, regions: band2 }) => {
-      const explicit = explicitOf(line.scope, line.line);
+      const { explicit } = line;
       return FACETS.filter((facet) => {
         const own = facet === "markers" ? band : facet === "regions" ? band2 : line.bands[facet];
         return own.elements > 0 || explicit.has(facet);
@@ -565,10 +773,7 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
   );
   const widest = (facet: "markers" | "regions") =>
     Math.max(
-      ...fitted.map(
-        (each) =>
-          emptied(each.line.scope, each[facet], explicitOf(each.line.scope, each.line.line)).width,
-      ),
+      ...fitted.map((each) => emptied(each.line.scope, each[facet], each.line.explicit).width),
     );
   const [markersWidth, regionsWidth] = [widest("markers"), widest("regions")];
   return fitted.map(({ line, markers: band, regions: band2, zero }) =>
@@ -607,34 +812,69 @@ export function ownStart(
  * placed children's, once for every line in the first pass (`Fitted.extent`).
  */
 export function wholeExtent(own: Extent, children: readonly Extent[]): Extent {
-  return children.reduce(widen, own);
+  // `widen` over `children` in order, one bound after the other.
+  let [a, b] = own;
+  for (const [left, right] of children) {
+    a = Math.min(a, left);
+    b = Math.max(b, right);
+  }
+  return children.length === 0 ? own : [a, b];
 }
 
-/** Merge the typed categories drawn by level zero and each band. */
+/** `items`, where given, appended to `into`. */
+function append<T>(into: T[], items: readonly T[] | undefined): void {
+  if (items !== undefined) for (const item of items) into.push(item);
+}
+
+/** Merge the typed categories drawn by level zero and each band, each category's parts in order. */
 function mergeLineElements(parts: readonly Partial<LineElements>[]): LineElements {
-  return {
-    flowLines: parts.flatMap((part) => part.flowLines ?? []),
-    maps: parts.flatMap((part) => part.maps ?? []),
-    regions: parts.flatMap((part) => part.regions ?? []),
-    jumps: parts.flatMap((part) => part.jumps ?? []),
-    forks: parts.flatMap((part) => part.forks ?? []),
-    symbols: parts.flatMap((part) => part.symbols ?? []),
-    line: parts.flatMap((part) => part.line ?? []),
-    boundaries: parts.flatMap((part) => part.boundaries ?? []),
-    wedges: parts.flatMap((part) => part.wedges ?? []),
-    wedgeLabels: parts.flatMap((part) => part.wedgeLabels ?? []),
-    segmentLabels: parts.flatMap((part) => part.segmentLabels ?? []),
-    segmentLeaders: parts.flatMap((part) => part.segmentLeaders ?? []),
-    regionLeaders: parts.flatMap((part) => part.regionLeaders ?? []),
-    jumpLeaders: parts.flatMap((part) => part.jumpLeaders ?? []),
-    stackLeaders: parts.flatMap((part) => part.stackLeaders ?? []),
-    regionLabels: parts.flatMap((part) => part.regionLabels ?? []),
-    jumpLabels: parts.flatMap((part) => part.jumpLabels ?? []),
-    flowLineLabels: parts.flatMap((part) => part.flowLineLabels ?? []),
-    crossSections: parts.flatMap((part) => part.crossSections ?? []),
-    gapLabels: parts.flatMap((part) => part.gapLabels ?? []),
-    markers: parts.flatMap((part) => part.markers ?? []),
+  const merged: { -readonly [K in keyof LineElements]: LineElements[K][number][] } = {
+    flowLines: [],
+    maps: [],
+    regions: [],
+    jumps: [],
+    forks: [],
+    symbols: [],
+    line: [],
+    boundaries: [],
+    wedges: [],
+    wedgeLabels: [],
+    segmentLabels: [],
+    segmentLeaders: [],
+    regionLeaders: [],
+    jumpLeaders: [],
+    stackLeaders: [],
+    regionLabels: [],
+    jumpLabels: [],
+    flowLineLabels: [],
+    crossSections: [],
+    gapLabels: [],
+    markers: [],
   };
+  for (const part of parts) {
+    append(merged.flowLines, part.flowLines);
+    append(merged.maps, part.maps);
+    append(merged.regions, part.regions);
+    append(merged.jumps, part.jumps);
+    append(merged.forks, part.forks);
+    append(merged.symbols, part.symbols);
+    append(merged.line, part.line);
+    append(merged.boundaries, part.boundaries);
+    append(merged.wedges, part.wedges);
+    append(merged.wedgeLabels, part.wedgeLabels);
+    append(merged.segmentLabels, part.segmentLabels);
+    append(merged.segmentLeaders, part.segmentLeaders);
+    append(merged.regionLeaders, part.regionLeaders);
+    append(merged.jumpLeaders, part.jumpLeaders);
+    append(merged.stackLeaders, part.stackLeaders);
+    append(merged.regionLabels, part.regionLabels);
+    append(merged.jumpLabels, part.jumpLabels);
+    append(merged.flowLineLabels, part.flowLineLabels);
+    append(merged.crossSections, part.crossSections);
+    append(merged.gapLabels, part.gapLabels);
+    append(merged.markers, part.markers);
+  }
+  return merged;
 }
 
 /**
@@ -696,9 +936,7 @@ export function layoutTimeline(
   const bandLine = bandLineOf(prepared);
   const { above, below, laid, edges, reach } = placeBands(bandLine, slots, spans);
 
-  const descendants = linesIn(children)
-    .sort(scope.byTraversal)
-    .map((entry) => entry.manifest.id);
+  const descendants = descendantsOf(scope, line, children);
 
   const elements = (place: LinePlace): LineElements => {
     const at = linePosition(scope, line.start, place);
@@ -769,6 +1007,28 @@ export function layoutTimeline(
     reach,
     elements,
   };
+}
+
+/**
+ * The IDs of the lines below each line at any depth in traversal order, by
+ * its entry: what its children band places follows from its preparation's
+ * children, which no length changes.
+ */
+const keptDescendants = new WeakMap<Entry, readonly string[]>();
+
+/** The IDs of the lines `children`, the children band of `line`, holds at any depth, in traversal order. */
+function descendantsOf(
+  scope: Scope,
+  line: Entry,
+  children: LaidChildren | undefined,
+): readonly string[] {
+  const found = keptDescendants.get(line);
+  if (found !== undefined) return found;
+  const descendants = linesIn(children)
+    .sort(scope.byTraversal)
+    .map((entry) => entry.manifest.id);
+  keptDescendants.set(line, descendants);
+  return descendants;
 }
 
 /**

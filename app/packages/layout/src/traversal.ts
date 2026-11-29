@@ -263,6 +263,8 @@ export interface Scope extends Context {
   readonly index: TraversalIndex;
   /** Compares two of `entries` by their traversal order (section 6.1), for sorting. */
   readonly byTraversal: (left: Entry, right: Entry) => number;
+  /** The place of every entry in traversal order, which `byTraversal` compares. */
+  readonly traversalOrder: ReadonlyMap<Entry, number>;
   /** The root's length `λ`, or its reach when its length is not known. */
   readonly lambda: Real;
   /** The graphical length `L`. */
@@ -637,6 +639,7 @@ type Traversal = Pick<
   | "rootEntry"
   | "index"
   | "byTraversal"
+  | "traversalOrder"
   | "lambda"
   | "u"
   | "styled"
@@ -1004,7 +1007,18 @@ function traversalOf(
   const traversal = new Map(entries.map((entry, index) => [entry, index]));
   const byTraversal = (left: Entry, right: Entry) =>
     known(traversal, left) - known(traversal, right);
-  const u = (value: Real) => proportion(value, lambda);
+  // Each exact position's proportion is found once: a kept traversal places the same positions
+  // at every length.
+  const proportions = new WeakMap<Rational, number>();
+  const u = (value: Real) => {
+    if (typeof value === "number") return proportion(value, lambda);
+    let found = proportions.get(value);
+    if (found === undefined) {
+      found = proportion(value, lambda);
+      proportions.set(value, found);
+    }
+    return found;
+  };
   // How each entry is drawn: as written; on a switched card in its piece, the root holding
   // nothing; on a virtual card as written but in a window, in that window's piece.
   const unfoldingAt = (entry: Entry): Unfolding | null =>
@@ -1071,6 +1085,7 @@ function traversalOf(
     rootEntry,
     index,
     byTraversal,
+    traversalOrder: traversal,
     lambda,
     u,
     styled,

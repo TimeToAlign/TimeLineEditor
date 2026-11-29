@@ -43,7 +43,6 @@ import { carried, cut, gapOf, type Span, type StackItem, type Tiers } from "./st
 import {
   type Entry,
   type Gap,
-  known,
   type Measured,
   maxSize,
   nth,
@@ -193,13 +192,6 @@ interface Secondary {
   readonly value: Real | null;
 }
 
-/** A stamp with a stack, placed in the band's tiers: its first line and its widest label. */
-interface Stacked {
-  readonly stamp: Stamp;
-  readonly n1: number;
-  readonly width: number;
-}
-
 /**
  * The markers band of the timeline drawn with the line `line`, with what its
  * segments without a line join to it (section 6.4, Markers and Segments
@@ -250,39 +242,32 @@ export interface StagedMarkers {
 }
 
 /**
- * The markers band of the timeline drawn with the line `line` (section 6.4,
- * Markers): the named timestamps of each of `sources`, the line's own first
- * and then each joined segment's, segment after segment, each one's in
- * canonical order, each at its timeline's start plus its coordinate (section
- * 3.1); then the secondary coordinates on each of `sources` of every named
- * timestamp the card draws whose position its span holds (core's
- * `cardStamps`), source after source, in canonical order of their
- * timestamps, each read on that source's axis. Of each, the wedge and the
- * labels its `display` lists are drawn when they are displayed and its
- * timeline's markers band is displayed; its labels, name, ID and coordinate
- * (sections 5.2 and 5.3), form its stack. The stacks are placed by one first
- * fit, in that order, into tiers counted in lines (`tiersOf`), each stack
- * one item as wide as its widest label, centred on its timestamp's `X`, at
- * its unturned place; a wedge's `rotation`, 0 where no rule sets it, carries
- * its stack (`carried`). After them come the label stacks of the gaps lying
- * on its sources, each centred on `L × um` at full scale and as many lines
- * high as the last line it is drawn on below its ellipsis (`stackLines`), so
- * a stack moved to a later level takes that room. The band holds its wedges
- * and its labels directly and is present when it draws either; it is `w / 2 + 13` wide without a
- * label, `w / 2 + 13 + 2 + T × h(9)` with `T ≥ 1` lines of labels, `w` the
- * stroke width of the line and 9 the largest font size of its drawn labels;
- * it adds to its timeline's extent `[L × u + a, L × u + b]` for every wedge
- * it draws, `a` and `b` the smallest and largest of 0 and its corners'
- * offsets across (`[−3, 3]` unturned), and the extent of every stack where
- * its wedge carries it. A cross-section line is held by its timeline's line,
- * not by the band: it is drawn when its timestamp's `display` lists it and
- * its own display is `inline`, whatever the band's, and takes no room. A
- * wedge, its labels and its cross-section line at a position in a gap are
- * not drawn (section 6.6, Elisions), and that position takes its room all the
- * same.
+ * What the markers band of a line holds that no length, spacing, margin or
+ * elided axis changes (`markersSource`): its primary stamps, its stamps with
+ * a stack and the width of each one's widest label, its drawn wedges, its
+ * stacks' labels and the styles of an unnamed wedge and cross-section line.
  */
-export function markersBand(scope: Scope, line: Entry, sources: readonly Entry[]): StagedMarkers {
-  const { relativeX, h, a, cascade, styled, measured } = scope;
+export interface MarkersSource {
+  readonly primaries: readonly Stamp[];
+  /** The stamps with a stack, in the order its first fit takes them. */
+  readonly withStacks: readonly Stamp[];
+  /** The width of the widest label of each of `withStacks`. */
+  readonly widths: readonly number[];
+  /** Where each of `withStacks` lies in it. */
+  readonly stackIndex: ReadonlyMap<Stamp, number>;
+  readonly wedges: readonly Stamp[];
+  /** The labels of `withStacks`, stack after stack. */
+  readonly labels: readonly StampLabel[];
+  readonly unnamed: MarkersBand["unnamed"];
+}
+
+/**
+ * The stamps, labels and styles of the markers band of the timeline drawn
+ * with the line `line` (`markersBand`), `sources` the line and the segments
+ * joining it: everything the band draws but where it lies.
+ */
+export function markersSource(scope: Scope, line: Entry, sources: readonly Entry[]): MarkersSource {
+  const { cascade, styled, measured } = scope;
   const stampOf = (
     source: Entry,
     timeline: TimelineManifest,
@@ -358,101 +343,182 @@ export function markersBand(scope: Scope, line: Entry, sources: readonly Entry[]
       .filter((stamp) => stamp.wedge !== undefined || stamp.labels.length > 0),
   );
   const stamps = [...primaries, ...secondaries];
-  const widest = (stamp: Stamp) => Math.max(...stamp.labels.map((label) => label.width));
   const withStacks = stamps.filter((stamp) => stamp.labels.length > 0);
+  const unnamedKey = (type: "wedge" | "cross_section", holder: ElementKey) =>
+    elementKey(type, idAddress(line.manifest.id), line.manifest, holder);
+  return {
+    primaries,
+    withStacks,
+    widths: withStacks.map((stamp) => Math.max(...stamp.labels.map((label) => label.width))),
+    stackIndex: new Map(withStacks.map((stamp, index) => [stamp, index])),
+    wedges: stamps.filter((stamp) => stamp.wedge !== undefined),
+    labels: withStacks.flatMap((stamp) => stamp.labels),
+    unnamed: {
+      wedge: cascade.resolveUnaddressed(
+        unnamedKey("wedge", line.bands.markers.key),
+        line.bands.markers.style,
+      ),
+      crossSection: cascade.resolveUnaddressed(unnamedKey("cross_section", line.key), line.style),
+    },
+  };
+}
+
+/** The markers band of each source holding no named timestamp, found once (`idleMarkers`). */
+const idleBands = new WeakMap<MarkersSource, StagedMarkers>();
+
+/**
+ * The markers band of `source` where it holds no named timestamp and the band
+ * places no gap's stack: no stack, and the band drawing nothing, 0 wide,
+ * whatever its tiers.
+ */
+function idleMarkers(source: MarkersSource): StagedMarkers {
+  const found = idleBands.get(source);
+  if (found !== undefined) return found;
+  const band: MarkersBand = {
+    facet: "markers",
+    elements: 0,
+    width: 0,
+    extents: [],
+    centred: [],
+    draw: () => ({ wedges: [], wedgeLabels: [] }),
+    crossSections: () => [],
+    timestamps: () => [],
+    elisionLabels: () => new Map(),
+    unnamed: source.unnamed,
+  };
+  const staged: StagedMarkers = { stacks: [], band: () => band };
+  idleBands.set(source, staged);
+  return staged;
+}
+
+/**
+ * The markers band of the timeline drawn with the line `line` (section 6.4,
+ * Markers): the named timestamps of each of `sources`, the line's own first
+ * and then each joined segment's, segment after segment, each one's in
+ * canonical order, each at its timeline's start plus its coordinate (section
+ * 3.1); then the secondary coordinates on each of `sources` of every named
+ * timestamp the card draws whose position its span holds (core's
+ * `cardStamps`), source after source, in canonical order of their
+ * timestamps, each read on that source's axis. Of each, the wedge and the
+ * labels its `display` lists are drawn when they are displayed and its
+ * timeline's markers band is displayed; its labels, name, ID and coordinate
+ * (sections 5.2 and 5.3), form its stack. The stacks are placed by one first
+ * fit, in that order, into tiers counted in lines (`tiersOf`), each stack
+ * one item as wide as its widest label, centred on its timestamp's `X`, at
+ * its unturned place; a wedge's `rotation`, 0 where no rule sets it, carries
+ * its stack (`carried`). After them come the label stacks of the gaps lying
+ * on its sources, each centred on `L × um` at full scale and as many lines
+ * high as the last line it is drawn on below its ellipsis (`stackLines`), so
+ * a stack moved to a later level takes that room. The band holds its wedges
+ * and its labels directly and is present when it draws either; it is `w / 2 + 13` wide without a
+ * label, `w / 2 + 13 + 2 + T × h(9)` with `T ≥ 1` lines of labels, `w` the
+ * stroke width of the line and 9 the largest font size of its drawn labels;
+ * it adds to its timeline's extent `[L × u + a, L × u + b]` for every wedge
+ * it draws, `a` and `b` the smallest and largest of 0 and its corners'
+ * offsets across (`[−3, 3]` unturned), and the extent of every stack where
+ * its wedge carries it. A cross-section line is held by its timeline's line,
+ * not by the band: it is drawn when its timestamp's `display` lists it and
+ * its own display is `inline`, whatever the band's, and takes no room. A
+ * wedge, its labels and its cross-section line at a position in a gap are
+ * not drawn (section 6.6, Elisions), and that position takes its room all the
+ * same. `source` is what the band draws (`markersSource`), found once where
+ * the line's preparation is kept.
+ */
+export function markersBand(
+  scope: Scope,
+  line: Entry,
+  sources: readonly Entry[],
+  source: MarkersSource = markersSource(scope, line, sources),
+): StagedMarkers {
+  const { relativeX, h, a } = scope;
+  const { primaries, withStacks, widths, stackIndex, wedges, labels, unnamed } = source;
   // After the coordinates' stacks, the stacks of the gaps of the elisions lying on its sources, in
   // the order of the gaps from the left, each centred on its piece's midpoint at full scale.
   const gaps = (scope.axis?.gaps ?? []).filter(
     (gap) => gap.entry !== undefined && sources.includes(gap.entry) && gap.source.labels.length > 0,
   );
+  // A band holding no named timestamp and no gap's stack is alike at every length.
+  if (
+    primaries.length === 0 &&
+    withStacks.length === 0 &&
+    wedges.length === 0 &&
+    gaps.length === 0
+  ) {
+    return idleMarkers(source);
+  }
   const gapWidest = (gap: Gap) => Math.max(...gap.source.labels.map((label) => label.width));
   // The line each gap's stack starts on below its ellipsis, where the stacks drawn below the
   // ellipses of the card or the frame keep apart (section 6.6): the band takes the room of a stack
   // drawn from line `n` as of a stack `n − 1` lines higher, its first `n − 1` lines empty.
   const startLines = scope.axis === undefined ? undefined : stackLines(scope.axis);
   const firstLineOf = (gap: Gap) => startLines?.get(gap) ?? 1;
-  const items: StackItem[] = [
-    ...withStacks.map((stamp) => ({
-      x: relativeX(stamp.at),
-      lines: stamp.labels.length,
-      width: widest(stamp),
-    })),
-    ...gaps.map((gap) => ({
+  // Where each stack lies: `L × u` of its timestamp.
+  const xs = withStacks.map((stamp) => relativeX(stamp.at));
+  const items: StackItem[] = withStacks.map((stamp, index) => ({
+    x: nth(xs, index),
+    lines: stamp.labels.length,
+    width: nth(widths, index),
+  }));
+  for (const gap of gaps) {
+    items.push({
       x: scope.L * gap.source.um,
       lines: firstLineOf(gap) - 1 + gap.source.labels.length,
       width: gapWidest(gap),
-    })),
-  ];
-  const unnamedKey = (type: "wedge" | "cross_section", holder: ElementKey) =>
-    elementKey(type, idAddress(line.manifest.id), line.manifest, holder);
-  const unnamed = {
-    wedge: cascade.resolveUnaddressed(
-      unnamedKey("wedge", line.bands.markers.key),
-      line.bands.markers.style,
-    ),
-    crossSection: cascade.resolveUnaddressed(unnamedKey("cross_section", line.key), line.style),
-  };
+    });
+  }
   return { stacks: items, band: (tiers) => tieredBand(tiers) };
 
   function tieredBand(tiers: Tiers): MarkersBand {
-    const stacks = new Map<Stamp, Stacked>(
-      withStacks.map((stamp, index) => [
-        stamp,
-        { stamp, n1: nth(tiers.first, index), width: widest(stamp) },
-      ]),
-    );
-    const labels = withStacks.flatMap((stamp) => stamp.labels);
     const gapLabels = gaps.flatMap((gap) => gap.source.labels);
-    const size = maxSize([...labels, ...gapLabels]);
-    const wedges = stamps.filter((stamp) => stamp.wedge !== undefined);
+    const size = gapLabels.length === 0 ? maxSize(labels) : maxSize([...labels, ...gapLabels]);
     const w = line.style["stroke-width"];
-    // Where its wedge carries the stack of `stamp`, the band starting at `start` (0 for the carry
-    // alone, which no start moves).
-    const carry = (stacked: Stacked, start: number) =>
+    // Where its wedge carries the stack of the stamp at `index` of `withStacks`, the band starting
+    // at `start` (0 for the carry alone, which no start moves).
+    const carry = (index: number, start: number) =>
       carried(
-        stacked.stamp.rotation,
+        nth(withStacks, index).rotation,
         start + w / 2,
-        stacked.n1,
-        stacked.stamp.labels.length,
-        stacked.width,
+        nth(tiers.first, index),
+        nth(withStacks, index).labels.length,
+        nth(widths, index),
         h(size),
       );
-    const vxOf = new Map([...stacks].map(([stamp, stacked]) => [stamp, carry(stacked, 0).vx]));
+    const vx = withStacks.map((stamp, index) => (stamp.rotation === 0 ? 0 : carry(index, 0).vx));
     const wedgeExtent = ({ at, rotation }: Stamp): Extent => {
       const [left, right] = wedgeSpan(rotation);
-      return [relativeX(at) + left, relativeX(at) + right];
+      const x = relativeX(at);
+      return [x + left, x + right];
     };
     const count = wedges.length + labels.length + gapLabels.length;
     // The gap of the cross-section line of `stamp` in a band drawn from `start` (section 6.6).
     const gap = (stamp: Stamp, at: LinePosition, start: number, side: Side): Span | null => {
-      const stacked = stacks.get(stamp);
+      const index = stackIndex.get(stamp);
       const distances = gapOf(
         at.x(stamp.at),
         stamp.rotation,
         start + w / 2,
         stamp.wedge !== undefined,
-        stacked === undefined ? null : { carried: carry(stacked, start), width: stacked.width },
+        index === undefined ? null : { carried: carry(index, start), width: nth(widths, index) },
       );
       if (distances === null) return null;
       const [first, second] = distances.map((distance) => at.yAt(side, distance));
       return [Math.min(first ?? 0, second ?? 0), Math.max(first ?? 0, second ?? 0)];
     };
+    const extents: Extent[] = wedges.map(wedgeExtent);
+    for (let index = 0; index < withStacks.length; index += 1) {
+      extents.push(labelExtent(nth(xs, index) + nth(vx, index), nth(widths, index)));
+    }
+    for (const gap of gaps) extents.push(labelExtent(scope.L * gap.source.um, gapWidest(gap)));
     return {
       facet: "markers",
       elements: count,
       width: count === 0 ? 0 : markReach(scope, w, tiers.lines, size),
-      extents: [
-        ...wedges.map(wedgeExtent),
-        ...withStacks.map((stamp) =>
-          labelExtent(relativeX(stamp.at) + (vxOf.get(stamp) ?? 0), widest(stamp)),
-        ),
-        ...gaps.map((gap) => labelExtent(scope.L * gap.source.um, gapWidest(gap))),
-      ],
+      extents,
       centred: [
-        ...withStacks.flatMap((stamp) => {
+        ...withStacks.flatMap((stamp, index) => {
           const x = scope.drawnX(stamp.at);
           if (x === undefined) return [];
-          return stamp.labels.map((label) => ({ width: label.width, x, v: vxOf.get(stamp) ?? 0 }));
+          return stamp.labels.map((label) => ({ width: label.width, x, v: nth(vx, index) }));
         }),
         // An elision's label is centred on its gap's middle `xm`, for which `L × u` stands for
         // `xm − x0` (section 6.7).
@@ -466,9 +532,9 @@ export function markersBand(scope: Scope, line: Entry, sources: readonly Entry[]
             ? []
             : [wedgeElement(wedge.address, wedge.style, at.x(position), at, side, start, w)],
         ),
-        wedgeLabels: withStacks.flatMap((stamp) => {
+        wedgeLabels: withStacks.flatMap((stamp, stack) => {
           if (at.gap(stamp.at) !== undefined) return [];
-          const placed = carry(known(stacks, stamp), start);
+          const placed = carry(stack, start);
           const towards = placed.inwards ? opposite(side) : side;
           return stamp.labels.map(
             (label, index): TextElement =>

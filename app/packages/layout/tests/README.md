@@ -5057,6 +5057,33 @@ chunks (a virtual or switched card, a card of a switched frame) is
 traversed anew at every placement, so its fixtures prove only that this
 path is unchanged.
 
+The bands of each line are prepared alike: what its markers, regions, flow
+control and conversion maps bands draw (their stamps, regions, flow-control
+elements and maps with their styles and measured texts) is found once per
+line of a kept traversal under one reading of flow control, one font and
+one member drawing, and another length places it only. The proof counts the
+four preparations through passthroughs of their modules: placing
+`segment_pages_accolades` at 400 prepares each of its 5 lines (the root and
+its four pages, the only timelines drawn with a line of their own) once,
+`[5, 5, 5, 5]`; at 250 with the same cascade `[0, 0, 0, 0]`; with another
+cascade `[5, 5, 5, 5]` again. Drawing, not only placing, resolves nothing
+again either: `with_region` is a root with two children (3 timelines, 15
+bands), one region and the two named timestamps `origin` and `length`, each
+drawing its coordinate label. Its first drawing at 400 resolves 15 bands, 2
+keys of type `region` (the region's, then its brace at its place 1 in row 1,
+which the selector member `alternate` reads as odd) and 4 of type `label`
+(the two coordinate labels, the region's label and that label again with the
+brace's parity); its drawing at 250 with the same layers resolves `[0, 0, 0]`.
+A kept text still reports the code points the font does not map
+(`Drawing.unmapped`): `with_region` with its region named U+E000, which
+neither font maps, reports `[0xe000]` at 400 and again at 250. That nothing
+kept changes a drawing is proven over every fixture: each read anew from its
+file, drawn at 400 and then at 250 with the same layers, the drawing at 250
+equals, written out as text, that of the fixture read anew once more and
+drawn at 250, a manifest no drawing has seen, which shares no memo. Drawing
+every fixture three times takes about 4 s alone and 7 s with every package's
+tests running, so that test's timeout is 20 s, about three times the worst.
+
 ## Redraw operation counts (`scale.test.ts`)
 
 A synthetic manifest has exactly 1,119 element keys, as core enumerates

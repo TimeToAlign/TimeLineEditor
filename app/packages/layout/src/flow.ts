@@ -274,6 +274,202 @@ const sum = (values: readonly number[]): number =>
   values.reduce((total, value) => total + value, 0);
 
 /**
+ * What the flow control band of a line draws that no length, spacing, margin
+ * or elided axis changes (`flowSource`): its flow lines, the stacks of
+ * labels it fits with their widths, its symbols, its forks and its arcs in
+ * the order their first fit takes them, each with its parts' styles and
+ * measured texts; the largest font sizes it lays out by; and the number of
+ * elements drawing anything.
+ */
+export interface FlowSource {
+  readonly lines: readonly FlowLine[];
+  readonly stacked: readonly FlowStack[];
+  readonly symbols: readonly FlowSymbol[];
+  readonly forks: readonly FlowFork[];
+  readonly sorted: readonly SortedArc[];
+  /** The largest font size of its drawn arc and stack labels. */
+  readonly size: number;
+  readonly symbolSize: number;
+  readonly forkSize: number;
+  /** The most branches a fork has. */
+  readonly N: number;
+  readonly elements: number;
+}
+
+/** A displayed flow line: its element's drawing, its role, address and style. */
+interface FlowLine {
+  readonly item: Gathered;
+  readonly role: FlowLineRole;
+  readonly address: ElementAddress;
+  readonly style: Style;
+}
+
+/** The stack of a displayed flow line or a jump: its labels measured and the widest one's width. */
+interface FlowStack {
+  readonly item: Gathered;
+  readonly stack: readonly { label: Part; text: Measured }[];
+  readonly width: number;
+}
+
+/** A symbol: its element's drawing, its part and its glyphs measured. */
+interface FlowSymbol {
+  readonly item: Gathered;
+  readonly part: Part;
+  readonly text: Measured;
+}
+
+/** A fork: its jump's drawing, its part and the text of each branch, measured. */
+interface FlowFork {
+  readonly item: Gathered;
+  readonly part: Part;
+  readonly branches: readonly { readonly text: Measured | null }[];
+}
+
+/** An arc of a displayed jump. */
+interface Arc {
+  readonly item: Gathered;
+  readonly style: Style;
+  readonly label: Part;
+  readonly from: Real;
+  readonly to: Real;
+  readonly text: string | null;
+}
+
+/** An arc in the order of the jump rows' first fit, with its midpoint and its label measured. */
+interface SortedArc {
+  readonly arc: Arc;
+  readonly middle: Real;
+  readonly text: Measured | undefined;
+}
+
+/** The flow control band of a line whose band lays out nothing (`flowControlBand`). */
+const IDLE_FLOW: PreparedBand = {
+  facet: "flow_control",
+  elements: 0,
+  width: 0,
+  extents: [],
+  centred: [],
+  draw: () => ({
+    flowLines: [],
+    jumps: [],
+    forks: [],
+    symbols: [],
+    jumpLabels: [],
+    jumpLeaders: [],
+    stackLeaders: [],
+    flowLineLabels: [],
+  }),
+};
+
+/** What the flow control band of the line `line` draws (`FlowSource`), as `flowControlBand` lays it out. */
+export function flowSource(scope: Scope, line: Entry): FlowSource {
+  const { measured } = scope;
+  const items = gathered(scope, line);
+
+  // The flow lines.
+  const lines = items.flatMap((item): FlowLine[] => {
+    const role = FLOW_LINE_ROLES.find(
+      (drawn): drawn is FlowLineRole => drawn === item.element.role,
+    );
+    if (role === undefined) return [];
+    const style = believedStyle(scope, item.holder.style, item.element);
+    return shown(style) ? [{ item, role, address: item.holder.address, style }] : [];
+  });
+  const drawnLines = new Set(lines.map(({ item }) => item));
+
+  // The stacks of the displayed flow lines and of every jump.
+  const stacked = items.flatMap((item): FlowStack[] => {
+    if (item.element.role !== "jump" && !drawnLines.has(item)) return [];
+    const stack = stackOf(scope, item);
+    if (stack.length === 0) return [];
+    return [{ item, stack, width: Math.max(...stack.map(({ text }) => text.width)) }];
+  });
+
+  // The symbols.
+  const symbols = items.flatMap((item): FlowSymbol[] => {
+    const glyphs = flowSymbols(item.element);
+    if (glyphs.length === 0) return [];
+    const part = partOf(scope, item, "symbol", "symbol");
+    return shown(part.style) ? [{ item, part, text: measured(part, glyphs.join("")) }] : [];
+  });
+
+  // The forks, one per jump with a branch.
+  const jumps = items.filter((item) => item.element.role === "jump");
+  const forks = jumps.flatMap((item): FlowFork[] => {
+    const placed = (item.element.targets ?? [])
+      .flatMap((destination) => {
+        if (destination.manifestation !== "volta") return [];
+        const place = placeOf(scope, item.timeline, item.element, destination);
+        return place === undefined ? [] : [{ place: add(item.start, place), destination }];
+      })
+      // Stable: branches of one place keep the canonical order of `targets`.
+      .sort((left, right) => compareReal(left.place, right.place));
+    if (placed.length === 0) return [];
+    const part = partOf(scope, item, "fork", "fork");
+    if (!shown(part.style)) return [];
+    const branches = placed.map(({ destination: { passes } }) => ({
+      text: passes === undefined ? null : measured(part, passesText(passes)),
+    }));
+    return [{ item, part, branches }];
+  });
+
+  // The arcs of the displayed jumps; in a member's card only those arriving on its stretch.
+  const member = scope.member.ancestors.length > 0;
+  const arcs = jumps.flatMap((item): Arc[] => {
+    const style = believedStyle(scope, item.holder.style, item.element);
+    if (!shown(style)) return [];
+    const labelled = item.holder.style["label-display"].split(" ").includes("label");
+    const label = partOf(scope, item, "label", "label");
+    return (item.element.targets ?? []).flatMap((destination) => {
+      // `by` 0 is going on, written where the source prints it: no jump, no arc.
+      if (destination.by !== undefined && isZero(destination.by, item.timeline)) return [];
+      // A volta destination is a branch of its jump's fork, which shows it.
+      if (destination.manifestation === "volta") return [];
+      const place = placeOf(scope, item.timeline, item.element, destination);
+      if (place === undefined) return [];
+      // On an unfolded card an arc is drawn only where its piece holds its to (section 8.10).
+      const to = item.play(add(item.start, place));
+      if (to === undefined || (member && !onStretch(scope, to))) return [];
+      const text = labelled && shown(label.style) ? (destination.label ?? null) : null;
+      return [{ item, style, label, from: item.at, to, text }];
+    });
+  });
+  // By span, stably, as the jump rows' first fit takes them.
+  const sorted = arcs
+    .map((arc, index) => ({ arc, index, span: exactDistance(arc.to, arc.from) }))
+    .sort((left, right) => left.span.compare(right.span) || left.index - right.index)
+    .map(({ arc }): SortedArc => {
+      const middle = midpoint(arc.from, arc.to);
+      const text = arc.text === null ? undefined : measured(arc.label, arc.text);
+      return { arc, middle, text };
+    });
+
+  // The elements drawing anything, each counted once (section 6.4, What a band holds).
+  const drawing = new Set<Gathered>([
+    ...lines.map(({ item }) => item),
+    ...stacked.map(({ item }) => item),
+    ...symbols.map(({ item }) => item),
+    ...forks.map(({ item }) => item),
+    ...arcs.map(({ item }) => item),
+  ]);
+  return {
+    lines,
+    stacked,
+    symbols,
+    forks,
+    sorted,
+    size: maxSize([
+      ...sorted.flatMap(({ arc, text }) => (text === undefined ? [] : [arc.label])),
+      ...stacked.flatMap(({ stack }) => stack.map(({ label }) => label)),
+    ]),
+    symbolSize: maxSize(symbols.map(({ part }) => part)),
+    forkSize: maxSize(forks.map(({ part }) => part)),
+    N: Math.max(0, ...forks.map(({ branches }) => branches.length)),
+    elements: drawing.size,
+  };
+}
+
+/**
  * The flow control band of the timeline drawn with the line `line` (section
  * 6.4, Gathering, Flow control, Flow labels, Symbols, Forks and Arcs):
  * present only for the root of the member drawing, whose band draws the
@@ -316,34 +512,35 @@ const sum = (values: readonly number[]): number =>
  * with its stack, a jump's stack, a symbol, a fork whose jump's position
  * lies in one, and an arc whose from, to or the midpoint of the two does,
  * each with its label and its leader. A rejected element (some actor
- * believes it `false`) is drawn faded with everything it draws.
+ * believes it `false`) is drawn faded with everything it draws. `source` is
+ * what the band draws (`flowSource`), found once where the line's
+ * preparation is kept.
  */
-export function flowControlBand(scope: Scope, line: Entry): PreparedBand {
-  const { measured, relativeX, S, h, a, d } = scope;
-  const items = gathered(scope, line);
-
-  // The flow lines.
-  const lines = items.flatMap((item) => {
-    const role = FLOW_LINE_ROLES.find(
-      (drawn): drawn is FlowLineRole => drawn === item.element.role,
-    );
-    if (role === undefined) return [];
-    const style = believedStyle(scope, item.holder.style, item.element);
-    return shown(style) ? [{ item, role, address: item.holder.address, style }] : [];
-  });
-  const drawnLines = new Set(lines.map(({ item }) => item));
+export function flowControlBand(
+  scope: Scope,
+  line: Entry,
+  source: FlowSource = flowSource(scope, line),
+): PreparedBand {
+  const { relativeX, S, h, a, d } = scope;
+  const { lines, stacked, symbols, forks, sorted, size, symbolSize, forkSize, N } = source;
+  // A band laying out nothing is 0 wide at every length: the band of every line but the root's.
+  if (
+    lines.length === 0 &&
+    stacked.length === 0 &&
+    symbols.length === 0 &&
+    forks.length === 0 &&
+    sorted.length === 0
+  ) {
+    return IDLE_FLOW;
+  }
 
   // The stacks of the displayed flow lines and of every jump, by first fit into the label tiers.
-  const stacked = items.flatMap((item) => {
-    if (item.element.role !== "jump" && !drawnLines.has(item)) return [];
-    const stack = stackOf(scope, item);
-    if (stack.length === 0) return [];
-    const left = relativeX(item.at) + FLOW_LINE_LABEL_OFFSET;
-    const width = Math.max(...stack.map(({ text }) => text.width));
-    return [{ item, stack, extent: [left - 1, left + width + 1] as Extent }];
-  });
   const tiers = new Rows();
-  const tierOf = stacked.map(({ extent }) => tiers.place(extent));
+  const extentsOf = stacked.map(({ item, width }): Extent => {
+    const left = relativeX(item.at) + FLOW_LINE_LABEL_OFFSET;
+    return [left - 1, left + width + 1];
+  });
+  const tierOf = extentsOf.map((extent) => tiers.place(extent));
   const heights = tiers.rows.map(() => 0);
   stacked.forEach(({ stack }, index) => {
     const tier = nth(tierOf, index) - 1;
@@ -353,68 +550,12 @@ export function flowControlBand(scope: Scope, line: Entry): PreparedBand {
   const T = sum(heights);
   const stacks = stacked.map((stack, index) => ({
     ...stack,
+    extent: nth(extentsOf, index),
     tier: nth(tierOf, index),
     first: nth(linesBefore, nth(tierOf, index) - 1) + 1,
   }));
 
-  // The symbols.
-  const symbols = items.flatMap((item) => {
-    const glyphs = flowSymbols(item.element);
-    if (glyphs.length === 0) return [];
-    const part = partOf(scope, item, "symbol", "symbol");
-    return shown(part.style) ? [{ item, part, text: measured(part, glyphs.join("")) }] : [];
-  });
-
-  // The forks, one per jump with a branch.
-  const jumps = items.filter((item) => item.element.role === "jump");
-  const forks = jumps.flatMap((item) => {
-    const placed = (item.element.targets ?? [])
-      .flatMap((destination) => {
-        if (destination.manifestation !== "volta") return [];
-        const place = placeOf(scope, item.timeline, item.element, destination);
-        return place === undefined ? [] : [{ place: add(item.start, place), destination }];
-      })
-      // Stable: branches of one place keep the canonical order of `targets`.
-      .sort((left, right) => compareReal(left.place, right.place));
-    if (placed.length === 0) return [];
-    const part = partOf(scope, item, "fork", "fork");
-    if (!shown(part.style)) return [];
-    const branches = placed.map(({ destination: { passes } }) => ({
-      text: passes === undefined ? null : measured(part, passesText(passes)),
-    }));
-    return [{ item, part, branches }];
-  });
-
-  // The arcs of the displayed jumps; in a member's card only those arriving on its stretch.
-  const member = scope.member.ancestors.length > 0;
-  const arcs = jumps.flatMap((item) => {
-    const style = believedStyle(scope, item.holder.style, item.element);
-    if (!shown(style)) return [];
-    const labelled = item.holder.style["label-display"].split(" ").includes("label");
-    const label = partOf(scope, item, "label", "label");
-    return (item.element.targets ?? []).flatMap((destination) => {
-      // `by` 0 is going on, written where the source prints it: no jump, no arc.
-      if (destination.by !== undefined && isZero(destination.by, item.timeline)) return [];
-      // A volta destination is a branch of its jump's fork, which shows it.
-      if (destination.manifestation === "volta") return [];
-      const place = placeOf(scope, item.timeline, item.element, destination);
-      if (place === undefined) return [];
-      // On an unfolded card an arc is drawn only where its piece holds its to (section 8.10).
-      const to = item.play(add(item.start, place));
-      if (to === undefined || (member && !onStretch(scope, to))) return [];
-      const text = labelled && shown(label.style) ? (destination.label ?? null) : null;
-      return [{ item, style, label, from: item.at, to, text }];
-    });
-  });
   // By span, then by first fit into the jump rows; each row's labels by one first fit of the row.
-  const sorted = arcs
-    .map((arc, index) => ({ arc, index, span: exactDistance(arc.to, arc.from) }))
-    .sort((left, right) => left.span.compare(right.span) || left.index - right.index)
-    .map(({ arc }) => {
-      const middle = midpoint(arc.from, arc.to);
-      const text = arc.text === null ? undefined : measured(arc.label, arc.text);
-      return { arc, middle, text };
-    });
   const fitted = tieredFit(
     sorted.map(({ arc, middle, text }) => {
       const [xFrom, xTo] = [relativeX(arc.from), relativeX(arc.to)];
@@ -432,14 +573,7 @@ export function flowControlBand(scope: Scope, line: Entry): PreparedBand {
   const K = fitted.tiers.length;
   const Tk = fitted.tiers;
 
-  const size = maxSize([
-    ...labelledArcs.flatMap(({ arc, text }) => (text === undefined ? [] : [arc.label])),
-    ...stacks.flatMap(({ stack }) => stack.map(({ label }) => label)),
-  ]);
-  const symbolSize = maxSize(symbols.map(({ part }) => part));
   const Hs = symbols.length === 0 ? 0 : SYMBOL_GAP + h(symbolSize) + SYMBOL_GAP;
-  const forkSize = maxSize(forks.map(({ part }) => part));
-  const N = Math.max(0, ...forks.map(({ branches }) => branches.length));
   // The lowest tip's distance beyond the row's start, plus half a text height.
   const sM = forks.length === 0 ? 0 : nth(forkDirections(N), N - 1)[1];
   const Hf = forks.length === 0 ? 0 : h(forkSize) / 2 + FORK_BRANCH * sM + h(forkSize) / 2;
@@ -451,17 +585,9 @@ export function flowControlBand(scope: Scope, line: Entry): PreparedBand {
   const width =
     K === 0 ? inner : inner + depth + pitchesBefore(K) + LABEL_GAP + nth(Tk, K - 1) * h(size);
 
-  // The elements drawing anything, each counted once (section 6.4, What a band holds).
-  const drawing = new Set<Gathered>([
-    ...lines.map(({ item }) => item),
-    ...stacks.map(({ item }) => item),
-    ...symbols.map(({ item }) => item),
-    ...forks.map(({ item }) => item),
-    ...arcs.map(({ item }) => item),
-  ]);
   return {
     facet: "flow_control",
-    elements: drawing.size,
+    elements: source.elements,
     width,
     extents: [
       ...lines.map(({ item }): Extent => [relativeX(item.at), relativeX(item.at)]),

@@ -14,6 +14,7 @@ import type { Centred, LineElements, LinePosition, Side } from "./bands.ts";
 import { BOUNDARY, LABEL_GAP } from "./constants.ts";
 import type { Cut, LineElement } from "./elements.ts";
 import { type Extent, labelExtent, oneTierFit, Rows } from "./fit.ts";
+import { cleanText } from "./metrics.ts";
 import { centredLabel } from "./names.ts";
 import { midpoint } from "./numbers.ts";
 import {
@@ -21,6 +22,7 @@ import {
   endOf,
   type Holder,
   keptSize,
+  type Measured,
   nth,
   rootPieces,
   type Scope,
@@ -120,6 +122,30 @@ export function roundness(text: string): number {
   return [100, 50, 10, 5, 2].findIndex((step) => n % step === 0) + 1 || 6;
 }
 
+/** The number of labels in one tier from which `segmentTiers` gathers them by rank before sorting. */
+const GATHERED = 64;
+
+/**
+ * `ranked`, in label order, gathered by rank: those of the first rank first, then the others,
+ * each by roundness, in label order within each; roundnesses outside 1 to 7 last.
+ */
+function gatheredByRank(ranked: readonly Ranked[]): Ranked[] {
+  const byRank: Ranked[][] = Array.from({ length: 15 }, () => []);
+  for (const item of ranked) {
+    const { first, roundness } = item.rank;
+    const bucket = roundness >= 1 && roundness <= 7 ? (first ? 0 : 7) + roundness - 1 : 14;
+    byRank[bucket]?.push(item);
+  }
+  return byRank.flat();
+}
+
+/** A label in one tier with its place among the labels and its rank. */
+interface Ranked {
+  readonly index: number;
+  readonly label: SegmentLabel;
+  readonly rank: OneTierRank;
+}
+
 /**
  * The segment-label tiers of the labels `labels` by one first fit (section 6.3): the tier of
  * each, the labels that fill tiers first, in their order; then those in one tier in their
@@ -133,23 +159,37 @@ export function segmentTiers(labels: readonly SegmentLabel[]): {
   readonly count: number;
 } {
   const rows = new Rows();
-  const tier = labels.map((label) =>
-    label.oneTier === undefined ? rows.place(labelExtent(label.x, label.width)) : undefined,
+  const tier: (number | undefined)[] = [];
+  // The labels in one tier in label order. Where every roundness is an integer and every centre
+  // finite, the order sorted by is total, so the sort below gives the same order from any; many
+  // labels are then first gathered by rank, those of the first rank first, each rank by
+  // roundness, each in label order, where the sort meets long runs.
+  const inOrder: Ranked[] = [];
+  let total = true;
+  labels.forEach((label, index) => {
+    if (label.oneTier === undefined) {
+      tier.push(rows.place(labelExtent(label.x, label.width)));
+      return;
+    }
+    tier.push(undefined);
+    const rank = label.oneTier;
+    inOrder.push({ index, label, rank });
+    if (!Number.isInteger(rank.roundness) || !Number.isFinite(label.x)) total = false;
+  });
+  const ranked = total && inOrder.length >= GATHERED ? gatheredByRank(inOrder) : inOrder;
+  ranked.sort(
+    (left, right) =>
+      Number(right.rank.first) - Number(left.rank.first) ||
+      left.rank.roundness - right.rank.roundness ||
+      left.label.x - right.label.x ||
+      left.index - right.index,
   );
-  const ranked = labels
-    .flatMap((label, index) =>
-      label.oneTier === undefined ? [] : [{ index, label, rank: label.oneTier }],
-    )
-    .sort(
-      (left, right) =>
-        Number(right.rank.first) - Number(left.rank.first) ||
-        left.rank.roundness - right.rank.roundness ||
-        left.label.x - right.label.x ||
-        left.index - right.index,
-    );
-  const occupied = labels.flatMap((label, index) =>
-    tier[index] === 1 && label.drawnX !== undefined ? [labelExtent(label.drawnX, label.width)] : [],
-  );
+  const occupied: Extent[] = [];
+  labels.forEach((label, index) => {
+    if (tier[index] === 1 && label.drawnX !== undefined) {
+      occupied.push(labelExtent(label.drawnX, label.width));
+    }
+  });
   const placed = oneTierFit(
     ranked.map(({ label, rank }) => ({
       drawn:
@@ -160,7 +200,7 @@ export function segmentTiers(labels: readonly SegmentLabel[]): {
   );
   const kept = ranked.filter((_, at) => nth(placed, at));
   // Two or more labels of one text tell nothing: none of them is drawn (section 6.3).
-  if (kept.length >= 2 && new Set(kept.map(({ rank }) => rank.text)).size === 1) {
+  if (kept.length >= 2 && kept.every(({ rank }) => rank.text === nth(kept, 0).rank.text)) {
     return { tier, count: rows.count };
   }
   for (const { index } of kept) tier[index] = 1;
@@ -274,13 +314,25 @@ interface ZeroBoundary extends Holder {
   readonly address: ElementAddress;
 }
 
-/** A label level 0 draws, before it is measured: its segment, label, text and centre. */
+/**
+ * A label level 0 draws, before it is measured: its segment, label, text (`clean` with its control
+ * characters replaced, `cleanText`), centre, and the roundness of the integer it starts with.
+ */
 interface ZeroText {
   readonly segment: Entry;
   readonly label: Styled & Holder;
   readonly text: string;
+  readonly clean: string;
+  readonly roundness: number;
   readonly at: Real;
   readonly first: boolean;
+}
+
+/** A label of level 0 measured and placed at a length: its source, text, width, size and positions. */
+interface ZeroLabel extends Measured, SegmentLabel {
+  readonly text: ZeroText;
+  /** Its separation `g` in one tier (section 6.3), else 1. */
+  readonly separation: number;
 }
 
 /**
@@ -381,7 +433,11 @@ function zeroSource(scope: Scope, line: Entry): ZeroSource {
     chunkBoundaries,
     flowGaps,
     bounded,
-    texts: [...chunkLabels, ...segmentLabels],
+    texts: [...chunkLabels, ...segmentLabels].map((item) => ({
+      ...item,
+      clean: cleanText(item.text),
+      roundness: roundness(item.text),
+    })),
   };
 }
 
@@ -398,20 +454,28 @@ function zeroSource(scope: Scope, line: Entry): ZeroSource {
  * and drawn only with that line.
  */
 export function levelZero(scope: Scope, line: Entry): StagedZero {
-  const { member, rootEntry, measured, relativeX, relativeEnd, h, d } = scope;
+  const { member, rootEntry, measure, relativeX, relativeEnd, h, d } = scope;
   const { drawn, boundaries, chunkBoundaries, flowGaps, bounded, texts } = zeroSourceOf(
     scope,
     line,
   );
   // The labels of a line in `ordinals` lie in one tier, `g` apart (section 6.3).
   const oneTier = line.manifest.unit === "ordinals";
-  const labels = texts.map((item) => {
+  // Each label measured, with `L × u` of its centre and its drawn position.
+  const labels = texts.map((item): ZeroLabel => {
     const size = item.label.style["font-size"];
+    const separation = oneTier ? measure.width("0", size) : 1;
     return {
-      ...item,
-      ...measured(item.label, item.text),
+      text: item,
+      clean: item.clean,
+      width: measure.width(item.clean, size),
       size,
-      separation: oneTier ? scope.measure.width("0", size) : 1,
+      separation,
+      x: relativeX(item.at),
+      drawnX: scope.drawnX(item.at),
+      oneTier: oneTier
+        ? { g: separation, first: item.first, roundness: item.roundness, text: item.text }
+        : undefined,
     };
   });
   const w = line.style["stroke-width"];
@@ -420,20 +484,7 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
 
   return {
     lineExtent,
-    labels: labels.map((item) => ({
-      x: relativeX(item.at),
-      drawnX: scope.drawnX(item.at),
-      width: item.width,
-      size: item.size,
-      oneTier: oneTier
-        ? {
-            g: item.separation,
-            first: item.first,
-            roundness: roundness(item.text),
-            text: item.text,
-          }
-        : undefined,
-    })),
+    labels,
     bounded,
     segmentLine: drawn && line.manifest.is_segment_line,
     zero: placedZero,
@@ -442,28 +493,31 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
   function placedZero(placed: SegmentTiers): LevelZero {
     const { count, size } = placed;
     // A label in one tier that is left out has no tier, and takes no room (section 6.3).
-    const tiered = labels.flatMap((item, index) => {
+    const tiered: { readonly label: ZeroLabel; readonly tier: number }[] = [];
+    const extents: Extent[] = [lineExtent];
+    const centred: Centred[] = [];
+    labels.forEach((label, index) => {
       const tier = placed.tier[index];
-      return tier === undefined ? [] : [{ ...item, tier }];
+      if (tier === undefined) return;
+      tiered.push({ label, tier });
+      extents.push(labelExtent(label.x, label.width, label.separation));
+      if (label.drawnX !== undefined) centred.push({ width: label.width, x: label.drawnX });
     });
     const m = (against: number) => Math.max(against, placed.bounded ? BOUNDARY : 0);
 
     return {
-      extents: [
-        lineExtent,
-        ...tiered.map((item) => labelExtent(relativeX(item.at), item.width, item.separation)),
-      ],
-      centred: tiered.flatMap((item) => {
-        const x = scope.drawnX(item.at);
-        return x === undefined ? [] : [{ width: item.width, x }];
-      }),
+      extents,
+      centred,
       reach: (side, against) => {
         if (side === "below" || count === 0) return m(against);
         return m(against) + LABEL_GAP + count * h(size);
       },
       draw: (at, against) => ({
         line: drawn ? drawnLines(at) : [],
-        boundaries: [...boundaries, ...chunkBoundaries]
+        boundaries: (chunkBoundaries.length === 0
+          ? boundaries
+          : [...boundaries, ...chunkBoundaries]
+        )
           .filter((boundary) => at.gap(boundary.at) === undefined)
           .map(({ segment, at: start, address, style }) => ({
             segment,
@@ -477,25 +531,31 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
             },
           })),
         segmentLabels: tiered
-          .filter((item) => at.gap(item.at) === undefined)
-          .map((item) => {
-            const outwards = m(against) + LABEL_GAP + (item.tier - 1) * h(size);
+          .filter(({ label }) => at.gap(label.text.at) === undefined)
+          .map(({ label, tier }) => {
+            const outwards = m(against) + LABEL_GAP + (tier - 1) * h(size);
+            const { segment, at: centre } = label.text;
             return {
-              segment: item.segment,
-              element: centredLabel(item.label, at.x(item.at), at.y - outwards - d(size), item),
+              segment,
+              element: centredLabel(
+                label.text.label,
+                at.x(centre),
+                at.y - outwards - d(size),
+                label,
+              ),
             };
           }),
         // A label beyond its first tier is joined to the line by its leader (section 6.6, Leaders).
         segmentLeaders: tiered
-          .filter((item) => item.tier > 1 && at.gap(item.at) === undefined)
+          .filter(({ label, tier }) => tier > 1 && at.gap(label.text.at) === undefined)
           // Only a label beyond its first tier has a leader to cascade.
-          .map((item) => ({ item, leader: scope.leaderOf(item.label) }))
+          .map((item) => ({ item, leader: scope.leaderOf(item.label.text.label) }))
           .filter(({ leader }) => shown(leader.style))
           .map(({ item, leader }) => {
-            const x = at.x(item.at);
+            const x = at.x(item.label.text.at);
             const outwards = m(against) + LABEL_GAP + (item.tier - 1) * h(size);
             return {
-              segment: item.segment,
+              segment: item.label.text.segment,
               element: {
                 type: "leader",
                 ...leader,

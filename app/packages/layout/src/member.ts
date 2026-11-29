@@ -192,13 +192,17 @@ export function layoutScope(
     const rootPlace = { x0, y: yRoot, size: rootRow.size, top, Hc, bottom };
     const placed = placeLines(root, rootRow, rootPlace);
     const drawn = placed.map((line) => line.drawing.elements(line.place));
-    const each = <K extends keyof LineElements>(key: K): LineElements[K][number][] =>
-      drawn.flatMap((elements) => [...elements[key]]);
+    const each = <K extends keyof LineElements>(key: K): LineElements[K][number][] => {
+      const all: LineElements[K][number][] = [];
+      for (const elements of drawn) for (const item of elements[key]) all.push(item);
+      return all;
+    };
     // Boundaries and segment labels follow their segments' traversal order across lines.
     const bySegment = <T>(items: readonly SegmentElement<T>[]): T[] =>
-      [...items]
-        .sort((left, right) => scope.byTraversal(left.segment, right.segment))
-        .map((item) => item.element);
+      items
+        .map((item) => ({ at: known(scope.traversalOrder, item.segment), item }))
+        .sort((left, right) => left.at - right.at)
+        .map(({ item }) => item.element);
     const ordinate = new Map<Row, number>(placed.map((line) => [line.row, line.place.y]));
     const names = [
       ...ancestorTexts.flatMap((text, index) =>
@@ -297,12 +301,13 @@ export function layoutScope(
       }
     }
     const end = { start: elements.length, end: elements.length };
-    const markers = new Map(each("markers").map((item) => [item.line, item.marker]));
-    const entries = new Map(each("markers").map((item) => [item.line, item.entry]));
+    const lineMarkers = each("markers");
+    const markers = new Map(lineMarkers.map((item) => [item.line, item.marker]));
+    const entries = new Map(lineMarkers.map((item) => [item.line, item.entry]));
     const marks = ancestorLineMarks(ancestors, ancestorDrawings);
     const held = ancestorTimestamps(scope, ancestors, ancestorDrawings, x0, [top, bottom]);
     const timestamps = new Map<DrawnElement, readonly AxisTimestamp[]>([
-      ...each("markers").map((item) => [item.line, item.timestamps] as const),
+      ...lineMarkers.map((item) => [item.line, item.timestamps] as const),
       ...held,
     ]);
     const ancestorAxes = new Map(

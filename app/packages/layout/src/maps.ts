@@ -62,26 +62,27 @@ export interface Slots {
   readonly width: number;
 }
 
+/** A map of a conversion maps band as no length places it: a `MapMember` without its extent. */
+export type MapSource = Omit<MapMember, "extent">;
+
 /**
  * The maps of the conversion maps band of a line whose bands draw `sources`
  * (section 6.4, Conversion maps and Segments without a line), in the order
  * they are taken: the displayed maps of each of `sources`, the line first
- * and then each joined segment, each one's in canonical order, each with the
- * extent of the timeline it spans; then the maps each of `sources` that is
- * no segment without a line inherits (`inheritedMembers`). A map adds
- * nothing to its line's extent. On an unfolded card (section 8.10) a source
- * is its timeline's drawing in one stretch piece, so each map is drawn once
- * in every piece its timeline reaches into, clipped to it, each drawing a
+ * and then each joined segment, each one's in canonical order; then the maps
+ * each of `sources` that is no segment without a line inherits
+ * (`inheritedMembers`). On an unfolded card (section 8.10) a source is its
+ * timeline's drawing in one stretch piece, so each map is drawn once in
+ * every piece its timeline reaches into, clipped to it, each drawing a
  * member of its own.
  */
-export function mapMembers(scope: Scope, sources: readonly Entry[]): MapMember[] {
-  const { mapped, relativeX, relativeEnd } = scope;
+export function mapSources(scope: Scope, sources: readonly Entry[]): MapSource[] {
+  const { mapped } = scope;
   const shownIn = sources.filter((source) => shown(source.bands.conversion_maps.style));
   const own = shownIn.flatMap((source) =>
-    source.manifest.conversion_maps.flatMap((map): MapMember[] => {
+    source.manifest.conversion_maps.flatMap((map): MapSource[] => {
       const styled = mapped(idAddress(map.id), source, map);
       if (!shown(styled.style)) return [];
-      const extent: Extent = [relativeX(source.start), relativeEnd(source)];
       const offset = zero(source.manifest.number_type);
       const holder = source.manifest;
       return [
@@ -90,7 +91,6 @@ export function mapMembers(scope: Scope, sources: readonly Entry[]): MapMember[]
           entry: source,
           holder,
           offset,
-          extent,
           name: map.name ?? null,
           type: map.type,
         },
@@ -98,6 +98,24 @@ export function mapMembers(scope: Scope, sources: readonly Entry[]): MapMember[]
     }),
   );
   return [...own, ...shownIn.flatMap((source) => inheritedMembers(scope, source))];
+}
+
+/**
+ * The maps of the conversion maps band of a line whose bands draw `sources`
+ * (`mapSources`, given as `kept` where the line's preparation is kept), each
+ * with the extent of the timeline it spans. A map adds nothing to its line's
+ * extent.
+ */
+export function mapMembers(
+  scope: Scope,
+  sources: readonly Entry[],
+  kept: readonly MapSource[] = mapSources(scope, sources),
+): MapMember[] {
+  const { relativeX, relativeEnd } = scope;
+  return kept.map((member) => ({
+    ...member,
+    extent: [relativeX(member.entry.start), relativeEnd(member.entry)],
+  }));
 }
 
 /** An ancestor whose maps a drawing inherits, and where its zero lies on the axis of the drawing's start. */
@@ -148,8 +166,8 @@ function ancestriesOf(scope: Scope, source: Entry): Ancestry[] {
  * empty. None for a segment without a line, whose segment line inherits
  * them, and for the root of a switched card, which holds nothing of its own.
  */
-function inheritedMembers(scope: Scope, source: Entry): MapMember[] {
-  const { mapped, relativeX, relativeEnd } = scope;
+function inheritedMembers(scope: Scope, source: Entry): MapSource[] {
+  const { mapped } = scope;
   if (source.segment && !source.line) return [];
   if (scope.unfolding !== null && source.piece === null) return [];
   const { start: own, end: ownEnd } = source.written;
@@ -173,12 +191,11 @@ function inheritedMembers(scope: Scope, source: Entry): MapMember[] {
       open: source.open && whole,
       rootEnd: source.rootEnd && whole,
     };
-    return timeline.conversion_maps.flatMap((map): MapMember[] => {
+    return timeline.conversion_maps.flatMap((map): MapSource[] => {
       const styled = mapped(idAddress(map.id), source, map);
       if (!shown(styled.style)) return [];
-      const extent: Extent = [relativeX(entry.start), relativeEnd(entry)];
       const name = map.name ?? null;
-      return [{ map: styled, entry, holder: timeline, offset, extent, name, type: map.type }];
+      return [{ map: styled, entry, holder: timeline, offset, name, type: map.type }];
     });
   });
 }
@@ -247,7 +264,7 @@ export function slotsOver(
  * width and start come from its slots, so prepared it has none, and its maps
  * are drawn by `drawMaps`.
  */
-export function conversionMapsBand(members: readonly MapMember[]): PreparedBand {
+export function conversionMapsBand(members: readonly MapSource[]): PreparedBand {
   return {
     facet: "conversion_maps",
     elements: members.length,
