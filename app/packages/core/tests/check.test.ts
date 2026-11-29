@@ -1,4 +1,9 @@
-import type { Completer, LosslessManifest, Validator } from "@timetoalign/timetoshare";
+import type {
+  CompleteManifest,
+  Completer,
+  LosslessManifest,
+  Validator,
+} from "@timetoalign/timetoshare";
 import { JsonFloat, keysOf, loads, withBareIds } from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,15 +77,16 @@ vi.mock("@timetoalign/timetoshare", async (original) => {
           return `TypeError: ${error.message}`;
         }
       };
-      return {
-        completeOrdered<T>(value: T): T {
-          completed += 1;
-          const remembered = read(() => completer.completeOrdered(value));
-          const whole = read(() => actual.canonicalOrder(actual.complete(value)));
-          if (remembered !== whole) completions.push([remembered, whole]);
-          return completer.completeOrdered(value);
-        },
-      };
+      function counted(value: LosslessManifest): CompleteManifest;
+      function counted<T>(value: T): T;
+      function counted(value: unknown): unknown {
+        completed += 1;
+        const remembered = read(() => completer.completeOrdered(value));
+        const whole = read(() => actual.canonicalOrder(actual.complete(value)));
+        if (remembered !== whole) completions.push([remembered, whole]);
+        return completer.completeOrdered(value);
+      }
+      return { completeOrdered: counted };
     },
   };
 });

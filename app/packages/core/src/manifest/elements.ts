@@ -5,7 +5,7 @@
  */
 
 import type { ElementType, Selector, TimeUnit } from "@timetoalign/timetoshare";
-import { canonicalOrder, expandIri, FORMAT_CONTEXT, NAMESPACE } from "@timetoalign/timetoshare";
+import { expandIri, FORMAT_CONTEXT, NAMESPACE } from "@timetoalign/timetoshare";
 import { compareCodePoints } from "../json.ts";
 import { expressAs } from "../maps/express.ts";
 import { axisCoordinate } from "../number/coordinate.ts";
@@ -41,6 +41,7 @@ import {
 } from "./files.ts";
 import { FLOW_LINE_ROLES, type FlowLineRole, flowSymbols } from "./flow.ts";
 import { FlowMapError, resolveFlowMap } from "./flowmaps.ts";
+import { canonicalManifest } from "./io.ts";
 import type { Piece, Unfolding, Windows } from "./switched.ts";
 import { piecesHolding, piecesReached, switchOf, unfoldingOf, windowsOf } from "./switched.ts";
 import { findTimeline, groupsHolding, memberAncestry } from "./tree.ts";
@@ -1315,7 +1316,7 @@ const elementLists = new WeakMap<Manifest, readonly ElementKey[]>();
 
 /** The elements of `manifest`'s drawing, as `manifestElements` lists them, listed anew. */
 function listElements(manifest: Manifest): ElementKey[] {
-  const ordered = canonicalOrder(manifest);
+  const ordered = canonicalManifest(manifest);
   const keys: ElementKey[] = [BLOCK_KEY];
   if (isNamed(ordered)) {
     keys.push(unownedKey("name", TITLE_ADDRESS, BLOCK_KEY));

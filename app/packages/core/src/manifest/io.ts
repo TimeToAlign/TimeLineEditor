@@ -25,9 +25,7 @@ import type {
   Validator,
 } from "@timetoalign/timetoshare";
 import {
-  canonicalOrder,
   complete,
-  completeManifest,
   completeStyles,
   createCompleter,
   createValidator,
@@ -389,12 +387,32 @@ export function plainGraphical(graphical: Lossless<Styling>): Styling | Problem 
 }
 
 /**
+ * The one completer of the values core completes and orders (TimeToShare's
+ * `createCompleter`): every manifest a command leaves shares most of its
+ * parts with the one before it, and a part completed and ordered once is not
+ * read again. A value given to it is never changed afterwards, which the
+ * completer requires.
+ */
+const COMPLETER: Completer = createCompleter();
+
+/**
+ * `manifest` in canonical order (`canonicalOrder(manifest)`, by `COMPLETER`;
+ * a manifest is complete, so completing it adds nothing): a manifest core
+ * holds is in canonical order already, and its parts read before are given
+ * back as themselves, never copied or ordered again.
+ */
+export function canonicalManifest(manifest: Manifest): Manifest {
+  return COMPLETER.completeOrdered(manifest);
+}
+
+/**
  * The complete form, in canonical order, of a value the schema accepts: the
  * generated complete form, every named timestamp's `display` stated in
- * canonical order among the rest.
+ * canonical order among the rest (`canonicalOrder(completeManifest(value))`,
+ * by `COMPLETER`, so that a part read before is not copied or ordered again).
  */
 function completeForm(value: LosslessManifest): CompleteManifest {
-  return canonicalOrder(completeManifest(value));
+  return COMPLETER.completeOrdered(value);
 }
 
 /**
@@ -496,15 +514,6 @@ function known(manifest: Manifest): Manifest {
   NORMALIZED.set(manifest, manifest);
   return manifest;
 }
-
-/**
- * The one completer of the values core completes and orders (TimeToShare's
- * `createCompleter`): every manifest a command leaves shares most of its
- * parts with the one before it, and a part completed and ordered once is not
- * read again. A value given to it is never changed afterwards, which the
- * completer requires.
- */
-const COMPLETER: Completer = createCompleter();
 
 /**
  * `value` in its complete form and canonical order, as a command's change
