@@ -1671,9 +1671,10 @@ export type Counting = Pick<SkeletonWords, "unit" | "itemLength">;
  * The value of one row of a timestamp as the flag writes it, rounded to
  * `decimals` places; a row that gives none says why, in core's words. Given
  * `counting`, a coordinate in `ordinals` counts its items (core's
- * `countedValue`: divided by the item length, if any, exactly) and is
- * followed by the unit spelled out (`1/4 accolades`, `5/8 pages`) instead
- * of its own unit.
+ * `countedValue`: divided by the item length, if any, in the axis's
+ * number type), is written as values of the number type it gives are
+ * (a float rounded to `decimals` places) and is followed by the unit
+ * spelled out (`1/4 accolades`, `5/8 pages`) instead of its own unit.
  */
 export function rowValueText(
   row: TimestampRow,

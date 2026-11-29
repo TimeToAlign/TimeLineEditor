@@ -1521,9 +1521,26 @@ named level below the unit level counts its own level's items instead,
 its own length being one. `skeletonWords` gives a timeline's level
 (none for the root), the unit its values count, spelled out as a level's
 name and `s`, and the length of one item of that unit on its own axis
-where its values are divided by it; `countedValue` divides a coordinate
-by that length, exactly, a fraction; `namedByLevel` heads a name with the
-level. What proves them is a skeleton whose depths differ in what they
+where its values are divided by it, as its axis stores it; `countedValue`
+divides a coordinate by that length and `uncountedValue` multiplies a
+typed count back, both in the axis's number type; `namedByLevel` heads a
+name with the level.
+
+**The counted value's number type.** TiLiE shows every value in the
+number type of its axis and as that type is shown: a float as
+TimeToShare spells it (rounded to the flag's places as Python's `round`),
+a fraction as a mixed fraction, an exact decimal or `≈` and twelve places,
+an int grouped by three. A count follows the same rule: on a float axis it
+is the double quotient of the two stored doubles, a float (so it is
+rounded and spelled as floats are, never `≈` and twelve places); on a
+fraction axis the exact quotient, a fraction. A typed count is read with
+the axis's reader, as an uncounted value is (a float axis reads decimals
+only, never `n/d`), and multiplied back the same way: in doubles on a
+float axis, giving a value a float holds, exactly on a fraction axis. A
+double product that is not finite is refused. There is no int skeleton:
+`ordinals` is a continuous unit, which the schema admits as float or
+fraction only, and a child keeps its parent's number type, so the int
+case cannot arise (an `add` of an int root in `ordinals` is refused). What proves them is a skeleton whose depths differ in what they
 hold, so that a level read at the wrong depth, a unit read from the
 wrong level or from one item instead of all, a lower level counted in
 pages or a page in its own items, or a fallback missed gives another
@@ -1563,9 +1580,24 @@ long): eleven timelines.
 5. **The counted value** (`countedValue`): 1/8 on `m14` (one 1/2 long) is
    1/4, 3/8 on `p129_a1` 3/4, 1/8 on `m13` 1/2, each a fraction; 5/8 on
    `p129` stays 5/8 in its own number type, and an int `3` (bigint) on a
-   timeline counting as it is stays the bigint 3, int; an int 1 divided
-   by an item 1/4 long is the fraction 4, a float 0.375 divided by 1/2 the
-   fraction 3/4 (the float's exact binary value, no float division).
+   timeline counting as it is stays the bigint 3, int. On a float axis the
+   quotient is the doubles': 0.375 / 0.5 is the float 0.75, 0.07 / 0.1 the
+   float 0.7000000000000001 and 0.30000000000000004 / 0.1 the float
+   3.0000000000000004 (IEEE double division of the stored doubles; the
+   exact quotient of either last pair has a denominator with the odd factor
+   of 0.1's binary value, which a fraction would show as `≈` and twelve
+   places); 0.07 without a length stays the float 0.07.
+   **Typed back** (`uncountedValue`): 3/4 accolades of one 1/2 long is 3/8,
+   5/8 without a length stays 5/8; on a float axis 7/10 of 0.1 is the exact
+   value of the double 0.7 × 0.1 = 0.06999999999999999 (not 7/100, not
+   7/10 times 0.1's binary value), 1/2 of 0.5 is 1/4, 7/10 without a length
+   stays 7/10; 10^400 of 0.1 (no finite double) is refused `invalid_value`,
+   "10^400 items of 0.1 lie beyond every float" (the number written out).
+   **A float skeleton** (`fbook`, float, levels `[page, accolade]`, the
+   page `fp1` 1.0 long holding the accolade `fa1` 0.1 long) gives `fa1`
+   the item length 0.1, the stored float (a number, not its binary
+   value's fraction); an int root in `ordinals` is refused as
+   `schema_violation`, "'int' is not one of ['float', 'fraction']".
 6. **No skeleton**: `meta` `{}`, and `skeleton` stated as `"part"`, `[]`,
    `[part, ""]` or `[part, 3]`, give none for every timeline; so does
    `[page]` stated on `bare`, whose unit is quarters.

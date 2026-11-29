@@ -16,7 +16,7 @@
  */
 import type { LiveStore } from "@timetoalign/tilie-arranger";
 import type { Pin } from "@timetoalign/tilie-core";
-import { parseAxisValue, pinAt, positionFor } from "@timetoalign/tilie-core";
+import { parseAxisValue, pinAt, positionFor, uncountedValue } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Format } from "./formats.svelte.ts";
 import CoordinateGranularity from "./stamps/CoordinateGranularity.svelte";
@@ -74,7 +74,7 @@ function commitValue(row: ValueRow): void {
   if (pin === null || text === undefined || !row.editable || row.numberType === null) return;
   const typed = parseAxisValue(text, row.numberType);
   const value =
-    typed instanceof Rational && row.itemLength !== null ? typed.multiply(row.itemLength) : typed;
+    typed instanceof Rational ? uncountedValue(typed, row.numberType, row.itemLength) : typed;
   const position = value instanceof Rational ? positionFor(pin, row.row, value) : value;
   if (!(position instanceof Rational)) {
     drafts.refused(row.key, position.message);

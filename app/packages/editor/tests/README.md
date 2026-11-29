@@ -3957,6 +3957,26 @@ still `ordinal`. What would be wrong: the heading or the word kept as
 the raw Copy changed, or a typed value read as the schema's (the pin at
 1/2 + 3/4).
 
+**A float skeleton** (core's README, "A skeleton's levels and unit": a
+count is in its axis's number type, shown as values of that type are,
+and a typed count is read with the axis's reader and multiplied back the
+same way). `bare` beside the root `fbook` "Floats" (float, 2.0 long,
+`[page, accolade]`) of the pages "1" (`fp1`, 1.0 long, of the accolades
+"1" (`fa1`, 0.1 long) and "2" (`fa2` at 0.1, 0.9 long)) and "2" (`fp2` at
+1.0), pinned unnamed on `fp1` at the double 0.07: `accolade 1`
+`0.7000000000000001` `accolades` (0.07 / 0.1 in doubles), `page 1` `0.07`
+`pages`, `Floats` `0.07` `pages`; the accolade's Copies write
+`0.7000000000000001`, the raw `0.07 ordinals` and the pretty
+`0.7000000000000001 accolades` (floats as TimeToShare spells them).
+Typing `0.7` into the accolade's field (Enter) moves the pin to the exact
+value of the double 0.7 × 0.1 = 0.06999999999999999 on `fp1`, a value a
+float holds; typing `1/2` is refused by the float reader, the pin
+unchanged, the field invalid and described by core's message `"1/2" is no
+float value; write a decimal number`. What would be wrong: the exact
+quotient shown (`7…/1…` or `≈`), the pin at 7/10 times 0.1's binary value
+(no double), or `n/d` read on a float axis. There is no int skeleton
+(`ordinals` admits float or fraction only).
+
 1. **Pinning, as a rule** (pure, a table). A pin selects Timestamp and
    remembers the tab shown before it; a second pin moves the pin and keeps
    that tab; clearing the pin shows that tab again and forgets it; clearing

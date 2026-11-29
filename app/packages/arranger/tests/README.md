@@ -4567,7 +4567,8 @@ is headed `<level> <name>`, the root by its name alone, and its coordinate
 in `ordinals` is its pretty number followed by the unit it counts spelled
 out: on the unit level (pages) and above it the skeleton's unit, its own
 coordinate as it is; below it its own level's plural, its coordinate
-divided by its own length exactly (core's `countedValue`); on every axis
+divided by its own length in its axis's number type, exactly on a
+fraction axis (core's `countedValue`); on every axis
 in `ordinals` the coordinate's row is called `ordinal` (core's
 `coordinateWord`), on every other `coordinate`. What would be wrong: a
 level read at another depth (`accolade 129`), the number of the root's
@@ -4599,6 +4600,23 @@ heads are the names alone and every value counts `ordinals` (`5/8
 ordinals`), the row still `ordinal`. On `map`'s `melody` at 4 (quarters)
 the parts, given the manifest, are those without it: `Phrase` and
 `Melody`, rows `coordinate`, values as above, no unit replaced.
+
+**The flag of a float skeleton.** A count is in its axis's number type
+and written as values of that type are (core's README, "A skeleton's
+levels and unit", the counted value's number type): on a float axis the
+double quotient of the stored doubles, a float rounded to the flag's
+places as every float is. The skeleton is `fbook` "Floats" (float, 2.0
+long, `[page, accolade]`) of the pages "1" (`fp1`, 1.0 long, of the
+accolades "1" (`fa1`, 0.1 long) and "2" (`fa2` at 0.1, 0.9 long)) and "2"
+(`fp2` at 1.0), added by one `add` beside `bare`'s root in block A; its
+unit is `pages`. Pinned on `fp1` at the double 0.07 (its exact value), at 3
+places the flag lists `accolade 1` `ordinal 0.7 accolades` (0.07 / 0.1 in
+doubles is 0.7000000000000001, rounded to 3 places 0.7), `page 1`
+`ordinal 0.07 pages` and `Floats` `ordinal 0.07 pages` (both offsets 0.0).
+What would be wrong: the exact quotient of the two binary values, whose
+denominator has 0.1's odd factor, shown as a fraction (`≈ 0.700000000000`,
+twelve places whatever the flag's), or a float not rounded to the flag's
+places.
 
 **The flag hangs at its pole** (`flagPlace`). The pole, 1 pixel wide, is
 centred on the marked abscissa `x`, from 22 pixels above `top` (the

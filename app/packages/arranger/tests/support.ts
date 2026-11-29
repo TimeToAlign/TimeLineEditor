@@ -367,6 +367,46 @@ export function skeletonView(meta?: object): View {
   });
 }
 
+/** A float child in `ordinals` at `offset`, `length` long, with `children`. */
+function floatOrdinal(
+  id: string,
+  name: string,
+  offset: number,
+  length: number,
+  children: readonly object[] = [],
+) {
+  return { id, name, unit: "ordinals", number_type: "float", offset, length, children };
+}
+
+/**
+ * The float skeleton of the README ("The flag of a float skeleton"): `fbook`
+ * "Floats" (float, 2.0 long, levels page, accolade) of the pages `fp1` "1"
+ * (the accolades `fa1` "1", 0.1 long, and `fa2` "2" at 0.1, 0.9 long) and
+ * `fp2` "2" at 1.0; block A holding `bare` at (40, 80) with it added beside
+ * `bare`'s root by one `add`.
+ */
+export function floatSkeletonView(): View {
+  return changed(viewOf({ id: A, fixture: "bare", x: 40, y: 80 }), {
+    type: "add",
+    into: inBlock(A, {}),
+    timeline: {
+      id: "fbook",
+      name: "Floats",
+      unit: "ordinals",
+      number_type: "float",
+      length: 2.0,
+      meta: { skeleton: ["page", "accolade"] },
+      children: [
+        floatOrdinal("fp1", "1", 0.0, 1.0, [
+          floatOrdinal("fa1", "1", 0.0, 0.1),
+          floatOrdinal("fa2", "2", 0.1, 0.9),
+        ]),
+        floatOrdinal("fp2", "2", 1.0, 1.0),
+      ],
+    },
+  });
+}
+
 /** Block A holding `bundle_mixed` at (40, 80). */
 export function mixedPlain(): View {
   return viewOf({ id: A, fixture: MIXED, x: 40, y: 80 });

@@ -33,7 +33,7 @@ import {
   readWorkspace,
   timestampJson,
 } from "@timetoalign/tilie-core";
-import { Rational } from "@timetoalign/tilie-core/numbers";
+import { fromFloat, Rational } from "@timetoalign/tilie-core/numbers";
 import { lineAxes } from "@timetoalign/tilie-layout";
 import type { TimeUnit } from "@timetoalign/timetoshare";
 import { dumps, fontMetrics } from "@timetoalign/timetoshare";
@@ -1080,14 +1080,14 @@ describe("coordinates of a skeleton", () => {
   }
 
   /** The unnamed pin on `p129` at `position`, 5/8 unless given, read without its group. */
-  function onPage(store: Store, position = q(5, 8)): Pin {
+  function onPage(store: Store, position = q(5, 8), page = "p129"): Pin {
     const block = store.view.blocks[A];
     if (block === undefined) throw new Error("no block A");
     const pin = timelinePin(
       block.manifest,
       A,
       drawingOf(block, store.view.graphical, fontMetrics),
-      "p129",
+      page,
       position,
       store.view.settings.granularity,
       "no_server",
@@ -1095,8 +1095,38 @@ describe("coordinates of a skeleton", () => {
       null,
       null,
     );
-    if (pin === null) throw new Error("no pin of p129");
+    if (pin === null) throw new Error(`no pin of ${page}`);
     return pin;
+  }
+
+  /** A child in `ordinals`, float, of the given `offset` and `length`, with `children`. */
+  const float = (
+    id: string,
+    name: string,
+    offset: number,
+    length: number,
+    children: readonly object[] = [],
+  ) => ({ id, name, unit: "ordinals", number_type: "float", offset, length, children });
+
+  /** The float skeleton of the README: pages `fp1` (accolades 0.1 and 0.9 long) and `fp2`. */
+  const FLOAT_BOOK = {
+    id: "fbook",
+    name: "Floats",
+    unit: "ordinals",
+    number_type: "float",
+    length: 2.0,
+    meta: { skeleton: ["page", "accolade"] },
+    children: [
+      float("fp1", "1", 0.0, 1.0, [float("fa1", "1", 0.0, 0.1), float("fa2", "2", 0.1, 0.9)]),
+      float("fp2", "2", 1.0, 1.0),
+    ],
+  };
+
+  /** `bare` in block A with `book` beside its root. */
+  function skeletonOf(book: object): Store {
+    const store = storeOf("bare");
+    expect(store.dispatch({ type: "add", into: { block: A }, timeline: book })).toBe(null);
+    return store;
   }
 
   it("head each group by its level, call the coordinate an ordinal and count the skeleton's unit", () => {
@@ -1127,6 +1157,47 @@ describe("coordinates of a skeleton", () => {
     expect([inspector.shownPin(), valueField("ordinal of accolade 2").value]).toEqual([
       pinAt(pin, q(7, 8)),
       "3/4",
+    ]);
+  });
+
+  it("count a float skeleton in floats, its accolade the double quotient", () => {
+    const store = skeletonOf(FLOAT_BOOK);
+    const pin = onPage(store, fromFloat(0.07), "fp1");
+    drawer(store, true).pinTimestamp(pin);
+    expect(groups()).toEqual([
+      ["accolade 1", [row("ordinal", "0.7000000000000001", "accolades")]],
+      ["page 1", [row("ordinal", "0.07", "pages")]],
+      ["Floats", [row("ordinal", "0.07", "pages")]],
+    ]);
+    expect(timelineRows(pin, store.view.blocks[A]?.manifest)[0]?.rows[0]?.copies).toEqual({
+      value: "0.7000000000000001",
+      raw: "0.07 ordinals",
+      pretty: "0.7000000000000001 accolades",
+    });
+  });
+
+  it("read a value typed on a float accolade as a float, its coordinate the double product", () => {
+    const store = skeletonOf(FLOAT_BOOK);
+    const pin = onPage(store, fromFloat(0.07), "fp1");
+    const inspector = drawer(store, true);
+    inspector.pinTimestamp(pin);
+    type(valueField("ordinal of accolade 1"), "0.7");
+    press(valueField("ordinal of accolade 1"), "Enter");
+    expect(inspector.shownPin()).toEqual(pinAt(pin, fromFloat(0.06999999999999999)));
+  });
+
+  it("read a value typed on a float accolade with the float reader, refusing a fraction", () => {
+    const store = skeletonOf(FLOAT_BOOK);
+    const pin = onPage(store, fromFloat(0.07), "fp1");
+    const inspector = drawer(store, true);
+    inspector.pinTimestamp(pin);
+    const field = valueField("ordinal of accolade 1");
+    type(field, "1/2");
+    press(field, "Enter");
+    expect([inspector.shownPin(), field.getAttribute("aria-invalid"), described(field)]).toEqual([
+      pin,
+      "true",
+      '"1/2" is no float value; write a decimal number',
     ]);
   });
 

@@ -99,7 +99,12 @@ export {
 } from "./manifest/containers.ts";
 export { contains } from "./manifest/contains.ts";
 export type { SkeletonWords } from "./manifest/editionLevels.ts";
-export { countedValue, namedByLevel, skeletonWords } from "./manifest/editionLevels.ts";
+export {
+  countedValue,
+  namedByLevel,
+  skeletonWords,
+  uncountedValue,
+} from "./manifest/editionLevels.ts";
 export { isAtomicSection } from "./manifest/elements.ts";
 export { elisionsUnder, groupElisions } from "./manifest/elisions.ts";
 export type { EntryKind, ListedElement } from "./manifest/files.ts";

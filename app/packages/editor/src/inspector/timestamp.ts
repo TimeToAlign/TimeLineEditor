@@ -57,6 +57,7 @@ import {
   timestampJson,
   timestampRows,
 } from "@timetoalign/tilie-core";
+import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import {
   axisCoordinate,
   Rational,
@@ -103,11 +104,11 @@ export interface ValueRow {
   readonly copies: Copies | null;
   readonly editable: boolean;
   /**
-   * Inside a skeleton, the length of one item the shown value counts (core's `SkeletonWords`):
-   * the coordinate is the shown value times it, and so is a typed value read; `null` where the
-   * value is shown as it is.
+   * Inside a skeleton, the length of one item the shown value counts (core's `SkeletonWords`),
+   * as its axis stores it: the coordinate is the shown value times it, and so is a typed value
+   * read (core's `uncountedValue`); `null` where the value is shown as it is.
    */
-  readonly itemLength: Rational | null;
+  readonly itemLength: CoordinateValue | null;
 }
 
 /** The rows of one timeline the timestamp crosses: its coordinate's and its maps', top to bottom as drawn. */
@@ -186,9 +187,11 @@ function valueRows(
  * The rows of one row of a timestamp: a coordinate's labelled `coordinate`
  * (`coordinateWord` of its unit), a map's by its label. Inside a skeleton
  * (`words`) a coordinate in `ordinals` shows the value it counts (core's
- * `countedValue`: divided by the item length, if any, exactly) with the
- * unit spelled out, Copy and the pretty Copy writing that value; the raw
- * Copy keeps the coordinate and its schema unit.
+ * `countedValue`: divided by the item length, if any, in the axis's number
+ * type) with the unit spelled out, Copy and the pretty Copy writing that
+ * value as its number type is written; the raw Copy keeps the coordinate and
+ * its schema unit. A typed value is read in the axis's number type, as an
+ * uncounted one is.
  */
 function rowsOf(item: TimestampRow, coordinate: string, words: SkeletonWords | null): ValueRow[] {
   const { row, value } = item;
@@ -213,7 +216,6 @@ function rowsOf(item: TimestampRow, coordinate: string, words: SkeletonWords | n
     ...shown,
     text,
     unit,
-    numberType: counted.numberType,
     itemLength,
     copies: shown.copies === null ? null : { ...shown.copies, value: text, pretty },
   }));

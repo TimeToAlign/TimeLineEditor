@@ -24,7 +24,13 @@ import {
   timestampJson,
   VALUELESS_TEXT,
 } from "@timetoalign/tilie-core";
-import { axisCoordinate, Rational, realOf, toRational } from "@timetoalign/tilie-core/numbers";
+import {
+  axisCoordinate,
+  fromFloat,
+  Rational,
+  realOf,
+  toRational,
+} from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { lineAxes, wedgeAt } from "@timetoalign/tilie-layout";
 import { JsonFloat } from "@timetoalign/timetoshare";
@@ -61,6 +67,7 @@ import {
   blockIn,
   changed,
   conversionMapOf,
+  floatSkeletonView,
   load,
   MIXED,
   metrics,
@@ -2896,6 +2903,14 @@ describe("the flag of a skeleton", () => {
     ];
     expect(flagOf(skeletonView({}), "p129", q(5, 8))).toEqual(plain);
     expect(flagOf(skeletonView(), "p129", q(5, 8), false)).toEqual(plain);
+  });
+
+  it("counts a float skeleton in floats, rounded as floats are, its accolade the double quotient", () => {
+    expect(flagOf(floatSkeletonView(), "fp1", fromFloat(0.07))).toEqual([
+      ["accolade 1", [["ordinal", "0.7 accolades"]]],
+      ["page 1", [["ordinal", "0.07 pages"]]],
+      ["Floats", [["ordinal", "0.07 pages"]]],
+    ]);
   });
 
   it("leaves a timeline in no skeleton as it is", () => {

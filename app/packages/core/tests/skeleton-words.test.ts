@@ -1,9 +1,18 @@
 /** A skeleton's levels and unit; derived in `README.md` ("A skeleton's levels and unit"). */
 
 import { describe, expect, it } from "vitest";
-import { countedValue, namedByLevel, skeletonWords } from "../src/manifest/editionLevels.ts";
+import { apply } from "../src/commands/apply.ts";
+import { isCommandError } from "../src/errors.ts";
+import {
+  countedValue,
+  namedByLevel,
+  skeletonWords,
+  uncountedValue,
+} from "../src/manifest/editionLevels.ts";
 import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
 import { Rational } from "../src/number/rational.ts";
+import { fromFloat } from "../src/number/real.ts";
+import { createIdMinter } from "../src/workspace/ids.ts";
 import type { View } from "../src/workspace/view.ts";
 import { A, at, block, changed, viewOf } from "./support.ts";
 
@@ -165,23 +174,83 @@ describe("a skeleton's levels and unit", () => {
     });
   });
 
-  it("divides a value by the item length exactly, keeping it where there is none", () => {
+  it("divides a value by the item length in its number type, keeping it where there is none", () => {
     expect([
       countedValue(q(1n, 8n), "fraction", q(1n, 2n)),
       countedValue(q(3n, 8n), "fraction", q(1n, 2n)),
       countedValue(q(1n, 8n), "fraction", q(1n, 4n)),
       countedValue(q(5n, 8n), "fraction", null),
       countedValue(3n, "int", null),
-      countedValue(1n, "int", q(1n, 4n)),
-      countedValue(0.375, "float", q(1n, 2n)),
+      countedValue(0.375, "float", 0.5),
+      countedValue(0.07, "float", 0.1),
+      countedValue(0.30000000000000004, "float", 0.1),
+      countedValue(0.07, "float", null),
     ]).toEqual([
       { value: q(1n, 4n), numberType: "fraction" },
       { value: q(3n, 4n), numberType: "fraction" },
       { value: q(1n, 2n), numberType: "fraction" },
       { value: q(5n, 8n), numberType: "fraction" },
       { value: 3n, numberType: "int" },
-      { value: q(4n), numberType: "fraction" },
-      { value: q(3n, 4n), numberType: "fraction" },
+      { value: 0.75, numberType: "float" },
+      { value: 0.7000000000000001, numberType: "float" },
+      { value: 3.0000000000000004, numberType: "float" },
+      { value: 0.07, numberType: "float" },
+    ]);
+  });
+
+  it("multiplies a typed count back by the item length in its number type", () => {
+    const beyond = uncountedValue(q(10n ** 400n), "float", 0.1);
+    expect([
+      uncountedValue(q(3n, 4n), "fraction", q(1n, 2n)),
+      uncountedValue(q(5n, 8n), "fraction", null),
+      uncountedValue(q(7n, 10n), "float", 0.1),
+      uncountedValue(q(1n, 2n), "float", 0.5),
+      uncountedValue(q(7n, 10n), "float", null),
+      beyond instanceof Rational ? beyond : [beyond.code, beyond.message],
+    ]).toEqual([
+      q(3n, 8n),
+      q(5n, 8n),
+      fromFloat(0.06999999999999999),
+      q(1n, 4n),
+      q(7n, 10n),
+      ["invalid_value", `${q(10n ** 400n)} items of 0.1 lie beyond every float`],
+    ]);
+  });
+
+  it("keeps a float skeleton's item length as its axis stores it, and admits no int skeleton", () => {
+    const float = (id: string, offset: number, length: number, children: object[] = []) => ({
+      id,
+      unit: "ordinals",
+      number_type: "float",
+      offset,
+      length,
+      children,
+    });
+    const floats = changed(viewOf([A, "bare.yaml"]), {
+      type: "add",
+      into: { block: A },
+      timeline: {
+        ...float("fbook", 0, 2.0, [float("fp1", 0.0, 1.0, [float("fa1", 0.0, 0.1)])]),
+        meta: { skeleton: ["page", "accolade"] },
+      },
+    });
+    expect(skeletonWords(block(floats).manifest, "fa1")).toEqual({
+      level: "accolade",
+      unit: "accolades",
+      itemLength: 0.1,
+    });
+    const ints = apply(
+      viewOf([A, "bare.yaml"]),
+      {
+        type: "add",
+        into: { block: A },
+        timeline: { ...BOOK, number_type: "int", length: 3, children: [] },
+      },
+      createIdMinter(),
+    );
+    expect(isCommandError(ints) ? [ints.code, ints.message] : ints).toEqual([
+      "schema_violation",
+      "'int' is not one of ['float', 'fraction']",
     ]);
   });
 

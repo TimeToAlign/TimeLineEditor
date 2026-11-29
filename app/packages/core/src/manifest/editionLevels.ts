@@ -10,12 +10,23 @@
  * level below it, which counts its own level's items, its own length being
  * one (an accolade's values count accolades). This is not the statements'
  * skeleton (`skeletonOf`).
+ *
+ * A counted value is in the number type of its axis, shown as every value
+ * of that type is shown: on a float axis the double quotient of the stored
+ * doubles, a float; on a fraction axis the exact quotient, a fraction. A
+ * typed count is read with the axis's reader, as an uncounted value is, and
+ * multiplied back the same way: in doubles on a float axis, exactly on a
+ * fraction axis. No skeleton is on an int axis: `ordinals` is continuous,
+ * and the schema admits float or fraction only on a continuous unit (a
+ * child keeps its parent's number type).
  */
 
 import type { NumberType } from "@timetoalign/timetoshare";
+import type { Problem } from "../errors.ts";
+import { ErrorCode, problem } from "../errors.ts";
 import type { CoordinateValue } from "../number/coordinate.ts";
 import { Rational } from "../number/rational.ts";
-import { toRational } from "../number/real.ts";
+import { fromFloat, toFloat, toRational } from "../number/real.ts";
 import { lengthOf } from "./invariants.ts";
 import { locateTimeline } from "./tree.ts";
 import type { Manifest, TimelineManifest } from "./types.ts";
@@ -49,10 +60,11 @@ export interface SkeletonWords {
   readonly unit: string;
   /**
    * The length on its own axis of one item of `unit`, which its values are
-   * divided by (`countedValue`): its own length where it counts its own
-   * level's items; `null` where its values count as they are.
+   * divided by (`countedValue`): its own length, its value as the length
+   * stores it in its axis's number type, where it counts its own level's
+   * items; `null` where its values count as they are.
    */
-  readonly itemLength: Rational | null;
+  readonly itemLength: CoordinateValue | null;
 }
 
 /** The levels a root states: a non-empty list of non-empty names; `null` for anything else. */
@@ -94,12 +106,11 @@ function unitLevel(root: TimelineManifest, levels: readonly string[]): number {
   return levels.findIndex((_, at) => (items[at] ?? 0) > 0 && unitLong[at] === true);
 }
 
-/** A timeline's length on its own axis where it is known and not 0; `null` otherwise. */
-function knownLength(timeline: TimelineManifest): Rational | null {
+/** A timeline's length on its own axis, as stored, where it is known and not 0; `null` otherwise. */
+function knownLength(timeline: TimelineManifest): CoordinateValue | null {
   const length = lengthOf(timeline);
   if (length === null) return null;
-  const exact = toRational(length.value);
-  return exact.numerator === 0n ? null : exact;
+  return toRational(length.value).numerator === 0n ? null : length.value;
 }
 
 /**
@@ -146,19 +157,53 @@ export function skeletonWords(manifest: Manifest, timeline: string): SkeletonWor
   return { level, unit: counted < 0 ? "ordinals" : `${levels[counted]}s`, itemLength: null };
 }
 
+/** A value as a double: a float as it is, any other its nearest double. */
+function doubleOf(value: CoordinateValue): number {
+  return typeof value === "number" ? value : toFloat(toRational(value));
+}
+
 /**
  * `value`, of `numberType`, as a timeline inside a skeleton counts it:
- * divided by `itemLength` (`SkeletonWords`), exactly, a fraction (a
- * float's exact binary value, never float division); as it is, in its own
- * number type, where `itemLength` is `null`.
+ * divided by `itemLength` (`SkeletonWords`) in the axis's number type. On
+ * a float axis the double quotient of the stored doubles, a float; on any
+ * other the exact quotient, a fraction (a skeleton's axis is float or
+ * fraction, the module says why). As it is, in its own number type, where
+ * `itemLength` is `null`.
  */
 export function countedValue(
   value: CoordinateValue,
   numberType: NumberType,
-  itemLength: Rational | null,
+  itemLength: CoordinateValue | null,
 ): { readonly value: CoordinateValue; readonly numberType: NumberType } {
   if (itemLength === null) return { value, numberType };
-  return { value: toRational(value).divide(itemLength), numberType: "fraction" };
+  if (numberType === "float") {
+    return { value: doubleOf(value) / doubleOf(itemLength), numberType: "float" };
+  }
+  return { value: toRational(value).divide(toRational(itemLength)), numberType: "fraction" };
+}
+
+/**
+ * The value on the axis of `numberType` that a counted value `typed` (read
+ * with that axis's reader, `parseAxisValue`) stands for: `typed` times
+ * `itemLength`, in doubles on a float axis (the exact value of the double
+ * product of `typed`'s nearest double and the stored length), exactly on
+ * any other; `typed` itself where `itemLength` is `null`. A
+ * double product that is not finite is refused as `invalid_value` at `[]`.
+ */
+export function uncountedValue(
+  typed: Rational,
+  numberType: NumberType,
+  itemLength: CoordinateValue | null,
+): Rational | Problem {
+  if (itemLength === null) return typed;
+  if (numberType !== "float") return typed.multiply(toRational(itemLength));
+  const product = toFloat(typed) * doubleOf(itemLength);
+  if (Number.isFinite(product)) return fromFloat(product);
+  return problem(
+    ErrorCode.invalidValue,
+    `${typed} items of ${itemLength} lie beyond every float`,
+    [],
+  );
 }
 
 /** A timeline's name headed by its level inside a skeleton (`page 129`); the name alone elsewhere. */
