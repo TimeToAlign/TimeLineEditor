@@ -4749,7 +4749,7 @@ below `take_2`'s line at 193.44140625); `take_1`, `take_1_first` and
 `take_1_second` (27 values) likewise one nothing open and none with
 `score` raised, `take_1`'s line at 207.515625 lying under the raised
 card too: 99 × 2 + 9 × 2 + 9 + 27 =
-252. Cards hidden (nothing raised), a value is450. Cards hidden (nothing raised), a value is
+252. Cards hidden (nothing raised), a value is
 seen on the lines of its member cards, or nowhere where no member card
 draws it at that value (`piece`'s values left or right of its member's
 span, `score`'s outside its members'): 23, 23, 27, 23, 23, 25, 47, 47 and
@@ -4797,9 +4797,10 @@ the frame), `group_parents_mixed` 4 (`sonata` raised: its seam at 16,
 the member reaching its end; `session` raised: its seams at 30 and
 55.5; `page` raised: its seam at 600, the member starting at its 0),
 `bundle_mixed` 2 (`recording` raised: its seams at 44100 and 132300) and
-`bundle_shared_parent` 2 (`score` raised: the seam at 12 of its card
-behind `group_1`, `exposition` starting at its 0, and the seam at 20 of
-its card behind `group_2`, `recapitulation` reaching its end). The points
+`bundle_shared_parent` none (`score` raised, drawn once on one card: its
+line's two runs part at the arrangement gap, the first ending at 13 and
+the second starting at 16, so no run ends where another starts, and each
+other line of the once card is one run). The points
 read and those reading nothing, cards shown then hidden:
 `group_parent_both` 778 and 132, 195 and 0; `group_parent_right` 649 and
 131, 195 and 0; `group_parent_exact` 520 and 130, 195 and 0;
@@ -4828,7 +4829,7 @@ position. With `score` raised, 325 read nothing: the 65 points each of
 card covers (each more than 8 from every line of it); every other line
 is read, the member cards' ancestor lines of `score` on the raised line
 at their ordinate, `recapitulation`'s line on the raised card's row of
-it 0.5 away. 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
+it 0.5 away; cards hidden, 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
 state. With the cards hidden no line is covered, so every point reads.
 What would be wrong: a point read on a line that is no place there, as a
 place rule dropping a member's ancestor-card rows gives in
