@@ -643,7 +643,22 @@ through 400 and the guess's neighbour (its slope above 1) reaches a value
 short of 470, which fits; the secant through the last two values that
 fit, both on the slope 1, reaches 470, so 470 + 1/2048 is evaluated and
 does not fit; inside that bracket the secant gives 470, which fits: 8
-(the five, the two steps, 470). A target below the
+(the five, the two steps, 470). **The secant steps hold only on an extent
+that never shrinks, so the search checks it.** That is the search's
+precondition (a stretched block's width and height never shrink as its
+length, spacing or margin grows, as above). Where an evaluated value
+shows the extent smaller at a larger value than at a smaller one, the
+search starts again as the oracle's bisection, from its Newton guess, and
+returns what it finds; a shrink that no evaluation shows stays unseen.
+Two cases prove it against the oracle. On `x − 200⌊x/300⌋` (growing by 1,
+falling by 200 at every multiple of 300), from 50 to the target 500 with
+the floor 8, the extent is 500 at 1,100 and again at 1,300: the secant
+steps evaluate a shrink and alone would settle on 1,100; the search
+returns the oracle's `{value: 1300, result: 500}`, each value evaluated
+once. On 1,000 extents whose slopes and jumps may be negative, any start,
+target and floor, each value is evaluated once, and wherever the values
+evaluated show a shrink, the search returns what the oracle returns. A
+target below the
 smallest extent stops at the knee of a flat piece, since every value
 below draws the same and would be invisible state. **The block follows the
 content**: a request larger than the content keeps its proportion,

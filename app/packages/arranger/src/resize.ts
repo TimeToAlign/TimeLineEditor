@@ -80,22 +80,32 @@ export interface Solved<R> {
 
 /**
  * The largest multiple of `GRID_FREE`, at least `floor`, at which the
- * non-decreasing extent of `f` (`extent` of its result) is at most `target`,
- * with `f`'s result there. A target below the smallest extent, at `floor`,
- * is raised to it, so a shrink beyond a flat piece stops at the knee where
- * the extent starts to grow, never at the floor. An extent that never grows
- * past the target leaves `start`.
+ * extent of `f` (`extent` of its result) is at most `target`, with `f`'s
+ * result there. A target below the smallest extent, at `floor`, is raised
+ * to it, so a shrink beyond a flat piece stops at the knee where the extent
+ * starts to grow, never at the floor. An extent that never grows past the
+ * target leaves `start`.
  *
- * Search over the lattice, keeping the largest value known to fit and the
- * smallest known not to: a Newton guess from `start` (the slope over one
- * step) and its neighbour, which settle an affine piece in four
- * evaluations; while nothing known exceeds the target, steps along the
- * secant through the last two values that fit, at least doubling, short of
- * `REACH` (which decides an extent that never grows, as it always has);
- * then within the bracket the secant's value and its neighbour, or the
- * middle where the secant does not halve it. On a non-decreasing extent the
- * value found is the one bisection finds, with fewer evaluations; `f` is
- * evaluated at most once per lattice point.
+ * Precondition: the extent never shrinks as the value grows (a block's
+ * drawn width or height as its length, spacing or margin grows). Search
+ * over the lattice, keeping the largest value known to fit and the smallest
+ * known not to: a Newton guess from `start` (the slope over one step) and
+ * its neighbour, which settle an affine piece in four evaluations; while
+ * nothing known exceeds the target, steps along the secant through the last
+ * two values that fit, at least doubling, short of `REACH` (which decides
+ * an extent that never grows, as it always has); then within the bracket
+ * the secant's value and its neighbour, or the middle where the secant does
+ * not halve it. Under the precondition the value found is the one bisection
+ * finds, with fewer evaluations.
+ *
+ * Where the precondition fails, the secant steps may settle on another
+ * value than bisection. So every evaluation is checked against the values
+ * evaluated before it: once a larger value has a smaller extent than a
+ * smaller one, the search starts again as the bisection the secant steps
+ * replaced (the Newton guess and its neighbour, then `REACH` and halving)
+ * and returns what it finds. A failed precondition that no evaluation
+ * shows goes undetected. `f` is evaluated at most once per lattice point,
+ * across both searches.
  */
 export function solve<R>(
   f: (x: number) => R,
@@ -112,7 +122,31 @@ export function solve<R>(
     results.set(x, result);
     return result;
   };
-  const at = (k: number) => extent(evaluate(k * GRID_FREE));
+  /** Every lattice point evaluated, with its extent, in the order of the points. */
+  const known: { readonly k: number; readonly extent: number }[] = [];
+  /** Whether the extents of `known` never shrink as the point grows. */
+  let monotone = true;
+  const at = (k: number): number => {
+    let low = 0;
+    let high = known.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((known[middle]?.k ?? Number.POSITIVE_INFINITY) < k) low = middle + 1;
+      else high = middle;
+    }
+    const held = known[low];
+    if (held !== undefined && held.k === k) return held.extent;
+    const value = extent(evaluate(k * GRID_FREE));
+    const before = known[low - 1];
+    if (
+      (before !== undefined && before.extent > value) ||
+      (held !== undefined && value > held.extent)
+    ) {
+      monotone = false;
+    }
+    known.splice(low, 0, { k, extent: value });
+    return value;
+  };
   const first = Math.ceil(floor / GRID_FREE);
   const goal = Math.max(target, at(first)) + NOISE;
   // Invariant: at(lo) ≤ goal < at(hi).
@@ -129,18 +163,26 @@ export function solve<R>(
     return rise > 0 ? a + Math.floor(((goal - at(a)) * (b - a)) / rise) : null;
   };
   const begin = Math.max(first, Math.round(start / GRID_FREE));
-  probe(begin);
-  const slope = at(begin + 1) - at(begin);
-  if (slope > 0) {
-    const guess = Math.max(first, begin + Math.floor((goal - at(begin)) / slope));
-    probe(guess);
-    probe(guess + 1);
-  }
+  /** The bracket from `start`: `begin`, then the Newton guess and its neighbour. */
+  const newton = () => {
+    lo = first;
+    hi = Number.POSITIVE_INFINITY;
+    probe(begin);
+    const slope = at(begin + 1) - at(begin);
+    if (slope > 0) {
+      const guess = Math.max(first, begin + Math.floor((goal - at(begin)) / slope));
+      probe(guess);
+      probe(guess + 1);
+    }
+  };
+  const found = (): Solved<R> => ({ value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) });
+  const left = (): Solved<R> => ({ value: start, result: evaluate(start) });
+  newton();
+  const far = lo + REACH / GRID_FREE;
   if (hi === Number.POSITIVE_INFINITY) {
-    const far = lo + REACH / GRID_FREE;
     let below = lo === begin ? first : begin;
     let step = 1;
-    while (hi === Number.POSITIVE_INFINITY) {
+    while (monotone && hi === Number.POSITIVE_INFINITY) {
       const along = below < lo ? secant(below, lo) : null;
       const next = Math.max(lo + step, along === null ? lo : along + 1);
       if (next >= far) break;
@@ -148,12 +190,13 @@ export function solve<R>(
       probe(next);
       step *= 2;
     }
-    if (hi === Number.POSITIVE_INFINITY) {
-      if (at(far) <= goal) return { value: start, result: evaluate(start) };
+    if (monotone && hi === Number.POSITIVE_INFINITY) {
+      const fits = at(far) <= goal;
+      if (monotone && fits) return left();
       hi = far;
     }
   }
-  while (hi - lo > 1) {
+  while (monotone && hi - lo > 1) {
     const width = hi - lo;
     const along = secant(lo, hi);
     const k = along === null ? lo + 1 : Math.min(hi - 1, Math.max(lo + 1, along));
@@ -162,7 +205,14 @@ export function solve<R>(
     else if (k === hi) probe(k - 1);
     if (hi - lo > width / 2) probe(Math.floor((lo + hi) / 2));
   }
-  return { value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) };
+  if (monotone) return found();
+  newton();
+  if (hi === Number.POSITIVE_INFINITY) {
+    if (at(far) <= goal) return left();
+    hi = far;
+  }
+  while (hi - lo > 1) probe(Math.floor((lo + hi) / 2));
+  return found();
 }
 
 /**

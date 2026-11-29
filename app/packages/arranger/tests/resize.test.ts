@@ -490,6 +490,91 @@ describe("solve", () => {
     expect(counts(bisecting)).toEqual({ value: 470, evaluations: 37 });
   });
 
+  /** Whether `pairs` of a value and its extent show a larger value with a smaller extent. */
+  const shrinks = (pairs: readonly (readonly [number, number])[]) => {
+    const sorted = [...pairs].sort(([a], [b]) => a - b);
+    return sorted.some(([, extent], at) => at > 0 && (sorted[at - 1]?.[1] ?? extent) > extent);
+  };
+
+  /** `search` run on `width`, with every value it evaluated and the extent there. */
+  const traced = (
+    search: typeof solve,
+    width: (x: number) => number,
+    start: number,
+    target: number,
+    floor: number,
+  ) => {
+    const pairs: [number, number][] = [];
+    const found = search(
+      (x) => {
+        pairs.push([x, width(x)]);
+        return width(x);
+      },
+      (extent) => extent,
+      start,
+      target,
+      floor,
+    );
+    return { found, pairs };
+  };
+
+  it("finds what the bisecting search finds once an evaluation shows the extent shrinking", () => {
+    // Growing by 1 and falling by 200 at every multiple of 300: 500 is reached at 1,100 and again
+    // at 1,300; the secant steps alone settle on 1,100, the bisecting search on 1,300.
+    const saw = (x: number) => x - 200 * Math.floor(x / 300);
+    const fast = traced(solve, saw, 50, 500, 8);
+    expect(shrinks(fast.pairs)).toBe(true);
+    expect(fast.found).toEqual({ value: 1300, result: 500 });
+    expect(traced(bisecting, saw, 50, 500, 8).found).toEqual({ value: 1300, result: 500 });
+    expect(new Set(fast.pairs.map(([x]) => x)).size).toBe(fast.pairs.length);
+  });
+
+  /** An extent that may shrink: as `extents`, with slopes and jumps of either sign. */
+  const wavering = fc
+    .record({
+      base: fc.integer({ min: 0, max: 300 }),
+      slopes: fc.array(
+        fc.record({
+          knee: fc.integer({ min: 0, max: 1000 }),
+          slope: fc.integer({ min: -20, max: 40 }),
+        }),
+        { maxLength: 3 },
+      ),
+      jumps: fc.array(
+        fc.record({
+          at: fc.integer({ min: 0, max: 1000 }),
+          rise: fc.integer({ min: -300, max: 60 }),
+        }),
+        { maxLength: 3 },
+      ),
+    })
+    .map(
+      ({ base, slopes, jumps }) =>
+        (x: number) =>
+          base +
+          slopes.reduce((sum, { knee, slope }) => sum + (Math.max(0, x - knee) * slope) / 8, 0) +
+          jumps.reduce((sum, { at, rise }) => sum + (x >= at ? rise : 0), 0),
+    );
+
+  it("finds what the bisecting search finds on every extent its evaluations show shrinking", () => {
+    fc.assert(
+      fc.property(
+        wavering,
+        fc.integer({ min: 1, max: 1000 }),
+        fc.integer({ min: 0, max: 4000 }),
+        fc.integer({ min: 0, max: 50 }),
+        (width, start, target, floor) => {
+          const { found, pairs } = traced(solve, width, start, target, floor);
+          expect(new Set(pairs.map(([x]) => x)).size).toBe(pairs.length);
+          if (shrinks(pairs)) {
+            expect(found).toEqual(traced(bisecting, width, start, target, floor).found);
+          }
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  });
+
   it("leaves the start where the extent never grows past the target", () => {
     expect(
       solve(
