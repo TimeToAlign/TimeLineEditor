@@ -81,8 +81,8 @@ import {
 import type { AxisMap, Drawing, DrawnAxis, LineAxis, WedgeMark } from "@timetoalign/tilie-layout";
 import {
   abscissaOf,
-  crossedLines,
   crossSection,
+  crossSectionSegment,
   frameMemberLines,
   lineAxes,
   readsAcrossGroup,
@@ -148,17 +148,18 @@ const ancestorLinesByDrawing = new WeakMap<Drawing, ReadonlyMap<string, Ancestor
 const axesByDrawing = new WeakMap<Drawing, ReadonlyMap<string, LineAxis>>();
 
 /**
- * The lines of `drawing` that draw coordinate markers (each one
- * `crossedLines` crosses), once per drawing, keyed as in layout's
- * `lineAxes` and in its order, so an ancestor card's lines (section 8.8)
- * come after every other: never an ancestor line, which draws none. A
- * named timestamp has its place on them, whatever their length.
+ * The lines of `drawing` that draw coordinate markers (each one layout's
+ * `crossSectionSegment` gives a segment, as `crossedLines` crosses them),
+ * once per drawing, keyed as in layout's `lineAxes` and in its order, so an
+ * ancestor card's lines (section 8.8) come after every other: never an
+ * ancestor line, which draws none. A named timestamp has its place on
+ * them, whatever their length.
  */
 function markedOf(drawing: Drawing): ReadonlyMap<string, LineAxis> {
   let marked = markedByDrawing.get(drawing);
   if (marked === undefined) {
     marked = new Map(
-      [...lineAxes(drawing)].filter(([key]) => crossedLines(drawing, key).length > 0),
+      [...lineAxes(drawing)].filter(([key]) => crossSectionSegment(drawing, key, 0) !== null),
     );
     markedByDrawing.set(drawing, marked);
   }
@@ -182,17 +183,39 @@ interface AncestorLine {
 function ancestorLinesOf(drawing: Drawing): ReadonlyMap<string, AncestorLine> {
   let found = ancestorLinesByDrawing.get(drawing);
   if (found === undefined) {
-    const marked = [...markedOf(drawing)];
+    const marked = markedOf(drawing);
+    const first = firstMarkedOf(drawing);
     found = new Map(
       [...lineAxes(drawing)].flatMap(([key, axis]): [string, AncestorLine][] => {
-        if (markedOf(drawing).has(key)) return [];
-        const member = marked.find(
-          ([, line]) => line.timeline === axis.card.member && samePlaceKey(line.card, axis.card),
-        );
-        return member === undefined ? [] : [[key, { axis, member: member[0] }]];
+        const { member: timeline } = axis.card;
+        if (marked.has(key) || timeline === undefined) return [];
+        const member = first.get(placeKeyText(axis.card) + timeline);
+        return member === undefined ? [] : [[key, { axis, member }]];
       }),
     );
     ancestorLinesByDrawing.set(drawing, found);
+  }
+  return found;
+}
+
+const firstMarkedByDrawing = new WeakMap<Drawing, ReadonlyMap<string, string>>();
+
+/**
+ * The key of the first marked line (`markedOf`, in its order) of each
+ * timeline in each card of `drawing`, by the card's place key text
+ * followed by the timeline's ID (a place key text is a JSON array, so the
+ * two never run into each other); once per drawing.
+ */
+function firstMarkedOf(drawing: Drawing): ReadonlyMap<string, string> {
+  let found = firstMarkedByDrawing.get(drawing);
+  if (found === undefined) {
+    const firsts = new Map<string, string>();
+    for (const [key, line] of markedOf(drawing)) {
+      const at = placeKeyText(line.card) + line.timeline;
+      if (!firsts.has(at)) firsts.set(at, key);
+    }
+    found = firsts;
+    firstMarkedByDrawing.set(drawing, found);
   }
   return found;
 }
@@ -335,6 +358,26 @@ interface CardTimeline {
 }
 
 const traversalRanks = new WeakMap<Manifest, ReadonlyMap<string, number>>();
+const zeros = new WeakMap<Manifest, Map<string, Rational>>();
+
+/**
+ * Where the zero of the timeline `id` of `manifest` lies on its root's axis
+ * (`zeroOf`), once per manifest and timeline: a manifest is never changed,
+ * so every drawing of it, a redraw at another length too, reads the same.
+ */
+function zeroIn(manifest: Manifest, id: string): Rational {
+  let known = zeros.get(manifest);
+  if (known === undefined) {
+    known = new Map();
+    zeros.set(manifest, known);
+  }
+  let zero = known.get(id);
+  if (zero === undefined) {
+    zero = zeroOf(manifest, id);
+    known.set(id, zero);
+  }
+  return zero;
+}
 
 /**
  * The rank of every timeline of `manifest` in traversal order (section 6.1:
@@ -356,11 +399,41 @@ function traversalRankOf(manifest: Manifest): ReadonlyMap<string, number> {
 }
 
 const cardTimelinesByDrawing = new WeakMap<Drawing, Map<string, readonly CardTimeline[]>>();
+const cardLinesByDrawing = new WeakMap<Drawing, CardLines>();
+
+/**
+ * The lines of a drawing by card: each card's lines in `lineAxes`' order,
+ * the lines of an ancestor card (section 8.8) apart, by a key of the card
+ * (`lines`), and the key of each line's card by the line's key (`cardOf`).
+ */
+interface CardLines {
+  readonly lines: ReadonlyMap<string, readonly LineAxis[]>;
+  readonly cardOf: ReadonlyMap<string, string>;
+}
+
+/** The lines of `drawing` by card (`CardLines`), once per drawing. */
+function cardLinesOf(drawing: Drawing): CardLines {
+  let found = cardLinesByDrawing.get(drawing);
+  if (found === undefined) {
+    const lines = new Map<string, LineAxis[]>();
+    const cardOf = new Map<string, string>();
+    for (const [key, line] of lineAxes(drawing)) {
+      const card = (line.ancestor === undefined ? "" : "ancestor") + placeKeyText(line.card);
+      cardOf.set(key, card);
+      const held = lines.get(card);
+      if (held === undefined) lines.set(card, [line]);
+      else held.push(line);
+    }
+    found = { lines, cardOf };
+    cardLinesByDrawing.set(drawing, found);
+  }
+  return found;
+}
 
 /**
  * Every timeline the card drawing the line keyed `lineKey` (a key of
  * `lineAxes`) of `drawing`, a drawing of `manifest`, draws, once per drawing
- * and line: each drawn there as a line of its own, as an ancestor line
+ * and card: each drawn there as a line of its own, as an ancestor line
  * (section 8.3) or as a segment without a line of its own on its segment
  * line, once, in traversal order (pre-order, children by offset). All of
  * them share one root (the card's member drawing and its ancestor lines),
@@ -383,22 +456,17 @@ function cardTimelines(
   drawing: Drawing,
   lineKey: string,
 ): readonly CardTimeline[] {
-  let byLine = cardTimelinesByDrawing.get(drawing);
-  if (byLine === undefined) {
-    byLine = new Map();
-    cardTimelinesByDrawing.set(drawing, byLine);
+  let byCard = cardTimelinesByDrawing.get(drawing);
+  if (byCard === undefined) {
+    byCard = new Map();
+    cardTimelinesByDrawing.set(drawing, byCard);
   }
-  const known = byLine.get(lineKey);
+  const { lines: byCardLines, cardOf } = cardLinesOf(drawing);
+  const card = cardOf.get(lineKey);
+  if (card === undefined) throw new Error(`the drawing draws no line ${lineKey}`);
+  const known = byCard.get(card);
   if (known !== undefined) return known;
-  const all = lineAxes(drawing);
-  const line = all.get(lineKey);
-  if (line === undefined) throw new Error(`the drawing draws no line ${lineKey}`);
-  const card = placeKeyText(line.card);
-  const lines = [...all.values()].filter(
-    (each) =>
-      placeKeyText(each.card) === card &&
-      (each.ancestor === undefined) === (line.ancestor === undefined),
-  );
+  const lines = byCardLines.get(card) ?? [];
   const ordinates = new Map<string, number>();
   const ends = new Map<string, Real>();
   for (const each of lines) {
@@ -440,7 +508,7 @@ function cardTimelines(
       const reach = timeline.length === null ? ends.get(id) : undefined;
       return {
         timeline,
-        zero: zeroOf(manifest, id),
+        zero: zeroIn(manifest, id),
         ordinate,
         ...(reach === undefined ? {} : { reach }),
         maps: maps.get(id) ?? [],
@@ -448,23 +516,37 @@ function cardTimelines(
         mapOffsets: mapOffsets.get(id) ?? new Map(),
       };
     });
-  byLine.set(lineKey, found);
+  byCard.set(card, found);
   return found;
 }
 
 /**
  * `item`'s axis with the maps drawn for it, each inherited one at its offset,
- * and its reach there, read at its ordinate in its card.
+ * and its reach there, read at its ordinate in its card; once per item, and
+ * its timeline's own axis once per timeline.
  */
 function cardAxis(item: CardTimeline): TimelineAxis {
-  const own = timelineAxisOf(item.timeline, item.maps);
+  const known = cardAxes.get(item);
+  if (known !== undefined) return known;
+  let bare = bareAxes.get(item.timeline);
+  if (bare === undefined) {
+    bare = timelineAxisOf(item.timeline, []);
+    bareAxes.set(item.timeline, bare);
+  }
+  const own = { ...bare, maps: item.maps };
   const axis = item.mapOffsets.size === 0 ? own : { ...own, mapOffsets: item.mapOffsets };
-  return crossedAt(
+  const found = crossedAt(
     item.reach === undefined ? axis : { ...axis, reach: item.reach },
     item.ordinate,
     item.mapOrdinates,
   );
+  cardAxes.set(item, found);
+  return found;
 }
+
+const cardAxes = new WeakMap<CardTimeline, TimelineAxis>();
+/** Each timeline's axis without maps (`timelineAxisOf`), once per timeline object: a manifest is never changed. */
+const bareAxes = new WeakMap<TimelineManifest, TimelineAxis>();
 
 /**
  * The cross-section read on the line keyed `lineKey` (a key of `axesOf`)
@@ -497,7 +579,7 @@ export function crossSectionSpec(
   const id = anchor ?? line.timeline;
   const timelines = cardTimelines(manifest, drawing, lineKey);
   const own = timelines.find((item) => item.timeline.id === id);
-  const zero = own?.zero ?? zeroOf(manifest, id);
+  const zero = own?.zero ?? zeroIn(manifest, id);
   const drawn = timelines
     .filter((item) => item !== own)
     .map((item): CrossSectionMember => ({ ...cardAxis(item), offset: item.zero.subtract(zero) }));
@@ -840,10 +922,8 @@ export function placeOf(
 
 /** The key in `markedOf(drawing)` of the drawn line `axis`; undefined for an ancestor line. */
 function markedKey(drawing: Drawing, axis: DrawnAxis): string | undefined {
-  for (const [key, line] of markedOf(drawing)) {
-    if (line.timeline === axis.address.id && samePlaceKey(line.card, axis.card)) return key;
-  }
-  return undefined;
+  const { id } = axis.address;
+  return id === undefined ? undefined : firstMarkedOf(drawing).get(placeKeyText(axis.card) + id);
 }
 
 /**
@@ -917,7 +997,7 @@ function withGroupMembers(
     const lifted = first !== undefined && stacking.lifted(first.axis) ? first : undefined;
     const key = lifted?.key ?? markedKey(drawing, line);
     if (key === undefined) return;
-    const zero = zeroOf(manifest, timeline);
+    const zero = zeroIn(manifest, timeline);
     for (const item of cardTimelines(manifest, drawing, key)) {
       const own = item.zero.subtract(zero);
       const axis = cardAxis(item);

@@ -4624,6 +4624,29 @@ differ. Without the read line (the first place always) places differ in
 `group_grandchild`, `group_parents_mixed`, `bundle_mixed` and
 `bundle_shared_parent`, and points in the same four.
 
+## Indexed reads equal their definitions (`indexed-reads.test.ts`)
+
+Show coordinates reads the lines a pointer reads and, per hovered line, the cross-section of its
+card; a selection lists what removing it would take away. These reads now answer from maps built
+once per drawing (each line's card, the first marked line of each timeline in each card, each
+card's timelines) and once per manifest (each timeline's zero and own axis, the drawn addresses
+by the ID they carry), where the definitions listed every line or every element of the manifest
+again for each read. The test keeps the definitions as the oracle and proves the answers equal:
+
+1. On every manifest fixture as block A, its ancestor cards shown whole and hidden: the lines a
+   pointer reads equal the definition's, entry for entry and in order (the marked lines, the
+   ancestor lines of a member's card, only those of some width and some drawn length), and for
+   each of them the cross-section read there equals the definition's member for member,
+   anchored on the line's own timeline, on each segment the line holds and on the manifest's
+   first root.
+2. On every manifest fixture, for every drawn address selected alone, with no element edited and
+   with the first root edited, and for every drawn address selected at once: what removing the
+   selection takes away equals the definition's, key for key and in order.
+
+The counts of the exact checks per position are core's (the members a position crosses); the
+equality of every reading at every point of every line, on the fixtures holding a grouped child,
+is `reading-places.test.ts`'s, which this leaves unchanged.
+
 ## Show matches (`matches.test.ts`, `matches-budget.test.ts`)
 
 "Show matches" draws the potential MatchStamps of each block's loaded

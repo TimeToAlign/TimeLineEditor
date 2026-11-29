@@ -4,15 +4,33 @@ import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
 import { addressKey, idAddress, removedBy, resolveElement } from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
 
+/** An address a drawing may draw and its rank in core's `manifestElements`. */
+interface DrawnAddress {
+  readonly rank: number;
+  readonly address: ElementAddress;
+}
+
+const drawnByManifest = new WeakMap<Manifest, ReadonlyMap<string, readonly DrawnAddress[]>>();
+
 /**
  * The addresses a drawing of `manifest` may draw, as core's
- * `manifestElements` lists them: every element and part but its bands,
- * which draw nothing.
+ * `manifestElements` lists them (every element and part but its bands,
+ * which draw nothing) and that carry an ID, by that ID, in that order;
+ * once per manifest, which is never changed.
  */
-function drawnAddresses(manifest: Manifest): ElementAddress[] {
-  return manifestElements(manifest).flatMap(({ address, type }) =>
-    type === "band" ? [] : [address],
-  );
+function drawnAddresses(manifest: Manifest): ReadonlyMap<string, readonly DrawnAddress[]> {
+  const known = drawnByManifest.get(manifest);
+  if (known !== undefined) return known;
+  const found = new Map<string, DrawnAddress[]>();
+  manifestElements(manifest).forEach(({ address, type }, rank) => {
+    const { id } = address;
+    if (type === "band" || id === undefined) return;
+    const owned = found.get(id);
+    if (owned === undefined) found.set(id, [{ rank, address }]);
+    else owned.push({ rank, address });
+  });
+  drawnByManifest.set(manifest, found);
+  return found;
 }
 
 /**
@@ -56,13 +74,16 @@ export function affectedBy(
   });
   const removed = removedBy(manifest, owners);
   if (removed.size === 0) return new Set();
-  const addresses = [...drawnAddresses(manifest), ...[...removed].map(idAddress)];
+  const drawn = drawnAddresses(manifest);
+  const taken = [...removed].filter((owner) => !selected.has(addressKey(idAddress(owner))));
+  // The drawn addresses of the removed owners in the manifest's order, then each owner's own.
+  const addresses = taken
+    .flatMap((owner) => drawn.get(owner) ?? [])
+    .sort((left, right) => left.rank - right.rank)
+    .map(({ address }) => addressKey(address));
   return new Set(
-    addresses.flatMap((address) => {
-      const owner = address.id;
-      if (owner === undefined || !removed.has(owner)) return [];
-      const key = addressKey(address);
-      return selected.has(key) || selected.has(addressKey(idAddress(owner))) ? [] : [key];
-    }),
+    [...addresses, ...taken.map((owner) => addressKey(idAddress(owner)))].filter(
+      (key) => !selected.has(key),
+    ),
   );
 }
