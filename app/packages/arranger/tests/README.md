@@ -4596,14 +4596,37 @@ where the frame covers it and no member line lies at its ordinate, and
 the end of a run at a frame's border lies on that border, covered. With a
 root raised, a reading at the end of a run at a seam reads the position
 at the seam, which lies on the run under the frame: the reading lies
-there (`readingAt`'s seam rule), so its line is a place again. The points
+there, at the position's abscissa on that run (`readingAt`'s seam rule:
+the runs of a line are named by their keys, so the run holding the
+position is found whichever call listed the lines), so its line is a
+place again; the raised card covers nothing of its own, so each such end
+reads. These ends are the sampled points `k = 64` of a run left of a
+frame (its right end at the frame's left border, the seam where the span
+starts, whose position lies on the run under the frame) and `k = 0` of a
+run right of it (its left end at the right border, the seam where the
+span ends, whose position lies on the left run, the one under the frame
+again), one per seam of the raised root's lines: `group_parent_both` and
+`group_child_member_stamps` 2 (`piece` raised, `middle` from 4 to 12 of
+16: the seams at 4 and 12, read at 364.0390625 and 764.0390625 under the
+frame), `group_parent_right` 1 (`first-half` from 0 to 8: the seam at 8
+alone), `group_child_member` 1 (`second-half` from 8 to 16: the seam at
+8 alone), `group_parent_exact` none (the member spans `piece` whole: one
+run), `group_grandchild` 3 (`score` raised, `theme` under the frame:
+`score`'s seams at 24 and 32, and `movement`'s at 8, its line ending with
+the frame), `group_parents_mixed` 4 (`sonata` raised: its seam at 16,
+the member reaching its end; `session` raised: its seams at 30 and
+55.5; `page` raised: its seam at 600, the member starting at its 0),
+`bundle_mixed` 2 (`recording` raised: its seams at 44100 and 132300) and
+`bundle_shared_parent` 2 (`score` raised: the seam at 12 of its card
+behind `group_1`, `exposition` starting at its 0, and the seam at 20 of
+its card behind `group_2`, `recapitulation` reaching its end). The points
 read and those reading nothing, cards shown then hidden:
-`group_parent_both` 776 and 134, 195 and 0; `group_parent_right` 648 and
-132, 195 and 0; `group_parent_exact` 520 and 130, 195 and 0;
-`group_child_member` 648 and 132, 195 and 0; `group_child_member_stamps`
-776 and 134, 195 and 0; `group_grandchild` 1,164 and 136, 260 and 0;
-`group_parents_mixed` 3,689 and 731, 455 and 0; `bundle_mixed` 1,231 and
-69, 390 and 0; `bundle_shared_parent` 2,207 and 523 (with `score` raised
+`group_parent_both` 778 and 132, 195 and 0; `group_parent_right` 649 and
+131, 195 and 0; `group_parent_exact` 520 and 130, 195 and 0;
+`group_child_member` 649 and 131, 195 and 0; `group_child_member_stamps`
+778 and 132, 195 and 0; `group_grandchild` 1,167 and 133, 260 and 0;
+`group_parents_mixed` 3,693 and 727, 455 and 0; `bundle_mixed` 1,233 and
+67, 390 and 0; `bundle_shared_parent` 2,209 and 521 (with `score` raised
 the 65 points of `take_1`'s line, which the raised card covers, read
 nothing; on the arranger the 65 points of the row of
 `recapitulation_second` in the card behind `group_2`'s frame, y
@@ -4617,7 +4640,19 @@ state. With the cards hidden no line is covered, so every point reads.
 What would be wrong: a point read on a line that is no place there, as a
 place rule dropping a member's ancestor-card rows gives in
 `bundle_shared_parent`, or a reading at a run's end at a seam left on that
-run (its line is then no place of the position, with the root raised).
+run (its line is then no place of the position, with the root raised), or
+one reading nothing there (each seam's point then counted among those
+reading nothing: the counts above less one read and one more reading
+nothing per seam).
+
+**A reading exactly at a seam** moves to the run holding it: on
+`group_parent_both` with `piece` raised, the pointer at the left run's
+end, (260.33544921875, 85.18359375) block-local, reads 4 on the run
+`#1` under the frame at its start, 364.0390625 (`260.33544921875 + OL`),
+and at the right run's start, 804.0390625, reads 12 on `#1` at its end,
+764.0390625 (`804.0390625 − OR`), the reading's line and its place both
+there; with nothing raised both read nothing, `#1` lying under the
+member card at those abscissas.
 
 What would be wrong in either: any place or point whose flag and pin
 differ. Without the read line (the first place always) places differ in

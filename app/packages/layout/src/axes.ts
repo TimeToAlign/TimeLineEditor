@@ -65,15 +65,14 @@ const axisKey = (card: PlaceKey, address: ElementAddress): string =>
 /**
  * The keys of a drawing's axes, computed once per drawing: each axis's key
  * (`axisKey`) and its first run's (without the run's number), in `axes`'
- * order; the first axis of each key; the entries of `lineAxes`
- * (`linesOf`); and the keys of every line's runs by its first run's key
- * (`runsOf`).
+ * order; the first axis of each key; the map `lineAxes` returns; and the
+ * keys of every line's runs by its first run's key (`runsOf`).
  */
 interface AxisKeys {
   readonly keys: readonly string[];
   readonly firsts: readonly string[];
   readonly byKey: ReadonlyMap<string, DrawnAxis>;
-  lines?: readonly (readonly [string, LineAxis])[];
+  lines?: ReadonlyMap<string, LineAxis>;
   runs?: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -103,38 +102,35 @@ function keysOf(drawing: Drawing): AxisKeys {
  * keyed by the place key text of the card drawing it followed by the address
  * key of its timeline, so that a timeline drawn in two cards has two entries;
  * the lines of an ancestor card (section 8.8) come last and are marked so.
- * Each call returns new line objects; their values are computed once per
- * drawing (`linesOf`).
+ * One map per drawing, which is never changed: every call on a drawing
+ * returns the same map and the same line objects.
  */
 export function lineAxes(drawing: Drawing): ReadonlyMap<string, LineAxis> {
-  return new Map(linesOf(drawing).map(([key, line]) => [key, { ...line }]));
-}
-
-/** The entries of `lineAxes`, computed once per drawing. */
-function linesOf(drawing: Drawing): readonly (readonly [string, LineAxis])[] {
   const known = keysOf(drawing);
   if (known.lines !== undefined) return known.lines;
   const { keys } = known;
-  known.lines = drawing.axes.flatMap((axis, at): (readonly [string, LineAxis])[] => {
-    const { id } = axis.address;
-    if (id === undefined) return [];
-    const line: LineAxis = {
-      timeline: id,
-      card: axis.card,
-      y: axis.line,
-      xStart: axis.xStart,
-      xEnd: axis.xEnd,
-      start: axis.start,
-      length: axis.end === null ? null : add(axis.end, negate(axis.start)),
-      drawnLength: add(axis.drawnEnd, negate(axis.start)),
-      numberType: axis.numberType,
-      unit: axis.unit,
-      segments: axis.segments,
-      maps: axis.maps,
-      ...(axis.ancestor === undefined ? {} : { ancestor: axis.ancestor }),
-    };
-    return [[keys[at] as string, line]];
-  });
+  known.lines = new Map(
+    drawing.axes.flatMap((axis, at): (readonly [string, LineAxis])[] => {
+      const { id } = axis.address;
+      if (id === undefined) return [];
+      const line: LineAxis = {
+        timeline: id,
+        card: axis.card,
+        y: axis.line,
+        xStart: axis.xStart,
+        xEnd: axis.xEnd,
+        start: axis.start,
+        length: axis.end === null ? null : add(axis.end, negate(axis.start)),
+        drawnLength: add(axis.drawnEnd, negate(axis.start)),
+        numberType: axis.numberType,
+        unit: axis.unit,
+        segments: axis.segments,
+        maps: axis.maps,
+        ...(axis.ancestor === undefined ? {} : { ancestor: axis.ancestor }),
+      };
+      return [[keys[at] as string, line]];
+    }),
+  );
   return known.lines;
 }
 

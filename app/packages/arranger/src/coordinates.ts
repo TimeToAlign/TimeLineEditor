@@ -788,27 +788,45 @@ export function seenOn(
   return found;
 }
 
-const runsByDrawing = new WeakMap<Drawing, ReadonlyMap<string, readonly LineAxis[]>>();
+const runsByDrawing = new WeakMap<
+  Drawing,
+  ReadonlyMap<string, readonly (readonly [string, LineAxis])[]>
+>();
 
 /**
- * The runs of the line `axis` of `drawing` is one run of: every line of
- * `lineAxes` drawing its timeline in its card at its ordinate, `axis`
- * included, from the left (one where the line is drawn whole).
+ * The runs of the line `axis` of `drawing` is one run of, each by its key
+ * in `lineAxes`: every line drawing its timeline in its card at its
+ * ordinate, `axis` included, from the left (one where the line is drawn
+ * whole); none where `drawing` draws no such line.
  */
-function runsOf(drawing: Drawing, axis: LineAxis): readonly LineAxis[] {
+function runsOf(drawing: Drawing, axis: LineAxis): readonly (readonly [string, LineAxis])[] {
   let byLine = runsByDrawing.get(drawing);
   if (byLine === undefined) {
-    const found = new Map<string, LineAxis[]>();
-    for (const line of lineAxes(drawing).values()) {
-      const key = JSON.stringify([placeKeyText(line.card), line.timeline, line.y]);
-      found.set(key, [...(found.get(key) ?? []), line]);
+    const found = new Map<string, (readonly [string, LineAxis])[]>();
+    for (const [key, line] of lineAxes(drawing)) {
+      const at = lineKeyOf(line);
+      found.set(at, [...(found.get(at) ?? []), [key, line]]);
     }
-    for (const runs of found.values()) runs.sort((left, right) => left.xStart - right.xStart);
+    for (const runs of found.values()) {
+      runs.sort(([, left], [, right]) => left.xStart - right.xStart);
+    }
     byLine = found;
     runsByDrawing.set(drawing, byLine);
   }
-  return byLine.get(JSON.stringify([placeKeyText(axis.card), axis.timeline, axis.y])) ?? [axis];
+  return byLine.get(lineKeyOf(axis)) ?? [];
 }
+
+/** What names the line `axis` is a run of: its card, its timeline and its ordinate. */
+const lineKeyOf = (axis: LineAxis): string =>
+  JSON.stringify([placeKeyText(axis.card), axis.timeline, axis.y]);
+
+/**
+ * Whether the runs `left` and `right` of one line (`runsOf`) are one run:
+ * the runs of a line lie apart from the left, so a run is named by its
+ * abscissas, whichever object holds it.
+ */
+const sameRun = (left: LineAxis, right: LineAxis): boolean =>
+  left.xStart === right.xStart && left.xEnd === right.xEnd;
 
 /** The position, on its timeline's own axis, at the end of the run `axis`: its start plus its drawn length. */
 const endOf = (axis: LineAxis): Rational =>
@@ -852,14 +870,16 @@ function startsSpan(drawing: Drawing, left: LineAxis, right: LineAxis): boolean 
  * held.
  */
 export function holdsAt(drawing: Drawing, axis: LineAxis, at: Rational): boolean {
-  const runs = runsOf(drawing, axis);
+  const runs = runsOf(drawing, axis).map(([, run]) => run);
   if (runs.length < 2) return true;
   if (at.compare(endOf(axis)) === 0) {
-    const right = runs.find((run) => run !== axis && toRational(run.start).compare(at) === 0);
+    const right = runs.find(
+      (run) => !sameRun(run, axis) && toRational(run.start).compare(at) === 0,
+    );
     if (right !== undefined && startsSpan(drawing, axis, right)) return false;
   }
   if (at.compare(toRational(axis.start)) === 0) {
-    const left = runs.find((run) => run !== axis && endOf(run).compare(at) === 0);
+    const left = runs.find((run) => !sameRun(run, axis) && endOf(run).compare(at) === 0);
     if (left !== undefined && !startsSpan(drawing, left, axis)) return false;
   }
   return true;
@@ -1437,8 +1457,11 @@ function seamHit(
   stacking: Stacking,
 ): LineHit | null {
   if (holdsAt(drawing, hit.axis, position)) return hit;
+  // The other runs of the hit line, by their keys: `axesOf` and `runsOf` name a run alike.
+  const others = new Set(runsOf(drawing, hit.axis).map(([key]) => key));
+  others.delete(hit.key);
   for (const [key, axis] of axesOf(drawing)) {
-    if (!runsOf(drawing, hit.axis).includes(axis) || axis === hit.axis) continue;
+    if (!others.has(key)) continue;
     if (!spans(axis, position) || !holdsAt(drawing, axis, position)) continue;
     const x = abscissaOf(axis, position);
     if (stacking.covered(axis, { x, y: axis.y })) return null;

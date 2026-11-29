@@ -342,7 +342,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_parent_both",
     places: [outcome(54), outcome(23)],
     points: [
-      [776, 134],
+      [778, 132],
       [195, 0],
     ],
   },
@@ -350,7 +350,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_parent_right",
     places: [outcome(54), outcome(23)],
     points: [
-      [648, 132],
+      [649, 131],
       [195, 0],
     ],
   },
@@ -366,7 +366,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_child_member",
     places: [outcome(54), outcome(23)],
     points: [
-      [648, 132],
+      [649, 131],
       [195, 0],
     ],
   },
@@ -374,7 +374,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_child_member_stamps",
     places: [outcome(54), outcome(23)],
     points: [
-      [776, 134],
+      [778, 132],
       [195, 0],
     ],
   },
@@ -382,7 +382,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_grandchild",
     places: [outcome(72), outcome(25)],
     points: [
-      [1164, 136],
+      [1167, 133],
       [260, 0],
     ],
   },
@@ -390,7 +390,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "groups/group_parents_mixed",
     places: [outcome(252), outcome(47)],
     points: [
-      [3689, 731],
+      [3693, 727],
       [455, 0],
     ],
   },
@@ -398,7 +398,7 @@ const EXPECTED: readonly Expected[] = [
     fixture: "bundles/bundle_mixed",
     places: [outcome(108), outcome(47)],
     points: [
-      [1231, 69],
+      [1233, 67],
       [390, 0],
     ],
   },
@@ -426,7 +426,7 @@ const EXPECTED: readonly Expected[] = [
       ),
     ],
     points: [
-      [2207, 523],
+      [2209, 521],
       [585, 0],
     ],
   },
@@ -457,6 +457,56 @@ describe("a reading at every point of every line read", () => {
       expect([readAll(view), readAll(withoutAncestorCards(view))]).toEqual(
         points.map(([read, covered]) => ({ read, covered, differing: [] })),
       );
+    },
+  );
+});
+
+describe("a reading exactly at a seam", () => {
+  // `group_parent_both`: `piece`'s ancestor card behind `group_1`'s frame draws `piece` in three
+  // runs at y 85.18359375, 0 to 4 ending at the frame's left border 260.33544921875, 4 to 12 under
+  // the frame from 364.0390625 to 764.0390625, 12 to 16 from its right border 804.0390625
+  // (`README.md`, "A reading and the pin made from it").
+  const view = withFullCards(viewOf({ id: A, fixture: "groups/group_parent_both", x: 40, y: 80 }));
+  const raising: Editing = { target: inBlock(A, idAddress("piece")), kind: "timeline" };
+  const read = (editing: Editing | null, x: number) => {
+    const nodes = project(view, NOTHING_SELECTED, [], metrics, editing);
+    const [node] = nodes;
+    if (node === undefined) throw new Error("no node");
+    const { position, data } = node;
+    const point = {
+      x: position.x + x * data.block.scale,
+      y: position.y + 85.18359375 * data.block.scale,
+    };
+    return readingAt(nodes, point, { zoom: ZOOM, ratio: 1, granularity: DEFAULT_GRANULARITY });
+  };
+  const LINE = '["group_1","piece"]{"id":"piece"}';
+
+  it.each([
+    ["the left run's end", 260.33544921875, 4],
+    ["the right run's start", 804.0390625, 12],
+  ] as const)("moves from %s to the run under the frame, piece raised", (_, x, position) => {
+    const reading = read(raising, x);
+    expect(
+      reading === null
+        ? null
+        : {
+            line: reading.hit.key,
+            x: reading.hit.x,
+            position: reading.position.toString(),
+            at: reading.at,
+          },
+    ).toEqual({
+      line: `${LINE}#1`,
+      x: position === 4 ? 364.0390625 : 764.0390625,
+      position: String(position),
+      at: { x: position === 4 ? 364.0390625 : 764.0390625, y: 85.18359375 },
+    });
+  });
+
+  it.each([260.33544921875, 804.0390625])(
+    "reads nothing at %s with nothing raised: the run under the frame is covered there",
+    (x) => {
+      expect(read(null, x)).toBeNull();
     },
   );
 });
