@@ -112,17 +112,23 @@ the coordinates of its timelines.
 Arrangements are placement, never part of the manifest
 ([`decisions/0036`](../decisions/0036-arrangements-are-placement.md)). A
 block's `arrangement` takes its items, frames and ungrouped roots' cards,
-in an order: one under another, or side by side in one row, where every
-root that two or more groups hang on (a member of each group lying inside
-it), a **shared root**, is drawn once, by one ancestor card, the **once
-card**, behind every group hanging on it, while a root one group hangs on
-keeps its ancestor card behind that group's frame. Core owns the rules (`manifest/arrangement.ts`: the
-anchors, `rowOf`, the refusal and its reason), layout places what they
-give (`block/arrangement.ts`, and `packed`, the one packing function),
-and the arranger reorders: the workspace's `arrangement` packs the
-blocks, an arranged level turns `move` into a drag that reorders, and
-`orderAt` is the one rule of where a content drops. The once card's
-line changes scale only between two groups, in a gap of origin
+in an order, in **columns**: one under another, or side by side in one
+row. In every arrangement each root that two or more groups hang on (a
+member of each group lying inside it), a **shared root**, is drawn once,
+by one ancestor card, the **once card**, behind every group hanging on it,
+while a root one group hangs on keeps its ancestor card behind that
+group's frame. Side by side, groups whose stretches overlap on a shared
+root stand in one column, one under the other, and are never refused;
+one under another, all groups on one shared root do. A block stating no
+arrangement in which a root is shared is arranged side by side in
+drawing order, and core's `arrangementInEffect` is the one place that
+decides it. Core owns the rules (`manifest/arrangement.ts`: the anchors,
+the columns, `rowOf`, `stackOf`, the refusal of a cycle and its reason),
+layout places what they give (`block/arrangement.ts`, and `packed`, the
+one packing function), and the arranger reorders: the workspace's
+`arrangement` packs the blocks, an arranged level turns `move` into a
+drag that reorders, and `orderAt` is the one rule of where a content
+drops. The once card's line changes scale only between two columns, in a gap of origin
 `arrangement` or at a **seam**, a jump of its axis that leaves out
 nothing and is no element; seams also lie where an ancestor card's
 member meets its frame's borders.
