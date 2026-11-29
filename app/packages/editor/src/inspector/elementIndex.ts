@@ -10,6 +10,7 @@
 import type { Facet, Manifest } from "@timetoalign/tilie-core";
 import { addressKey, indexOf } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
+import { withinIds } from "@timetoalign/tilie-core/drawing";
 import type { ElementType } from "@timetoalign/timetoshare";
 
 const NONE: readonly ElementKey[] = [];
@@ -42,11 +43,7 @@ export class ElementIndex {
       if (positions === undefined) this.#positions.set(text, [position]);
       else positions.push(position);
       push(this.#byType, key.type, key);
-      const within = new Set<string>();
-      if (key.group !== undefined) within.add(key.group);
-      if (key.window !== undefined) within.add(key.window);
-      if (key.timeline !== null) for (const id of this.ancestry(key.timeline)) within.add(id);
-      for (const id of within) {
+      for (const id of new Set(withinIds(key, ancestry))) {
         let byType = this.#byWithin.get(id);
         if (byType === undefined) {
           byType = new Map();
@@ -95,10 +92,9 @@ export class ElementIndex {
   }
 
   /**
-   * The keys of type `type` a selector `within: id` can match (core's
-   * `selectorMatches`): those a group `id`'s frame holds (`ElementKey.group`), those a virtual
-   * timeline `id`'s windows show (`ElementKey.window`), and those of a
-   * timeline whose ancestry holds `id`.
+   * The keys of type `type` a selector `within: id` matches by its `within` (core's
+   * `withinIds`, which core's selector test reads): those a group `id`'s frame holds, those a
+   * virtual timeline `id`'s windows show, and those of a timeline whose ancestry holds `id`.
    */
   within(id: string, type: ElementType | null): readonly ElementKey[] {
     return this.#byWithin.get(id)?.get(type) ?? NONE;

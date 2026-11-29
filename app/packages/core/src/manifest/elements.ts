@@ -475,15 +475,33 @@ export function selectorMatches(
   if (select.inside !== undefined && !element.inside.includes(select.inside)) return false;
   if (select.coordinates !== undefined && select.coordinates !== element.coordinates) return false;
   if (select.alternate !== undefined && select.alternate !== element.alternate) return false;
-  if (select.within !== undefined) {
-    // A group's `within` matches what its frame holds; a virtual timeline's also the drawings
-    // its chunks' windows show.
-    if (element.group !== select.within && element.window !== select.within) {
-      if (element.timeline === null) return false;
-      if (!(ancestry.get(element.timeline) ?? []).includes(select.within)) return false;
-    }
+  if (select.within !== undefined && !withinIds(element, ancestry).includes(select.within)) {
+    return false;
   }
   return true;
+}
+
+const NO_IDS: readonly string[] = [];
+
+/**
+ * The IDs a selector's `within` matches `element` by (`selectorMatches`):
+ * the group whose frame holds it (`ElementKey.group`), the virtual timeline
+ * whose windows show it (`ElementKey.window`), and its timeline's ancestry,
+ * root first; none for an element of no timeline, group or window. An
+ * element without a group or a window gives the ancestry list itself.
+ */
+export function withinIds(
+  element: ElementKey,
+  ancestry: ReadonlyMap<string, readonly string[]>,
+): readonly string[] {
+  const own = element.timeline === null ? NO_IDS : (ancestry.get(element.timeline) ?? NO_IDS);
+  const { group, window } = element;
+  if (group === undefined && window === undefined) return own;
+  return [
+    ...(group === undefined ? [] : [group]),
+    ...(window === undefined ? [] : [window]),
+    ...own,
+  ];
 }
 
 /**

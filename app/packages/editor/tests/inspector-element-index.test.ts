@@ -14,6 +14,7 @@ import { drawingOf, resolveSelection, selectionOf } from "@timetoalign/tilie-arr
 import type { Facet, Manifest, Store } from "@timetoalign/tilie-core";
 import { addressKey, indexOf, isLoadError, loadManifest } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
+import { selectorMatches } from "@timetoalign/tilie-core/drawing";
 import { fontMetrics, SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it, vi } from "vitest";
 import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";
@@ -78,16 +79,12 @@ function expectIndexAsDefined(
   expect(index.elements).toBe(elements);
   const ancestryOf = (timeline: string) => ancestry.get(timeline) ?? [timeline];
   const types = [...new Set(elements.map((key) => key.type))];
-  /** The keys of each type a selector `within: id` matches, as core's `selectorMatches` reads it. */
+  /** The keys of each type a selector `within: id` matches: core's `selectorMatches` itself. */
   const expectWithin = (id: string): void => {
     for (const type of types) {
       expect(index.within(id, type)).toEqual(
         elements.filter(
-          (key) =>
-            key.type === type &&
-            (key.group === id ||
-              key.window === id ||
-              (key.timeline !== null && ancestryOf(key.timeline).includes(id))),
+          (key) => key.type === type && selectorMatches({ within: id }, key, ancestry),
         ),
       );
     }

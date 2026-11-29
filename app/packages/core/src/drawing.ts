@@ -57,6 +57,7 @@ export {
   textKey,
   unownedKey,
   windowBandKey,
+  withinIds,
 } from "./manifest/elements.ts";
 export type { ElisionLabel } from "./manifest/elisions.ts";
 export {

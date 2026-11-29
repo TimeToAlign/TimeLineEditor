@@ -2732,8 +2732,9 @@ filter of every key (or one pass grouping every key) for each list:
    ancestry is core's (a virtual timeline's itself); its keys, those of
    its children (the timelines whose ancestry ends with it and one more),
    those of its tree (where it is the root), and those of each type a
-   selector `within` it can match (its descendants' and its own, as core's
-   `selectorMatches` reads `within`) equal the filters of every key; and
+   selector `within` it matches (the filter of every key by core's
+   `selectorMatches` of `{within: id}` itself, whose reach the index reads
+   from core) equal the filters of every key; and
    so for each group and each virtual timeline a key names as its frame's
    (`group`) or its windows' (`window`). The facets held below it, for a
    test function giving regions, maps and wedges their bands, are those
