@@ -5321,9 +5321,13 @@ for each read, so reading every line of a drawing once was quadratic in its line
 keeps those definitions as the oracle and proves the reads equal to them, value for value:
 
 - On every manifest fixture drawn three times (the defaults, which show the ancestor cards; the
-  ancestor cards hidden; the ancestor cards elided in auto mode), 192 axes among them drawn as
+  ancestor cards hidden; the ancestor cards elided in auto mode), 136 axes among them drawn as
   a later run between gaps, so that run keys are read too (a count of the fixtures' drawings,
-  not a derived geometry). Drawing them takes about 3 s on a loaded machine and went past
+  not a derived geometry). A shared root is drawn once, in one card over the stretches of the
+  groups hanging on it, so its runs count once, not once for each group: the bundles with a
+  shared root give, with the ancestor cards shown and elided alike, 3 (`bundle_arranged_roots`),
+  4 (`bundle_elided_layerit`), 1 (`bundle_shared_parent`) and none (`bundle_arranged_conflict`,
+  its two groups in one column). Drawing them takes about 3 s on a loaded machine and went past
   vitest's default 5 s under heavier load, so that test's timeout is 20 s, about three times the
   worst.
 - The list of lines for a hit test equals the definition's, entry for entry and in order.

@@ -143,7 +143,7 @@ describe("a drawing's lines read by key", () => {
     const runs = DRAWINGS.flatMap(({ name, layers }) =>
       drawFixture(name, layers).axes.filter((axis) => axis.run !== undefined),
     );
-    expect(runs.length).toBe(192);
+    expect(runs.length).toBe(136);
   });
 
   it.each(DRAWINGS)("equal the definitions in $name, ancestor cards $cards", ({ name, layers }) => {
