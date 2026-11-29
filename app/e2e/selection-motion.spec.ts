@@ -40,12 +40,18 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const VIEW = { x: 40, y: 40, zoom: 1 };
 /**
- * The viewport showing `bshared000`, whose place origin lies at (640, 952) below
- * the other blocks, 40 lower on the page than `VIEW` would show a block placed
- * at (640, 0): `score`'s ancestor cards reach 38.6484375 above the place origin,
- * and the resize toolbar above the block's node stays clear of the page's header.
+ * The viewport showing the frames of `bshared000`, whose place origin lies at (640, 952)
+ * below the other blocks: side by side (a shared root), `group_1`'s frame spans canvas
+ * 807.41357421875 to 1374.8037109375 and `group_2`'s 1422.8037109375 to 1990.19384765625,
+ * so screen 87.4 to 654.8 and 702.8 to 1270.2, left of the drawer an editor opens (from
+ * 1088); the block's top lies at screen 80, its resize toolbar clear of the page's header.
  */
-const SHARED_VIEW = { x: 40, y: 80 - 952, zoom: 1 };
+const SHARED_VIEW = { x: 40 - 760, y: 80 - 952, zoom: 1 };
+/**
+ * The block's right edge, canvas 2615.583984375, at screen 1495.58 and `group_2`'s at 870.19:
+ * a drag of either by 40 or 60 ends left of the edge zone that pans the view, and of the drawer.
+ */
+const RIGHT_VIEW = { ...SHARED_VIEW, x: SHARED_VIEW.x - 400 };
 const SHARED = BUNDLES.shared;
 const BLOCK: Address = { block: SHARED };
 const GROUP_2: Address = { block: SHARED, id: "group_2" };
@@ -122,8 +128,7 @@ test.describe("the selection", () => {
   });
 
   test("a change keeps the selection, on the arranger and in every editor", async ({ page }) => {
-    // The block's right edge, 1869.34 with `score`'s ancestor cards drawn, on the page.
-    await setViewport(page, { ...SHARED_VIEW, x: SHARED_VIEW.x - 700 });
+    await setViewport(page, RIGHT_VIEW);
     await select(page, [BLOCK]);
     await resize(page, "box", "right", 40, 0);
     expect(await selection(page)).toEqual([BLOCK]);
@@ -197,8 +202,8 @@ test.describe("the selection", () => {
     await expect.poll(() => selection(page)).toEqual([]);
 
     await select(page, [card("take_2")]);
-    // Below `bshared000`, the lowest block.
-    const pane = await emptyPoint(page, -20, 1550);
+    // Below `bshared000`, the lowest block, which ends at 952 + 258.4921875.
+    const pane = await emptyPoint(page, 800, 1550);
     await page.mouse.click(pane.x, pane.y);
     await expect.poll(() => selection(page)).toEqual([]);
     expect(await editing(page)).toEqual([{ target: GROUP_2, kind: "group" }]);
@@ -332,8 +337,8 @@ test.describe("a stretch in the group editor", () => {
     await open(page, "bundles");
     await setViewport(page, SHARED_VIEW);
     await openSettled(page, GROUP_2);
-    // The frame's right edge clear of the drawer, at zoom 1.
-    await setViewport(page, { x: -400, y: SHARED_VIEW.y, zoom: 1 });
+    // The frame's right edge, 60 further included, clear of the drawer, at zoom 1.
+    await setViewport(page, RIGHT_VIEW);
     for (const box of [GROUP_2, card("recapitulation")]) {
       await select(page, [box]);
       await resize(page, "stretch", "right", 60, 0);

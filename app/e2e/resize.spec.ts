@@ -368,8 +368,9 @@ test.describe("a member's card in a group", () => {
     // takes several seconds in WebKit and Firefox under parallel load.
     test.slow();
     await open(page, "bundles");
-    // `bshared000`'s place origin lies at (640, 952), below the other blocks.
-    await setViewport(page, { x: 40, y: 40 - 952, zoom: 1 });
+    // `bshared000`'s place origin lies at (640, 952), below the other blocks; at screen x 280,
+    // every drag ends left of the edge zone that pans the view (README.md).
+    await setViewport(page, { x: 40 - 400, y: 40 - 952, zoom: 1 });
     const block = BUNDLES.shared;
     const places = () =>
       page.evaluate(
@@ -385,16 +386,13 @@ test.describe("a member's card in a group", () => {
       await page.mouse.up();
       expect(await journalLength(page)).toBe(before + 1);
     };
-    // `group_2` 8 below `group_1`'s frame (28.8046875 + 216.1796875); `page` 8 below `group_2`'s
-    // frame, which ends at 460.59765625, below `score`'s ancestor card behind it (README.md).
-    const others = { group_2: { x: 8, y: 252.984375 }, page: { x: 8, y: 468.59765625 } };
-
+    // A shared root arranges the items side by side, so no other item's position is stated
+    // (README.md).
     await select(page, [{ block, ...cardAddress("exposition") }]);
     await chooseMode(page, "box");
     await drag("right", 100);
     expect(await places()).toEqual({
       group_1: { cards: { exposition: { width: 651.39013671875 } } },
-      ...others,
     });
 
     await chooseMode(page, "stretch");
@@ -404,7 +402,6 @@ test.describe("a member's card in a group", () => {
     await drag("right", 60);
     expect(await places()).toEqual({
       group_1: { length: 450.7890625, cards: { exposition: { width: 711.39013671875 } } },
-      ...others,
     });
     const take = await element(page, block, cardAddress("take_1")).last().getAttribute("width");
     expect(take).toBe("602.1792");
@@ -413,7 +410,6 @@ test.describe("a member's card in a group", () => {
     await drag("right", -120);
     expect(await places()).toEqual({
       group_1: { length: 349.2109375, cards: { exposition: { width: 591.3896484375 } } },
-      ...others,
     });
   });
 });

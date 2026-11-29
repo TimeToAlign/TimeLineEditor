@@ -475,12 +475,25 @@ a vertical stretch of a block of one item, which has no gap, sets its
 undo restores the placement exactly. On `bundles` a frame's corner scales
 the group alone, a frame's vertical stretch by 44 sets its spacing to 52
 and states the other items where they are drawn, and a member's card of
-`bshared000` (at viewport (40, 40 − 952), which shows that block, placed at
-(640, 952) below the others, where (40, 40) showed it at (640, 0)) keeps
+`bshared000` (at viewport (40 − 400, 40 − 952), which shows that block,
+placed at (640, 952) below the others, at screen (280, 40)) keeps
 its margin in proportion while its group shortens again; the card's place
 is stated inside its frame's (`places.group_1.cards.exposition`, beside
 the frame's own `length`), and the card is selected by its one address
-`{block, id: "exposition", part: ["card"]}`. The card address `{block:
+`{block, id: "exposition", part: ["card"]}`. `group_1` and `group_2`
+hang on one root, shared, so the block, stating no arrangement, stands
+its items side by side (drawing.md section 8.6, Arrangements), and its
+places hold `group_1`'s alone: an arranged item takes no `x` and no `y`
+from its place, so no other item's drawn position is stated (the
+arranger's tests README, "The command of a resize"). Side by side,
+`group_1`'s frame lies at `x` 167.41357421875 (the once card's row name
+left of it) and `exposition`'s card from 175.41357421875, 551.39013671875
+wide: its right handle lies at screen `280 + 175.41357421875 +
+551.39013671875 = 1006.8037109375`, 1166.8037109375 after the box (100)
+and the stretch (60), so every drag ends left of the 40 px edge zone of
+the 1600 × 1000 page, where a held resize pans the view and the travel
+would grow by the pan (at (40, 40 − 952) the stretch ended at 1566.8, in
+it, and stored a longer `length`). The card address `{block:
 "btwogroups", id: "t", part: ["card"]}` covers both cards of `t`; in the
 editor of `g2`, the viewport put back to (−560, −480), zoom 1, after the
 editor moved it (the block at (80, 80), clear of the drawer the editor
@@ -2221,16 +2234,27 @@ would have ended), the viewport is exactly the panned one.
 **`selection-motion.spec.ts`** (Chromium, Firefox, WebKit) proves the
 selection through changes and editors on `bundles` (block `bshared000`,
 `bundle_shared_parent`, its place origin at (640, 952), below the other
-blocks) at viewport (40, 80 − 952), so that the block lies 40 lower on the
-page than a block placed at (640, 0) at viewport (40, 40), its resize
-toolbar clear of the page's header, with reduced motion emulated,
+blocks) at viewport (40 − 760, 80 − 952), its top at screen 80, its
+resize toolbar clear of the page's header, with reduced motion emulated,
 and the release of a card reorder on `groups` without it. Every gesture
 is a real pointer gesture; the stored state is read through the hook.
+`group_1` and `group_2` hang on one root, shared, so the block, stating
+no arrangement, stands its items side by side (drawing.md section 8.6,
+Arrangements): `group_1`'s frame spans canvas 807.41357421875 to
+1374.8037109375, `group_2`'s 1422.8037109375 to 1990.19384765625 and
+`page`'s card ends at 2605.583984375, the block (its padding 8 and
+the card's shadow 2 beyond) at 2615.583984375 and 952 + 258.4921875
+(the place origin at (640, 952), the frames at `x` 167.41357421875 and
+782.8037109375 from it, as the arranger's drawing code draws them, the
+drawing's origin `(0, 0)`). At that viewport both frames lie left of the drawer an
+editor opens (32 % of the 1600 px page, 512, so from screen 1088):
+screen 87.4 to 654.8 and 702.8 to 1270.2.
 
 - **A change keeps the selection**, gesture by gesture: a Box resize of
-  the block by its right handle on the arranger (at viewport (−660, 80 −
-  952), since the block's right edge, 1869.3358561197915 with its ancestor
-  cards, lies beyond the page at the other) keeps
+  the block by its right handle on the arranger (at viewport (40 − 1160,
+  80 − 952), where the block's right edge lies at screen 1495.58 and
+  after the drag 40 further, inside the page and left of its 40 px edge
+  zone, which would pan the view) keeps
   `[{block: "bshared000"}]`; a Stretch of `group_2`'s frame keeps
   `[{block: "bshared000", id: "group_2"}]`, and so does its undo
   (Ctrl+Z); in the bundle editor a Box resize of the block keeps the
@@ -2248,7 +2272,7 @@ is a real pointer gesture; the stored state is read through the hook.
   `[{block: "bshared000", id: "recapitulation_first"}]`.
 - **A click outside the edited element deselects**: in `group_2`'s
   editor, a click on the middle of `group_1`'s faded frame and one on the
-  empty pane at canvas (−20, 1550), below the block, each leave the selection empty and the
+  empty pane at canvas (800, 1550), below the block, each leave the selection empty and the
   editor open; with Shift the click on the faded frame leaves the
   selection as it was; a double-click there closes the editor.
 - **A double-click on the edited element centres the view on it again**:
@@ -2260,7 +2284,7 @@ is a real pointer gesture; the stored state is read through the hook.
   `PANE_SETTLE` later, and the block, whose ancestor cards are elided at a
   proportion the pane gives, is then drawn anew and, with reduced motion,
   centred again in the same task),
-  the viewport moved to (40, 80 − 952) returns, after a double-click on
+  the viewport moved to (40 − 760, 80 − 952) returns, after a double-click on
   `group_2`'s frame, to exactly the viewport the opening settled at, the
   editing path, the journal and the session unchanged.
 - **The release of a card reorder** in `group_1`'s editor of `gchild0000`,
@@ -2292,7 +2316,9 @@ is a real pointer gesture; the stored state is read through the hook.
   26.760498046875`, half of `excerpt`'s `length` label `88 200 smp`
   beyond the shared end); the stretch adds 20 to `L` 400).
 - **A stretch in the group editor grows as well as shrinks**: in
-  `group_2`'s editor at viewport (−400, 80 − 952), zoom 1, a Stretch by the
+  `group_2`'s editor at viewport (40 − 1160, 80 − 952), zoom 1 (the
+  frame's right edge at screen 870.19, 60 further still left of the
+  drawer at 1088), a Stretch by the
   right handle of the frame, and of `recapitulation`'s card, by 60 stores
   `group_2`'s place `{length: 460}` (the content follows the pointer one
   unit of length per pixel, and the frame follows the content), by −60
