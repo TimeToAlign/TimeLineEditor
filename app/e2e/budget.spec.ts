@@ -599,7 +599,7 @@ const SKELETON_BUDGETS = {
   /** The release: the command and the drawing it gives. */
   release: { stretch: 20, box: 25, scale: 10 },
   /** A click selecting a timeline. */
-  select: 350,
+  select: 60,
   /** Per pointer move with Show coordinates, and the first move after a redraw. */
   coordinates: 5,
   firstRead: 5,

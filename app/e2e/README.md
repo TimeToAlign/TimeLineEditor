@@ -3141,7 +3141,11 @@ range measured in parentheses.
   20 ms (6.8 to 13.8), Box 25 ms (8.9 to 13.2), Scale 10 ms (3.3 to 9.0).
 - **A click selecting a timeline** (the second part's line, at the first
   pixel right of its middle where the line and no tick is hit, until the
-  selection is that timeline): 350 ms (127 to 316).
+  selection is that timeline): 60 ms (23.8 to 55.4, four runs with one
+  worker). It is the first click after the import: it flags some 4,900
+  elements affected (the part's pages, accolades and measures) and runs
+  each path for the first time; later clicks selecting a part cost about
+  10 to 17 ms.
 - **Show coordinates**: 60 moves along the root's line, two frames each,
   5 ms per move (1.8 to 4.6); then the block lengthened by 40 and the
   first move on the redrawn line, 5 ms (1.7 to 3.4), the flag shown.
@@ -3157,12 +3161,13 @@ range measured in parentheses.
   runs within the measured span: 250 ms (91 to 192); the slot then holds
   the block at its old length.
 
-Not yet reached (the goals the budgets would tighten to): a selecting
-click of at most 16 ms, a zoom of at most 1 ms of script and 1 ms of
-style, at zoom 8 at most 1,000 elements rendered, and a Stretch's exact
-preview at rest of at most 50 ms (each new length is laid out at least
-twice, the length and its neighbour that proves it, and the first rest of
-a drag three to five times; a Box's rest reaches it). These `≤` comparisons are budgets by definition.
+Not yet reached (the goals the budgets would tighten to): a first
+selecting click after an import of at most 16 ms, a zoom of at most 1 ms of
+script and 1 ms of style, at zoom 8 at most 1,000 elements rendered, and a
+Stretch's exact preview at rest of at most 50 ms (each new length is laid
+out at least twice, the length and its neighbour that proves it, and the
+first rest of a drag three to five times; a Box's rest reaches it). These
+`≤` comparisons are budgets by definition.
 
 **`visual.spec.ts`** (`@visual`, the pinned container only) compares
 zero-tolerance screenshots: each of `small`'s five nodes and the pane at
