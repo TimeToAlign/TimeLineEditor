@@ -406,18 +406,14 @@ const EXPECTED: readonly Expected[] = [
     fixture: "bundles/bundle_shared_parent",
     places: [
       outcome(
-        450,
+        252,
         [
           boundary(null, "recapitulation_second"),
-          boundary(null, "recapitulation_second"),
-          boundary(null, "recapitulation_second_1"),
           boundary(null, "recapitulation_second_1"),
           boundary("score", "recapitulation_second"),
-          boundary("score", "recapitulation_second"),
-          boundary("score", "recapitulation_second_1"),
           boundary("score", "recapitulation_second_1"),
         ],
-        segments(36, { recapitulation_second: 4, take_1_first: 9, take_1_second: 9 }),
+        segments(18, { recapitulation_second: 2, take_1_first: 9, take_1_second: 9 }),
       ),
       outcome(
         143,
@@ -426,7 +422,7 @@ const EXPECTED: readonly Expected[] = [
       ),
     ],
     points: [
-      [2209, 521],
+      [1411, 539],
       [585, 0],
     ],
   },
@@ -437,7 +433,7 @@ describe("a reading at every place and the pin made from it", () => {
     expect(EXPECTED.map(({ fixture }) => fixture)).toEqual(FIXTURES);
     expect(
       EXPECTED.reduce((sum, { places }) => sum + places[0].compared + places[1].compared, 0),
-    ).toBe(1533);
+    ).toBe(1335);
   });
 
   it.each(EXPECTED)(

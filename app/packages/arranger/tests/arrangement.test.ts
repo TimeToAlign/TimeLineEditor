@@ -35,7 +35,7 @@ import { arrangedStep, handleKey } from "../src/keys.ts";
 import type { BlockNode } from "../src/node.ts";
 import { blocksInOrder, project } from "../src/project.ts";
 import type { OrderEntry } from "../src/reorder.ts";
-import { orderAt, rowRefusal, steppedOrder } from "../src/reorder.ts";
+import { orderAt, rowRefusal, shownColumns, steppedItems, steppedOrder } from "../src/reorder.ts";
 import type { Selection } from "../src/selection.ts";
 import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import { recordingActions } from "./dom.ts";
@@ -131,14 +131,28 @@ describe("the rules of an arranged level", () => {
   });
 
   it("keeps a stored horizontal arrangement the rules refuse, read as vertical", () => {
-    // Core refuses to store a refused one, so the conflict comes after: a member moved.
+    // Core refuses to store a refused one, so the conflict comes after: members moved so that
+    // the stretches order the row in a cycle, the one refusal left.
     const view = itemsArranged(viewOf({ id: A, fixture: ARRANGED_ROOTS }), "horizontal");
     const moved = changed(view, {
       type: "set",
-      changes: [{ target: inBlock(A, idAddress("development")), values: { offset: [8, 1] } }],
+      changes: [
+        { target: inBlock(A, idAddress("take_a")), values: { offset: 100 } },
+        { target: inBlock(A, idAddress("take_b")), values: { offset: 0 } },
+      ],
     });
     expect(blockIn(moved, A).arrangement?.direction).toBe("horizontal");
     expect(arrangedOf(moved, bundleOf(A))).toEqual({ direction: "vertical", columns: 1 });
+  });
+
+  it("reads overlapping stretches side by side in one column, refusing nothing", () => {
+    const view = viewOf({ id: A, fixture: CONFLICT });
+    expect(arrangedOf(view, bundleOf(A))).toEqual({ direction: "horizontal", columns: 1 });
+    const moved = changed(itemsArranged(viewOf({ id: A, fixture: ARRANGED_ROOTS }), "horizontal"), {
+      type: "set",
+      changes: [{ target: inBlock(A, idAddress("development")), values: { offset: [8, 1] } }],
+    });
+    expect(arrangedOf(moved, bundleOf(A))).toEqual({ direction: "horizontal", columns: 1 });
   });
 
   const vertical: Arranged = { direction: "vertical", columns: 1 };
@@ -770,6 +784,91 @@ describe("dragging an arranged item", () => {
       dispatched: [],
       refused: ['"Recapitulation" stays right of "Development" on "Score"'],
     });
+  });
+});
+
+describe("the columns of an arranged block", () => {
+  const CONFLICTED = viewOf({ id: A, fixture: CONFLICT });
+  const setOrder = (direction: "horizontal" | "vertical", order: readonly string[]) => ({
+    type: "set",
+    changes: [{ target: { block: A }, values: { arrangement: { direction, order } } }],
+  });
+
+  it("reads the columns as drawn", () => {
+    expect(shownColumns(blockIn(CONFLICTED, A))).toEqual([["group_1", "group_2"]]);
+    expect(drawn(CONFLICTED).arrangement?.columns).toEqual([["group_1", "group_2"]]);
+    expect(shownColumns(blockIn(SIDE_BY_SIDE, A))).toEqual([
+      ["group_1"],
+      ["group_2"],
+      ["group_3"],
+      ["page"],
+    ]);
+    expect(shownColumns(blockIn(ONE_UNDER_ANOTHER, A))).toEqual([
+      ["group_2", "group_1", "group_3"],
+      ["page"],
+    ]);
+    expect(drawn(ONE_UNDER_ANOTHER).arrangement?.columns).toEqual([
+      ["group_2", "group_1", "group_3"],
+      ["page"],
+    ]);
+  });
+
+  it("moves an item within its column, never out of it", () => {
+    const drawing = drawn(CONFLICTED);
+    const box = (item: string) => {
+      const found = drawing.boxes.find((each) => each.key?.item === item && !each.key.member);
+      if (found === undefined) throw new Error(`no ${item}`);
+      return found;
+    };
+    const two = box("group_2");
+    const one = box("group_1");
+    const from = { x: two.x + 1, y: two.y + 1 };
+    const up = dragItem(CONFLICTED, "group_2", from, { x: two.x + 1, y: one.y });
+    expect(up.value.order).toEqual(["group_2", "group_1"]);
+    expect(up.refused).toEqual([]);
+    expect(up.command).toEqual(setOrder("horizontal", ["group_2", "group_1"]));
+    expect(shownColumns(blockIn(changed(CONFLICTED, up.command), A))).toEqual([
+      ["group_2", "group_1"],
+    ]);
+    // Far to either side, at its own height: the column holds it, and nothing is stored.
+    for (const x of [-1000, 5000]) {
+      const aside = dragItem(CONFLICTED, "group_2", from, { x, y: two.y + 1 });
+      expect([aside.value.order, aside.command]).toEqual([["group_1", "group_2"], null]);
+    }
+  });
+
+  it("steps an item within its column by Up and Down, Left and Right moving nothing", () => {
+    const selected = selectionOf([inBlock(A, idAddress("group_2"))]);
+    expect(pressed(CONFLICTED, selected, bundleOf(A), "ArrowUp")).toEqual({
+      taken: true,
+      dispatched: [setOrder("horizontal", ["group_2", "group_1"])],
+      refused: [],
+    });
+    for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      expect(pressed(CONFLICTED, selected, bundleOf(A), key)).toEqual({
+        taken: true,
+        dispatched: [],
+        refused: [],
+      });
+    }
+  });
+
+  it("steps one under another within a column and between columns", () => {
+    const group = selectionOf([inBlock(A, idAddress("group_1"))]);
+    expect(pressed(ONE_UNDER_ANOTHER, group, bundleOf(A), "ArrowDown").dispatched).toEqual([
+      setOrder("vertical", ["group_2", "group_3", "group_1", "page"]),
+    ]);
+    const page = selectionOf([inBlock(A, idAddress("page"))]);
+    expect(pressed(ONE_UNDER_ANOTHER, page, bundleOf(A), "ArrowUp").dispatched).toEqual([
+      setOrder("vertical", ["page", "group_2", "group_1", "group_3"]),
+    ]);
+  });
+
+  it("steps a column of one item among the columns, an item of several within its column", () => {
+    expect(steppedItems([["a"], ["b", "c"], ["d"]], "d", -1, false)).toEqual(["a", "d", "b", "c"]);
+    expect(steppedItems([["a"], ["b", "c"], ["d"]], "c", -1, true)).toEqual(["a", "c", "b", "d"]);
+    expect(steppedItems([["a"], ["b", "c"], ["d"]], "c", -1, false)).toBe(null);
+    expect(steppedItems([["a"], ["b", "c"], ["d"]], "a", 1, true)).toBe(null);
   });
 });
 

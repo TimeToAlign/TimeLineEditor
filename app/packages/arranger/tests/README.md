@@ -199,8 +199,16 @@ own tests.
     width grows by exactly the length: `Wf(L) = 167.39013671875 + L` for a
     frame or the ungrouped card, `Wc(L) = 151.39013671875 + L` for a
     member's card, the block `Wb(L) = 185.39013671875 + L` (585.3901 at 400,
-    the fixture's block without its two ancestor cards of `score`, the
-    figure `bundle__bundle_shared_parent` draws them).
+    the block of the items one under another without their ancestor
+    cards). Two groups hang on `score`, so the block, stating no
+    arrangement, is arranged side by side and `score` drawn once (the
+    figure `bundle__bundle_shared_parent`); the tests whose subject is the
+    items one under another draw it with `score` split into two roots of
+    one name, `score` holding `exposition` and a copy of
+    `recapitulation`'s tree, `score_b` a copy of `score`'s whole tree
+    around the real `recapitulation`, every copied ID renamed
+    (`splitSharedParent`): each root is then hung on by one group, and
+    every card is laid out as the one root's two cards were.
   - **`bundle_shared_member`**: roots `t` (quarters), `u` (seconds) and
     `v` (pixels), groups `g1` of `t`, `u` and `g2` of `t`, `v`: `t` has a
     card in each frame, `{item: "g1", member: "t"}` and `{item: "g2",
@@ -388,11 +396,14 @@ by the other members. What proves it, on `bundle_arranged_roots` with
 on the block (core stores its row, `[page, group_1, group_2, group_3]`,
 as the order): its drawing equals layout's drawing of the manifest with
 that arrangement in the placement, states the arrangement (direction
-horizontal, that row, roots `[score, session]`, nothing refused), and is
-not the
-drawing of the same manifest object in the block before the `set`, which
-states none; overriding with an equal arrangement built anew serves the
-block's own drawing.
+horizontal, the columns `[page]`, `[group_1]`, `[group_2]`, `[group_3]`,
+one item each since no two stretches overlap, roots `[score, session]`,
+nothing refused), and is not the drawing of the same manifest object in
+the block before the `set`, which states no arrangement and, its roots
+being shared, is drawn side by side in drawing order (the columns
+`[group_1]`, `[group_2]`, `[group_3]`, `[page]`, the same roots);
+overriding with an equal arrangement built anew serves the block's own
+drawing.
 
 **The reading of flow control comes from the pane.** A canvas's pane
 carries the host's reading of flow control per block (`readingOf`), and
@@ -717,7 +728,10 @@ on the flat piece.
 | bare, length 500, width 496.58 | right | (20, 0) | `{length: 520, width: null}` (a request the content overtook) |
 | child member, width 600 (its ancestor card hidden) | right | (50, 0) | `{length: 446.134765625, width: 650}` (the block's content `Wb(L) = 153.61962890625 + L`: `s0 = 16 + 64.61962890625 + 8 + 8 × 3`, the right margin `Mr = 3w = 9`, the tips of the arrowheads of `piece`'s ancestor line and of `recording`'s line past the shared end (no mark of the member's end on the ancestor line, so no label there, section 8.3), the frame and the block 32 wider than the card; 913685 steps would draw 650.0003…) |
 
-**The shortening lock.** On `bundle_shared_parent`, its ancestor cards
+**The shortening lock.** On `bundle_shared_parent` with `score` split into
+two roots of one name (`splitSharedParent`, in the fixture facts: each
+root hung on by one group, so no root is shared and the items lie one
+under another), its ancestor cards
 hidden (`Wb(L) = 185.39013671875 + L`): Box right by 585.39013671875 gives `{width:
 1170.7802734375}`, twice the content; Stretch right by 100 `{length: 450,
 width: 1270.7802734375}`; back by 200 `{length: 350, width:
@@ -2197,9 +2211,19 @@ the commands; layout's, "Arrangements", where items lie). Two levels are
 arranged on the canvas: the arranger's **blocks** (the workspace's
 `arrangement`: Vertical, Horizontal or a Matrix of `columns` columns, in
 the order of the blocks' `index`) and, in a bundle editor, the edited
-block's **items** (its `arrangement`: Vertical, or Horizontal with every
-root its groups hang on drawn once behind the row). A group editor's cards
-keep their display order, but side by side two of their drops are refused.
+block's **items** (its arrangement in effect, core's `arrangementInEffect`:
+Vertical, or Horizontal, stated or taken by default where a root is shared;
+in both every shared root, one that two or more groups hang on, is drawn
+once). The items stand in **columns** (the drawing specification's
+"Columns"): side by side, groups whose stretches overlap on a shared root
+share one; one under another, groups hanging on one shared root do. A
+column is fixed by the stretches, so an item never leaves its column: a
+drag or an arrow moves an item alone in its column with its column among
+the columns, and an item sharing its column within it, which changes the
+item order. Side by side only a cycle refuses the row; a drop or step that
+would put a column on the wrong side of another along a shared root is
+refused with the stretches' reason. A group editor's cards keep their
+display order, but side by side two of their drops are refused.
 What proves the canvas's side is that each value below follows from the
 records of the drawings (node sizes are a drawing's `width` and `height`
 times its block's scale, items' rectangles their boxes) by the arithmetic
@@ -2226,9 +2250,17 @@ group_3]`; `session`'s once card draws one arrangement gap, 33–44.
    2}` (⌈√2⌉: a hidden block takes no place, so it counts for no column;
    ⌈√10⌉ would be 4), so Down steps 2 places, Up −2; a bundle
    editor of `bundle_arranged_roots` stated Horizontal `{horizontal, 1}`, of
-   `bundle_arranged_conflict` stated Horizontal `{vertical, 1}` (drawn one
-   item under another, the conflict kept); a group or timeline editor
-   `null`, whatever the block states.
+   `bundle_arranged_conflict` stated Vertical `{vertical, 1}`; stated
+   Horizontal, its `take_a` then set to the offset 100 and `take_b` to 0
+   seconds (Exposition before Recapitulation on `score`, after it on
+   `session`: the stretches order the row in a cycle) `{vertical, 1}`
+   (drawn one item under another, the stored arrangement kept); stating
+   nothing, `bundle_arranged_conflict` `{horizontal, 1}` (its shared root
+   arranges it side by side, Theme A and Theme B overlapping in one
+   column), and so does `bundle_arranged_roots` stated Horizontal with
+   `development` set to the offset 8 (overlapping Exposition: one column,
+   no refusal); a group or timeline editor `null`, whatever the block
+   states.
 2. `rulesOf` with an arrangement: the arranger's and the bundle editor's
    rows with `move` and `nudge` false and `arranged` the arrangement; locked
    or read-only, exactly the rows without an arrangement (the lock turns the
@@ -2326,7 +2358,7 @@ is the pointer's drawing point):
   stores `{direction: vertical, order: [page, group_2, group_1, group_3]}`
   (the others in their drawn order, by name: "Development", "Exposition",
   "Recapitulation"); nothing is refused.
-- **Anchors pinned side by side** (`isPinned`): side by side `recapitulation` and `take_b` (anchors of
+- **Anchors pinned side by side** (`isPinned`, anchors on the roots the drawing draws once alone): side by side `recapitulation` and `take_b` (anchors of
   `group_3`) are pinned, `annotations` (a root member) is not; on the
   block stated Vertical none is. In `group_3`'s editor a press on
   `recapitulation` is not taken; `annotations` dropped above it gives the
@@ -2342,6 +2374,31 @@ is the pointer's drawing point):
   group_2, page, group_3]` (`page` hangs on nothing); `group_3` selected,
   Left is refused with `"Recapitulation" stays right of "Development" on
   "Score"` and stores nothing.
+- **Columns** (`reorder.ts` `shownColumns`, `arrangedOrderAt`,
+  `steppedItems`, `keys.ts` `itemStep`): the columns as drawn equal the
+  drawing's `arrangement.columns`: `bundle_arranged_conflict` stating
+  nothing `[[group_1, group_2]]` (Theme A 0–16 and Theme B 8–24 overlap
+  on `score`, so one column, Theme A at its top); `bundle_arranged_roots`
+  Horizontal `[[group_1], [group_2], [group_3], [page]]` (no two
+  stretches overlap); Vertical `[[group_2, group_1, group_3], [page]]`
+  (the three groups hang on `score`, in the item order, which is name
+  order). On `bundle_arranged_conflict`, `group_2`'s frame pressed inside
+  its top left and dropped at the top of `group_1`'s frame (above its
+  middle) gives `[group_2, group_1]`, stores `{direction: horizontal,
+  order: [group_2, group_1]}`, after which the column is `[group_2,
+  group_1]`; dropped at its own height at x −1000 or 5000 it stays in its
+  column, `[group_1, group_2]`, the order drawn, and stores nothing.
+  `group_2` selected, Up stores that same `set`; Down (beyond the
+  column's end), Left and Right (across: the column holds it) store
+  nothing and refuse nothing, the key taken. One under another,
+  `group_1` selected, Down stores `{direction: vertical, order: [group_2,
+  group_3, group_1, page]}` (within its column), `page` selected, Up
+  `{direction: vertical, order: [page, group_2, group_1, group_3]}` (its
+  column of one before the other). `steppedItems` over the literal
+  columns `[[a], [b, c], [d]]`: `d` one column back `[a, d, b, c]`, `c`
+  one place back within `[a, c, b, d]`; `c` stepped as a column and `a`
+  within, `null` (a column of several is moved by no step of its items,
+  an item alone has no place within).
 
 **What an arrangement gap gives the canvas** (`cardAxis.ts`, `gaps.ts`):
 `group_3` stretched to the length 600 (`set place`), `session`'s once card
@@ -2367,25 +2424,35 @@ nothing, so `group_2`'s editor, behind it alone, has no reach (`null`).
 Horizontal moves every item that changed place by the change of its box
 less the change of the place origin: at progress 0 an element of
 `group_1`'s frame (the second one under another, "Exposition" after
-"Development", so moving both ways) is drawn translated by exactly `(x_v −
-O_v.x) − (x_h − O_h.x)` and the like downwards (`placedAt`), at 1 at rest; an item drawn at
+"Development") is drawn translated by exactly `(x_v −
+O_v.x) − (x_h − O_h.x)` and the like downwards (`placedAt`), a travel of
+no length a positive 0 (the travel is read back, from the new place to
+the old, never negated), at 1 at rest; an item drawn at
 the same place moves nothing. An ancestor card behind one frame alone
 travels by its frame's travel, never by the change of its own place: its
 own elisions switched (Elided and Full, "Elisions moving") give it no item
-motion, so its sideways motion is the one it takes. `blockMotion` from Vertical to Horizontal:
+motion, so its sideways motion is the one it takes. Both arrangements draw
+`score` and `session` once (one under another the three groups stand in
+one column, laid out as a row of that column alone), each once card keyed
+by the first column's group hanging on its root: Vertical `{item: group_2,
+member: score}` ("Development" first) and `{item: group_1, member:
+session}`, Horizontal `{item: group_1, member: score}` and `{item:
+group_1, member: session}`. `blockMotion` from Vertical to Horizontal:
 the item motions come first, so a member card of a moving frame takes the
-frame's motion; the once card `{item: group_1, member: score}` (same key)
-moves sideways; the cards `{item: group_2, member: score}` and `{item:
-group_3, member: score}` and `{item: group_3, member: session}` leave
-fading (opacity 1 at 0, ½ at ½, nothing at 1 as they are gone), none
-unfolding; back from Horizontal to Vertical they enter fading (opacity 0
-at 0). The workspace's arrangement of the blocks redraws no block: a block
+frame's motion; `{item: group_2, member: score}` alone leaves, fading
+(opacity 1 at 0, ½ at ½, nothing at 1 as it is gone), and `{item:
+group_1, member: score}` enters fading (opacity 0 at 0): a once card lies
+behind several frames and unfolds out of no member card; back from
+Horizontal to Vertical `{item: group_1, member: score}` alone leaves and
+`{item: group_2, member: score}` enters fading. A block that starts or
+stops drawing roots once fades its ancestor cards the same way. The workspace's arrangement of the blocks redraws no block: a block
 drawn before and after it is set is the same drawing.
 
 What would be wrong: a block or an item snapping to a free place while
 arranged, an order stored that the rules repair into another (the
-preview would then lie), a pinned card that moves, a refused drop that
-stores anything, a reason that names a group on the wrong side.
+preview would then lie), an item leaving the column its stretch overlaps,
+a pinned card that moves, a refused drop that stores anything, a reason
+that names a group on the wrong side, overlapping stretches refused.
 
 ## The Arrange menu's model (`arrange-menu.test.ts`)
 
@@ -2408,12 +2475,27 @@ view then states what was chosen.
    blocks count for no column: ten `bare` blocks, eight of them hidden,
    read columns 2 (⌈√2⌉, never ⌈√10⌉ = 4), and Matrix hands `{direction:
    matrix, columns: 2}`.
-2. **A bundle editor** (`bundle_arranged_conflict`): level `bundle`, Free
-   chosen, columns 1, the reason `"Theme A" and "Theme B" overlap on
-   "Score" (8–16 ♩)`; Vertical hands the block's `set` of `{direction:
-   vertical, order: [group_1, group_2]}` (its items in drawing order);
-   Free with nothing stated hands nothing. On `bundle_arranged_roots`
-   no reason.
+2. **A bundle editor.** The choice pressed is the arrangement in effect
+   (core's `arrangementInEffect`), and Free is offered only where no root
+   is shared (`free`): in a block with a shared root `null` draws the items
+   side by side, so a free arrangement cannot exist there.
+   `bundle_arranged_conflict` stating nothing (one shared root `score`,
+   the stretches 0–16 and 8–24 of Theme A and Theme B overlapping, so one
+   column): level `bundle`, Horizontal chosen, `free` false, columns 1, no
+   reason (overlapping stretches share a column and never refuse);
+   Horizontal hands nothing (it is in effect), Free hands nothing (`null`
+   is stated), Vertical hands the block's `set` of `{direction: vertical,
+   order: [group_1, group_2]}` (its items in the order shown). Horizontal
+   is refused only by a cycle: `bundle_arranged_roots` with `take_a` set
+   to the offset 100 and `take_b` to 0 seconds orders Development before
+   Recapitulation and Exposition before Development on `score` but
+   Recapitulation before Exposition on `session`, so, the item order
+   starting with "Development" (drawing order is name order), the reason
+   is `on "Score" "Development" comes before "Recapitulation", on
+   "Session" "Recapitulation" before "Exposition", on "Score" "Exposition"
+   before "Development"`, Horizontal still chosen (in effect, drawn one
+   item under another). `bundle_arranged_roots` as it is: no reason.
+   `bundle_mixed` (no root shared): Free chosen and offered.
 3. **Group and timeline editors** arrange nothing: `null`.
 
 ## Bands (`bands.test.ts`)
@@ -3146,22 +3228,35 @@ reach and the zoom from them.
   viewport takes, `{x: 363.14707455900725, y: 257.3424590569266}` (640
   and 360 less the bounds' centre (279.851806640625, 103.76953125) times
   the zoom).
-- `bundles/bundle_elided_layerit`, each of its four groups' editors: the
-  node at −405.3981445312529, every frame at 413.3981445312529 in the
-  drawing, 8 on the canvas, width 622.8037109375, `c` 319.40185546875,
-  `zG` 1024 / 622.8037109375 = 1.6441777433512452. The cards (drawing
-  x, width): `group_1` 241.5075195312529, 1209.371533203128 (left
-  483.29248046875, right 726.0790527343779: `reach` the right side, `zE`
-  0.7051573765581493); `group_2` 122.80427763598891, 1211.9733886718823
-  (left 601.995722364014, right 609.9776663078683: `reach`
-  609.9776663078683, `zE` 0.8393749940044248); `group_3`
-  69.3446105918647, 1215.9802246093786 (left 655.4553894081382, the card's
-  widest row name being `Prelude, Menuet, Clair de L…`, 159.8974609375
-  wide, right 560.5248352012404: `reach` the left side, `zE` 1024 / (2 ×
-  655.4553894081382) = 0.7811363035130807);
-  `group_4` 8, 1005.4809082031279 (left 319.40185546875 +
-  397.3981445312529 = 716.8000000000029, `zE` 0.7142857142857114). The
-  smallest zoom fits the excerpt at the work's start (about 0.71).
+- `bundles/bundle_elided_layerit`, each of its four groups' editors, the
+  group drawn alone (`withOnlyGroup`: the four groups share the root
+  `clt_1`, which the block, stating no arrangement, would draw once behind
+  them side by side; alone, each frame keeps its own elided card, the
+  case this item proves). The card lies at the drawing's x 8 (`P`) each
+  time, so the node lies at `8 − x(frame)`; frame (drawing x, width,
+  centre `c`) and card width, then `reach = max(c − 8, 8 + width − c)`
+  and `zE = 1024 / (2 × reach)` (below `zG`): `group_1` 183.8974609375,
+  592.71826171875, `c` 480.256591796875, card 1185.894775390625 (left
+  472.256591796875, right 713.63818359375: `reach` the right side, `zE`
+  0.7174503996151981); `group_2` 302.600702832764, 616.71826171875, `c`
+  610.959833692139, card 1209.8947753906323 (left 602.959833692139,
+  right 606.9349416984933: `reach` the right side, `zE`
+  0.8435830017747535); `group_3` 352.0535339393882, 616.71826171875, `c`
+  660.4126647987632, card 1209.8947753906286 (left 652.4126647987632, the
+  card's widest row name being `Prelude, Menuet, Clair de L…`, right
+  557.4821105918654: `reach` the left side, `zE` 0.7847793699068157);
+  `group_4` 418.1164062500029, 613.3671875, `c` 724.8000000000029, card
+  1010.1991699218779 (left 716.8000000000029, `zE` 0.7142857142857114).
+  Each frame is as wide as its own name column makes it, no longer the
+  widest of four. The smallest zoom fits the excerpt at the work's start
+  (about 0.71).
+- `bundles/bundle_elided_layerit` as it is: its shared root `clt_1` is
+  drawn once behind the four frames, one once card listing the groups
+  `[group_1, group_2, group_3, group_4]`, and `group_1`'s editor takes
+  the reach `max(c − x, x + w − c)` from its frame's centre `c` to that
+  card's edges, both read from the records, as a once card counts for
+  every group it lies behind ("Arrangements on the canvas", The editor's
+  zoom).
 - In the Full view (`withFullCards`) no card elides: `reach` is
   `null` and the viewport is the frame's alone, `zG` (the root runs past
   the screen). A timeline's editor and the bundle's give `null` too.
@@ -3647,13 +3742,22 @@ editor (a member) and in `recording`'s.
 
 **A later ancestor card covers an earlier one** (`stackingOf`; drawing
 specification section 8.8 point 4: ancestor cards are written in record
-order, a later one over an earlier one where they meet). In
-`bundles/bundle_shared_parent` (block A at (0, 0)) with `group_2`'s frame
-set to the place (1200, 70), so that the two cards overlap, drawn in the
+order, a later one over an earlier one where they meet). Two ancestor
+cards of one root no longer exist (a root two groups hang on is shared and
+drawn once, section 8.8, Drawn once), so the cards are of two roots:
+`bundles/bundle_shared_parent` with `score` split into two roots of one
+name (`splitSharedParent` in `support.ts`: `score` keeps `exposition` and
+holds a copy of `recapitulation`'s tree, `score_b` copies `score`'s tree
+around the real `recapitulation`, every copied ID renamed, a timeline's
+with `_b`), each hung on by one group, so that no root is shared, the
+block is not arranged (its drawing states no arrangement) and each frame
+keeps an ancestor card of its own, laid out as the one root's two cards
+were; block A at (0, 0), `group_2`'s frame set to the place (1200, 70),
+so that the two cards overlap, drawn in the
 Full view (`withFullCards`, "Whole ancestor cards" in the fixture facts; the subject is the
 cards' stacking, not their elision), layout's
 record, the oracle: `score`'s card behind `group_1`'s frame (`{item:
-group_1, member: score}`) from (8, 40.1015625), 1410.7494303385415 ×
+group_1, member: score}`) from (8, 40.1015625), 1410.4703776041665 ×
 164.375 (its bottom 204.4765625), recorded first: its `score` line lies on
 `score`'s ancestor row in `exposition`'s member card, at 150.53125
 (`exposition`'s card at 53.609375, its line `8 + 28.9765625` below: its
@@ -3672,7 +3776,7 @@ its ancestor row `S + Hs = 4 + (2 + h(12) + 2) = 21.96875` lower, the
 symbol row keeping the symbol gap 2 on both sides of the glyph box; the
 card itself draws `score`'s flow control band as the symbol row alone,
 `Hs = 17.96875` wide, the defaults hiding the arc); the one behind
-`group_2`'s (`{item: group_2, member: score}`) from (533.3333333333333,
+`group_2`'s, `score_b`'s (`{item: group_2, member: score_b}`), from (533.3333333333333,
 86.8046875), 1370.7494303385417 × 164.375 (`recapitulation`'s stretch, 20
 to 32 quarters, holds none of `score`'s flow control, so its card draws
 no band below its line and its row lies where it lay): `group_2`'s frame
@@ -3686,31 +3790,31 @@ frame's room: `exposition` starts where `score` starts, so the first
 card's `score` line starts under its frame and runs in two runs,
 294.8037109375 to 694.8037109375, 0 to 12, then from the frame's right
 border on); the first card's `score` line at `40.1015625 + 110.4296875 =
-150.53125`, the second card's `exposition` row 37.4765625 above its
+150.53125`, the second card's `exposition_b` row 37.4765625 above its
 `score` line, at `197.234375 − 37.4765625 = 159.7578125`
 (692.7469075520833 to 1092.7469075520833). Inside both cards and in no
 frame or member card: at x 1200 (right of the second card's `exposition`
 row, whose maps' zone reaches within 8 of the `score` line at x 900) the
 first card's `score` line (150.53125) lies inside the second card's
 rectangle and is **not read** (nothing else within 8); at x 900 the
-second card's `exposition` row (159.7578125) lies inside the first
-card's rectangle and **is read** (`exposition`, card `{item: group_2,
-member: score}`). With `score`'s
-timeline editor open, both cards raised, the same two answers: the
-raised cards are drawn in record order, so the later still lies over
-the earlier. `score` 45/4 (each card's `score` line under its frame runs
-400 for 12 quarters, the second card's left of its frame 666.66… for 20,
-100 / 3 a quarter on both, so 375 right of a line's start) is placed on
-the arranger on `score`'s ancestor line in `exposition`'s member card at
-(669.8037109375, 150.53125) (294.8037109375 + 375; the first card's
-line covered there by the frame and by the second card) and on the
-second card's line at (1067.7469075520833, 197.234375) (its start
-692.7469075520833 + 375, the first card's ordinate 150.53125 moved down
-by 46.703125 with the card); raised, on the second card's
-line alone (the ancestor line now lies under the raised cards, and the
-first card's line under the second card). What would be wrong: the
-earlier card read over the later, or the later covered by the earlier,
-raised or not.
+second card's `exposition_b` row (159.7578125) lies inside the first
+card's rectangle and **is read** (`exposition_b`, card `{item: group_2,
+member: score_b}`). With `score`'s timeline editor open, its card, the
+first, is raised over the second: at x 1200 the first card's `score` line
+is read (`score`, card `{item: group_1, member: score}`), and at x 900 the
+second card's row lies under the raised card and nothing is read (the
+`score` line lies 9.2265625 away, beyond 8). `score` 45/4 (the first
+card's `score` line under its frame runs 400 for 12 quarters, 100 / 3 a
+quarter, so 375 right of the line's start) is placed on the arranger on
+`score`'s ancestor line in `exposition`'s member card at
+(669.8037109375, 150.53125) (294.8037109375 + 375; the first card's line
+covered there by the frame and by the second card), raised on the raised
+card's line at the same point; `score_b` 45/4 on the second card's line
+at (1067.7469075520833, 197.234375) (its start 692.7469075520833 + 375),
+and with `score` raised nowhere: the raised card, down to 204.4765625,
+covers it there. What would be wrong: the earlier card read over the
+later, or the later covered by the earlier, or a raised card covered by
+one not raised.
 
 **A coordinate is placed wherever it is seen, without exception**
 (`linesOf`, `seenOn`, `placesAt`, `placeOf`, `pinnedPlace`,
@@ -3826,7 +3930,15 @@ without a line the first place's (drawn in the Full view, `withFullCards`,
 
 | Fixture, editor | Value, places (y) | Flag and named pin on the line | First place |
 |---|---|---|---|
-| `bundle_shared_parent`, none | `score` 9; the ancestor line in `exposition`'s card 150.53125, `group_2`'s ancestor card's line `252.984375 + 24.8046875 + (8 + 56.453125) + 37.9765625 = 380.21875` (`group_2`'s frame 8 below `group_1`'s, `28.8046875 + 216.1796875`; `recapitulation`'s card, its line and `score`'s ancestor row below it, as above) | exposition [`cmap_1` 4 320 ticks (inherited, slot 3), `cmap_2` 4 320 ticks, 9 ♩] / exposition_second [`cmap_3` 1.5″, 3 ♩] / score [`cmap_1` 4 320 ticks, 9 ♩] (the card draws `score`'s line with its own `cmap_1`) | exposition [`cmap_1` 4 320 ticks, `cmap_2` 4 320 ticks, 9 ♩] / exposition_second […] / score [9 ♩] (the ancestor line draws no map; `exposition`'s line inherits `cmap_1`) |
+| `bundle_shared_member`, none | `t` 3; its card in `g2` "Page"'s frame at 68.01171875 (name order puts `g2` first, on top) and in `g1` "Performance"'s at 215.57421875 | v [300 px] / t [3 ♩] / u [1.5″]: the GroupStamp of `t` holds the members of both frames it stands in, listed top to bottom from the card read in `g1`'s frame, `v`'s card above it, `u`'s below | t [3 ♩] / v [300 px] / u [1.5″]: from `t`'s card in `g2`'s frame, `v`'s card below it, then `g1`'s frame |
+
+A value has a second place only where one timeline is drawn on two cards:
+two ancestor cards of one root, the former case (`bundle_shared_parent`'s
+`score` 9, on the ancestor line in `exposition`'s card and on the card
+behind `group_2`'s frame), no longer exist, a root two groups hang on
+being drawn once (section 8.8, Drawn once); of the fixtures, a member of
+two groups is the one case left (every value of `bundle_shared_member`'s
+`t`, and no other value of the fixtures with groups, has two places).
 
 The reading hovers the place's own line and reads the value exactly. A
 preferred line that is no place of the position (`theme`'s line for
@@ -4557,11 +4669,12 @@ A place whose anchor lies under another root could not be checked; their
 list is asserted empty, so none can appear unnoticed. The places read
 with another anchor than the timeline sampled are counted per timeline
 and asserted: all in `bundle_shared_parent`, the segments read on their
-segment line, cards shown 36 places each of `exposition_first`,
+segment line, cards shown 18 places each of `exposition_first`,
 `exposition_second`, `recapitulation_first_1`, `recapitulation_first_2`,
-`recapitulation_second_1`, `recapitulation_second_2`, 9 each of
+`recapitulation_second_1`, `recapitulation_second_2` (9 values, one
+place in each of the two states), 9 each of
 `take_1_first` and `take_1_second` (on the arranger alone: with `score`
-raised `take_1`'s line lies under the raised card, below), and 4 of
+raised `take_1`'s line lies under the raised card, below), and 2 of
 `recapitulation_second` (the boundary below); cards hidden 9 each of the
 eight and 1 of `recapitulation_second`.
 
@@ -4582,33 +4695,34 @@ values sampled times the states: `group_parent_both`,
 open, `piece` raised) = 54; `group_grandchild` 4 × 9 × 2 = 72;
 `group_parents_mixed` 7 × 9 × 4 states (`sonata`, `session` and `page`
 raised) = 252; `bundle_mixed` 6 × 9 × 2 = 108. In `bundle_shared_parent`
-`score` has two cards, behind `group_1` and behind `group_2`, both drawing
-the 11 timelines of `score`'s tree, so each of their 99 values has two
-places in both states (outside or under each frame nothing open, on both
-cards raised); `page`'s 9 values have one in both states; `take_2`'s 9
+two groups hang on `score`, so the block, stating no arrangement, is
+arranged side by side and `score` is drawn once, on one card behind both
+frames (section 8.8, Drawn once), drawing the 11 timelines of `score`'s
+tree, so each of their 99 values has one place in both states: under a
+frame on a member's line or its ancestor line, outside the frames on the
+once card (`score`'s line runs 294.8037109375 to 728.1370442708333 and
+776.8605143229167 to 1310.19384765625, the arrangement gap between the
+columns eliding 13 to 16, so `score` 16, at the gap's end, lies where the
+line starts again on `recapitulation`'s run), with `score` raised on the
+raised card; `page`'s 9 values have one in both states; `take_2`'s 9
 one nothing open and none with `score` raised, its card lying under the
-raised card behind `group_2`'s frame; `take_1`, `take_1_first` and
+raised card (from 45.609375, 189.8515625 high, its bottom 235.4609375
+below `take_2`'s line at 193.44140625); `take_1`, `take_1_first` and
 `take_1_second` (27 values) likewise one nothing open and none with
-`score` raised: `exposition`'s card draws `score`'s flow control on its
-stretch (drawing.md section 6.4, Gathering), the symbol row `2 + h(12) +
-2 = 17.96875` wide, so `take_1`'s card lies below it in `group_1`'s
-frame, its line at 197.0078125; `score`'s raised card lies on `score`'s
-ancestor row in `exposition`'s card, below that band, and draws the same
-symbol row below its own line, so its bottom lies at 199.4765625
-(layout's records, the card from 43.6015625, 155.875 high), below
-`take_1`'s line, which the card covers: 99 × 2 × 2 + 9 × 2 + 9 + 27 =
-450. Cards hidden (nothing raised), a value is
+`score` raised, `take_1`'s line at 207.515625 lying under the raised
+card too: 99 × 2 + 9 × 2 + 9 + 27 =
+252. Cards hidden (nothing raised), a value is450. Cards hidden (nothing raised), a value is
 seen on the lines of its member cards, or nowhere where no member card
 draws it at that value (`piece`'s values left or right of its member's
 span, `score`'s outside its members'): 23, 23, 27, 23, 23, 25, 47, 47 and
-143. In all 1,533 places, none differing. Where two lines lie at one point
+143. In all 1,335 places, none differing. Where two lines lie at one point
 the reading hovers the earlier (`lineAt`'s tie): only in
 `bundle_shared_parent`, the segments `recapitulation_second` and
 `recapitulation_second_1` at 0, which lie where `recapitulation_first`
 ends, are read on `recapitulation_first`'s line: with the cards shown
-twice each on the arranger (`group_2`'s `recapitulation` card and the
-card's row of it) and twice each with `score` raised, hidden once each
-on the arranger. Then the reading's own anchor and line are compared,
+once each on the arranger (`group_2`'s `recapitulation` card; the once
+card's row of it lies behind the frame) and once each with `score`
+raised (the raised card's row), hidden once each on the arranger. Then the reading's own anchor and line are compared,
 which agree too.
 
 **From the points read.** Every line the pointer reads (`axesOf`), at 65
@@ -4654,16 +4768,29 @@ read and those reading nothing, cards shown then hidden:
 `group_child_member` 649 and 131, 195 and 0; `group_child_member_stamps`
 778 and 132, 195 and 0; `group_grandchild` 1,167 and 133, 260 and 0;
 `group_parents_mixed` 3,693 and 727, 455 and 0; `bundle_mixed` 1,233 and
-67, 390 and 0; `bundle_shared_parent` 2,209 and 521 (with `score` raised
-the 65 points of `take_1`'s line, which the raised card covers, read
-nothing; on the arranger the 65 points of the row of
-`recapitulation_second` in the card behind `group_2`'s frame, y
-301.765625, lie under the frame inside the zone of that segment line in
-`recapitulation`'s member card, which draws its own `cmap_4` and the
-inherited `cmap_1` from 299.265625 down to its line at 309.765625, so
-each reads that line, a place of its position; `recapitulation_first`'s
-row, whose line there draws only the inherited `cmap_1`, from
-304.265625, is covered but at one end), 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
+67, 390 and 0; `bundle_shared_parent` 1,411 and 539: 15 lines in each
+state, the nine of the member cards and `page`'s card and the six of the
+once card (`score`'s line in its two runs either side of the arrangement
+gap, its rows of `exposition`, `recapitulation`, `recapitulation_first`
+and `recapitulation_second`), 1,950 points. Nothing open, 214 read
+nothing: of the once card's `score` line 5 of the first run (those right
+of 694.8037109375, where `exposition`'s ancestor line ends, under
+`group_1`'s frame) and 15 of the second (those left of 910.19384765625,
+where `recapitulation`'s ancestor line starts, under `group_2`'s frame
+from 782.8037109375), every point of its `exposition` and
+`recapitulation` rows (behind the frames, no member line within 8), and
+of its `recapitulation_first` row all but one end (64); its
+`recapitulation_second` row, y 77.5859375, lies under the frame inside
+the zone of that segment line in `recapitulation`'s member card, which
+draws its own `cmap_4` and the inherited `cmap_1` down to its line at
+85.5859375, so each of its points reads that line, a place of its
+position. With `score` raised, 325 read nothing: the 65 points each of
+`exposition`'s, `recapitulation_first`'s, `recapitulation_second`'s,
+`take_1`'s and `take_2`'s lines in the member cards, which the raised
+card covers (each more than 8 from every line of it); every other line
+is read, the member cards' ancestor lines of `score` on the raised line
+at their ordinate, `recapitulation`'s line on the raised card's row of
+it 0.5 away. 585 and 0; none differing. Each pair is 65 points times the lines `axesOf` gives in each
 state. With the cards hidden no line is covered, so every point reads.
 What would be wrong: a point read on a line that is no place there, as a
 place rule dropping a member's ancestor-card rows gives in
@@ -5983,19 +6110,20 @@ screen position chosen for the case or a value derived above.
    `nested`, the three descriptors of `{id: "clt_2"}` are `data-affected`
    beside the selected `{id: "clt_3"}`. On `bundle__bundle_shared_parent`,
    `{id: "score"}` and `{id: "exposition", part: ["start"]}` mark all
-   fourteen descriptors drawing them, in drawing order (the figure's
-   elements at `data-id="score"` without a part): `score`'s own line in
-   each of its two ancestor cards (section 8.8; behind `group_1`'s frame,
-   then `group_2`'s, both drawn before the frames, each drawn whole, since
-   the initial `elision-mode` `custom` derives no gap), three each (its
-   line, its start circle, its arrowhead), then both ancestor lines, four
-   each (in `exposition`'s card
+   twelve descriptors drawing them, in drawing order (the figure's
+   elements at `data-id="score"` without a part): two groups hang on
+   `score`, so the block, stating no arrangement, is arranged side by side
+   and `score` is drawn once (section 8.8, Drawn once), in its once card,
+   drawn before the frames: its line in two pieces, cut by the arrangement
+   gap between the groups (x 294.8037 to 728.137 and 776.8605 to
+   1310.1938), its start circle and its arrowhead, four; then both
+   ancestor lines, four each (in `exposition`'s card
    its line, its start circle and two chevrons; in `recapitulation`'s its
    line, two chevrons and its arrowhead). No line marks a member's start
    on its ancestor line any more, so `{id: "exposition", part: ["start"]}`
    marks nothing.
-   The holding marks are the block's, then each ancestor card's (`{id:
-   "score", part: ["card"]}` twice, each card holding `score`'s line,
+   The holding marks are the block's, then the once card's (`{id:
+   "score", part: ["card"]}` once, holding `score`'s line,
    recorded after the block and before every frame), then `group_1`,
    `exposition`'s card, `group_2` and `recapitulation`'s card. Nothing
    selected,

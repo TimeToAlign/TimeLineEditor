@@ -31,6 +31,7 @@ import {
   metrics,
   mixedPlain,
   placed as placedItem,
+  splitSharedParent,
   viewOf,
   withGrid,
   withoutAncestorCards,
@@ -225,8 +226,10 @@ describe("kept", () => {
 
 describe("the shortening lock, through the block", () => {
   it("keeps a box request in proportion and shrinks the box again", () => {
+    // `score` split into two roots (`splitSharedParent`), each hung on by one group: no root is
+    // shared, so the items lie one under another, as before a shared root was drawn once.
     const shared = withoutAncestorCards(
-      viewOf({ id: A, fixture: "bundles/bundle_shared_parent", x: 40, y: 80 }),
+      splitSharedParent(viewOf({ id: A, fixture: "bundles/bundle_shared_parent", x: 40, y: 80 })),
     );
     expect(check(shared, "box", "right", 585.39013671875, 0)).toStrictEqual({
       width: 1170.7802734375,

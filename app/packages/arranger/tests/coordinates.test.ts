@@ -66,6 +66,7 @@ import {
   metrics,
   placed,
   skeletonView,
+  splitSharedParent,
   viewOf,
   withFullCards,
   withoutAncestorCards,
@@ -547,23 +548,25 @@ describe("a covered line, not read", () => {
 
 describe("a later ancestor card over an earlier one", () => {
   /**
-   * `bundle_shared_parent` in block A at (0, 0), `group_2`'s frame placed at
+   * `bundle_shared_parent` with `score` split into two roots (`splitSharedParent`: no root is
+   * shared, so the block is not arranged) in block A at (0, 0), `group_2`'s frame placed at
    * (1200, 70), its ancestor cards drawn whole (the Full view).
    */
   const view = placed(
-    withFullCards(viewOf({ id: A, fixture: "bundles/bundle_shared_parent" })),
+    withFullCards(splitSharedParent(viewOf({ id: A, fixture: "bundles/bundle_shared_parent" }))),
     A,
     "group_2",
     { x: 1200, y: 70 },
   );
   const drawing = drawingIn(view);
   const FIRST: PlaceKey = { item: "group_1", member: "score" };
-  const SECOND: PlaceKey = { item: "group_2", member: "score" };
+  const SECOND: PlaceKey = { item: "group_2", member: "score_b" };
 
   it("lies where layout's record puts the two cards and their lines", () => {
+    expect(drawing.arrangement).toBeUndefined();
     const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
     expect(cards.map(({ key, x, y, width, height }) => [key, x, y, width, height])).toEqual([
-      [FIRST, 8, 40.1015625, 1410.7494303385415, 164.375],
+      [FIRST, 8, 40.1015625, 1410.4703776041665, 164.375],
       [SECOND, 533.3333333333333, 86.8046875, 1370.7494303385417, 164.375],
     ]);
     const frames = drawing.boxes.filter((box) => box.kind === "frame");
@@ -576,7 +579,7 @@ describe("a later ancestor card over an earlier one", () => {
         (line) => line.timeline === timeline && samePlaceKey(line.card, card),
       );
     const score = lineIn(FIRST, "score");
-    const exposition = lineIn(SECOND, "exposition");
+    const exposition = lineIn(SECOND, "exposition_b");
     expect(score && [score.y, score.xStart, score.xEnd]).toEqual([
       150.53125, 294.8037109375, 694.8037109375,
     ]);
@@ -585,36 +588,45 @@ describe("a later ancestor card over an earlier one", () => {
     ]);
   });
 
-  /** The root `score`'s timeline editor raises both its cards. */
+  /** The root `score`'s timeline editor raises its card, the first. */
   const raised = raisedRoot(blockIn(view, A), {
     target: inBlock(A, idAddress("score")),
     kind: "timeline",
   });
 
   it.each([
-    ["the first card's score line, inside the second card", 1200, 150.53125, null],
+    [
+      "the first card's score line, inside the second card",
+      1200,
+      150.53125,
+      null,
+      ["score", FIRST],
+    ],
     [
       "the second card's exposition row, inside the first card",
       900,
       159.7578125,
-      ["exposition", SECOND],
+      ["exposition_b", SECOND],
+      null,
     ],
-  ])("on %s at (%d, %d) reads %j, the cards raised or not", (_, x, y, expected) => {
+  ])("on %s at (%d, %d) reads %j, %j with the first card raised", (_, x, y, flat, lifted) => {
     expect(raised).toBe("score");
-    for (const root of [null, raised]) {
+    const read = (root: string | null) => {
       const hit = lineAt(axesOf(drawing), { x, y }, 8, stackingOf(drawing, root).covered);
-      expect(hit === null ? null : [hit.axis.timeline, hit.axis.card]).toEqual(expected);
-    }
+      return hit === null ? null : [hit.axis.timeline, hit.axis.card];
+    };
+    expect([read(null), read(raised)]).toEqual([flat, lifted]);
   });
 
-  it("places the root on the later card where the cards meet, raised or not", () => {
-    const at = (root: string | null) =>
-      placesAt(drawing, "score", q(45, 4), root).map(({ axis, x }) => [axis.card, axis.y, x]);
-    expect(at(null)).toEqual([
+  it("places each root on its own card, the later card covering the earlier where they meet", () => {
+    const at = (timeline: string, root: string | null) =>
+      placesAt(drawing, timeline, q(45, 4), root).map(({ axis, x }) => [axis.card, axis.y, x]);
+    expect(at("score", null)).toEqual([
       [{ item: "group_1", member: "exposition" }, 150.53125, 669.8037109375],
-      [SECOND, 197.234375, 1067.7469075520833],
     ]);
-    expect(at(raised)).toEqual([[SECOND, 197.234375, 1067.7469075520833]]);
+    expect(at("score", raised)).toEqual([[FIRST, 150.53125, 669.8037109375]]);
+    expect(at("score_b", null)).toEqual([[SECOND, 197.234375, 1067.7469075520833]]);
+    expect(at("score_b", raised)).toEqual([]);
   });
 });
 
@@ -1049,42 +1061,19 @@ describe("a timestamp named from a reading on a timeline's second place", () => 
     },
   );
 
-  it("on an ancestor card's line lists the maps that line draws", () => {
-    // `exposition`'s line inherits `score`'s `cmap_1` in either card, its third sub-slot, above.
-    const exposition = [
-      "exposition",
-      [
-        ["cmap_1", "4 320 ticks"],
-        ["cmap_2", "4 320 ticks"],
-        ["coordinate", "9 ♩"],
-      ],
-    ];
-    const second = [
-      "exposition_second",
-      [
-        ["cmap_3", "1.5″"],
-        ["coordinate", "3 ♩"],
-      ],
-    ];
-    // The ancestor card draws `score`'s own line with its `cmap_1`.
-    const inCard = [
-      exposition,
-      second,
-      [
-        "score",
-        [
-          ["cmap_1", "4 320 ticks"],
-          ["coordinate", "9 ♩"],
-        ],
-      ],
-    ];
-    expect(nameOnSecond("bundles/bundle_shared_parent", null, "score", q(9), [9, 1])).toEqual({
-      ordinates: [150.53125, 380.21875],
-      read: [true, q(9)],
-      flag: inCard,
-      onLine: inCard,
-      // The ancestor line in `exposition`'s card draws no map: `score` gives its coordinate alone.
-      first: [exposition, second, ["score", [["coordinate", "9 ♩"]]]],
+  it("on a member's card in the second frame lists its rows from that card", () => {
+    // `t` stands in both frames, `g2` "Page" above `g1` "Performance"; its GroupStamp holds `u`
+    // and `v` either way, its rows listed top to bottom from the card read.
+    const row = (timeline: string, value: string) => [timeline, [["coordinate", value]]];
+    const t = row("t", "3 ♩");
+    const u = row("u", "1.5″");
+    const v = row("v", "300 px");
+    expect(nameOnSecond("bundles/bundle_shared_member", null, "t", q(3), [3, 1])).toEqual({
+      ordinates: [68.01171875, 215.57421875],
+      read: [true, q(3)],
+      flag: [v, t, u],
+      onLine: [v, t, u],
+      first: [t, v, u],
     });
   });
 

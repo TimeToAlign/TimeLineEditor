@@ -22,6 +22,7 @@ import {
   viewOf,
   withAutoElisions,
   withFullCards,
+  withOnlyGroup,
   withoutAncestorCards,
 } from "./support.ts";
 import { DEFAULT, ROOT, virtualView } from "./virtualCards.ts";
@@ -173,15 +174,18 @@ describe("a group's frame with elided ancestor cards", () => {
 
   /**
    * The node of `fixture` in block A at (0, 0), its ancestor cards deriving their elisions
-   * (`elision-mode` `auto`), the editor of `editing` open, Full when `full`.
+   * (`elision-mode` `auto`), the editor of `editing` open, Full when `full`, holding the group
+   * `only` alone where given (`withOnlyGroup`).
    */
   function opened(
     fixture: string,
     editing: Address,
     kind: "group" | "timeline" | "bundle",
     full = false,
+    only: string | null = null,
   ) {
-    const view = withAutoElisions(viewOf({ id: A, fixture }));
+    const all = viewOf({ id: A, fixture });
+    const view = withAutoElisions(only === null ? all : withOnlyGroup(all, only));
     const [node] = project(full ? withFullCards(view) : view, NOTHING_SELECTED, [], metrics, {
       target: editing,
       kind,
@@ -209,15 +213,32 @@ describe("a group's frame with elided ancestor cards", () => {
   });
 
   it.each([
-    ["group_1", 726.0790527343779, 0.7051573765581493],
-    ["group_2", 609.9776663078683, 0.8393749940044248],
-    ["group_3", 655.4553894081382, 0.7811363035130807],
+    ["group_1", 713.63818359375, 0.7174503996151981],
+    ["group_2", 606.9349416984933, 0.8435830017747535],
+    ["group_3", 652.4126647987632, 0.7847793699068157],
     ["group_4", 716.8000000000029, 0.7142857142857114],
-  ])("zooms LayerIt's %s to its elided card", (id, reach, zoom) => {
-    const node = opened("bundles/bundle_elided_layerit", group(id), "group");
+  ])("zooms LayerIt's %s, drawn alone, to its elided card", (id, reach, zoom) => {
+    // Alone, the group's root is shared by no other group, so its frame keeps its own card.
+    const node = opened("bundles/bundle_elided_layerit", group(id), "group", false, id);
     expect(elidedReach(node, group(id))).toBe(reach);
     const bounds = targetBounds(node, group(id), metrics);
     expect(focusViewport(bounds, PANE, 0, reach).zoom).toBe(zoom);
+  });
+
+  it("zooms LayerIt's group to the once card its shared root is drawn on", () => {
+    const node = opened("bundles/bundle_elided_layerit", group("group_1"), "group");
+    const { drawing } = node.data;
+    const once = drawing.boxes.filter((box) => (box.ancestor?.groups.length ?? 0) > 1);
+    expect(once.map((box) => box.ancestor?.groups)).toEqual([
+      ["group_1", "group_2", "group_3", "group_4"],
+    ]);
+    const [card] = once;
+    const frame = drawing.boxes.find((box) => box.kind === "frame" && box.key?.item === "group_1");
+    if (card === undefined || frame === undefined) throw new Error("no once card or frame");
+    const centre = frame.x + frame.width / 2;
+    expect(elidedReach(node, group("group_1"))).toBe(
+      Math.max(centre - card.x, card.x + card.width - centre),
+    );
   });
 
   it("keeps the frame's zoom in the Full view and for any other target", () => {

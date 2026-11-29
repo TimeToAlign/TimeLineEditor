@@ -191,19 +191,24 @@ describe("a block's arrangement", () => {
     );
     expect(drawing.arrangement).toEqual({
       direction: "horizontal",
-      row,
+      columns: row.map((item) => [item]),
       roots: ["score", "session"],
     });
   });
 
   it("keys the drawings of a manifest", () => {
     const drawing = drawingOf(block, arranged.graphical, metrics);
-    // The same manifest object, drawn with no arrangement.
+    // The same manifest object, stating no arrangement: its shared roots draw it side by side
+    // in drawing order.
     const unarranged = blockIn(plain, A);
     expect(unarranged.manifest).toBe(block.manifest);
     const free = drawingOf(unarranged, plain.graphical, metrics);
     expect(free).not.toBe(drawing);
-    expect(free.arrangement).toBeUndefined();
+    expect(free.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["group_1"], ["group_2"], ["group_3"], ["page"]],
+      roots: ["score", "session"],
+    });
     const again = { arrangement: { direction: "horizontal" as const, order: [...row] } };
     expect(drawingOf(block, arranged.graphical, metrics, again)).toBe(drawing);
   });

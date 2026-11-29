@@ -273,18 +273,17 @@ describe("BlockNode", () => {
     const svg = render(shown, [idAddress("score"), start]);
     const text = shown.svg;
 
-    // In each ancestor card (behind group_1's frame, then group_2's, both before the frames):
-    // score's own line drawn whole (no derived gap under the initial `custom`), its start circle
-    // and its arrowhead. On each member's card its ancestor line, four elements; no mark of the
-    // member's start.
-    const own = Array(3).fill(addressKey(idAddress("score")));
+    // In score's once card (two groups hang on it, so the block is arranged side by side and the
+    // card drawn once, before the frames): score's own line in two pieces either side of the
+    // arrangement gap between the groups, its start circle and its arrowhead. On each member's
+    // card its ancestor line, four elements; no mark of the member's start.
+    const once = Array(4).fill(addressKey(idAddress("score")));
     const line = Array(4).fill(addressKey(idAddress("score")));
-    expect(markedWith(svg, "data-selected")).toEqual([...own, ...own, ...line, ...line]);
+    expect(markedWith(svg, "data-selected")).toEqual([...once, ...line, ...line]);
     expect(trees(drawn(svg), ["data-selected"])).toEqual(exported(text));
     expect(holdingMarks(svg)).toEqual([
       BLOCK_HOLDS,
-      // Both ancestor cards of score, recorded after the block and before every frame.
-      holds("card", cardAddress("score")),
+      // score's once card, recorded after the block and before every frame.
       holds("card", cardAddress("score")),
       holds("frame", idAddress("group_1")),
       holds("card", cardAddress("exposition")),

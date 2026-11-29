@@ -642,3 +642,105 @@ export const MAP_DRAWN: Drawing = handDrawn(
     bandRecord("phrase", "conversion_maps", 1, 30, [200, 20, 200, 10], 1, { item: "melody" }),
   ],
 );
+
+/**
+ * `view` with block A's `bundle_shared_parent` drawn as before its root was
+ * shared, by one `set` of the block's `manifest`: `score` split into two
+ * roots named "Score" alike, `score` holding `exposition` and a copy of
+ * `recapitulation`'s tree, `score_b` a copy of `score`'s whole tree holding
+ * the real `recapitulation` and a copy of `exposition`'s. Every copied ID
+ * and every jump's target is renamed: a timeline's takes the suffix `_b`, a
+ * generic one (`cmap_1`, `region_1`, `jump_1`) its number plus 100. Each root is then hung on by one group, so no root is
+ * shared, the block is not arranged, and each frame keeps an ancestor card
+ * of its own, laid out as the one root's two cards were.
+ */
+export function splitSharedParent(view: View): View {
+  const { manifest } = blockIn(view, A);
+  const [score] = manifest.timelines.filter((timeline) => timeline.id === "score");
+  if (score === undefined) throw new Error("no score");
+  // A generic ID `prefix_N` becomes `prefix_(N + 100)`, a timeline's own ID takes `_b`.
+  const renamed = (id: string) =>
+    /^[a-z]+_\d+$/.test(id) && !/^(take|timestamp)_/.test(id)
+      ? id.replace(/\d+$/, (n) => String(Number(n) + 100))
+      : `${id}_b`;
+  // A copy of `value` whose IDs (of the keys `id` and `to`) are renamed, except in the subtree
+  // of the timeline `kept` (none: every ID), which stays as it is.
+  const copied = (value: unknown, kept: string | null): unknown => {
+    if (Array.isArray(value)) return value.map((item) => copied(item, kept));
+    if (value === null || typeof value !== "object") return value;
+    const entries = Object.entries(value);
+    if (entries.some(([key, item]) => key === "id" && item === kept)) return value;
+    return Object.fromEntries(
+      entries.map(([key, item]) => [
+        key,
+        (key === "id" || key === "to") && typeof item === "string"
+          ? renamed(item)
+          : copied(item, kept),
+      ]),
+    );
+  };
+  // The first root keeps its own IDs, a copy of `recapitulation`'s tree in place of it.
+  const first = {
+    ...score,
+    children: score.children.map((child) =>
+      child.id === "recapitulation" ? (copied(child, null) as typeof child) : child,
+    ),
+  };
+  const second = copied(score, "recapitulation") as typeof score;
+  return changed(view, {
+    type: "set",
+    changes: [
+      {
+        target: { block: A },
+        values: {
+          manifest: {
+            ...manifest,
+            timelines: manifest.timelines.flatMap((timeline) =>
+              timeline.id === "score" ? [first, second] : [timeline],
+            ),
+          },
+        },
+      },
+    ],
+  });
+}
+
+/**
+ * `view` with block A's manifest holding the group `kept` alone, by one `set`
+ * of the block's `manifest`: every other group and its display order
+ * dropped, so a root the groups shared is hung on by `kept` alone and no
+ * longer shared, and the block, stating no arrangement, is not arranged.
+ * A member of a dropped group that is a root becomes an ungrouped root; a
+ * child is drawn where its root is; a GroupStamp on such a member becomes a
+ * timestamp.
+ */
+export function withOnlyGroup(view: View, kept: string): View {
+  const { manifest } = blockIn(view, A);
+  const order = manifest.graphical?.order ?? {};
+  const members = new Set(manifest.groups.find((group) => group.id === kept)?.members ?? []);
+  // A GroupStamp needs its timeline in a group: one of a dropped group's member is a timestamp.
+  const timestamps = (manifest.graphical?.timestamps ?? []).map((timestamp) => {
+    if (!timestamp.groupstamp || members.has(timestamp.timeline)) return timestamp;
+    const { groupstamp: _, ...rest } = timestamp;
+    return rest;
+  });
+  return changed(view, {
+    type: "set",
+    changes: [
+      {
+        target: { block: A },
+        values: {
+          manifest: {
+            ...manifest,
+            groups: manifest.groups.filter((group) => group.id === kept),
+            graphical: {
+              ...manifest.graphical,
+              order: Object.fromEntries(Object.entries(order).filter(([id]) => id === kept)),
+              timestamps,
+            },
+          },
+        },
+      },
+    ],
+  });
+}

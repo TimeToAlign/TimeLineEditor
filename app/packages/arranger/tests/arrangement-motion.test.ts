@@ -1,7 +1,7 @@
 /**
  * Items moving between arrangements (README, "Arrangements on the canvas",
- * Motion): an item whose place changes travels whole, and the ancestor cards
- * a switch to or from side by side leaves or brings fade.
+ * Motion): an item whose place changes travels whole, and a once card whose
+ * key a change of arrangement changes fades out and in.
  */
 
 import type { View } from "@timetoalign/tilie-core";
@@ -80,15 +80,31 @@ describe("blockMotion between one under another and side by side", () => {
     expect(holder?.key).toBe(placeKeyText({ item: "group_2" }));
   });
 
-  it("fades out the ancestor cards side by side no longer draws", () => {
-    const motion = blockMotion(VERTICAL, HORIZONTAL, measure);
-    expect(motion.leaving.map((card) => card.key).sort()).toEqual(
+  it("draws the shared roots once in both, keyed by the first column hanging on each", () => {
+    const onceKeys = (drawing: Drawing) =>
+      drawing.boxes
+        .filter((box) => (box.ancestor?.groups.length ?? 0) > 1 && box.key !== null)
+        .map((box) => placeKeyText(box.key ?? { item: "" }))
+        .sort();
+    expect(onceKeys(VERTICAL.drawing)).toEqual(
       [
+        placeKeyText({ item: "group_1", member: "session" }),
         placeKeyText({ item: "group_2", member: "score" }),
-        placeKeyText({ item: "group_3", member: "score" }),
-        placeKeyText({ item: "group_3", member: "session" }),
       ].sort(),
     );
+    expect(onceKeys(HORIZONTAL.drawing)).toEqual(
+      [
+        placeKeyText({ item: "group_1", member: "score" }),
+        placeKeyText({ item: "group_1", member: "session" }),
+      ].sort(),
+    );
+  });
+
+  it("fades out the once card under a key side by side no longer draws", () => {
+    const motion = blockMotion(VERTICAL, HORIZONTAL, measure);
+    expect(motion.leaving.map((card) => card.key)).toEqual([
+      placeKeyText({ item: "group_2", member: "score" }),
+    ]);
     const origin = {
       dx: HORIZONTAL.drawing.origin.x - VERTICAL.drawing.origin.x,
       dy: HORIZONTAL.drawing.origin.y - VERTICAL.drawing.origin.y,
@@ -99,23 +115,21 @@ describe("blockMotion between one under another and side by side", () => {
       expect(card.placedAt(descriptor, 0)).toEqual({ sx: 1, ...origin, opacity: 1 });
       expect(card.placedAt(descriptor, 0.5)).toEqual({ sx: 1, ...origin, opacity: 0.5 });
     }
+    const entering = keyed(HORIZONTAL.drawing, "group_1", "score");
+    const fading = motion.cards.find((candidate) => candidate.holds(entering.range.start));
+    if (fading === undefined) throw new Error("the card does not move");
+    expect(placedAt(fading.motionOf(entering.range.start), 0).opacity).toBe(0);
   });
 
-  it("fades the ancestor cards in again back one under another", () => {
+  it("fades the once card in again under its key back one under another", () => {
     const motion = blockMotion(HORIZONTAL, VERTICAL, measure);
-    expect(motion.leaving).toEqual([]);
-    const card = keyed(VERTICAL.drawing, "group_3", "session");
+    expect(motion.leaving.map((card) => card.key)).toEqual([
+      placeKeyText({ item: "group_1", member: "score" }),
+    ]);
+    const card = keyed(VERTICAL.drawing, "group_2", "score");
     const fading = motion.cards.find((candidate) => candidate.holds(card.range.start));
     if (fading === undefined) throw new Error("the card does not move");
     expect(placedAt(fading.motionOf(card.range.start), 0).opacity).toBe(0);
-  });
-
-  it("keeps the once card under its key, moving it", () => {
-    const motion = blockMotion(VERTICAL, HORIZONTAL, measure);
-    const once = keyed(HORIZONTAL.drawing, "group_1", "score");
-    expect(motion.cards.some((card) => card.key === placeKeyText(once.key ?? { item: "" }))).toBe(
-      true,
-    );
   });
 });
 
