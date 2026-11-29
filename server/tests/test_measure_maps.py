@@ -61,7 +61,7 @@ def row(**members: Any) -> dict[str, Any]:
         "end_repeat": False,
         "next": [],
         "volta": None,
-        "offset_within_measure": [0, 1],
+        "offset_within_measure": None,
     }
     return {**plain, **members}
 
@@ -85,13 +85,19 @@ def test_the_answer_is_the_library_expansion(server: TestClient) -> None:
     quarters = ("qstamp", "nominal_length", "actual_length", "offset_within_measure")
     library = [
         {
-            key: ([value.numerator, value.denominator] if key in quarters else value)
+            key: (
+                [value.numerator, value.denominator]
+                if key in quarters and value is not None
+                else value
+            )
             for key, value in entry.items()
         }
         for entry in expanded
     ]
-    exact = [isinstance(entry[key], Fraction) for entry in expanded for key in quarters]
-    assert exact == [True] * 16
+    stated = quarters[:3]
+    exact = [isinstance(entry[key], Fraction) for entry in expanded for key in stated]
+    assert exact == [True] * 12
+    assert [entry["offset_within_measure"] for entry in expanded] == [None] * 4
     assert response.json()["measure_maps"][0]["rows"] == library
 
 
@@ -149,6 +155,23 @@ def test_floats_volta_and_unknown_keys(server: TestClient, serialization: str) -
             }
         ]
     }
+
+
+@pytest.mark.parametrize("serialization", ["json", "yaml"])
+def test_a_stated_offset_of_0_is_kept_apart_from_none(
+    server: TestClient, serialization: str
+) -> None:
+    rows: list[dict[str, Any]] = [
+        {"count": 1, "time_signature": "4/4", "offset_within_measure": 0},
+        {"count": 2},
+    ]
+    response = post(
+        server, dumps({"measure_maps": [{"id": "#bars", "rows": rows}]}, serialization)
+    )
+    assert response.status_code == 200
+    (answered,) = response.json()["measure_maps"]
+    offsets = [entry["offset_within_measure"] for entry in answered["rows"]]
+    assert offsets == [[0, 1], None]
 
 
 @pytest.mark.parametrize("serialization", ["json", "yaml"])

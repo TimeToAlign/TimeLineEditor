@@ -16,7 +16,7 @@
           "end_repeat": false,
           "next": [2],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "2",
@@ -31,7 +31,7 @@
           "end_repeat": false,
           "next": [3],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "3",
@@ -46,7 +46,7 @@
           "end_repeat": false,
           "next": [4],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         },
         {
           "ID": "4",
@@ -61,7 +61,7 @@
           "end_repeat": false,
           "next": [],
           "volta": null,
-          "offset_within_measure": [0, 1]
+          "offset_within_measure": null
         }
       ]
     }
