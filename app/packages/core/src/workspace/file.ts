@@ -373,23 +373,141 @@ export function readWorkspace(text: string): Workspace | LoadError {
   return { view, journal, sessions };
 }
 
-/** The workspace file's text. */
+/** Put `value` in the outline of the workspace file, as a mark when it is an object. */
+type Mark = (value: unknown) => unknown;
+
+/** The member of a mark: a key no member of a workspace file states. */
+const MARK = "\u0000";
+
+/**
+ * A mark `{"\u0000": n}` as pretty JSON writes it at the column of its
+ * closing brace (the first group); the second group is `n`.
+ */
+const MARKED = /\{\n( *) {2}"\\u0000": (\d+)\n\1\}/g;
+
+/**
+ * The text of every manifest and entry written so far, by the object and
+ * the column its first line stands at. Neither is ever changed in place (a
+ * command makes new objects), so the text stays the object's as long as the
+ * object lives, and a workspace written again after a change writes anew
+ * only the manifests and entries that change made.
+ */
+const WRITTEN = new WeakMap<object, Map<number, string>>();
+
+/** The text before and after a value wrapped in arrays to stand at a column, by column. */
+const WRAPPINGS = new Map<number, readonly [string, string]>();
+
+/**
+ * The array lines `dumps` writes around a value wrapped in `column / 2`
+ * arrays, which put its first line at `column` and every one of its levels
+ * as deep as it stands in the workspace.
+ */
+function wrapping(column: number): readonly [string, string] {
+  const known = WRAPPINGS.get(column);
+  if (known !== undefined) return known;
+  let before = "";
+  let after = "\n";
+  for (let level = 0; level < column / 2; level += 1) {
+    before += `[\n${" ".repeat(2 * level + 2)}`;
+    after = `\n${" ".repeat(2 * level)}]${after}`;
+  }
+  const made = [before, after] as const;
+  WRAPPINGS.set(column, made);
+  return made;
+}
+
+/**
+ * The pretty JSON of `value` standing at `column` of a larger value, as
+ * `dumps` writes it there: `value` wrapped in arrays to that depth, so
+ * `dumps` checks its depth as in the whole and, the value being no
+ * manifest at the top, writes it in the order it has.
+ */
+function prettyAt(value: unknown, column: number): string {
+  let wrapped = value;
+  for (let level = 0; level < column / 2; level += 1) wrapped = [wrapped];
+  const text = dumps(wrapped, { serialization: "json" });
+  const [before, after] = wrapping(column);
+  if (!text.startsWith(before) || !text.endsWith(after)) {
+    throw new Error("the wrapping arrays are not where pretty JSON writes them");
+  }
+  return text.slice(before.length, text.length - after.length);
+}
+
+/** The text of `value` at `column`: kept, or written and kept. */
+function written(value: JsonObject, column: number): string {
+  const texts = WRITTEN.get(value);
+  const known = texts?.get(column);
+  if (known !== undefined) return known;
+  const text = prettyAt(value, column);
+  if (texts === undefined) WRITTEN.set(value, new Map([[column, text]]));
+  else texts.set(column, text);
+  return text;
+}
+
+/**
+ * The text of the value `outline` gives, each object it marks replaced by
+ * that object's text (`written`). A mark found more or less than once (a
+ * value of the outline's own that looks like one) throws, and the caller
+ * writes the whole value instead.
+ */
+function filled(outline: (mark: Mark) => unknown): string {
+  const marked: JsonObject[] = [];
+  const mark: Mark = (value) => (isJsonObject(value) ? { [MARK]: marked.push(value) - 1 } : value);
+  const text = prettyAt(outline(mark), 0);
+  const seen = new Set<number>();
+  const result = text.replace(MARKED, (_, pad: string, index: string) => {
+    const at = Number(index);
+    const value = marked[at];
+    if (value === undefined || seen.has(at)) throw new Error("a mark that is not one");
+    seen.add(at);
+    return written(value, pad.length);
+  });
+  if (seen.size !== marked.length) throw new Error("a mark not found");
+  return result;
+}
+
+/**
+ * The workspace file's text: TimeToShare's `dumps` in pretty JSON of
+ * `{meta, name, settings, graphical, arrangement, blocks, journal,
+ * sessions}`. Every block's manifest and every journal and session entry
+ * is written apart and its text kept (`WRITTEN`),
+ * then put where `dumps` of the whole writes it, so the text is that of
+ * `dumps` byte for byte; anything `dumps` of a part refuses is refused by
+ * `dumps` of the whole, as before.
+ */
 export function writeWorkspace(workspace: Workspace): string {
   const { view, journal, sessions } = workspace;
   const { meta, name, settings, graphical, arrangement, blocks } = view;
-  return dumps(
-    {
-      meta,
-      name,
-      settings,
-      graphical,
-      ...(arrangement === undefined ? {} : { arrangement }),
-      blocks,
-      journal,
-      sessions,
-    },
-    { serialization: "json" },
-  );
+  const top = {
+    meta,
+    name,
+    settings,
+    graphical,
+    ...(arrangement === undefined ? {} : { arrangement }),
+  };
+  try {
+    const text = filled((mark) => ({
+      ...top,
+      blocks: Object.fromEntries(
+        Object.entries(blocks).map(([id, block]) => [
+          id,
+          { ...block, manifest: mark(block.manifest) },
+        ]),
+      ),
+      journal: journal.map((entry) => mark(entry)),
+      sessions: Object.fromEntries(
+        Object.entries(sessions).map(([id, session]) => [
+          id,
+          { ...session, entries: session.entries.map((entry) => mark(entry)) },
+        ]),
+      ),
+    }));
+    return `${text}\n`;
+  } catch {
+    // A value `dumps` refuses (or a mark found where none was put): the whole
+    // is written as one, and refused as `dumps` refuses it.
+    return dumps({ ...top, blocks, journal, sessions }, { serialization: "json" });
+  }
 }
 
 /** A workspace holding nothing: the empty view, an empty journal, no sessions. */

@@ -5440,6 +5440,60 @@ without entries); a session id is ten characters of `0-9a-z`, as a key of
    `scale` `0`, `non_positive_number` at `["blocks", A, "places",
    "group_1", "scale"]`.
 
+## The workspace file's text, written in parts (`file-text.test.ts`)
+
+`writeWorkspace` writes each block's manifest and each journal and session
+entry apart and keeps its text for as long as the object lives, so a
+workspace written again after a small change writes only what that change
+made. Its text must stay `dumps` of the whole workspace byte for byte, and
+what `dumps` of the whole refuses it must refuse with the same error. The
+oracle is the writer before the parts: `dumps` in pretty JSON of `{meta,
+name, settings, graphical, arrangement, blocks, journal, sessions}`, kept
+in the test. Since the kept text is found by the object, the proof writes
+every workspace twice, and writes workspaces that share objects with ones
+written before, as a store's successive views do.
+
+1. **The committed workspaces.** Every end-to-end workspace
+   (`app/e2e/fixtures/*.tle.json`), the Examples menu's workspace and this
+   package's `data/before-locations.tle.json`, read and written twice:
+   both texts equal the oracle's, and the oracle's equals the file for every
+   file but `before-locations.tle.json` (written before folders; its
+   `location` reads as a path). Reading `grid-900.tle.json` and writing it
+   twice takes 1.5 s, and over 5 s at a load average of 16, so these cases
+   have a timeout of 18 s.
+2. **Generated command sequences.** From every manifest fixture (as
+   "Properties"), five sequences of up to 30 generated commands in one
+   store each; after every accepted command, and after undoing every step
+   at the end, the text of the store's snapshot equals the oracle's.
+3. **Any JSON in every place.** Fast-check builds workspaces whose
+   settings, graphical, block members, manifests, entries and session
+   targets are any JSON value (integers beyond 2^53, floats, strings of
+   any UTF-16 units, lone surrogates included, keys holding U+0000, and
+   objects shaped like the writer's own marks, `{"\u0000": 0}`), 300 runs:
+   the text equals the oracle's, or both throw an error of the same class
+   and message; written again, and written once more with one manifest
+   replaced by a copy and one entry added, the same holds. Two cases name
+   the refusals: a manifest whose innermost array stands 257 levels deep
+   in the workspace (beyond the 256 of `dumps`), a `RangeError` "a value
+   nested deeper than 256 levels cannot be written", and a `NaN` in an
+   entry, a `RangeError` with the oracle's message.
+4. **A workspace of the chorale book's size.** A block whose manifest has
+   the shape of the Anhalt chorale book (one root, 2 parts, 158 pages, 560
+   accolades, 4,238 measures, 242 regions on the root), and the `add` entry
+   holding the same manifest: its text equals the oracle's, before and after
+   a move of the block and a rename of the root. The writer validates
+   nothing, so the content is built as JSON of that shape, and the changes
+   are built as a store builds them: new objects for what changed, the same
+   objects for the rest.
+5. **What is written again** (TimeToShare's `dumps` counted through a
+   passthrough mock). Written the first time, that workspace calls `dumps`
+   exactly 1 + 1 + 1 times: the outline, the manifest, the entry. After a
+   `set` of the block's `x` (a new block holding the same manifest, one new
+   entry) exactly 2: the outline and the new entry, so the manifest is not
+   written again. After a rename of the root (a new manifest) exactly 3:
+   the outline, the new manifest and the new entry. Written again
+   unchanged, exactly 1.
+
 ## Names (`names.test.ts`)
 
 The workspace has a name, the default name of its file; a manifest, a
