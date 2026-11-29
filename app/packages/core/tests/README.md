@@ -7043,6 +7043,18 @@ measured 47.4 and 49.3 ms in two runs, the shortest of 5 after a warm-up, at a l
 characters written (5,281,564). The goal of 10 ms is not reached: each key is a
 `JSON.stringify` of the address's members in their fixed order, about 0.5 µs.
 
+A manifest file is read when it is imported, so the edition skeleton's file (above) is read
+within a budget: `readManifestFile` of its JSON text (0.5 MB) within **1,800 ms**, of the same
+manifest written as canonical YAML (`dumps`, 1.1 MB, the serialization the format's files use)
+within **4,000 ms**, and its import as the editor makes it (the file read, its roots given their
+default timestamps, the `add` previewed and dispatched) within **4,500 ms**. Measured 737 to 1,142
+ms, 1,640 to 2,155 ms and 1,746 to 2,260 ms over three runs, each the shortest of 5 after a
+warm-up, at a load average of 5 to 13 on 12 cores (the same code outside Vitest, under the same
+load, reads the JSON text in about 600 ms and the YAML text in about 1,300 ms); each budget is
+about 2.5 times the shortest. Most of the YAML figure is the YAML parser; most of the rest is
+the schema check, which the import runs twice for a manifest without `graphical` (section "A
+manifest read once", item 4).
+
 The MatchClaim table's anchor index (`matches-budget.test.ts`) is built
 when a table arrives and read on every hover: a generator writes 250,000
 claims over three timelines (instants, intervals, NOMATCH rows; values from

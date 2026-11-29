@@ -1,7 +1,11 @@
 import { writeFileSync } from "node:fs";
+import { dumps, loads } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import { isLoadError } from "../src/errors.ts";
+import { preview } from "../src/commands/preview.ts";
+import { importedManifest } from "../src/commands/timestamps.ts";
+import { isCommandError, isLoadError } from "../src/errors.ts";
 import { addressKey } from "../src/manifest/address.ts";
+import { readManifestFile } from "../src/manifest/io.ts";
 import type { ConversionMap } from "../src/manifest/types.ts";
 import { compileMap } from "../src/maps/compile.ts";
 import { Rational } from "../src/number/rational.ts";
@@ -10,7 +14,7 @@ import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import type { Store } from "../src/workspace/store.ts";
 import { createStore } from "../src/workspace/store.ts";
 import { createView } from "../src/workspace/view.ts";
-import { SKELETON_ROOT, skeletonPages } from "./skeleton.ts";
+import { SKELETON_ROOT, skeletonPages, skeletonText } from "./skeleton.ts";
 import { allFixtures, loadText, testClock } from "./support.ts";
 
 /** A store of `blocks` blocks (the fixtures of one root in turn) whose journal holds `entries` entries. */
@@ -71,6 +75,12 @@ function measure(blocks: number, entries: number) {
     }),
   };
 }
+
+/** The budgets of reading the edition skeleton's file, in milliseconds. */
+const SKELETON_READ_MS = { json: 1800, yaml: 4000 } as const;
+
+/** The budget of importing the edition skeleton's file, in milliseconds. */
+const SKELETON_IMPORT_MS = 4500;
 
 /** The budget of 10^5 address keys, in milliseconds. */
 const ADDRESS_KEYS_MS = 120;
@@ -151,6 +161,34 @@ describe("budgets", () => {
     console.info(`10^5 address keys took ${keys.toFixed(2)} ms (${length} characters)`);
     expect(keys, `10^5 address keys took ${keys} ms`).toBeLessThanOrEqual(ADDRESS_KEYS_MS);
   });
+
+  it(`reads the edition skeleton's file within ${SKELETON_READ_MS.json} ms as JSON and ${SKELETON_READ_MS.yaml} ms as YAML, and imports it within ${SKELETON_IMPORT_MS} ms`, () => {
+    const json = skeletonText();
+    const yaml = dumps(loads(json));
+    const read = (text: string) => {
+      const file = readManifestFile(text);
+      if (isLoadError(file)) throw new Error("the skeleton is refused");
+      return file;
+    };
+    const asJson = fastest(() => read(json));
+    const asYaml = fastest(() => read(yaml));
+    // An import as the editor makes it: the file read with the value read for its label, the
+    // roots given their timestamps, the add previewed where it will lie and dispatched.
+    const imported = fastest(() => {
+      const { manifest } = read(json);
+      const store = createStore({ view: createView(), journal: [], sessions: {} });
+      const block = { id: "0000000000", manifest: importedManifest(manifest), x: 0, y: 0 };
+      const command = { type: "add", into: {}, block } as const;
+      if (isCommandError(preview(store.view, command))) throw new Error("the add is refused");
+      if (store.dispatch(command) !== null) throw new Error("the add is refused");
+    });
+    console.info(
+      `the skeleton's file read in ${asJson.toFixed(1)} ms as JSON (${json.length} characters), ${asYaml.toFixed(1)} ms as YAML (${yaml.length}); imported in ${imported.toFixed(1)} ms`,
+    );
+    expect.soft(asJson, `read as JSON in ${asJson} ms`).toBeLessThanOrEqual(SKELETON_READ_MS.json);
+    expect.soft(asYaml, `read as YAML in ${asYaml} ms`).toBeLessThanOrEqual(SKELETON_READ_MS.yaml);
+    expect.soft(imported, `imported in ${imported} ms`).toBeLessThanOrEqual(SKELETON_IMPORT_MS);
+  }, 120_000);
 
   const output = process.env.TILIE_MEASURE;
   it.runIf(output !== undefined)(
