@@ -28,11 +28,18 @@ import {
   samePlaceKey,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import { anchorsOf, arrangementInEffect, itemOrder, rowOf } from "@timetoalign/tilie-core/drawing";
+import type { Column } from "@timetoalign/tilie-core/drawing";
+import {
+  arrangementInEffect,
+  isArrangementConflict,
+  itemOrder,
+  rowOf,
+  stackOf,
+} from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { CardBox } from "./boxes.ts";
-import { isDisplayed, isHeld, keyedBox } from "./boxes.ts";
+import { isDisplayed, isHeld, isItem, keyedBox } from "./boxes.ts";
 import { sameSequence } from "./numbers.ts";
 
 /** A content of a container where it is drawn: its ID and its rectangle. */
@@ -178,72 +185,177 @@ function quoted(manifest: Manifest, id: string): string {
 
 /**
  * Why the items of `manifest` cannot stand side by side in the order
- * `order` that moving the item `moved` gives (core's `itemOrder` of it),
- * where the item would leave its place among the stretches of the roots it
- * hangs on (the drawing specification's "Drawn once": along every root the
- * stretches follow the row from left to right): for each root of `moved`,
- * in its group's display order, `"G" stays right of "A", "B" and left of
- * "C" on "R"`, naming in the order's order the groups whose stretches lie
- * wholly before its own (it stays right of them) and wholly after (left),
- * where the order puts them on the wrong side; clauses joined by `; `.
- * `null` where `moved` keeps every such place: an ungrouped root, or a
- * group hanging on nothing, is never refused.
+ * `order` that moving the item `moved` gives (core's `itemOrder` of it).
+ * Where core's rules refuse the row (`rowOf`: only a cycle refuses, since
+ * groups whose stretches overlap share a column), its reason. Else where the
+ * column of `moved` would leave its place among the columns hanging on the
+ * shared roots it hangs on (the drawing specification's "Drawn once": along
+ * every shared root the columns follow the row from left to right): for each
+ * such root, in the order of the column's anchors, `"G" stays right of "A",
+ * "B" and left of "C" on "R"`, naming in the order's order the columns whose
+ * stretches lie wholly before its own (it stays right of them) and wholly
+ * after (left), where the order puts them on the wrong side, each column by
+ * its group anchored on the root; clauses joined by `; `. A column stands in
+ * the order where its first item does. `null` where the column keeps every
+ * such place: a column hanging on no shared root is never refused.
  */
 export function rowRefusal(
   manifest: Manifest,
   order: readonly string[],
   moved: string,
 ): string | null {
+  const row = rowOf(manifest, order);
+  if (isArrangementConflict(row)) return row.reason;
   const place = new Map(itemOrder(manifest, order).map((id, index) => [id, index]));
-  const at = place.get(moved) ?? 0;
-  const anchors = anchorsOf(manifest);
-  const byPlace = (a: string, b: string) => (place.get(a) ?? 0) - (place.get(b) ?? 0);
-  const clauses = anchors
-    .filter((anchor) => anchor.group === moved)
-    .flatMap((anchor) => {
-      const right: string[] = [];
-      const left: string[] = [];
-      for (const other of anchors) {
-        if (other.root !== anchor.root || other.group === moved) continue;
-        const before = compareReal(other.end, anchor.start) <= 0;
-        const after = compareReal(anchor.end, other.start) <= 0;
-        const there = place.get(other.group) ?? 0;
-        if (before && !after && there > at) right.push(other.group);
-        else if (after && !before && there < at) left.push(other.group);
-      }
-      const names = (ids: string[]) =>
-        ids
-          .sort(byPlace)
-          .map((id) => quoted(manifest, id))
-          .join(", ");
-      const sides = [
-        ...(right.length === 0 ? [] : [`right of ${names(right)}`]),
-        ...(left.length === 0 ? [] : [`left of ${names(left)}`]),
-      ];
-      return sides.length === 0
-        ? []
-        : [
-            `${quoted(manifest, moved)} stays ${sides.join(" and ")} on ${quoted(manifest, anchor.root)}`,
-          ];
-    });
+  const placeOf = (column: Column) => place.get(column.items[0] ?? "") ?? 0;
+  const own = row.columns.find((column) => column.items.includes(moved));
+  if (own === undefined) return null;
+  const at = placeOf(own);
+  const groupOn = (column: Column, root: string) =>
+    column.anchors.find((anchor) => anchor.root === root)?.group ?? "";
+  const clauses = own.stretches.flatMap((stretch) => {
+    const right: Column[] = [];
+    const left: Column[] = [];
+    for (const other of row.columns) {
+      const span = other.stretches.find((each) => each.root === stretch.root);
+      if (other === own || span === undefined) continue;
+      const before = compareReal(span.end, stretch.start) <= 0;
+      const after = compareReal(stretch.end, span.start) <= 0;
+      const there = placeOf(other);
+      if (before && !after && there > at) right.push(other);
+      else if (after && !before && there < at) left.push(other);
+    }
+    const names = (columns: Column[]) =>
+      columns
+        .sort((a, b) => placeOf(a) - placeOf(b))
+        .map((column) => quoted(manifest, groupOn(column, stretch.root)))
+        .join(", ");
+    const sides = [
+      ...(right.length === 0 ? [] : [`right of ${names(right)}`]),
+      ...(left.length === 0 ? [] : [`left of ${names(left)}`]),
+    ];
+    return sides.length === 0
+      ? []
+      : [
+          `${quoted(manifest, groupOn(own, stretch.root))} stays ${sides.join(" and ")} on ${quoted(manifest, stretch.root)}`,
+        ];
+  });
   return clauses.length === 0 ? null : clauses.join("; ");
 }
 
 /**
- * The order of `block`'s items as it draws them in the arrangement in effect
- * (core's `arrangementInEffect`): for `horizontal`
- * the row core's rules give (`rowOf`; where they refuse it, the item order,
- * as the block is then drawn one item under another), else the item order
- * (`itemOrder`) of the stored order.
+ * The columns `block` draws its items in, in the arrangement in effect
+ * (core's `arrangementInEffect`), from the left or the top, each column's
+ * items from the top (the drawing specification's "Columns"): side by side
+ * the columns of the row core's rules give (`rowOf`), one under another, and
+ * side by side where those rules refuse the row, the columns of core's
+ * `stackOf`; with no arrangement in effect each item alone, in the item
+ * order. The drawing's `arrangement.columns` are these.
  */
-export function shownItemOrder(block: Block): readonly string[] {
-  const arrangement = arrangementInEffect(block.manifest, block.arrangement);
+export function shownColumns(block: Block): readonly (readonly string[])[] {
+  const { manifest } = block;
+  const arrangement = arrangementInEffect(manifest, block.arrangement);
   const order = arrangement?.order ?? [];
-  if (arrangement?.direction === "horizontal") {
-    const row = rowOf(block.manifest, order);
-    if ("row" in row) return row.row;
+  if (arrangement === null) return itemOrder(manifest, order).map((id) => [id]);
+  if (arrangement.direction === "horizontal") {
+    const row = rowOf(manifest, order);
+    if (!isArrangementConflict(row)) return row.columns.map((column) => column.items);
   }
-  return itemOrder(block.manifest, order);
+  return stackOf(manifest, order).flatMap((row) => row.columns.map((column) => column.items));
+}
+
+/** The order of `block`'s items as it draws them: its columns' items, column by column (`shownColumns`). */
+export function shownItemOrder(block: Block): readonly string[] {
+  return shownColumns(block).flat();
+}
+
+/**
+ * The items of `drawing` in `order`, each where the drawing draws its box:
+ * the entries `orderAt` reads.
+ */
+export function itemEntries(drawing: Drawing, order: readonly string[]): OrderEntry[] {
+  return order.flatMap((id) => {
+    const box = keyedBox(drawing, { item: id });
+    return box === undefined || !isItem(box)
+      ? []
+      : [{ id, x: box.x, y: box.y, width: box.width, height: box.height }];
+  });
+}
+
+/** The column of `columns` holding `item`; throws where none does. */
+function columnOf(columns: readonly (readonly string[])[], item: string): readonly string[] {
+  const column = columns.find((candidate) => candidate.includes(item));
+  if (column === undefined) throw new RangeError(`${item} is no item of the arrangement`);
+  return column;
+}
+
+/** `columns` with `column` replaced by `items`, flattened: the item order they give. */
+function withColumn(
+  columns: readonly (readonly string[])[],
+  column: readonly string[],
+  items: readonly string[],
+): string[] {
+  return columns.flatMap((each) => (each === column ? items : each));
+}
+
+/**
+ * The item order `columns` (`shownColumns`, where `drawing` draws them) take
+ * when the item `dragged` is dropped at `point`. A column is fixed by the
+ * stretches that overlap in it, so an item never leaves its column: in a
+ * column of several items `dragged` takes the place in it `orderAt` gives
+ * one under another; an item alone in its column moves its column to the
+ * place among the columns `orderAt` gives along `direction`, each column
+ * where its items' boxes lie together, named by its first item.
+ */
+export function arrangedOrderAt(
+  columns: readonly (readonly string[])[],
+  drawing: Drawing,
+  dragged: string,
+  point: { readonly x: number; readonly y: number },
+  direction: CanvasDirection,
+): string[] {
+  const own = columnOf(columns, dragged);
+  if (own.length > 1) {
+    return withColumn(columns, own, orderAt(itemEntries(drawing, own), dragged, point, "vertical"));
+  }
+  const entries = columns.flatMap((column): OrderEntry[] => {
+    const boxes = itemEntries(drawing, column);
+    const [first] = column;
+    if (boxes.length === 0 || first === undefined) return [];
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    const right = Math.max(...boxes.map((box) => box.x + box.width));
+    const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+    return [{ id: first, x, y, width: right - x, height: bottom - y }];
+  });
+  const byFirst = new Map(columns.map((column) => [column[0], column]));
+  return orderAt(entries, dragged, point, direction).flatMap((id) => byFirst.get(id) ?? []);
+}
+
+/**
+ * The item order `columns` (`shownColumns`) take when an arrow moves the
+ * item `moved` `step` places: `within` its column of several items, one
+ * place up or down in it; else, alone in its column, its column `step`
+ * places among the columns. `null` where that lies outside, where the item
+ * shares its column and the step is not `within`, or where it stands alone
+ * and the step is.
+ */
+export function steppedItems(
+  columns: readonly (readonly string[])[],
+  moved: string,
+  step: number,
+  within: boolean,
+): string[] | null {
+  const own = columnOf(columns, moved);
+  if (within !== own.length > 1) return null;
+  if (within) {
+    const items = steppedOrder(own, moved, step);
+    return items === null ? null : withColumn(columns, own, items);
+  }
+  const heads = columns.map((column) => column[0] ?? "");
+  const next = steppedOrder(heads, moved, step);
+  const byFirst = new Map(columns.map((column) => [column[0], column]));
+  return next === null ? null : next.flatMap((id) => byFirst.get(id) ?? []);
 }
 
 /**

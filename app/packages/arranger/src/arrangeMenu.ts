@@ -7,7 +7,12 @@
 
 import type { CanvasDirection, Command, View } from "@timetoalign/tilie-core";
 import { columnsOf } from "@timetoalign/tilie-core";
-import { isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
+import {
+  arrangementInEffect,
+  hasSharedRoot,
+  isArrangementConflict,
+  rowOf,
+} from "@timetoalign/tilie-core/drawing";
 import { shownBlockCount } from "./containers.ts";
 import type { Editing } from "./editing.ts";
 import { addressParts } from "./editing.ts";
@@ -20,8 +25,13 @@ export type ArrangeChoice = "free" | CanvasDirection;
 export interface ArrangeMenuProps {
   /** Whose contents are arranged: the arranger's blocks, or a bundle editor's items. */
   readonly level: "arranger" | "bundle";
-  /** The arrangement stated now. */
+  /** The arrangement in effect now: the one stated, else the one a block with a shared root takes. */
   readonly chosen: ArrangeChoice;
+  /**
+   * Whether Free is offered: everywhere but in a block with a shared root, whose items stand in
+   * an arrangement whatever it states (`null` there draws them side by side).
+   */
+  readonly free: boolean;
   /** A matrix's number of columns, shown while Matrix is chosen. */
   readonly columns: number;
   /** Why the items cannot stand side by side; `null` where they can. */
@@ -34,11 +44,14 @@ export interface ArrangeMenuProps {
 
 /**
  * The Arrange menu of the level `editing` shows (`null` the arranger): the
- * arranger's blocks, or the items of the block a bundle editor edits,
- * Horizontal refused with core's reason where its items cannot stand side
- * by side; `null` in a group or timeline editor, which arranges nothing. A
- * choice hands `dispatch` one `set` (`canvasArrangementCommand`,
- * `itemArrangementCommand`), none where the choice is the stated one: a
+ * arranger's blocks, or the items of the block a bundle editor edits, the
+ * choice in effect pressed (core's `arrangementInEffect`: Horizontal in a
+ * block with a shared root stating none, which offers no Free), Horizontal
+ * refused with core's reason where its items cannot stand side by side
+ * (only a cycle refuses: overlapping stretches share a column); `null` in a
+ * group or timeline editor, which arranges nothing. A choice hands
+ * `dispatch` one `set` (`canvasArrangementCommand`,
+ * `itemArrangementCommand`), none where the choice is the one in effect: a
  * block's items keep the order they are shown in, and a matrix states its
  * columns, `columnsOf` the shown blocks when first chosen.
  */
@@ -60,6 +73,7 @@ export function arrangeMenuOf(
     return {
       level: "arranger",
       chosen: stated?.direction ?? "free",
+      free: true,
       columns,
       refused: null,
       disabled,
@@ -76,14 +90,18 @@ export function arrangeMenuOf(
   const block = view.blocks[addressParts(editing.target).block];
   if (block === undefined) return null;
   const order = shownItemOrder(block);
-  const row = rowOf(block.manifest, block.arrangement?.order ?? order);
+  const effect = arrangementInEffect(block.manifest, block.arrangement);
+  const chosen = effect?.direction ?? "free";
+  const row = rowOf(block.manifest, effect?.order ?? order);
   return {
     level: "bundle",
-    chosen: block.arrangement?.direction ?? "free",
+    chosen,
+    free: !hasSharedRoot(block.manifest),
     columns: 1,
     refused: isArrangementConflict(row) ? row.reason : null,
     disabled,
     onchoose: (choice) => {
+      if (choice === chosen) return;
       const arrangement =
         choice === "vertical" || choice === "horizontal"
           ? { direction: choice, order: [...order] }

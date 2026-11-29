@@ -43,7 +43,11 @@ export interface HeldValue {
   readonly refused: string | null;
 }
 
-/** Whether `drawing` draws its block's items side by side, its roots drawn once behind the row. */
+/**
+ * Whether `drawing` draws its block's items side by side: arranged
+ * `horizontal` (stated, or by default where a root is shared) and not
+ * refused, so drawn as `vertical`.
+ */
 function sideBySide(drawing: Drawing): boolean {
   const { arrangement } = drawing;
   return arrangement?.direction === "horizontal" && arrangement.refused === undefined;
@@ -52,9 +56,10 @@ function sideBySide(drawing: Drawing): boolean {
 /**
  * Whether the card of `member` in `group`'s frame is pinned where `drawing`
  * draws the block's items side by side: the member anchors its group on a
- * root drawn once behind the row (core's `anchorsOf`), so the roots' order
- * stays the groups' (the drawing specification's "Drawn once"). A press on
- * it is not taken.
+ * shared root, one drawn once (`drawing.arrangement.roots`, core's
+ * `anchorsOf`), so the columns and the roots keep their order (the drawing
+ * specification's "Drawn once"); an anchor on a root that one group hangs on
+ * is bound by no rule. A press on it is not taken.
  */
 export function isPinned(
   manifest: Manifest,
@@ -62,9 +67,12 @@ export function isPinned(
   group: string,
   member: string,
 ): boolean {
+  const roots = drawing.arrangement?.roots ?? [];
   return (
     sideBySide(drawing) &&
-    anchorsOf(manifest).some((anchor) => anchor.group === group && anchor.member === member)
+    anchorsOf(manifest).some(
+      (anchor) => anchor.group === group && anchor.member === member && roots.includes(anchor.root),
+    )
   );
 }
 

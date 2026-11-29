@@ -13,10 +13,11 @@
  * (`raise.ts`) while everything left and right of the member's span opens
  * out of the member card's ends. An item whose place changes (an arranged
  * block's items reordered, or switched to another arrangement) travels
- * whole from its old place to its new one; when a block's items start or
- * stop standing side by side, the ancestor cards that are no longer drawn
+ * whole from its old place to its new one; when a block starts or stops
+ * drawing its shared roots once, the ancestor cards that are no longer drawn
  * fade out and those drawn again fade in, a root drawn once moving
- * sideways from the card of its first group.
+ * sideways from the card of its first group, and a once card whose key
+ * changes fades out under the old key and in under the new.
  */
 
 import type { Manifest } from "@timetoalign/tilie-core";
@@ -524,10 +525,18 @@ function drawsMember(drawing: Drawing, card: DrawnBox): boolean {
   );
 }
 
-/** Whether `drawing` draws its items side by side, the roots they hang on drawn once. */
-function sideBySide(drawing: Drawing): boolean {
-  const { arrangement } = drawing;
-  return arrangement?.direction === "horizontal" && arrangement.refused === undefined;
+/**
+ * Whether `drawing` draws a root once for the groups hanging on it: in an
+ * arrangement, side by side or one under another, refused or not, with a
+ * shared root (`drawing.arrangement.roots`).
+ */
+function drawsOnce(drawing: Drawing): boolean {
+  return (drawing.arrangement?.roots.length ?? 0) > 0;
+}
+
+/** Whether `card` is a once card: an ancestor card lying behind several frames. */
+function isOnce(card: DrawnBox): boolean {
+  return (card.ancestor?.groups.length ?? 0) > 1;
 }
 
 /** An element blending in where it is drawn, or (read backwards) fading out where it was. */
@@ -564,12 +573,13 @@ export function itemMotions(before: Drawing, after: Drawing): CardMotion[] {
         ? [was, box]
         : [keyedBox(before, { item: group }), keyedBox(after, { item: group })];
     if (from === undefined || to === undefined) return [];
-    const dx = to.x - after.origin.x - (from.x - before.origin.x);
-    const dy = to.y - after.origin.y - (from.y - before.origin.y);
-    if (dx === 0 && dy === 0) return [];
+    // The travel back, from where `after` draws it to where `before` did.
+    const bx = from.x - before.origin.x - (to.x - after.origin.x);
+    const by = from.y - before.origin.y - (to.y - after.origin.y);
+    if (bx === 0 && by === 0) return [];
     const motion: Motion = {
-      across: { left: 0, right: 0, fromLeft: -dx, fromRight: -dx },
-      dy: -dy,
+      across: { left: 0, right: 0, fromLeft: bx, fromRight: bx },
+      dy: by,
       enters: false,
     };
     const { start, end } = box.range;
@@ -593,14 +603,17 @@ export function itemMotions(before: Drawing, after: Drawing): CardMotion[] {
  * whose member card `before` drew, unfolds out of it (`unfoldingMotion`);
  * each ancestor card only `before` draws, whose member card `after` draws,
  * folds back into it, read in `before` and moved by the change of the place
- * origin. Where the items start or stop standing side by side, an ancestor
- * card drawn only `after` fades in and one drawn only `before` fades out
- * instead. Nothing else moves.
+ * origin. Where the block starts or stops drawing roots once (`drawsOnce`),
+ * an ancestor card drawn only `after` fades in and one drawn only `before`
+ * fades out instead, and so does a once card under a key only one of them
+ * draws (a root drawn once is keyed by the first column hanging on it, which
+ * a change of arrangement can change): a card behind several frames unfolds
+ * out of no member card. Nothing else moves.
  */
 export function blockMotion(before: Drawn, after: Drawn, measure: TextMeasure): BlockMotion {
   const was = cardsOf(before.drawing);
   const now = cardsOf(after.drawing);
-  const switched = sideBySide(before.drawing) !== sideBySide(after.drawing);
+  const switched = drawsOnce(before.drawing) !== drawsOnce(after.drawing);
   const cards: CardMotion[] = itemMotions(before.drawing, after.drawing);
   for (const [key, card] of now) {
     const old = was.get(key);
@@ -609,7 +622,7 @@ export function blockMotion(before: Drawn, after: Drawn, measure: TextMeasure): 
         elisionsText(exposureOf(before.drawing, old)) !==
         elisionsText(exposureOf(after.drawing, card));
       if (changed) cards.push(sidewaysMotion(before, old, after, card, measure));
-    } else if (card.ancestor !== undefined && switched) {
+    } else if (card.ancestor !== undefined && (switched || isOnce(card))) {
       cards.push(rangeMotion(after.drawing, card, measure, () => FADES));
     } else if (card.ancestor !== undefined && drawsMember(before.drawing, card)) {
       cards.push(unfoldingMotion(after, card, measure));
@@ -627,8 +640,9 @@ export function blockMotion(before: Drawn, after: Drawn, measure: TextMeasure): 
   const dy = after.drawing.origin.y - before.drawing.origin.y;
   for (const [key, card] of was) {
     if (now.has(key) || card.ancestor === undefined) continue;
-    if (!switched && !drawsMember(after.drawing, card)) continue;
-    const motion = switched
+    const fades = switched || isOnce(card);
+    if (!fades && !drawsMember(after.drawing, card)) continue;
+    const motion = fades
       ? rangeMotion(before.drawing, card, measure, () => FADES)
       : unfoldingMotion(before, card, measure);
     const descriptors = before.descriptors.filter(

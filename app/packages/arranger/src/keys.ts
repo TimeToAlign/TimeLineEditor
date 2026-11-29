@@ -43,7 +43,9 @@ import {
   blockIndexCommand,
   itemArrangementCommand,
   rowRefusal,
+  shownColumns,
   shownItemOrder,
+  steppedItems,
   steppedOrder,
 } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
@@ -245,20 +247,42 @@ function selectedItem(context: KeyContext) {
 }
 
 /**
+ * How an arrow moves an item of an arranged block drawn `direction` (its
+ * columns as drawn, `shownColumns`): along the columns, Left and Right side
+ * by side, Up and Down one under another, it moves an item alone in its
+ * column one column; across them, Up and Down side by side, and along them
+ * one under another for an item sharing its column, one place within its
+ * column. `step` 0 where the arrow moves nothing.
+ */
+export function itemStep(
+  direction: Arranged["direction"],
+  key: string,
+  shared: boolean,
+): { readonly step: number; readonly within: boolean } {
+  const back = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+  const vertical = key === "ArrowUp" || key === "ArrowDown";
+  if (direction === "horizontal") {
+    return vertical === shared ? { step: back, within: shared } : { step: 0, within: false };
+  }
+  return vertical ? { step: back, within: shared } : { step: 0, within: false };
+}
+
+/**
  * An arrow on an arranged level (`rules.arranged`): the one selected block on
- * the arranger, or the one selected item in the bundle editor, moves
- * `arrangedStep` places along the arrangement (a block's places are those
- * of the shown blocks: a hidden one takes none), one `set` (a block's new
- * `index`, a block's arrangement's order); nothing beyond the first or the
- * last place. Side by side, an order the stretches refuse (`rowRefusal`)
- * is refused with its reason. `null` where the level is not arranged or
- * nothing it arranges is selected.
+ * the arranger moves `arrangedStep` places along the arrangement (a block's
+ * places are those of the shown blocks: a hidden one takes none), one `set`
+ * of its new `index`; the one selected item in the bundle editor moves as
+ * `itemStep` says through the columns as drawn (`steppedItems`), one `set` of
+ * its block's arrangement's order. Nothing beyond the first or the last
+ * place, and an item never leaves its column. Side by side, an order the
+ * rules refuse (`rowRefusal`) is refused with its reason. `null` where the
+ * level is not arranged or nothing it arranges is selected.
  */
 function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | null {
   const { arranged } = context.rules;
   if (arranged === undefined) return null;
-  const step = arrangedStep(arranged, event.key);
   if (context.editing === null) {
+    const step = arrangedStep(arranged, event.key);
     const ids = selectedBlocks(context);
     const [id] = ids;
     if (id === undefined) return null;
@@ -272,10 +296,14 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
   const selected = selectedItem(context);
   if (selected === null) return null;
   const { block, item } = selected;
-  const next = steppedOrder(shownItemOrder(block), item, step);
+  const columns = shownColumns(block);
+  const shared = (columns.find((column) => column.includes(item))?.length ?? 1) > 1;
+  const { step, within } = itemStep(arranged.direction, event.key, shared);
+  const next = steppedItems(columns, item, step, within);
   const direction = arrangementInEffect(block.manifest, block.arrangement)?.direction;
   if (next === null || direction === undefined) return true;
-  const refused = direction === "horizontal" ? rowRefusal(block.manifest, next, item) : null;
+  const refused =
+    arranged.direction === "horizontal" ? rowRefusal(block.manifest, next, item) : null;
   if (refused !== null) {
     context.refuse(refused);
     return true;

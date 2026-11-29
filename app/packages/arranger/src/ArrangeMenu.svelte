@@ -3,21 +3,25 @@
  * The Arrange menu: how the contents of a level are arranged, in the look
  * of the resize modes (`ModeButtons`). On the arranger it arranges the
  * blocks (Free, Vertical, Horizontal, Matrix and, for a matrix, its number
- * of columns); in a bundle editor the edited block's items (Free,
- * Vertical, Horizontal), Horizontal refused with its reason where the
- * items cannot stand side by side. It reads nothing of the canvas, so the
+ * of columns); in a bundle editor the edited block's items (Free where
+ * no root is shared, Vertical, Horizontal), the arrangement in effect
+ * pressed, Horizontal refused with its reason where the items cannot
+ * stand side by side. It reads nothing of the canvas, so the
  * canvas's controls and the inspector's selection tab draw it alike, both from
  * `arrangeMenuOf`, which says what is stated and what a choice stores.
  */
 import type { ArrangeMenuProps } from "./arrangeMenu.ts";
 import ModeButtons from "./ModeButtons.svelte";
 
-let { level, chosen, columns, refused, disabled, onchoose, oncolumns }: ArrangeMenuProps = $props();
+let { level, chosen, free, columns, refused, disabled, onchoose, oncolumns }: ArrangeMenuProps =
+  $props();
 
 const what = $derived(level === "arranger" ? "blocks" : "items");
 
 const entries = $derived([
-  { value: "free" as const, label: "Free", hint: `each of the ${what} at its own place` },
+  ...(free
+    ? [{ value: "free" as const, label: "Free", hint: `each of the ${what} at its own place` }]
+    : []),
   { value: "vertical" as const, label: "Vertical", hint: `the ${what} one under another` },
   {
     value: "horizontal" as const,
@@ -25,7 +29,7 @@ const entries = $derived([
     hint:
       level === "arranger"
         ? "the blocks side by side"
-        : "the items side by side, each parent timeline drawn once behind them",
+        : "the items side by side, each parent timeline shared by groups drawn once",
     ...(refused === null ? {} : { refused }),
   },
   ...(level === "arranger"

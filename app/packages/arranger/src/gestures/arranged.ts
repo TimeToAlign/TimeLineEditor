@@ -10,11 +10,16 @@ import { inBlock } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
-import { isItem, itemOf, keyedBox } from "../boxes.ts";
+import { itemOf } from "../boxes.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import { sameSequence } from "../numbers.ts";
-import type { OrderEntry } from "../reorder.ts";
-import { itemArrangementCommand, orderAt, rowRefusal, shownItemOrder } from "../reorder.ts";
+import {
+  arrangedOrderAt,
+  itemArrangementCommand,
+  rowRefusal,
+  shownColumns,
+  shownItemOrder,
+} from "../reorder.ts";
 import { cardDrawing, endReorder } from "./held.ts";
 import type { NodeHost } from "./host.ts";
 import { previewCommand } from "./host.ts";
@@ -43,29 +48,18 @@ export interface ArrangedValue {
 }
 
 /**
- * The items of `drawing` in `order`, each where the drawing draws its box:
- * the entries `orderAt` reads.
- */
-export function itemEntries(drawing: Drawing, order: readonly string[]): OrderEntry[] {
-  return order.flatMap((id) => {
-    const box = keyedBox(drawing, { item: id });
-    return box === undefined || !isItem(box)
-      ? []
-      : [{ id, x: box.x, y: box.y, width: box.width, height: box.height }];
-  });
-}
-
-/**
  * The drag of the item `key` of an arranged block. A press is taken while
  * the level's contents are arranged (`rulesOf(...).arranged`); the press
  * that becomes a drag selects the item. A copy of the item's drawing follows
  * the pointer while the others slide to the places the order at the
- * pointer's drawing point gives (`orderAt` along the drawn direction,
- * through the drawing at the press), the item itself hidden where it would
- * drop. Side by side, an order the stretches refuse (`rowRefusal`) previews
- * the stored order. The release stores the order in one `set` of the
+ * pointer's drawing point gives (`arrangedOrderAt` over the columns as
+ * drawn, through the drawing at the press: an item sharing its column moves
+ * within it, one alone moves its column along the drawn direction), the item
+ * itself hidden where it would drop. Side by side, an order the rules refuse
+ * (`rowRefusal`: a column leaving its place among the stretches, or a cycle)
+ * previews the stored order. The release stores the order in one `set` of the
  * block's arrangement (`itemArrangementCommand`), nothing for a release in
- * place, and shows a refusal's reason (`NodeActions.refuse`); the copy
+ * place (the order drawn), and shows a refusal's reason (`NodeActions.refuse`); the copy
  * then moves to where its item is drawn (`endReorder`).
  */
 export function arrangedGesture(
@@ -83,7 +77,7 @@ export function arrangedGesture(
   const commandOf = (press: ArrangedPress, order: readonly string[]) => {
     const block = blockOf(press);
     const direction = arrangementInEffect(block.manifest, block.arrangement)?.direction;
-    return direction === undefined
+    return direction === undefined || sameSequence(order, shownItemOrder(block))
       ? null
       : itemArrangementCommand(block, { direction, order: [...order] });
   };
@@ -108,8 +102,8 @@ export function arrangedGesture(
     value(press, at) {
       const block = blockOf(press);
       const direction = actions.rules().arranged?.direction ?? "vertical";
-      const entries = itemEntries(press.drawing, shownItemOrder(block));
-      const order = orderAt(entries, item, at.drawing, direction);
+      const columns = shownColumns(block);
+      const order = arrangedOrderAt(columns, press.drawing, item, at.drawing, direction);
       return {
         order,
         offset: { x: at.drawing.x - press.at.x, y: at.drawing.y - press.at.y },
