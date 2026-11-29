@@ -124,28 +124,147 @@ function runSequences(manifest: Manifest, runs: number): void {
   );
 }
 
+/**
+ * The checks and the completions the generated sequences make from each manifest fixture, in
+ * that order: fixed by the fixture, the generator and its seed, which make the same sequences
+ * every run, and by how often a command checks and completes (`README.md`).
+ */
+const COUNTS: { readonly [fixture: string]: readonly [checks: number, completions: number] } = {
+  "bare.yaml": [25, 28],
+  "bundles/bundle_arranged_conflict.yaml": [23, 28],
+  "bundles/bundle_arranged_roots.yaml": [26, 30],
+  "bundles/bundle_elided_layerit.yaml": [28, 32],
+  "bundles/bundle_elisions_stored.yaml": [22, 25],
+  "bundles/bundle_free_ids.yaml": [26, 28],
+  "bundles/bundle_groupstamp_shared_member.yaml": [23, 28],
+  "bundles/bundle_matchstamp_cards.yaml": [29, 35],
+  "bundles/bundle_matchstamp_groupstamp.yaml": [29, 35],
+  "bundles/bundle_matchstamps.yaml": [23, 28],
+  "bundles/bundle_metric_maps.yaml": [22, 25],
+  "bundles/bundle_mixed.yaml": [24, 28],
+  "bundles/bundle_resources.yaml": [22, 24],
+  "bundles/bundle_shared_member.yaml": [24, 29],
+  "bundles/bundle_shared_parent.yaml": [23, 28],
+  "bundles/bundle_ungrouped.yaml": [22, 26],
+  "bundles/corpus_ieee1599.yaml": [26, 30],
+  "bundles/corpus_listen_here.yaml": [25, 27],
+  "bundles/corpus_matchfile.yaml": [25, 27],
+  "bundles/corpus_mpm.yaml": [24, 28],
+  "bundles/corpus_parangonada.yaml": [25, 29],
+  "bundles/corpus_tilia.yaml": [21, 24],
+  "child_flow_control.yaml": [24, 26],
+  "child_jumps.yaml": [24, 26],
+  "contiguous.yaml": [28, 34],
+  "continuous_graphical.yaml": [24, 29],
+  "continuous_logical.yaml": [24, 29],
+  "continuous_physical.yaml": [24, 29],
+  "conversion_maps__maps_quarters.yaml": [28, 32],
+  "conversion_maps__maps_samples.yaml": [29, 35],
+  "conversion_maps__maps_seconds.yaml": [29, 35],
+  "conversion_maps__maps_ticks.yaml": [29, 35],
+  "conversion_maps__maps_whole_notes.yaml": [28, 33],
+  "corpus_audio_audio.yaml": [27, 33],
+  "corpus_midi_score_midi.yaml": [28, 33],
+  "corpus_parangonar_parangonada__score_dlt_1.yaml": [27, 33],
+  "corpus_score_ms3.yaml": [20, 25],
+  "corpus_supra_iiif.yaml": [23, 26],
+  "css_pixels.yaml": [24, 29],
+  "discrete_graphical.yaml": [24, 29],
+  "discrete_logical.yaml": [24, 29],
+  "discrete_physical.yaml": [24, 29],
+  "flow/da_capo_al_fine.yaml": [24, 27],
+  "flow/dal_segno_al_coda.yaml": [22, 25],
+  "flow/flow_map_by_hand.yaml": [22, 27],
+  "flow/loop.yaml": [24, 27],
+  "flow/ossia.yaml": [23, 25],
+  "flow/repairs.yaml": [22, 25],
+  "flow/repeat_end_and_dal_segno.yaml": [23, 26],
+  "flow/sections.yaml": [22, 25],
+  "flow/sonata_exposition.yaml": [24, 27],
+  "flow/switched_card.yaml": [26, 30],
+  "flow/virtual_cards.yaml": [26, 30],
+  "flow/volta_passes.yaml": [23, 26],
+  "flow_control.yaml": [24, 27],
+  "groups/corpus_tilia.yaml": [21, 24],
+  "groups/group_child_member.yaml": [23, 28],
+  "groups/group_child_member_stamps.yaml": [24, 29],
+  "groups/group_elided_inside.yaml": [24, 27],
+  "groups/group_elided_members.yaml": [24, 27],
+  "groups/group_grandchild.yaml": [26, 32],
+  "groups/group_grandchild_parent_on_top.yaml": [26, 32],
+  "groups/group_groupstamp.yaml": [28, 31],
+  "groups/group_groupstamp_child_member.yaml": [24, 29],
+  "groups/group_measure_map.yaml": [28, 31],
+  "groups/group_number_types.yaml": [25, 30],
+  "groups/group_parent_both.yaml": [24, 29],
+  "groups/group_parent_exact.yaml": [23, 28],
+  "groups/group_parent_right.yaml": [24, 29],
+  "groups/group_parents_mixed.yaml": [25, 29],
+  "groups/group_styled.yaml": [25, 30],
+  "groups/group_unknown_length.yaml": [23, 25],
+  "groups/switched_frame.yaml": [27, 30],
+  "groups/virtual_member.yaml": [28, 31],
+  "joint_rows.yaml": [26, 32],
+  "label_float_rounding.yaml": [25, 28],
+  "locked_root.yaml": [23, 25],
+  "map.yaml": [28, 32],
+  "map_band_order_subset.yaml": [28, 32],
+  "map_child_band_order.yaml": [28, 32],
+  "map_root_band_order.yaml": [28, 32],
+  "map_row_moved.yaml": [24, 30],
+  "map_row_siblings.yaml": [23, 27],
+  "map_row_subslots.yaml": [23, 29],
+  "named_without_id.yaml": [25, 28],
+  "negative_offset.yaml": [25, 28],
+  "nested.yaml": [23, 28],
+  "segment_children.yaml": [20, 24],
+  "segment_line.yaml": [19, 23],
+  "segment_pages.yaml": [19, 22],
+  "segment_pages_accolades.yaml": [18, 22],
+  "segment_pages_locked.yaml": [19, 22],
+  "segment_pages_mixed.yaml": [19, 23],
+  "skeleton_ordinals.yaml": [18, 22],
+  "styled__performance.yaml": [24, 26],
+  "styled__score.yaml": [20, 25],
+  "styled_score_flow_inner.yaml": [20, 25],
+  "timestamp_wedge_rotation.yaml": [24, 26],
+  "timestamps.yaml": [24, 26],
+  "unknown_length.yaml": [24, 26],
+  "unknown_length_child.yaml": [25, 27],
+  "unknown_length_empty.yaml": [24, 27],
+  "unknown_length_locked.yaml": [24, 26],
+  "unknown_length_segments.yaml": [26, 32],
+  "volta_run.yaml": [26, 29],
+  "with_region.yaml": [24, 29],
+};
+
+/** The checks and the completions the 3 sequences make from the edition skeleton. */
+const SKELETON_COUNTS = [4, 7] as const;
+
 /** Generous for the edition skeleton, whose sequences check a manifest of 5,000 timelines whole. */
 const SKELETON_TIMEOUT = 600_000;
 
 describe("every check, against the whole check", () => {
+  it("counts the checks and completions of every manifest fixture", () => {
+    expect(Object.keys(COUNTS)).toEqual(allFixtures.map(({ name }) => name).sort());
+  });
+
   it.each(allFixtures.map((fixture) => [fixture.name, fixture.text] as const))(
     "agrees from %s",
     { timeout: 120_000 },
     (name, text) => {
       runSequences(loadText(text, name), 10);
       expect(differences).toEqual([]);
-      expect(checks).toBeGreaterThan(10);
       expect(completions).toEqual([]);
-      expect(completed).toBeGreaterThan(0);
+      expect([checks, completed]).toEqual(COUNTS[name]);
     },
   );
 
   it("agrees from the edition skeleton", { timeout: SKELETON_TIMEOUT }, () => {
     runSequences(loadText(skeletonText(), "the skeleton"), 3);
     expect(differences).toEqual([]);
-    expect(checks).toBeGreaterThan(3);
     expect(completions).toEqual([]);
-    expect(completed).toBeGreaterThan(0);
+    expect([checks, completed]).toEqual(SKELETON_COUNTS);
   });
 });
 

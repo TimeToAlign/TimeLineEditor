@@ -566,15 +566,32 @@ reason.
    the axis and payloads the schema refuses) run from every manifest
    fixture of the schema package (10 sequences each) and from the edition
    skeleton (3 sequences), each command dispatched through the store,
-   accepted or refused; no outcome differs, and more checks ran than
-   sequences (the mock counts them). The completer is wrapped the same
-   way: each value it completes is also given to TimeToShare's whole
+   accepted or refused; no outcome differs. The completer is wrapped the
+   same way: each value it completes is also given to TimeToShare's whole
    `canonicalOrder(complete(value))`, the oracle, and the two outcomes
    compared as one text in which every difference shows (each object's
    keys in their order, each number's kind, `2.0` apart from `2`), or the
-   `TypeError`'s message; no outcome differs, and from every fixture some
-   value was completed (most generated commands are refused before they
-   settle).
+   `TypeError`'s message; no outcome differs. The mocks count the checks
+   and the completions, and each count is exact. The generator and its seed
+   (20261129) make the same sequences on every run, so the counts are fixed
+   by the fixture, the sequences and how often a command checks and
+   completes. A command refused before anything is read through the
+   schema (an unknown target or property, a malformed value: most
+   generated commands) makes neither. A command that settles checks and
+   completes each manifest it changed. A payload read where it will lie (a
+   map, region or flow-control element, a child) adds a completion and a
+   check of the manifest holding it, a graphical value read through the
+   schema (a style, a rule) a check alone, and resolving a part's address
+   on a manifest not resolved before a completion alone (the drawing's
+   elements are listed from the manifest in canonical order). The two adds
+   that start every sequence make neither: their manifests were read
+   before. The test lists the counts of
+   every fixture (106: from 18 to 29 checks and 22 to 35 completions over
+   the 10 sequences) and of the skeleton (4 checks and 7 completions over
+   its 3), and the list names exactly the fixtures. A count that changes
+   says that a command checks or completes more or less often than before,
+   or that the generator changed; it is re-read from a run only after the
+   reason is known.
 2. **A rejected manifest put in a block.** In a store holding block `A`
    with `bare.yaml`, every shared rejection case of the schema package is
    given as `set manifest` of `A` (its value with bare IDs where its IDs
@@ -7242,11 +7259,13 @@ manifest read once", item 4).
 
 A command settles the manifest it changed (section "The check after a command"), so a command
 on the edition skeleton is held to a budget: with the skeleton imported as the editor imports it,
-the `set` of one page's name, again and again, dispatched and settled within **65 ms**, and the
+the `set` of one page's name, again and again, dispatched and settled within **50 ms**, and the
 schema check alone of the manifest the store holds with one page renamed (every other part the
-held manifest's own) within **15 ms**. Measured 26 to 29 ms and 5.9 to 7.1 ms over three runs,
-each the shortest of 5 after a warm-up, at a load average of 6 on 12 cores; each budget is about
-2.5 times the shortest. Before the check remembered what it read, it read the whole manifest at
+held manifest's own) within **15 ms**. Measured 22.2 to 28.4 ms and 5.8 to 7.5 ms over three
+runs, each the shortest of 5 after a warm-up, at a load average of 4 to 6 on 12 cores; the
+settling budget is about 2.25 times the shortest and the check's 2.5 times. A budget of 25 ms,
+the settling of a quiet machine, would fail whenever another build or test run shares the
+machine. Before the check remembered what it read, it read the whole manifest at
 every command (the whole check of the skeleton as core holds it, 291 ms, the shortest of 6 at
 the same load); before the completion and canonical order remembered what they read, they
 copied and ordered the whole manifest at every command (88 to 100 ms of settling). Most of the
