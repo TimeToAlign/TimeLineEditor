@@ -2704,6 +2704,60 @@ are the fixtures' own speaking ones.
    root's content rule naming its maps by address because its children
    inherit them.
 
+## The element index of the Properties tab (`inspector-element-index.test.ts`)
+
+The display controls and the band list read the keys of a manifest's
+elements (core's `indexOf(manifest).elements`) many times per selection:
+the keys a rule names, what a band holds, whether a descendant holds
+something. On a manifest of thousands of timelines a pass over every key
+for each read made one selection cost a fifth of a second. They read an
+index made once per manifest instead, whose lists each hold the keys that
+meet one condition, in the manifest's order; every read then filters such a
+list by the same test it applied to every key, a test that implies the
+list's condition, so it gives what the pass over every key gave, key for
+key and in order. What is proven is the index against its definitions, a
+filter of every key (or one pass grouping every key) for each list:
+
+1. On every manifest fixture: the index is made once (the same object for
+   the same manifest) over the same keys; the keys at each address and
+   at an address naming nothing, and the keys of each type and of `jump`
+   (in a fixture without jumps, none), are those of every key with that
+   address or type; each key's address key is core's `addressKey` of its
+   address.
+2. For every timeline a key belongs to, and an ID naming nothing: its
+   ancestry is core's (a virtual timeline's itself); its keys, those of
+   its children (the timelines whose ancestry ends with it and one more),
+   those of its tree (where it is the root), and those of each type a
+   selector `within` it can match (its descendants' and its own, as core's
+   `selectorMatches` reads `within`) equal the filters of every key; and
+   so for each group and each virtual timeline a key names as its frame's
+   (`group`) or its windows' (`window`). The facets held below it, for a
+   test function giving regions, maps and wedges their bands, are those
+   some key of a timeline other than itself whose ancestry holds it is
+   given.
+3. The keys at several addresses, every other address of the manifest
+   named twice in reverse order, are those of every key at one of them,
+   each place in the manifest's order once.
+4. On core's edition skeleton (`tests/skeleton.ts`) the same, item 2 for
+   the root, its three parts and the first three timelines of the second
+   part's first page (the page, its first accolade and that accolade's
+   first measure): the definitions pass over every key once per timeline,
+   so all 4,960 would take minutes.
+
+5. **One reading per view and block.** What the band list reads of a
+   block (its cascade, the styles and bands present it caches, its
+   drawing at the pane) is kept for the view, the block, the pane and the
+   pane's settled size; counted through a passthrough mock of the
+   arranger's `drawingOf` on `bundles/bundle_mixed`: the band list of
+   `score` draws the block once, then that of `performance` and that of
+   `score` again in the same view draw it 0 times (the same rows); after a
+   `set` of the block's `x` (a new view and block) the band list of `score`
+   draws it once more.
+
+The display controls' answers on the fixtures are those the sections above
+derive (`inspector-display.test.ts`, `inspector-band-list.test.ts`,
+`inspector-bands.test.ts`), unchanged.
+
 ## The bundle's timeline list (`inspector-timeline-list.test.ts`)
 
 A selected bundle lists in the Properties tab the cards its block holds

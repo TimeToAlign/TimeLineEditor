@@ -120,6 +120,8 @@ import type { AncestorBand, Drawing, PresentBands, Style } from "@timetoalign/ti
 import { ancestorLineBands, Cascade, presentBands } from "@timetoalign/tilie-layout";
 import type { Address, ElementType, Selector } from "@timetoalign/timetoshare";
 import { fontMetrics } from "@timetoalign/timetoshare";
+import type { ElementIndex } from "./elementIndex.ts";
+import { elementIndexOf, facetsBelow } from "./elementIndex.ts";
 import type { FlowSubject } from "./flow.ts";
 import { bandWord } from "./words.ts";
 
@@ -293,7 +295,8 @@ class Reading {
   readonly cascade: Cascade;
   /** The canvas's pane the block is drawn at; `undefined` for layout's default view. */
   readonly pane: Pane | undefined;
-  readonly #keys = new Map<string, ElementKey[]>();
+  /** The manifest's element keys by address, type, timeline, parent and root, once per manifest. */
+  readonly index: ElementIndex;
   /** The style of each key read, by key. */
   readonly #styles = new Map<ElementKey, Style>();
   /** The block's drawing, drawn when first asked for. */
@@ -313,22 +316,17 @@ class Reading {
     this.pane = pane;
     this.manifest = block.manifest;
     this.cascade = cascadeOf(view.graphical, block.manifest);
-    for (const key of indexOf(block.manifest).elements) {
-      const text = addressKey(key.address);
-      const known = this.#keys.get(text);
-      if (known === undefined) this.#keys.set(text, [key]);
-      else known.push(key);
-    }
+    this.index = elementIndexOf(block.manifest);
   }
 
   /** Every key of the manifest's elements. */
   get elements(): readonly ElementKey[] {
-    return indexOf(this.manifest).elements;
+    return this.index.elements;
   }
 
   /** The keys of the elements at `address` of one of `types`. */
   keysAt(address: ElementAddress, types: readonly (ElementType | null)[]): ElementKey[] {
-    return (this.#keys.get(addressKey(address)) ?? []).filter((key) => types.includes(key.type));
+    return this.index.at(addressKey(address)).filter((key) => types.includes(key.type));
   }
 
   /** The style the cascade gives `key`. */
@@ -424,7 +422,7 @@ class Reading {
 
   /** The IDs from the root of `timeline`'s tree down to it; a virtual timeline's itself. */
   ancestry(timeline: string): readonly string[] {
-    return indexOf(this.manifest).ancestry.get(timeline) ?? [timeline];
+    return this.index.ancestry(timeline);
   }
 
   /** The words of `address` in this block, capitalised, as the Journal names it. */
@@ -432,6 +430,40 @@ class Reading {
     const words = addressWords(this.view, inBlock(this.block.id, address));
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
+}
+
+/** A reading kept, with what it was made for besides its block. */
+interface Kept {
+  readonly view: View;
+  readonly pane: Pane | undefined;
+  /** The pane's settled size when it was made (`Pane.view`), which its drawing is fitted to. */
+  readonly settled: unknown;
+  readonly reading: Reading;
+}
+
+/** The readings made by `readingOf`, a few per block, the latest first. */
+const readings = new WeakMap<Block, readonly Kept[]>();
+
+/** How many readings of one block `readingOf` keeps. */
+const KEPT_READINGS = 4;
+
+/**
+ * The reading of `block` in `view` at `pane` (`Reading`), the one made
+ * before where the view, the block, the pane and the pane's settled size
+ * are the same objects: views, blocks and manifests are never changed, so
+ * what a reading caches (styles, bands present, the drawing) holds, and a
+ * new selection in the same view reads none of it again.
+ */
+function readingOf(view: View, block: Block, pane: Pane | undefined): Reading {
+  const settled = pane?.view;
+  const kept = readings.get(block) ?? [];
+  const found = kept.find(
+    (item) => item.view === view && item.pane === pane && item.settled === settled,
+  );
+  if (found !== undefined) return found.reading;
+  const reading = new Reading(view, block, pane);
+  readings.set(block, [{ view, pane, settled, reading }, ...kept].slice(0, KEPT_READINGS));
+  return reading;
 }
 
 /** The cascade a manifest is drawn with under the workspace's `graphical`. */
@@ -567,9 +599,29 @@ function uncapitalised(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-/** The keys of the elements of `types` that the rule `select` names. */
+/**
+ * The keys of the elements of `types` that the rule `select` names, in the
+ * manifest's order: read from the keys at its `addresses` where it names
+ * some, else from those of its `element` type or of the one type asked for
+ * (`ElementIndex`), only those it can match `within` where it states it,
+ * every key of which the test below also requires.
+ */
 function keysOf(reading: Reading, types: readonly ElementType[], select: Selector): ElementKey[] {
-  return reading.elements.filter(
+  const { index } = reading;
+  const [only, ...others] = types;
+  let candidates: readonly ElementKey[];
+  if (select.addresses !== undefined) {
+    candidates = index.atAny(select.addresses.map((address) => addressKey(address)));
+  } else {
+    const type = select.element ?? (others.length === 0 ? only : undefined);
+    candidates =
+      type === undefined
+        ? reading.elements
+        : select.within === undefined
+          ? index.ofType(type)
+          : index.within(select.within, type);
+  }
+  return candidates.filter(
     (key) => key.type !== null && types.includes(key.type) && reading.cascade.matches(select, key),
   );
 }
@@ -582,7 +634,14 @@ function keysOf(reading: Reading, types: readonly ElementType[], select: Selecto
  */
 function heldBy(reading: Reading, timeline: string, facet: Facet): ElementKey[] {
   const root = reading.ancestry(timeline)[0] === timeline;
-  return reading.elements.filter((key) => {
+  // The keys of the children of `timeline`, of its tree, or of itself: every key the test takes.
+  const candidates =
+    facet === "children"
+      ? reading.index.belowParent(timeline)
+      : facet === "flow_control" && root
+        ? reading.index.inTree(timeline)
+        : reading.index.on(timeline);
+  return candidates.filter((key) => {
     if (key.timeline === null || key.inside.includes("ancestor")) return false;
     if (facet === "children") {
       const ids = reading.ancestry(key.timeline);
@@ -607,13 +666,15 @@ function heldOf(reading: Reading, band: ElementKey): ElementKey[] {
   if (!onAncestorLine(band)) return heldBy(reading, id, band.facet);
   const content = CONTENT[band.facet];
   const chain = [...band.inside, "band" as const];
-  return reading.elements.filter(
-    (key) =>
-      key.type === content &&
-      key.timeline === id &&
-      key.group === band.group &&
-      sameChain(key.inside, chain),
-  );
+  return reading.index
+    .on(id)
+    .filter(
+      (key) =>
+        key.type === content &&
+        key.timeline === id &&
+        key.group === band.group &&
+        sameChain(key.inside, chain),
+    );
 }
 
 /**
@@ -621,11 +682,19 @@ function heldOf(reading: Reading, band: ElementKey): ElementKey[] {
  * maps): core keys it with the timeline whose band draws it, the map being the ancestor's.
  */
 function inherited(reading: Reading, key: ElementKey): boolean {
+  return inheritedIn(reading.manifest, key);
+}
+
+/** `inherited`, read in `manifest`. */
+function inheritedIn(manifest: Manifest, key: ElementKey): boolean {
   const { id } = key.address;
   if (key.type !== "map" || key.timeline === null || id === undefined) return false;
-  const owner = indexOf(reading.manifest).owners.get(id);
+  const { owners, ancestry } = indexOf(manifest);
+  const owner = owners.get(id);
   return (
-    owner !== undefined && owner !== key.timeline && reading.ancestry(key.timeline).includes(owner)
+    owner !== undefined &&
+    owner !== key.timeline &&
+    (ancestry.get(key.timeline) ?? [key.timeline]).includes(owner)
   );
 }
 
@@ -634,15 +703,18 @@ function inherited(reading: Reading, key: ElementKey): boolean {
  * its own: a map it inherits is an ancestor's.
  */
 function heldBelow(reading: Reading, timeline: string, facet: Facet): boolean {
-  return reading.elements.some(
-    (key) =>
-      key.timeline !== null &&
-      key.timeline !== timeline &&
-      key.type !== null &&
-      HELD_BY[key.type] === facet &&
-      !inherited(reading, key) &&
-      reading.ancestry(key.timeline).includes(timeline),
-  );
+  return facetsBelow(reading.manifest, ownFacetOf).get(timeline)?.has(facet) ?? false;
+}
+
+/**
+ * The facet of the band holding `key` of its own (`HELD_BY`): none for a
+ * map its timeline inherits (`inherited`), which is an ancestor's, nor for
+ * what belongs to no timeline or no band.
+ */
+function ownFacetOf(manifest: Manifest, key: ElementKey): Facet | undefined {
+  if (key.timeline === null || key.type === null) return undefined;
+  const facet = HELD_BY[key.type];
+  return facet === undefined || inheritedIn(manifest, key) ? undefined : facet;
 }
 
 /**
@@ -760,7 +832,7 @@ function bandKeys(reading: Reading, select: Selector): ElementKey[] {
   const bands = new Map<string, ElementKey[]>();
   const keys: ElementKey[] = [];
   for (const key of keysOf(reading, BAND, select)) {
-    const text = addressKey(key.address);
+    const text = reading.index.textOf(key);
     const known = bands.get(text) ?? [];
     if (whole ? known.some((other) => sameDrawing(other, key)) : known.length > 0) continue;
     const ancestral = onAncestorLine(key);
@@ -1547,14 +1619,14 @@ export function bandList(view: View, subjects: readonly Subject[], pane?: Pane):
   if (first === undefined) return null;
   if (first.resolved.kind === "block") {
     const block = rest.length === 0 ? view.blocks[first.resolved.block.id] : undefined;
-    return block === undefined ? null : containerBands(new Reading(view, block, pane), BUNDLE);
+    return block === undefined ? null : containerBands(readingOf(view, block, pane), BUNDLE);
   }
   if (first.resolved.kind === "frame") {
     const block = rest.length === 0 ? view.blocks[first.block] : undefined;
     const group = first.resolved.group.id;
     return block === undefined
       ? null
-      : containerBands(new Reading(view, block, pane), { reach: "group", group });
+      : containerBands(readingOf(view, block, pane), { reach: "group", group });
   }
   const ids = new Set<string>();
   for (const subject of subjects) {
@@ -1565,7 +1637,7 @@ export function bandList(view: View, subjects: readonly Subject[], pane?: Pane):
   const [id, ...others] = ids;
   if (id === undefined || others.length > 0) return null;
   const block = view.blocks[first.block];
-  return block === undefined ? null : timelineBands(new Reading(view, block, pane), id);
+  return block === undefined ? null : timelineBands(readingOf(view, block, pane), id);
 }
 
 /** The rows of the band list of the timeline or virtual timeline `id` (`bandList`). */
