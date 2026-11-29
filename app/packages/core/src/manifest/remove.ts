@@ -36,6 +36,53 @@ function entryIds(timeline: TimelineManifest): string[] {
 }
 
 /**
+ * The timeline tree `removedBy` reads, once per manifest (a manifest is
+ * never changed), so that removing some timelines and entries costs what
+ * they remove rather than a walk of every timeline: every timeline's ID,
+ * each followed by its entries' IDs, in the tree's pre-order (`tree`), so a
+ * timeline's subtree with every entry it holds is one stretch of it, ending
+ * before `ends[at]` for the timeline at `at` (an entry's stretch is itself);
+ * and the first place of each ID in `tree` (`first`), the further places of
+ * an ID held more than once in `more`.
+ */
+interface TreeIndex {
+  readonly tree: readonly string[];
+  readonly ends: readonly number[];
+  readonly first: ReadonlyMap<string, number>;
+  readonly more: ReadonlyMap<string, readonly number[]>;
+}
+
+const treeIndexes = new WeakMap<Manifest, TreeIndex>();
+
+/** The tree index of `manifest` (`TreeIndex`), once per manifest. */
+function treeIndexOf(manifest: Manifest): TreeIndex {
+  const known = treeIndexes.get(manifest);
+  if (known !== undefined) return known;
+  const tree: string[] = [];
+  const ends: number[] = [];
+  const first = new Map<string, number>();
+  const more = new Map<string, number[]>();
+  const place = (id: string): number => {
+    const at = tree.length;
+    tree.push(id);
+    ends.push(at + 1);
+    if (!first.has(id)) first.set(id, at);
+    else more.set(id, [...(more.get(id) ?? []), at]);
+    return at;
+  };
+  const visit = (timeline: TimelineManifest): void => {
+    const at = place(timeline.id);
+    for (const id of entryIds(timeline)) place(id);
+    for (const child of timeline.children) visit(child);
+    ends[at] = tree.length;
+  };
+  for (const root of manifest.timelines) visit(root);
+  const found: TreeIndex = { tree, ends, first, more };
+  treeIndexes.set(manifest, found);
+  return found;
+}
+
+/**
  * The IDs that removing the elements with the IDs `elements` (timelines,
  * groups, measure maps, maps, regions, flow-control elements, named
  * timestamps, elisions and named MatchStamps) removes: the elements themselves, every
@@ -47,19 +94,27 @@ function entryIds(timeline: TimelineManifest): string[] {
  * manifest whose MatchStamps changed drops the match timestamps left over,
  * `elements` empty), every FlowMap of a removed root timeline and every
  * virtual timeline of a removed map or timeline. An ID naming nothing removes nothing.
+ * The timelines and entries removed are read from the tree's index
+ * (`treeIndexOf`), in the tree's pre-order, so their cost follows what is
+ * removed, not the number of timelines.
  */
 export function removedBy(manifest: Manifest, elements: Iterable<string>): Set<string> {
   const asked = new Set(elements);
   const removed = new Set<string>();
-  const visit = (timeline: TimelineManifest, inRemoved: boolean): void => {
-    const gone = inRemoved || asked.has(timeline.id);
-    if (gone) removed.add(timeline.id);
-    for (const id of entryIds(timeline)) {
-      if (gone || asked.has(id)) removed.add(id);
-    }
-    for (const child of timeline.children) visit(child, gone);
-  };
-  for (const root of manifest.timelines) visit(root, false);
+  const { tree, ends: stretchEnds, first, more } = treeIndexOf(manifest);
+  const starts: number[] = [];
+  for (const id of asked) {
+    const at = first.get(id);
+    if (at === undefined) continue;
+    starts.push(at, ...(more.get(id) ?? []));
+  }
+  starts.sort((left, right) => left - right);
+  let reached = 0;
+  for (const from of starts) {
+    const to = stretchEnds[from] as number;
+    for (let at = Math.max(from, reached); at < to; at += 1) removed.add(tree[at] as string);
+    reached = Math.max(reached, to);
+  }
   for (const group of manifest.groups) if (asked.has(group.id)) removed.add(group.id);
   for (const map of manifest.measure_maps) if (asked.has(map.id)) removed.add(map.id);
   for (const { id, timeline } of manifest.flow_maps ?? []) {

@@ -1282,8 +1282,21 @@ function rootFlow(manifest: Manifest, member: MemberDrawing): DrawnFlow {
  * 8.5): a card's stored gaps stand here after the bands of their timeline,
  * where section 8.5 writes them after the card's whole member drawing, from
  * the left. Read it as a set of keys wherever an order would be compared.
+ * One list per manifest, which is never changed: every call on a manifest
+ * returns the same list.
  */
-export function manifestElements(manifest: Manifest): ElementKey[] {
+export function manifestElements(manifest: Manifest): readonly ElementKey[] {
+  const known = elementLists.get(manifest);
+  if (known !== undefined) return known;
+  const keys = listElements(manifest);
+  elementLists.set(manifest, keys);
+  return keys;
+}
+
+const elementLists = new WeakMap<Manifest, readonly ElementKey[]>();
+
+/** The elements of `manifest`'s drawing, as `manifestElements` lists them, listed anew. */
+function listElements(manifest: Manifest): ElementKey[] {
   const ordered = canonicalOrder(manifest);
   const keys: ElementKey[] = [BLOCK_KEY];
   if (isNamed(ordered)) {

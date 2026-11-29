@@ -6801,6 +6801,34 @@ member the definition crosses; it is useful when it holds little more. What prov
    first accolade and of the two accolades meeting at the parts' seam, at every 389th quarter
    and at the root's end.
 
+## Removal and the drawing's elements, once per manifest (`removal-index.test.ts`, fast-check)
+
+What removing some elements removes (`removedBy`) is read each time a selection changes, and
+the definition walked every timeline of the manifest for it: on a manifest of five thousand
+timelines a few milliseconds for a single measure. It now reads the timelines and entries
+removed from an index of the timeline tree kept per manifest (every timeline and its entries in
+the tree's pre-order, so a timeline's subtree is one stretch), so that part costs what is
+removed; the other lists are read as the definition reads them. The elements of a manifest's
+drawing (`manifestElements`) are listed once per manifest object. A manifest is never changed,
+so both are correct when they answer as the definitions would on the same manifest; the test
+keeps the removal's definition as the oracle and compares the answers as arrays, so the order
+of the set counts too:
+
+1. The manifests: every manifest fixture, and each fixture holding a named MatchStamp once
+   more without its first (4: `group_child_member_stamps`, `bundle_matchstamps`,
+   `bundle_matchstamp_cards`, `bundle_matchstamp_groupstamp`), whose match timestamps only
+   that MatchStamp named are then named by none, so removing nothing removes them: in exactly
+   those 4 the definition removes something for no element asked.
+2. On every one: no element, every ID the manifest holds at once, an ID naming nothing, and
+   each ID alone (every string `id` anywhere in the manifest: timelines, entries, groups,
+   measure maps, FlowMaps, virtual timelines, named timestamps, elisions, named MatchStamps and
+   their anchors, resources) remove exactly what the definition removes, in its order.
+3. Fast-check, 2,000 runs: any manifest of these, up to 8 of its IDs or the ID naming nothing,
+   repeats allowed, equal the definition.
+4. `manifestElements` returns the same list object on a second call with the same manifest,
+   and for another manifest object holding the same members (a shallow copy) another list,
+   equal to the first entry for entry.
+
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite, whose
