@@ -79,33 +79,113 @@ export interface Solved<R> {
 }
 
 /**
+ * The extents one function has been evaluated to at points of the lattice
+ * of `GRID_FREE` (point `k` is the value `k × GRID_FREE`), kept across the
+ * searches (`solve`) over that function: a resize keeps one per function it
+ * solves for the whole gesture, so a search for a new target starts from
+ * what the searches before it found, and evaluates no point twice.
+ */
+export class Extents {
+  /** The points evaluated, ascending, and the extent at each. */
+  readonly #points: number[] = [];
+  readonly #extents: number[] = [];
+  #monotone = true;
+
+  /** Whether the extents never shrink as the point grows, as far as they are known. */
+  get monotone(): boolean {
+    return this.#monotone;
+  }
+
+  /** How many points are known. */
+  get size(): number {
+    return this.#points.length;
+  }
+
+  /** The position of the first point at least `k`. */
+  #at(k: number): number {
+    let low = 0;
+    let high = this.#points.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((this.#points[middle] ?? Number.POSITIVE_INFINITY) < k) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  /** The extent at point `k`; `undefined` where it is not known. */
+  get(k: number): number | undefined {
+    const at = this.#at(k);
+    return this.#points[at] === k ? this.#extents[at] : undefined;
+  }
+
+  /** Know `extent` at the point `k`, not known before. */
+  set(k: number, extent: number): void {
+    const at = this.#at(k);
+    const before = this.#extents[at - 1];
+    const after = this.#extents[at];
+    if ((before !== undefined && before > extent) || (after !== undefined && extent > after)) {
+      this.#monotone = false;
+    }
+    this.#points.splice(at, 0, k);
+    this.#extents.splice(at, 0, extent);
+  }
+
+  /**
+   * The bracket of `goal` from `first` on: the largest point known, at
+   * least `first`, whose extent is at most `goal` (`first` itself where none
+   * is) and the smallest point known above it whose extent exceeds it
+   * (`+∞` where none is).
+   */
+  bracket(goal: number, first: number): { readonly lo: number; readonly hi: number } {
+    let lo = first;
+    let hi = Number.POSITIVE_INFINITY;
+    for (let at = this.#at(first); at < this.#points.length; at += 1) {
+      const k = this.#points[at] ?? first;
+      if ((this.#extents[at] ?? 0) <= goal) {
+        lo = k;
+        hi = Number.POSITIVE_INFINITY;
+      } else if (hi === Number.POSITIVE_INFINITY) {
+        hi = k;
+      }
+    }
+    return { lo, hi };
+  }
+}
+
+/**
  * The largest multiple of `GRID_FREE`, at least `floor`, at which the
  * extent of `f` (`extent` of its result) is at most `target`, with `f`'s
  * result there. A target below the smallest extent, at `floor`, is raised
  * to it, so a shrink beyond a flat piece stops at the knee where the extent
  * starts to grow, never at the floor. An extent that never grows past the
- * target leaves `start`.
+ * target, `REACH` beyond the largest point known to fit, leaves `start`.
  *
  * Precondition: the extent never shrinks as the value grows (a block's
  * drawn width or height as its length, spacing or margin grows). Search
- * over the lattice, keeping the largest value known to fit and the smallest
- * known not to: a Newton guess from `start` (the slope over one step) and
- * its neighbour, which settle an affine piece in four evaluations; while
- * nothing known exceeds the target, steps along the secant through the last
- * two values that fit, at least doubling, short of `REACH` (which decides
- * an extent that never grows, as it always has); then within the bracket
- * the secant's value and its neighbour, or the middle where the secant does
- * not halve it. Under the precondition the value found is the one bisection
- * finds, with fewer evaluations.
+ * over the lattice, keeping the largest point known to fit and the smallest
+ * known not to, from every point `known` holds (the extents of earlier
+ * searches over the same function, which this one adds its own to): a
+ * Newton step from whichever end of the bracket has its neighbour known
+ * (the slope over one step there), closer to the target, then the
+ * neighbour of the point it reaches, so an affine piece holding the value
+ * is settled by those two evaluations; without a known neighbour, the
+ * neighbour of `start` or the secant across the bracket. Upwards each step
+ * goes at least twice as far as the one before, short of `REACH`, and
+ * within a bracket the middle is taken where a step does not halve it.
+ * Under the precondition the value found is the one bisection finds; the
+ * floor's extent is evaluated only where `start`'s exceeds the target, as
+ * it is the smallest under the precondition.
  *
- * Where the precondition fails, the secant steps may settle on another
- * value than bisection. So every evaluation is checked against the values
- * evaluated before it: once a larger value has a smaller extent than a
- * smaller one, the search starts again as the bisection the secant steps
- * replaced (the Newton guess and its neighbour, then `REACH` and halving)
- * and returns what it finds. A failed precondition that no evaluation
- * shows goes undetected. `f` is evaluated at most once per lattice point,
- * across both searches.
+ * Where the precondition fails, the steps may settle on another value than
+ * bisection. So every evaluation is checked against the extents known
+ * (`Extents.monotone`): once a larger value has a smaller extent than a
+ * smaller one, the search is the bisection the steps replace (a Newton
+ * guess from `start` and its neighbour, then `REACH` and halving, its
+ * target raised to the floor's extent) and returns what it finds. A failed
+ * precondition that no evaluation shows goes undetected. `f` is evaluated
+ * at most once per lattice point across the searches over one `known`,
+ * once more for the result where it comes from an earlier search.
  */
 export function solve<R>(
   f: (x: number) => R,
@@ -113,6 +193,7 @@ export function solve<R>(
   start: number,
   target: number,
   floor: number,
+  known: Extents = new Extents(),
 ): Solved<R> {
   const results = new Map<number, R>();
   const evaluate = (x: number): R => {
@@ -122,97 +203,128 @@ export function solve<R>(
     results.set(x, result);
     return result;
   };
-  /** Every lattice point evaluated, with its extent, in the order of the points. */
-  const known: { readonly k: number; readonly extent: number }[] = [];
-  /** Whether the extents of `known` never shrink as the point grows. */
-  let monotone = true;
   const at = (k: number): number => {
-    let low = 0;
-    let high = known.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((known[middle]?.k ?? Number.POSITIVE_INFINITY) < k) low = middle + 1;
-      else high = middle;
-    }
-    const held = known[low];
-    if (held !== undefined && held.k === k) return held.extent;
+    const held = known.get(k);
+    if (held !== undefined) return held;
     const value = extent(evaluate(k * GRID_FREE));
-    const before = known[low - 1];
-    if (
-      (before !== undefined && before.extent > value) ||
-      (held !== undefined && value > held.extent)
-    ) {
-      monotone = false;
-    }
-    known.splice(low, 0, { k, extent: value });
+    known.set(k, value);
     return value;
   };
   const first = Math.ceil(floor / GRID_FREE);
-  const goal = Math.max(target, at(first)) + NOISE;
+  const begin = Math.max(first, Math.round(start / GRID_FREE));
+  const left = (): Solved<R> => ({ value: start, result: evaluate(start) });
+  // Under the precondition the floor's extent is at most `start`'s, so it raises no target `start`
+  // reaches.
+  const raised = () => Math.max(target, at(first)) + NOISE;
+  let goal = at(begin) <= target ? target + NOISE : raised();
   // Invariant: at(lo) ≤ goal < at(hi).
-  let lo = first;
-  let hi = Number.POSITIVE_INFINITY;
+  let { lo, hi } = known.bracket(goal, first);
   const probe = (k: number) => {
     if (k <= lo || k >= hi) return;
     if (at(k) <= goal) lo = k;
     else hi = k;
+  };
+  const found = (): Solved<R> => ({ value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) });
+  /** A Newton step from `k` over the slope from `k` to `k + 1`, both known; `null` where it is flat. */
+  const newtonFrom = (k: number): number | null => {
+    const here = known.get(k);
+    const next = known.get(k + 1);
+    if (here === undefined || next === undefined || next <= here) return null;
+    return k + Math.floor((goal - here) / (next - here));
   };
   /** The lattice value where the secant through `a` and `b` reaches the goal; `null` where it is flat. */
   const secant = (a: number, b: number): number | null => {
     const rise = at(b) - at(a);
     return rise > 0 ? a + Math.floor(((goal - at(a)) * (b - a)) / rise) : null;
   };
-  const begin = Math.max(first, Math.round(start / GRID_FREE));
-  /** The bracket from `start`: `begin`, then the Newton guess and its neighbour. */
-  const newton = () => {
-    lo = first;
-    hi = Number.POSITIVE_INFINITY;
-    probe(begin);
-    const slope = at(begin + 1) - at(begin);
-    if (slope > 0) {
-      const guess = Math.max(first, begin + Math.floor((goal - at(begin)) / slope));
-      probe(guess);
-      probe(guess + 1);
+  /** The next point to evaluate inside the bracket: a Newton step from its closer end, else the secant. */
+  const guess = (): number | null => {
+    // The slope below `lo`, from `lo − 1`: `lo + 1` is known only where it is `hi`.
+    const fromLo = newtonFrom(lo - 1);
+    const fromHi = hi === Number.POSITIVE_INFINITY ? null : newtonFrom(hi);
+    if (fromLo !== null && fromHi !== null) {
+      return goal - at(lo) <= at(hi) - goal ? fromLo : fromHi;
     }
+    if (fromLo !== null || fromHi !== null) return fromLo ?? fromHi;
+    return hi === Number.POSITIVE_INFINITY ? null : secant(lo, hi);
   };
-  const found = (): Solved<R> => ({ value: lo * GRID_FREE, result: evaluate(lo * GRID_FREE) });
-  const left = (): Solved<R> => ({ value: start, result: evaluate(start) });
-  newton();
-  const far = lo + REACH / GRID_FREE;
-  if (hi === Number.POSITIVE_INFINITY) {
-    let below = lo === begin ? first : begin;
-    let step = 1;
-    while (monotone && hi === Number.POSITIVE_INFINITY) {
-      const along = below < lo ? secant(below, lo) : null;
-      const next = Math.max(lo + step, along === null ? lo : along + 1);
-      if (next >= far) break;
-      below = lo;
-      probe(next);
-      step *= 2;
-    }
-    if (monotone && hi === Number.POSITIVE_INFINITY) {
-      const fits = at(far) <= goal;
-      if (monotone && fits) return left();
-      hi = far;
-    }
-  }
-  while (monotone && hi - lo > 1) {
-    const width = hi - lo;
-    const along = secant(lo, hi);
-    const k = along === null ? lo + 1 : Math.min(hi - 1, Math.max(lo + 1, along));
+  /** Evaluate `k`, then its neighbour on the side of the goal, which settles an affine piece. */
+  const step = (k: number) => {
     probe(k);
     if (k === lo) probe(k + 1);
     else if (k === hi) probe(k - 1);
+  };
+  if (lo === begin && known.get(begin + 1) === undefined) probe(begin + 1);
+  if (hi === Number.POSITIVE_INFINITY && known.monotone) {
+    const far = lo + REACH / GRID_FREE;
+    let reach = 1;
+    while (known.monotone && hi === Number.POSITIVE_INFINITY) {
+      const next = Math.max(lo + reach, guess() ?? lo);
+      if (next >= far) {
+        if (at(far) <= goal) {
+          if (known.monotone) return left();
+        } else {
+          hi = far;
+        }
+        break;
+      }
+      step(next);
+      reach *= 2;
+    }
+  }
+  while (known.monotone && hi - lo > 1) {
+    const width = hi - lo;
+    const k = Math.min(hi - 1, Math.max(lo + 1, guess() ?? lo + 1));
+    step(k);
     if (hi - lo > width / 2) probe(Math.floor((lo + hi) / 2));
   }
-  if (monotone) return found();
-  newton();
+  if (known.monotone) return found();
+  // The bisection: a Newton guess from `start` and its neighbour, `REACH`, then halving.
+  goal = raised();
+  lo = first;
+  hi = Number.POSITIVE_INFINITY;
+  probe(begin);
+  const slope = at(begin + 1) - at(begin);
+  if (slope > 0) {
+    const newton = Math.max(first, begin + Math.floor((goal - at(begin)) / slope));
+    probe(newton);
+    probe(newton + 1);
+  }
   if (hi === Number.POSITIVE_INFINITY) {
+    const far = lo + REACH / GRID_FREE;
     if (at(far) <= goal) return left();
     hi = far;
   }
   while (hi - lo > 1) probe(Math.floor((lo + hi) / 2));
   return found();
+}
+
+/**
+ * What the resizes of one gesture keep for the next (`resize`): the extents
+ * of each function a Stretch solves (`Extents`), for as long as the block,
+ * the workspace's `graphical`, the metrics and the pane (its view and its
+ * reading of the block) are those it was kept for.
+ */
+export class ResizeMemo {
+  #inputs: readonly unknown[] = [];
+  readonly #extents = new Map<string, Extents>();
+
+  /** The extents of the function `name` for `inputs`, those kept for other inputs dropped. */
+  extents(inputs: readonly unknown[], name: string): Extents {
+    if (
+      inputs.length !== this.#inputs.length ||
+      inputs.some((each, at) => each !== this.#inputs[at])
+    ) {
+      this.#inputs = inputs;
+      this.#extents.clear();
+    }
+    let found = this.#extents.get(name);
+    if (found === undefined) {
+      found = new Extents();
+      this.#extents.set(name, found);
+    }
+    return found;
+  }
 }
 
 /**
@@ -252,7 +364,8 @@ export function kept(request: number | null, content: number, stretched: number)
  *   finds a smaller value. Along time the stated places stretch with the
  *   content (`blockStretchPlaces`), so the items keep their arrangement;
  *   `places` is set when they change. Vertically every stated `y` and
- *   `height` is kept.
+ *   `height` is kept. `memo`, kept by a gesture for its whole drag, holds
+ *   the extents each solve evaluated, from which the next resize starts.
  */
 export function resize(
   block: Block,
@@ -262,6 +375,7 @@ export function resize(
   handle: Handle,
   delta: Delta,
   pane?: PaneSource,
+  memo: ResizeMemo = new ResizeMemo(),
 ): { values: Partial<Block> } {
   const [sx, sy] = SIDES[handle];
   if (mode === "scale" && (sx === 0 || sy === 0)) {
@@ -321,16 +435,26 @@ export function resize(
       /** The block's extent at a content extent: the larger of it and the request following it. */
       const boxed = (request: number | null, before: number, extent: number) =>
         Math.max(extent, kept(request, before, extent) ?? 0);
+      // Every input a stretched extent reads, so the extents kept are those of the same functions.
+      const inputs = [
+        block,
+        graphical,
+        metrics,
+        pane?.view,
+        JSON.stringify(pane?.readingOf?.(block) ?? null),
+      ];
       if (sx !== 0) {
         const width = (value: number) =>
           boxed(block.width, content.width, stretch(value, across).width);
-        length = solve(width, extentOf, length, targetWidth / z, MIN_LENGTH).value;
+        const known = memo.extents(inputs, `length at ${vertical} ${across}`);
+        length = solve(width, extentOf, length, targetWidth / z, MIN_LENGTH, known).value;
         values.length = length;
       }
       if (sy !== 0) {
         const height = (value: number) =>
           boxed(block.height, content.height, stretch(length, value).height);
-        across = solve(height, extentOf, across, targetHeight / z, 0).value;
+        const known = memo.extents(inputs, `${vertical} at length ${length}`);
+        across = solve(height, extentOf, across, targetHeight / z, 0, known).value;
         values[vertical] = across;
       }
       const stretched = stretch(length, across);

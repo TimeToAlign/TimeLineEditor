@@ -84,43 +84,99 @@ function ownersIn(manifest: Manifest): Map<string, Owner | null> {
   return found;
 }
 
+/** An entry as `keyed` made it: for its manifest, with its key's address and tag part. */
+interface Made {
+  readonly manifest: Manifest;
+  /** `<address key>#<tag>`, which `n` counts. */
+  readonly pair: string;
+  readonly entry: Entry;
+}
+
+const keysOfAddresses = new WeakMap<ElementAddress, string>();
+
+/**
+ * The key (`addressKey`) of `address`, computed once per address object:
+ * addresses are never changed in place, and a drawing at another length
+ * draws most of its elements with the address objects of the one before.
+ */
+function keyOf(address: ElementAddress): string {
+  let key = keysOfAddresses.get(address);
+  if (key === undefined) {
+    key = addressKey(address);
+    keysOfAddresses.set(address, key);
+  }
+  return key;
+}
+
+/** The entry made last for each descriptor. */
+const made = new WeakMap<Descriptor, Made>();
+
+/** The entry of `descriptor`, the `index`th of `drawing` drawn from `manifest`, its key `pair#n`. */
+function entryOf(
+  manifest: Manifest,
+  drawing: Drawing,
+  descriptor: Descriptor,
+  index: number,
+  key: string,
+  pair: string,
+  n: number,
+): Entry {
+  const { address, element } = descriptor.source;
+  const owners = ownersIn(manifest);
+  const role = roleOf(descriptor);
+  let owner = owners.get(key);
+  if (owner === undefined) {
+    owner = ownerOf(manifest, address);
+    owners.set(key, owner);
+  }
+  const attributes: Record<string, string> = {};
+  for (const [name, value] of descriptor.attrs) attributes[name] = domValue(value);
+  const { stroke } = attributes;
+  return {
+    descriptor,
+    index,
+    key: `${pair}#${n}`,
+    address,
+    addressKey: key,
+    role,
+    attributes,
+    box: isBoxShape(role) ? shapeBox(drawing, element) : undefined,
+    owner,
+    ownerKeys: owner === null ? [] : [...new Set([owner.address, owner.selects].map(addressKey))],
+    stroked: descriptor.tag !== "rect" && stroke !== undefined && stroke !== "none",
+  };
+}
+
 /**
  * Each descriptor with a key that survives a redraw, so that a reorder of a
  * group's members or of a timeline's bands moves their elements, which
- * slide to their new places, rather than redrawing them.
+ * slide to their new places, rather than redrawing them. A descriptor an
+ * earlier drawing of the same manifest wrote (writers' descriptor objects
+ * kept per element, `descriptorsOf`) at the same index under the same key,
+ * holding the same box, keeps its entry object, so its element is not
+ * rendered again.
  */
 function keyed(manifest: Manifest, drawing: Drawing, descriptors: readonly Descriptor[]): Entry[] {
   const seen = new Map<string, number>();
-  const owners = ownersIn(manifest);
   return descriptors.map((descriptor, index) => {
-    const { address, element } = descriptor.source;
-    const role = roleOf(descriptor);
-    const key = addressKey(address);
-    let owner = owners.get(key);
-    if (owner === undefined) {
-      owner = ownerOf(manifest, address);
-      owners.set(key, owner);
-    }
-    const pair = `${key}#${descriptor.tag}`;
+    const before = made.get(descriptor);
+    const kept = before?.manifest === manifest ? before : undefined;
+    const key = kept?.entry.addressKey ?? keyOf(descriptor.source.address);
+    const pair = kept?.pair ?? `${key}#${descriptor.tag}`;
     const n = seen.get(pair) ?? 0;
     seen.set(pair, n + 1);
-    const attributes: Readonly<Record<string, string>> = Object.fromEntries(
-      descriptor.attrs.map(([name, value]) => [name, domValue(value)]),
-    );
-    const { stroke } = attributes;
-    return {
-      descriptor,
-      index,
-      key: `${pair}#${n}`,
-      address,
-      addressKey: key,
-      role,
-      attributes,
-      box: isBoxShape(role) ? shapeBox(drawing, element) : undefined,
-      owner,
-      ownerKeys: owner === null ? [] : [...new Set([owner.address, owner.selects].map(addressKey))],
-      stroked: descriptor.tag !== "rect" && stroke !== undefined && stroke !== "none",
-    };
+    if (
+      kept !== undefined &&
+      kept.entry.index === index &&
+      kept.entry.key === `${pair}#${n}` &&
+      (!isBoxShape(kept.entry.role) ||
+        kept.entry.box === shapeBox(drawing, descriptor.source.element))
+    ) {
+      return kept.entry;
+    }
+    const entry = entryOf(manifest, drawing, descriptor, index, key, pair, n);
+    made.set(descriptor, { manifest, pair, entry });
+    return entry;
   });
 }
 

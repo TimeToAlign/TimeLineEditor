@@ -6,7 +6,8 @@
  * the calls after a change are exactly the elements rendered again. A
  * change of the selection renders exactly the elements whose flags it
  * changes; a change that keeps the drawing and the flags (a box's preview, a
- * selection projected again with the same members) renders none.
+ * selection projected again with the same members) renders none, and a
+ * block sized around its content renders its own rectangle alone.
  */
 
 import type { ElementAddress, View } from "@timetoalign/tilie-core";
@@ -14,6 +15,7 @@ import { addressKey, idAddress, inBlock } from "@timetoalign/tilie-core";
 import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import { elementAttributes } from "../src/entries.svelte.ts";
 import { sourceAt } from "../src/gesture.ts";
 import type { BlockNodeData } from "../src/node.ts";
@@ -170,5 +172,21 @@ describe("the block node's renders", () => {
     const scaled = { ...again, block: { ...again.block, scale: 1.5 } };
     expect(node.change(scaled)).toEqual({ renders: 0, changed: [] });
     expect(node.svg.getAttribute("width")).toBe(String(again.drawing.width * 1.5));
+  });
+
+  it("renders only the block's own rectangle again for a block sized around its content", () => {
+    const data = dataOf(NOTHING_SELECTED);
+    const node = mountOn(data);
+    // A Box resize's preview: a size request 50 wider and 30 taller than the content.
+    const block = {
+      ...data.block,
+      width: data.drawing.width + 50,
+      height: data.drawing.height + 30,
+    };
+    const drawing = drawingOf(block, VIEW.graphical, metrics);
+    expect([drawing.width, drawing.height]).toEqual([block.width, block.height]);
+    const sized = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
+    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"] });
+    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"] });
   });
 });

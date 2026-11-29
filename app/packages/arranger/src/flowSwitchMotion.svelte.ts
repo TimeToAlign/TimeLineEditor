@@ -48,9 +48,12 @@ export class SwitchMotion {
     if (before === next.drawing) return;
     this.#previous = next.drawing;
     const morphs = instant ? [] : switchMorphs(next.manifest, before, next.drawing);
-    this.#moving = new Map(
-      morphs.flatMap((morph) => morph.elements.map((index) => [index, morph])),
-    );
+    // Nothing moving stays the same value, so no element reading it is rendered again.
+    if (morphs.length > 0 || this.#moving.size > 0) {
+      this.#moving = new Map(
+        morphs.flatMap((morph) => morph.elements.map((index) => [index, morph])),
+      );
+    }
     this.#progress.to(morphs.length > 0 ? 0 : 1, 0);
     if (morphs.length > 0) this.#progress.to(1, durationOf(0, 1, false));
   }

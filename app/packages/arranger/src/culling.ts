@@ -12,7 +12,7 @@
  * width class plus the elements it finds.
  */
 
-import type { Bounds, Drawing, TextMeasure } from "@timetoalign/tilie-layout";
+import type { Bounds, Drawing, DrawnElement, TextMeasure } from "@timetoalign/tilie-layout";
 import { boundsOf } from "@timetoalign/tilie-layout";
 import type { Entry } from "./entries.svelte.ts";
 import { isBoxShape } from "./entries.svelte.ts";
@@ -115,6 +115,24 @@ export class CullWindow {
   }
 }
 
+/** Each element's bounds widened by `SLACK`, per text measure: elements are never changed in place. */
+const widenedBounds = new WeakMap<TextMeasure, WeakMap<DrawnElement, Bounds>>();
+
+/** The bounds of `element`, measured by `measure`, widened by `SLACK`; computed once per element object. */
+function slackBounds(element: DrawnElement, measure: TextMeasure): Bounds {
+  let measured = widenedBounds.get(measure);
+  if (measured === undefined) {
+    measured = new WeakMap();
+    widenedBounds.set(measure, measured);
+  }
+  let bounds = measured.get(element);
+  if (bounds === undefined) {
+    bounds = widened(boundsOf(element, measure), SLACK, SLACK);
+    measured.set(element, bounds);
+  }
+  return bounds;
+}
+
 /** The entries of one width class, sorted by their left edges, with their bounds widened by `SLACK`. */
 interface WidthClass {
   /** No entry of the class is wider than this, its bounds widened. */
@@ -154,6 +172,7 @@ function classOf(width: number): number {
  */
 export class CullIndex {
   readonly #entries: readonly Entry[];
+  readonly #drawing: Drawing;
   /** The positions of the entries always rendered. */
   readonly #always: readonly number[];
   readonly #classes: readonly WidthClass[];
@@ -163,8 +182,8 @@ export class CullIndex {
   /** The index of `entries`, drawn in `drawing`, their texts measured by `measure`. */
   constructor(entries: readonly Entry[], drawing: Drawing, measure: TextMeasure) {
     this.#entries = entries;
+    this.#drawing = drawing;
     const always: number[] = [];
-    const byElement = new Map<number, Bounds>();
     const grouped = new Map<number, { position: number; bounds: Bounds }[]>();
     entries.forEach((entry, position) => {
       const { element } = entry.descriptor.source;
@@ -173,11 +192,7 @@ export class CullIndex {
         always.push(position);
         return;
       }
-      let bounds = byElement.get(element);
-      if (bounds === undefined) {
-        bounds = widened(boundsOf(drawn, measure), SLACK, SLACK);
-        byElement.set(element, bounds);
-      }
+      const bounds = slackBounds(drawn, measure);
       const width = classOf(bounds.right - bounds.left);
       let members = grouped.get(width);
       if (members === undefined) {
@@ -198,6 +213,22 @@ export class CullIndex {
         positions: Uint32Array.from(members, ({ position }) => position),
       };
     });
+  }
+
+  /**
+   * Whether it indexes `entries` drawn in `drawing`: the same entry objects
+   * in the same order, each drawing the same element object.
+   */
+  indexes(entries: readonly Entry[], drawing: Drawing): boolean {
+    const own = this.#entries;
+    const elementOf = (entry: Entry, of: Drawing) => of.elements[entry.descriptor.source.element];
+    return (
+      own.length === entries.length &&
+      own.every(
+        (entry, at) =>
+          entry === entries[at] && elementOf(entry, drawing) === elementOf(entry, this.#drawing),
+      )
+    );
   }
 
   /**
@@ -236,11 +267,16 @@ export class CullIndex {
 }
 
 const indexes = new WeakMap<readonly Entry[], { readonly drawing: Drawing; index: CullIndex }>();
+/** The index made last for each text measure (each block node has its own). */
+const lastOf = new WeakMap<TextMeasure, CullIndex>();
 
 /**
  * The index (`CullIndex`) of `entries`, drawn in `drawing`, made once: the
- * same list and drawing give the same index. Entries and drawings are never
- * changed in place, so nothing goes stale; `measure` is the node's own.
+ * same list and drawing give the same index, and so does a new list of the
+ * entries the index made last for `measure` indexes (a block resized around
+ * its content keeps every entry and element but its own rectangle's, which
+ * no index holds). Entries and drawings are never changed in place, so
+ * nothing goes stale; `measure` is the node's own.
  */
 export function cullIndexOf(
   entries: readonly Entry[],
@@ -249,7 +285,10 @@ export function cullIndexOf(
 ): CullIndex {
   const found = indexes.get(entries);
   if (found !== undefined && found.drawing === drawing) return found.index;
-  const index = new CullIndex(entries, drawing, measure);
+  const last = lastOf.get(measure);
+  const index =
+    last?.indexes(entries, drawing) === true ? last : new CullIndex(entries, drawing, measure);
   indexes.set(entries, { drawing, index });
+  lastOf.set(measure, index);
   return index;
 }

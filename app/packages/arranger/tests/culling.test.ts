@@ -150,6 +150,24 @@ describe("the index of a drawing's entries", () => {
     expect(cullIndexOf(mixed.below, segments.drawing, measure)).not.toBe(index);
   });
 
+  it("is kept for a new list of the same entries drawing the same elements", () => {
+    const view = viewOf({ id: A, fixture: MIXED });
+    const block = blockIn(view, A);
+    const own = drawingOf(block, view.graphical, metrics);
+    const below = splitBelow(entriesOf(block.manifest, own, descriptorsOf(own))).rest;
+    const index = cullIndexOf(below, own, measure);
+    // Sized around its content: the same entries below the block's rectangle, in a new list.
+    const sized = drawingOf({ ...block, width: own.width + 40 }, view.graphical, metrics);
+    const kept = splitBelow(entriesOf(block.manifest, sized, descriptorsOf(sized))).rest;
+    expect(kept).not.toBe(below);
+    expect(kept).toEqual(below);
+    expect(cullIndexOf(kept, sized, measure)).toBe(index);
+    // At another length every element is drawn again: a new index.
+    const longer = drawingOf({ ...block, length: block.length + 40 }, view.graphical, metrics);
+    const redrawn = splitBelow(entriesOf(block.manifest, longer, descriptorsOf(longer))).rest;
+    expect(cullIndexOf(redrawn, longer, measure)).not.toBe(index);
+  });
+
   function at(left: number, top: number, right: number, bottom: number): Region {
     return { left, top, right, bottom };
   }

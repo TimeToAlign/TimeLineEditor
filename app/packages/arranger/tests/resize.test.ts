@@ -15,6 +15,7 @@ import { project } from "../src/project.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
 import {
   blockStretchPlaces,
+  Extents,
   handlesFor,
   kept,
   resize,
@@ -489,8 +490,65 @@ describe("solve", () => {
       const found = search(f, (value) => value, 400, 1700, 8);
       return { value: found.value, evaluations };
     };
-    expect(counts(solve)).toEqual({ value: 470, evaluations: 8 });
+    expect(counts(solve)).toEqual({ value: 470, evaluations: 6 });
     expect(counts(bisecting)).toEqual({ value: 470, evaluations: 37 });
+  });
+
+  it("finds what the bisecting search finds for every target of a gesture, the extents kept", () => {
+    fc.assert(
+      fc.property(
+        extents,
+        fc.integer({ min: 1, max: 1000 }),
+        fc.array(fc.integer({ min: 0, max: 4000 }), { minLength: 1, maxLength: 5 }),
+        fc.integer({ min: 0, max: 50 }),
+        (width, start, targets, floor) => {
+          const f = (x: number) => ({ extent: width(x) });
+          const extent = (result: { extent: number }) => result.extent;
+          const known = new Extents();
+          for (const target of targets) {
+            expect(solve(f, extent, start, target, floor, known)).toEqual(
+              bisecting(f, extent, start, target, floor),
+            );
+          }
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  });
+
+  it("settles a later target on the piece of an earlier one in two evaluations", () => {
+    // The concave start above: the first target settles 470 on the slope-1 piece; the next, 50
+    // further, is the Newton step from 470 and its neighbour, which proves it.
+    let evaluations = 0;
+    const f = (x: number) => {
+      evaluations += 1;
+      return x <= 410 ? 4 * x : 1640 + (x - 410);
+    };
+    const known = new Extents();
+    expect(solve(f, (value) => value, 400, 1700, 8, known).value).toBe(470);
+    evaluations = 0;
+    expect(solve(f, (value) => value, 400, 1750, 8, known).value).toBe(520);
+    expect(evaluations).toBe(2);
+    expect(known.size).toBe(8);
+  });
+
+  it("finds what the bisecting search finds for every later target once the kept extents shrink", () => {
+    const saw = (x: number) => x - 200 * Math.floor(x / 300);
+    const known = new Extents();
+    const search = (target: number) =>
+      solve(
+        (x) => saw(x),
+        (extent) => extent,
+        50,
+        target,
+        8,
+        known,
+      );
+    expect(search(500)).toEqual({ value: 1300, result: 500 });
+    expect(known.monotone).toBe(false);
+    for (const target of [90, 250, 420]) {
+      expect(search(target)).toEqual(traced(bisecting, saw, 50, target, 8).found);
+    }
   });
 
   /** Whether `pairs` of a value and its extent show a larger value with a smaller extent. */

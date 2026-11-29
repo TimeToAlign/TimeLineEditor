@@ -125,8 +125,8 @@ const CASES: readonly {
   /** The draws of the first rest, of the second, and of a release without a rest. */
   counts: readonly [number, number, number];
 }[] = [
-  { mode: "stretch", handle: "right", step: [12, 0], counts: [4, 2, 2] },
-  { mode: "box", handle: "right", step: [12, 0], counts: [1, 1, 1] },
+  { mode: "stretch", handle: "right", step: [12, 0], counts: [3, 2, 2] },
+  { mode: "box", handle: "right", step: [12, 0], counts: [0, 0, 0] },
   { mode: "scale", handle: "bottom-right", step: [12, 6], counts: [0, 0, 0] },
 ];
 

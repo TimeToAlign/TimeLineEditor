@@ -2,10 +2,10 @@
 
 import type { Block, FlowReading } from "@timetoalign/tilie-core";
 import { containersOf } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, View } from "@timetoalign/tilie-layout";
-import { DEFAULT_LAYER, draw, manifestLayer } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnBox, DrawnElement, View } from "@timetoalign/tilie-layout";
+import { DEFAULT_LAYER, draw, manifestLayer, sizedDrawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
-import { toDescriptors } from "@timetoalign/tilie-writers";
+import { elementDescriptors } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
 import { isAncestorCard } from "./boxes.ts";
 import type { PaneSource } from "./pane.ts";
@@ -27,6 +27,11 @@ const drawings = new WeakMap<Block, Memo>();
 /** Per manifest, the drawings of the placements drawn last, by `placementKey`, the latest last. */
 const placed = new WeakMap<Block["manifest"], Map<string, Memo>>();
 const descriptors = new WeakMap<Drawing, readonly Descriptor[]>();
+/** Each element's descriptors, written at the index they were written for. */
+const written = new WeakMap<
+  DrawnElement,
+  { readonly index: number; readonly descriptors: readonly Descriptor[] }
+>();
 
 /** The placement members a drawing depends on. */
 type Placement = Pick<
@@ -85,7 +90,9 @@ export function styleLayers(
  * also kept by its manifest and its placement's values, the `RECENT` last
  * of a manifest: a resize measures one block at many placements whenever
  * the pointer rests and on release, and the block its preview stores draws
- * one of them again.
+ * one of them again. A placement with a size request is drawn from the
+ * drawing of the same placement without one (`sizedDrawing`), so a block
+ * resized around its content lays nothing out again.
  */
 export function drawingOf(
   block: Block,
@@ -122,22 +129,29 @@ export function drawingOf(
   let memo = recent.get(key);
   recent.delete(key);
   if (memo === undefined || memo.graphical !== graphical || memo.metrics !== metrics) {
-    const drawing = draw(
-      placement.manifest,
-      {
-        length: placement.length,
-        spacing: placement.spacing,
-        margin: placement.margin,
-        width: placement.width,
-        height: placement.height,
-        places: placement.places,
-        arrangement: placement.arrangement ?? null,
-        ...(view === undefined ? {} : { view }),
-      },
-      styleLayers(graphical, placement.manifest),
-      metrics,
-      reading,
-    );
+    // A size request changes the block's own size alone (`sizedDrawing`): drawn from its content.
+    const drawing =
+      placement.width === null && placement.height === null
+        ? draw(
+            placement.manifest,
+            {
+              length: placement.length,
+              spacing: placement.spacing,
+              margin: placement.margin,
+              width: null,
+              height: null,
+              places: placement.places,
+              arrangement: placement.arrangement ?? null,
+              ...(view === undefined ? {} : { view }),
+            },
+            styleLayers(graphical, placement.manifest),
+            metrics,
+            reading,
+          )
+        : sizedDrawing(
+            drawingOf(block, graphical, metrics, { ...overrides, width: null, height: null }, pane),
+            placement,
+          );
     memo = { graphical, metrics, view, reading: read, drawing };
   }
   recent.set(key, memo);
@@ -149,11 +163,25 @@ export function drawingOf(
   return memo.drawing;
 }
 
-/** The element descriptors of a drawing, memoized by the drawing. */
+/**
+ * The element descriptors of a drawing (writers' `toDescriptors`),
+ * memoized by the drawing; an element another drawing holds at the same
+ * index (a block resized around its content keeps every element but its
+ * own) gives the same descriptor objects, written once.
+ */
 export function descriptorsOf(drawing: Drawing): readonly Descriptor[] {
   let found = descriptors.get(drawing);
   if (found === undefined) {
-    found = toDescriptors(drawing);
+    const all: Descriptor[] = [];
+    drawing.elements.forEach((element, index) => {
+      let own = written.get(element);
+      if (own?.index !== index) {
+        own = { index, descriptors: elementDescriptors(element, index) };
+        written.set(element, own);
+      }
+      for (const descriptor of own.descriptors) all.push(descriptor);
+    });
+    found = all;
     descriptors.set(drawing, found);
   }
   return found;

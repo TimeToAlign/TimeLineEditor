@@ -9,7 +9,7 @@ import { itemResizeCommand, itemResizeValues } from "../items.ts";
 import type { Rect } from "../marquee.ts";
 import type { NodeActions } from "../nodeActions.ts";
 import type { Delta, Handle, ResizeMode } from "../resize.ts";
-import { resize, resizeCommand, SIDES } from "../resize.ts";
+import { ResizeMemo, resize, resizeCommand, SIDES } from "../resize.ts";
 import { previewCommand, previewMotion } from "./host.ts";
 
 /** The resize toolbar's side of a resize. */
@@ -69,6 +69,8 @@ export interface ResizePress {
    * scaled back; `null` while none is.
    */
   moved: { readonly element: HTMLElement; readonly content: HTMLElement | null } | null;
+  /** What each rest's command keeps for the next and for the release (`ResizeMemo`). */
+  readonly memo: ResizeMemo;
 }
 
 /** How long, in milliseconds, the pointer rests before a resize is shown exactly. */
@@ -129,7 +131,9 @@ export function motionBounds(
  * frame's or a card's handles alone. Once the pointer
  * has rested `REST` ms, the canvas shows the view the command gives
  * (`previewCommand`), the drawing a later motion starts from; the release
- * computes the command itself. While the pointer lies in the pane's edge
+ * computes the command itself, each solve starting from the extents the
+ * solves of the drag before it evaluated (`ResizeMemo`), so a rest on the
+ * piece of an earlier one lays out twice. While the pointer lies in the pane's edge
  * band the canvas pans every frame, and the box follows the canvas point
  * under the pointer, as Svelte Flow does for a node drag.
  */
@@ -149,7 +153,16 @@ export function resizeGesture(
     const { view, block, box, level, mode } = press;
     if (box.kind === "block") {
       const pane = actions.pane();
-      const { values } = resize(block, view.graphical, actions.metrics, mode, handle, delta, pane);
+      const { values } = resize(
+        block,
+        view.graphical,
+        actions.metrics,
+        mode,
+        handle,
+        delta,
+        pane,
+        press.memo,
+      );
       return resizeCommand(block, values);
     }
     const places = itemResizeValues(
@@ -289,6 +302,7 @@ export function resizeGesture(
         rest: null,
         exact: { view, delta: null, bounds },
         moved: null,
+        memo: new ResizeMemo(),
       };
     },
     start(press) {

@@ -629,44 +629,59 @@ then `H(0) + 2m`, affine with slope 2 in the margin `m`, so the margin is
 half the travel, floored at 0. A block of two or more items changes its
 `spacing` exactly as before, and a block of none its `spacing` (drawing
 alike). Vertically only the block's `spacing` or `margin` changes: every
-stated `y` and `height` is kept, and neither changes the other. So the search is bracketed on the lattice (a Newton guess and its
-neighbour; while nothing known exceeds the target, steps along the secant
-of the last two values that fit, at least doubling, short of `REACH`;
-then the secant's value inside the bracket and its neighbour, or the
-middle where that does not halve it), evaluates each lattice value once, and
+stated `y` and `height` is kept, and neither changes the other. So the search is bracketed on the lattice
+(the largest value known to fit and the smallest known not to; a Newton
+step from the end of the bracket whose neighbour is known, the slope over
+that one step, closer to the target, then the neighbour of the value it
+reaches; without a known neighbour the start's neighbour, or the secant
+across the bracket; upwards at least doubling, short of `REACH`; the middle
+where a step does not halve the bracket), evaluates each lattice value once, and
 returns the value with what it measured there: on the extent `max(10,
 2x)` from 8, the target 30 gives 15, the target 4 the knee 5, never the
-floor; an extent that never grows leaves the start. **The secant steps
-find what bisection found.** The search before them (a Newton guess and
-its neighbour, then `REACH` and bisection) is kept in the test as the
-oracle: on 1,000 non-decreasing extents (at least a level, growing from a
-base by up to three slopes past their knees and up to three jumps), any
-start, target and floor, both return the same value and result, since
-both keep a value that fits below one that does not until they are
-neighbours, and decide "never grows" by the same `REACH` value. Past a
-knee they differ in cost: on the extent `4x` up to 410, `1640 + (x − 410)`
-beyond, from 400 to the target 1700 with the floor 8, both find 470
-(`1640 + 60`); the Newton guess from the slope 4 at 400 is 425, which
-fits, as does its neighbour, so bisection evaluates `REACH` and halves
-2^31 lattice values back, 37 evaluations (the floor, 400, its neighbour,
-the guess and its neighbour, `REACH`, 31 halvings), where the secant
-through 400 and the guess's neighbour (its slope above 1) reaches a value
-short of 470, which fits; the secant through the last two values that
-fit, both on the slope 1, reaches 470, so 470 + 1/2048 is evaluated and
-does not fit; inside that bracket the secant gives 470, which fits: 8
-(the five, the two steps, 470). **The secant steps hold only on an extent
-that never shrinks, so the search checks it.** That is the search's
-precondition (a stretched block's width and height never shrink as its
-length, spacing or margin grows, as above). Where an evaluated value
+floor; an extent that never grows leaves the start. The floor's extent is
+evaluated only where the start's exceeds the target: under the
+precondition below it is the smallest extent, so it raises no target the
+start reaches. **The steps find what bisection found.** The search before
+them (a Newton guess and its neighbour, then `REACH` and bisection) is kept
+in the test as the oracle: on 1,000 non-decreasing extents (at least a
+level, growing from a base by up to three slopes past their knees and up to
+three jumps), any start, target and floor, both return the same value and
+result, since both keep a value that fits below one that does not until
+they are neighbours (a value that fits below its neighbour that does not
+is the one value both find on a non-decreasing extent), and decide "never
+grows" by a `REACH` beyond a value that fits, which no target of these
+extents comes near. Past a knee they differ in cost: on the extent `4x` up
+to 410, `1640 + (x − 410)` beyond, from 400 to the target 1700 with the
+floor 8, both find 470 (`1640 + 60`); the Newton guess from the slope 4 at
+400 is 425, which fits, as does its neighbour, so bisection evaluates
+`REACH` and halves 2^31 lattice values back, 37 evaluations (the floor,
+400, its neighbour, the guess and its neighbour, `REACH`, 31 halvings),
+where the Newton step from 425 over the slope 1 to its neighbour reaches
+470, which fits, and 470 + 1/2048 does not: 6 (400 and its neighbour, 425
+and its neighbour, 470 and its neighbour). **A gesture keeps what its
+searches evaluated** (`Extents`, one per function a resize solves, kept by
+the resize toolbar's strategy for the whole drag): a search starts from
+every value an earlier search over the same function evaluated. On 1,000
+non-decreasing extents and sequences of one to five targets solved with
+one `Extents`, every search returns what the oracle returns for its target
+alone. On the extent above, after the target 1700, the target 1750 is the
+Newton step from 470 over the slope to its neighbour, 520, and 520 +
+1/2048, which proves it: 2 evaluations, 8 values then known. **The steps
+hold only on an extent that never shrinks, so the search checks it.** That
+is the search's precondition (a stretched block's width and height never
+shrink as its length, spacing or margin grows, as above). Where an
+evaluated value, of this search or an earlier one over the same `Extents`,
 shows the extent smaller at a larger value than at a smaller one, the
-search starts again as the oracle's bisection, from its Newton guess, and
-returns what it finds; a shrink that no evaluation shows stays unseen.
-Two cases prove it against the oracle. On `x − 200⌊x/300⌋` (growing by 1,
-falling by 200 at every multiple of 300), from 50 to the target 500 with
-the floor 8, the extent is 500 at 1,100 and again at 1,300: the secant
-steps evaluate a shrink and alone would settle on 1,100; the search
+search is the oracle's bisection, from its Newton guess, its target raised
+to the floor's extent, and returns what it finds; a shrink that no
+evaluation shows stays unseen. Three cases prove it against the oracle.
+On `x − 200⌊x/300⌋` (growing by 1, falling by 200 at every multiple of
+300), from 50 to the target 500 with the floor 8, the extent is 500 at
+1,100 and again at 1,300: the steps evaluate 700, whose extent 300 lies
+below that of 500 + 1/2048, and alone would settle on 1,100; the search
 returns the oracle's `{value: 1300, result: 500}`, each value evaluated
-once. On 1,000 extents whose slopes and jumps may be negative, any start,
+once; with that `Extents` kept, the targets 90, 250 and 420 each return
+the oracle's value for them. On 1,000 extents whose slopes and jumps may be negative, any start,
 target and floor, each value is evaluated once, and wherever the values
 evaluated show a shrink, the search returns what the oracle returns. A
 target below the
@@ -6421,9 +6436,37 @@ On `bundle_mixed` on the arranger (block A, 100 descriptors):
    same selection projected again (new maps of the same members), and a
    box's preview (a new block at scale 1.5, the same drawing), the `<svg>`'s
    `width` then the drawing's times 1.5.
+4. **A block sized around its content renders its own rectangle alone**: a
+   Box resize's preview, a `width` 50 and a `height` 30 above the
+   content's, draws every element but the block's own as the content's
+   drawing does, the same objects (layout's `sizedDrawing`), so exactly one
+   element renders again and changes, the block's `rect` (address `{}`);
+   back to the content's drawing, the same one.
 
 What would be wrong: every element rendered again at each change (the 100,
 or the thousands of a large manifest), or a flagged element not rendered.
+
+### Entries kept across drawings (`kept-entries.test.ts`)
+
+A new drawing of a block (a resize at rest, its release) keeps what it
+shares with the drawing before, so the node renders only what changed.
+On `bundle_mixed`, `group_elided_members`, `bundle_arranged_roots`,
+`virtual_cards` and `maps_seconds` (frames, cards, ancestor cards, virtual
+cards, maps), block A drawn at its own placement, then 33 longer, 50 wider
+than its content, 80 wider and 20 taller, 17 shorter and 5 wider, and at
+its own placement again:
+
+1. **Descriptors** written element by element and kept per element object
+   equal writers' `toDescriptors` of the whole drawing, in every one.
+2. **Entries** equal entries made afresh (from copies of the descriptors,
+   for which no entry was ever made): key, address, role, attributes, box,
+   owner, every member.
+3. **Kept**: at the block's own length with a size request, every entry is
+   the very object of the block's own drawing but the backdrop's (role
+   `block`); the own placement again gives the first array itself.
+
+What would be wrong: an entry kept with another drawing's box, key or
+index, or none kept, so a Box resize renders thousands of elements again.
 
 ### The canvas in an editor (`canvas-editors.test.ts`)
 
@@ -6594,6 +6637,11 @@ index:
    start left of its middle plus `SLACK`, the brute force's count.
 5. **One index per drawing**: `cullIndexOf` gives the same index for the
    same entries and drawing, a new one for another drawing.
+6. **Kept for the same elements**: block A of `bundle_mixed` sized 40
+   wider than its content gives a new list of the same entries below the
+   block's rectangle, each drawing the same element object, and the index
+   of the content's drawing; 40 longer, every element drawn again, a new
+   index.
 
 What the canvas shows of a culled drawing (elements appearing as the view
 moves onto them, the export complete) is the end-to-end culling test's;
@@ -6672,27 +6720,28 @@ of five moves released without a rest.
 
 | mode, handle, step | moves | first rest | second rest | release after a rest | release without a rest |
 |---|---:|---:|---:|---:|---:|
-| Stretch, right, (12, 0) | 0 | 4 | 2 | 0 | 2 |
-| Box, right, (12, 0) | 0 | 1 | 1 | 0 | 1 |
+| Stretch, right, (12, 0) | 0 | 3 | 2 | 0 | 2 |
+| Box, right, (12, 0) | 0 | 0 | 0 | 0 | 0 |
 | Scale, bottom-right, (12, 6) | 0 | 0 | 0 | 0 | 0 |
 
 Derivation. A Stretch from the right solves the length (the resize
 sections): A's width grows one for one with its length from 400, so the
-target 60 further lies at length 460. Its first solve draws the floor
-(length 8, the extent a shrink stops at), the neighbour of the stored
-length (400 + 1/2048, the slope's second point; the stored length is the
-block's own drawing), the Newton guess 460 and its neighbour
-460 + 1/2048, which proves 460 the largest length that fits: 4; the
-preview's block is drawn at 460 already. The second rest, at 520, draws
-only its guess and the neighbour, the floor and the slope being
-remembered (equal placements share a drawing): 2. The release at the
-rested point finds every drawing of its solve remembered: 0, and the
-stored block (length 520) draws the drawing of its preview. The second
-resize starts from 520, its floor and slope remembered, and its release
-draws 580 and its neighbour: 2. A Box from the right draws the content
-at no size request, A's own drawing (its `width` is `null`), and then the
-block at the new `width`: 1 per rest and per release without one. A
-Scale changes no placement member a drawing depends on: 0.
+target 60 further lies at length 460. Its first solve draws the neighbour
+of the stored length (400 + 1/2048, the slope's second point; the stored
+length is the block's own drawing, which fits, so the floor is not drawn),
+the Newton guess 460 and its neighbour 460 + 1/2048, which proves 460 the
+largest length that fits: 3; the preview's block is drawn at 460 already.
+The second rest, at 520, is the Newton step from 460 over the slope to its
+neighbour, kept by the gesture: 520 and its neighbour, 2. The release at
+the rested point finds 520 and its neighbour known: 0, and the stored
+block (length 520) draws the drawing of its preview. The second resize
+starts from 520 with nothing kept, its slope's second point remembered
+(equal placements share a drawing), and its release draws 580 and its
+neighbour: 2. A Box from the right draws the content at no size request,
+A's own drawing (its `width` is `null`), and the block at a new `width` is
+that drawing with its own size changed (layout's `sizedDrawing`): 0 per
+rest and per release. A Scale changes no placement member a drawing
+depends on: 0.
 
 The node follows the pointer without being drawn again: after the five
 moves of a Stretch by 12 its node keeps its width and its `<svg>`
