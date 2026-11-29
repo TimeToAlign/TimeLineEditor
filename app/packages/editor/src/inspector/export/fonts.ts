@@ -1,14 +1,14 @@
 /**
  * The drawing's two fonts and their licences, as the schema package ships
  * them, for an export to carry: embedded in an SVG as base64, or beside a
- * TikZ document in a ZIP. Each file is an asset of the build, fetched the
- * first time an export needs it and kept.
+ * TikZ document in a ZIP. Each font is an asset of the build, fetched the
+ * first time an export needs it and kept; each licence is text in a chunk of
+ * its own, imported then and encoded as UTF-8, which gives back the file's
+ * bytes (both are UTF-8 without a byte order mark).
  */
 
 import type { EmbeddedFonts } from "@timetoalign/tilie-writers";
 import textFontUrl from "@timetoalign/timetoshare/fonts/DejaVuSans.ttf?url";
-import textLicenceUrl from "@timetoalign/timetoshare/fonts/DejaVuSans-LICENSE?url";
-import musicLicenceUrl from "@timetoalign/timetoshare/fonts/NotoMusic-LICENSE?url";
 import musicFontUrl from "@timetoalign/timetoshare/fonts/NotoMusic-Regular.ttf?url";
 
 /** A file an export carries: its name and its bytes. */
@@ -24,12 +24,43 @@ export interface FontSource {
   files(): Promise<readonly BundledFile[]>;
 }
 
+/** How one file's bytes are loaded, given its name for the error. */
+type Load = (name: string) => Promise<Uint8Array>;
+
+/** An asset of the build, fetched from `url`. */
+function fetchedFrom(url: string): Load {
+  return async (name) => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`the font file ${name} could not be loaded (HTTP ${response.status}).`);
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  };
+}
+
+/** A text the build serves as a module, imported by `text` and encoded as UTF-8. */
+function encodedFrom(text: () => Promise<{ readonly default: string }>): Load {
+  return async (name) => {
+    try {
+      return new TextEncoder().encode((await text()).default);
+    } catch (cause) {
+      throw new Error(`the font file ${name} could not be loaded.`, { cause });
+    }
+  };
+}
+
 /** The four files, by name, in the order a ZIP lists them. */
-const FILES: readonly (readonly [string, string])[] = [
-  ["DejaVuSans.ttf", textFontUrl],
-  ["NotoMusic-Regular.ttf", musicFontUrl],
-  ["DejaVuSans-LICENSE", textLicenceUrl],
-  ["NotoMusic-LICENSE", musicLicenceUrl],
+const FILES: readonly (readonly [string, Load])[] = [
+  ["DejaVuSans.ttf", fetchedFrom(textFontUrl)],
+  ["NotoMusic-Regular.ttf", fetchedFrom(musicFontUrl)],
+  [
+    "DejaVuSans-LICENSE",
+    encodedFrom(() => import("@timetoalign/timetoshare/fonts/DejaVuSans-LICENSE?raw")),
+  ],
+  [
+    "NotoMusic-LICENSE",
+    encodedFrom(() => import("@timetoalign/timetoshare/fonts/NotoMusic-LICENSE?raw")),
+  ],
 ];
 
 /** The bytes the encoder turns into one string at a time, a multiple of 3 below the argument limit. */
@@ -44,20 +75,16 @@ export function base64Of(bytes: Uint8Array): string {
   return parts.join("");
 }
 
-async function fetched(name: string, url: string): Promise<BundledFile> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`the font file ${name} could not be loaded (HTTP ${response.status}).`);
-  }
-  return { name, bytes: new Uint8Array(await response.arrayBuffer()) };
+async function loaded(name: string, load: Load): Promise<BundledFile> {
+  return { name, bytes: await load(name) };
 }
 
-/** The fonts of the build: each file fetched once, a failed fetch tried again next time. */
+/** The fonts of the build: each file loaded once, a failed load tried again next time. */
 export function bundledFonts(): FontSource {
   let files: Promise<readonly BundledFile[]> | null = null;
   const load = (): Promise<readonly BundledFile[]> => {
     if (files === null) {
-      files = Promise.all(FILES.map(([name, url]) => fetched(name, url)));
+      files = Promise.all(FILES.map(([name, load]) => loaded(name, load)));
       files.catch(() => {
         files = null;
       });

@@ -6505,9 +6505,14 @@ card cut above, whose derived stem is `Bare`:
 - `base64Of` writes standard padded base64: `[]` → ``, `"M"` → `TQ==`,
   `"Ma"` → `TWE=`, `"Man"` → `TWFu`, and 100,000 bytes of 255 (more than one
   chunk of the encoder) → `/` repeated 133,332 times then `/w==`. The
-  bundled fonts are fetched once however often they are asked for: two
-  requests for the embedded fonts and the files fetch each of the four
-  URLs exactly once (`fetch` stubbed).
+  bundled fonts are loaded once however often they are asked for: two
+  requests for the embedded fonts and the files fetch each of the two font
+  URLs exactly once (`fetch` stubbed). The two licences are not fetched:
+  they are imported as text (a URL of an extensionless file is a module
+  request in the development server, which would parse the licence as
+  script) and encoded as UTF-8, and each equals the schema package's file
+  of its name (`fonts/`) byte for byte, since both files are UTF-8 without
+  a byte order mark.
 
 **The section** (`export-section.test.ts`), mounted alone in jsdom with a
 recording `post` in its context and the rasteriser and the bundled fonts

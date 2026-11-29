@@ -1,5 +1,8 @@
 /** What a graphic export writes and copies; the expected values are derived in `README.md` ("Graphic export"). */
 
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
 import { writeSvg, writeTikz } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
@@ -332,7 +335,7 @@ describe("the fonts", () => {
     expect(base64Of(new Uint8Array(100_000).fill(255))).toBe(`${"/".repeat(133_332)}/w==`);
   });
 
-  it("are fetched once however often they are asked for", async () => {
+  it("are loaded once however often they are asked for, the licences as the schema package's files", async () => {
     const fetched: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       fetched.push(url);
@@ -342,7 +345,17 @@ describe("the fonts", () => {
     expect(await fonts.embedded()).toEqual({ text: "TQ==", music: "TQ==" });
     const files = await fonts.files();
     expect(await fonts.embedded()).toEqual({ text: "TQ==", music: "TQ==" });
+    expect(await fonts.files()).toBe(files);
     expect(files.map((file) => file.name)).toEqual([...FILE_NAMES]);
-    expect([fetched.length, new Set(fetched).size]).toEqual([4, 4]);
+    expect([fetched.length, new Set(fetched).size]).toEqual([2, 2]);
+    // As plain arrays: the encoder's bytes and the file's come from different realms in jsdom.
+    const shipped = (name: string) => [
+      ...readFileSync(
+        createRequire(import.meta.url).resolve(`@timetoalign/timetoshare/fonts/${name}`),
+      ),
+    ];
+    expect(files.slice(2).map(({ name, bytes }) => ({ name, bytes: [...bytes] }))).toEqual(
+      ["DejaVuSans-LICENSE", "NotoMusic-LICENSE"].map((name) => ({ name, bytes: shipped(name) })),
+    );
   });
 });
