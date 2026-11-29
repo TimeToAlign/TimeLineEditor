@@ -4,11 +4,16 @@
  * lists the names of its levels, outermost first (`["part", "page",
  * "accolade", "measure"]`). The root's children are items of the first
  * level, theirs of the second, and so on: a timeline's level is the one at
- * its depth below the root, whether it has children or not. Every value on
- * a skeleton's timelines counts the items of the one level whose items are
- * each 1 long (pages). This is not the statements' skeleton (`skeletonOf`).
+ * its depth below the root, whether it has children or not. A value on a
+ * skeleton's timelines counts the items of the one level whose items are
+ * each 1 long (the unit level, pages), except on a timeline of a named
+ * level below it, which counts its own level's items, its own length being
+ * one (an accolade's values count accolades). This is not the statements'
+ * skeleton (`skeletonOf`).
  */
 
+import type { NumberType } from "@timetoalign/timetoshare";
+import type { CoordinateValue } from "../number/coordinate.ts";
 import { Rational } from "../number/rational.ts";
 import { toRational } from "../number/real.ts";
 import { lengthOf } from "./invariants.ts";
@@ -24,8 +29,8 @@ const LEVELS_KEY = "skeleton";
 /** A skeleton's root as readers name its timelines: its levels and the unit its values count. */
 interface EditionLevels {
   readonly levels: readonly string[];
-  /** The unit spelled out: the plural of the first level whose items are each 1 long, else `ordinals`. */
-  readonly unit: string;
+  /** The index in `levels` of the unit level, the first whose items are each 1 long; -1 where none is. */
+  readonly counted: number;
 }
 
 /** How a timeline inside a skeleton is named: its level and the unit its values count, spelled out. */
@@ -35,8 +40,19 @@ export interface SkeletonWords {
    * `null` for the root itself and for a depth the root names no level at.
    */
   readonly level: string | null;
-  /** The plural of the level whose items are each 1 long (`pages`); `ordinals` where none is. */
+  /**
+   * The unit its values count, spelled out: below the unit level (the first
+   * whose items are each 1 long) the plural of its own level (`accolades`)
+   * where its length is known and not 0; else the unit level's plural
+   * (`pages`); `ordinals` where no level's items are each 1 long.
+   */
   readonly unit: string;
+  /**
+   * The length on its own axis of one item of `unit`, which its values are
+   * divided by (`countedValue`): its own length where it counts its own
+   * level's items; `null` where its values count as they are.
+   */
+  readonly itemLength: Rational | null;
 }
 
 /** The levels a root states: a non-empty list of non-empty names; `null` for anything else. */
@@ -59,12 +75,11 @@ function oneLong(timeline: TimelineManifest): boolean {
 }
 
 /**
- * The unit the values on `root`'s timelines count: the plural (the name
- * and `s`) of the first of `levels` whose items, the timelines at its depth
- * below `root`, are at least one and each exactly 1 long; `ordinals` where
- * none is. One walk of the tree.
+ * The unit level of `root`'s timelines: the index of the first of `levels`
+ * whose items, the timelines at its depth below `root`, are at least one
+ * and each exactly 1 long; -1 where none is. One walk of the tree.
  */
-function countedUnit(root: TimelineManifest, levels: readonly string[]): string {
+function unitLevel(root: TimelineManifest, levels: readonly string[]): number {
   const items = levels.map(() => 0);
   const unitLong = levels.map(() => true);
   const visit = (timeline: TimelineManifest, depth: number) => {
@@ -76,8 +91,15 @@ function countedUnit(root: TimelineManifest, levels: readonly string[]): string 
     for (const child of timeline.children) visit(child, depth + 1);
   };
   visit(root, 0);
-  const counted = levels.findIndex((_, at) => (items[at] ?? 0) > 0 && unitLong[at] === true);
-  return counted < 0 ? "ordinals" : `${levels[counted]}s`;
+  return levels.findIndex((_, at) => (items[at] ?? 0) > 0 && unitLong[at] === true);
+}
+
+/** A timeline's length on its own axis where it is known and not 0; `null` otherwise. */
+function knownLength(timeline: TimelineManifest): Rational | null {
+  const length = lengthOf(timeline);
+  if (length === null) return null;
+  const exact = toRational(length.value);
+  return exact.numerator === 0n ? null : exact;
 }
 
 /**
@@ -91,22 +113,24 @@ function levelsOf(root: TimelineManifest): EditionLevels | null {
   const known = editionLevels.get(root);
   if (known !== undefined) return known;
   const levels = statedLevels(root);
-  const found = levels === null ? null : { levels, unit: countedUnit(root, levels) };
+  const found = levels === null ? null : { levels, counted: unitLevel(root, levels) };
   editionLevels.set(root, found);
   return found;
 }
 
 /**
  * How `manifest`'s timeline `timeline` is named inside a skeleton: the
- * level at its depth below its root and the unit the skeleton's values
- * count, spelled out (`SkeletonWords`); `null` for a timeline whose root is
+ * level at its depth below its root, the unit its values count, spelled
+ * out, and the length of one item of it where its values are divided by it
+ * (`SkeletonWords`); `null` for a timeline whose root is
  * no skeleton's (not in `ordinals`, or its `meta` `skeleton` missing or not
  * a non-empty list of non-empty names) and for an ID no timeline carries.
  * The levels are found once per root object.
  */
 export function skeletonWords(manifest: Manifest, timeline: string): SkeletonWords | null {
-  let at = locateTimeline(manifest, timeline);
-  if (at === undefined) return null;
+  const located = locateTimeline(manifest, timeline);
+  if (located === undefined) return null;
+  let at = located;
   let depth = 0;
   while (at.parent !== undefined) {
     at = at.parent;
@@ -114,8 +138,27 @@ export function skeletonWords(manifest: Manifest, timeline: string): SkeletonWor
   }
   const found = levelsOf(at.timeline);
   if (found === null) return null;
-  const level = depth === 0 ? null : (found.levels[depth - 1] ?? null);
-  return { level, unit: found.unit };
+  const { levels, counted } = found;
+  const level = depth === 0 ? null : (levels[depth - 1] ?? null);
+  const below = level !== null && counted >= 0 && depth - 1 > counted;
+  const itemLength = below ? knownLength(located.timeline) : null;
+  if (itemLength !== null) return { level, unit: `${level}s`, itemLength };
+  return { level, unit: counted < 0 ? "ordinals" : `${levels[counted]}s`, itemLength: null };
+}
+
+/**
+ * `value`, of `numberType`, as a timeline inside a skeleton counts it:
+ * divided by `itemLength` (`SkeletonWords`), exactly, a fraction (a
+ * float's exact binary value, never float division); as it is, in its own
+ * number type, where `itemLength` is `null`.
+ */
+export function countedValue(
+  value: CoordinateValue,
+  numberType: NumberType,
+  itemLength: Rational | null,
+): { readonly value: CoordinateValue; readonly numberType: NumberType } {
+  if (itemLength === null) return { value, numberType };
+  return { value: toRational(value).divide(itemLength), numberType: "fraction" };
 }
 
 /** A timeline's name headed by its level inside a skeleton (`page 129`); the name alone elsewhere. */

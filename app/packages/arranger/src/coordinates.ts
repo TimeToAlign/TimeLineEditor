@@ -39,6 +39,7 @@ import type {
   Real,
   ResolvedVirtualTimeline,
   Row,
+  SkeletonWords,
   TimelineAxis,
   TimelineManifest,
   Timestamp,
@@ -48,6 +49,7 @@ import {
   ancestorMembers,
   compareCodePoints,
   coordinateWord,
+  countedValue,
   displayOrder,
   FlowMapError,
   findTimeline,
@@ -1662,27 +1664,33 @@ function expressedText(value: Expressed, decimals: number): string {
   return prettyText(value.value, value.numberType, value.unit, decimals);
 }
 
+/** What a timeline's values count inside a skeleton: the unit spelled out and the length of one item (core's `SkeletonWords`). */
+export type Counting = Pick<SkeletonWords, "unit" | "itemLength">;
+
 /**
  * The value of one row of a timestamp as the flag writes it, rounded to
- * `decimals` places; a row that gives none says why, in core's words. A
- * coordinate's number in `ordinals` is followed by `unit` instead of its
- * own unit where one is given (a skeleton's unit spelled out, `pages`).
+ * `decimals` places; a row that gives none says why, in core's words. Given
+ * `counting`, a coordinate in `ordinals` counts its items (core's
+ * `countedValue`: divided by the item length, if any, exactly) and is
+ * followed by the unit spelled out (`1/4 accolades`, `5/8 pages`) instead
+ * of its own unit.
  */
 export function rowValueText(
   row: TimestampRow,
   decimals: number,
-  unit: string | null = null,
+  counting: Counting | null = null,
 ): string {
   const { value } = row;
   if (value === null) return row.missing ?? "";
   if (
-    unit !== null &&
+    counting !== null &&
     row.row.map === null &&
     typeof value === "object" &&
     "unit" in value &&
     value.unit === "ordinals"
   ) {
-    return `${prettyText(value.value, value.numberType, null, decimals)} ${unit}`;
+    const counted = countedValue(value.value, value.numberType, counting.itemLength);
+    return `${prettyText(counted.value, counted.numberType, null, decimals)} ${counting.unit}`;
   }
   return expressedText(value, decimals);
 }
@@ -1694,8 +1702,11 @@ export interface FlagPart {
   readonly name: string;
   /** What its coordinate's row is called (core's `coordinateWord`): `ordinal` in `ordinals`, else `coordinate`. */
   readonly coordinateName: string;
-  /** Inside a skeleton, the unit its values count, spelled out (`pages`); `null` elsewhere. */
-  readonly unit: string | null;
+  /**
+   * Inside a skeleton, what its values count: the unit spelled out (`pages`, `accolades`) and
+   * the length of one item; `null` elsewhere.
+   */
+  readonly counting: Counting | null;
   /** Its coordinate's row and one row per map drawn for it, top to bottom as they are drawn. */
   readonly rows: readonly TimestampRow[];
 }
@@ -1706,14 +1717,16 @@ export interface FlagPart {
  * consecutive rows of one timeline, in their order (its maps drawn above its
  * line before its coordinate), named by its coordinate row's label. With
  * `manifest`, the pin's block's, a part inside a skeleton is headed by its
- * level and counts the skeleton's unit (core's `skeletonWords`).
+ * level and counts what its values count (core's `skeletonWords`): pages,
+ * or below the unit level its own level's items.
  */
 export function flagParts(pin: Pin, manifest?: Manifest): FlagPart[] {
   const units = new Map(pin.timestamp.parts.map((part) => [part.timeline, part.unit]));
   const parts: FlagPart[] = [];
-  const named = (timeline: string, label: string): Pick<FlagPart, "name" | "unit"> => {
+  const named = (timeline: string, label: string): Pick<FlagPart, "name" | "counting"> => {
     const words = manifest === undefined ? null : skeletonWords(manifest, timeline);
-    return { name: namedByLevel(label, words), unit: words?.unit ?? null };
+    const counting = words === null ? null : { unit: words.unit, itemLength: words.itemLength };
+    return { name: namedByLevel(label, words), counting };
   };
   for (const row of timestampRows(pin)) {
     const last = parts.at(-1);

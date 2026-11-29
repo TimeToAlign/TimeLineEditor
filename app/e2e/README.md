@@ -2852,10 +2852,16 @@ point lies on a whole pixel, with Show coordinates pressed: page 1's
 line (y 68.953125, from 71.95849609375, 200 units a page in the
 arranger's drawing at the pane) hovered at 5/8 (125 units in; half a
 pixel is 1/400 page, within which 5/8 is the simplest fraction) flags
-`accolade 2` `ordinal 1/8 pages` (5/8 − 1/2), `measure 8` `ordinal 1/40
-pages` (1/8 − 1/10), `page 1` `ordinal 5/8 pages` and `Skeleton` `ordinal
-5/8 pages`, each part's head and its row as the canvas writes them; the
-pages are each 1 long, so the values count `pages`.
+`accolade 2` `ordinal 1/4 accolades` ((5/8 − 1/2) / 1/2), `measure 8`
+`ordinal 1/4 measures` ((1/8 − 1/10) / 1/10), `page 1` `ordinal 5/8
+pages` and `Skeleton` `ordinal 5/8 pages`, each part's head and its row
+as the canvas writes them: the pages are each 1 long, so the page and the
+root count `pages`, and each level below counts its own items, its own
+length being one. A click there pins the reading, and the Timestamp tab's
+fields "ordinal of accolade 2" and "ordinal of measure 8" hold `1/4`,
+"ordinal of page 1" `5/8`. What would be wrong: an accolade or a measure
+counting pages (`1/8 pages`, `1/40 pages`), or the tab keeping the
+schema value where the flag counts items.
 C toggles the flag. A click on a line pins the reading: the Timestamp tab
 is selected and shows the pinned timestamp's name header
 (`timestamp-name`) and Properties (`timestamp-properties`), the pinned wedge and the line's two pieces stay when the pointer

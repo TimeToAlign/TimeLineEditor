@@ -2840,18 +2840,39 @@ describe("the flag of a skeleton", () => {
       part.name,
       part.rows.map((row) => [
         row.row.map === null ? part.coordinateName : row.label,
-        rowValueText(row, 3, part.unit),
+        rowValueText(row, 3, part.counting),
       ]),
     ]);
   }
 
-  it("heads each part by its level and counts the skeleton's unit, the root by its name", () => {
+  it("heads each part by its level and counts pages down to the pages, the root by its name", () => {
     expect(flagOf(skeletonView(), "p129", q(5, 8))).toEqual([
-      ["measure 14", [["ordinal", "1/8 pages"]]],
-      ["accolade 2", [["ordinal", "1/8 pages"]]],
+      ["measure 14", [["ordinal", "1/4 measures"]]],
+      ["accolade 2", [["ordinal", "1/4 accolades"]]],
       ["page 129", [["ordinal", "5/8 pages"]]],
       ["part Choräle", [["ordinal", "5/8 pages"]]],
       ["Book", [["ordinal", "1 5/8 pages"]]],
+    ]);
+  });
+
+  it("counts an accolade in accolades and a measure in measures, each by its own length", () => {
+    expect(flagOf(skeletonView(), "p129", q(3, 8))).toEqual([
+      ["measure 13", [["ordinal", "1/2 measures"]]],
+      ["accolade 1", [["ordinal", "3/4 accolades"]]],
+      ["page 129", [["ordinal", "3/8 pages"]]],
+      ["part Choräle", [["ordinal", "3/8 pages"]]],
+      ["Book", [["ordinal", "1 3/8 pages"]]],
+    ]);
+  });
+
+  it("counts pages on an accolade of unknown length, its measure still in measures", () => {
+    const view = changed(skeletonView(), {
+      type: "set",
+      changes: [{ target: inBlock(A, idAddress("p129_a1")), values: { length: null } }],
+    });
+    expect(flagOf(view, "p129", q(3, 8)).slice(0, 2)).toEqual([
+      ["measure 13", [["ordinal", "1/2 measures"]]],
+      ["accolade 1", [["ordinal", "3/8 pages"]]],
     ]);
   });
 
@@ -2895,7 +2916,9 @@ describe("the flag of a skeleton", () => {
     if (pin === null) throw new Error("no pin of melody");
     const parts = flagParts(pin, manifest);
     expect(parts).toEqual(flagParts(pin).map((part) => ({ ...part })));
-    expect(parts.map(({ name, coordinateName, unit }) => [name, coordinateName, unit])).toEqual([
+    expect(
+      parts.map(({ name, coordinateName, counting }) => [name, coordinateName, counting]),
+    ).toEqual([
       ["Phrase", "coordinate", null],
       ["Melody", "coordinate", null],
     ]);

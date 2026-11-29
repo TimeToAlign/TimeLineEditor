@@ -827,8 +827,8 @@ describe("the flag", () => {
         ),
       ]),
     ).toEqual([
-      ["measure 14", ["ordinal 1/8 pages"]],
-      ["accolade 2", ["ordinal 1/8 pages"]],
+      ["measure 14", ["ordinal 1/4 measures"]],
+      ["accolade 2", ["ordinal 1/4 accolades"]],
       ["page 129", ["ordinal 5/8 pages"]],
       ["part Choräle", ["ordinal 5/8 pages"]],
       ["Book", ["ordinal 1 5/8 pages"]],

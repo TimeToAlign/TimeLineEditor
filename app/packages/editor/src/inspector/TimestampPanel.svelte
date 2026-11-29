@@ -72,7 +72,9 @@ function textOf(format: Format) {
 function commitValue(row: ValueRow): void {
   const text = drafts.drafts[row.key];
   if (pin === null || text === undefined || !row.editable || row.numberType === null) return;
-  const value = parseAxisValue(text, row.numberType);
+  const typed = parseAxisValue(text, row.numberType);
+  const value =
+    typed instanceof Rational && row.itemLength !== null ? typed.multiply(row.itemLength) : typed;
   const position = value instanceof Rational ? positionFor(pin, row.row, value) : value;
   if (!(position instanceof Rational)) {
     drafts.refused(row.key, position.message);

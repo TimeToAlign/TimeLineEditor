@@ -1,8 +1,9 @@
 /** A skeleton's levels and unit; derived in `README.md` ("A skeleton's levels and unit"). */
 
 import { describe, expect, it } from "vitest";
-import { namedByLevel, skeletonWords } from "../src/manifest/editionLevels.ts";
+import { countedValue, namedByLevel, skeletonWords } from "../src/manifest/editionLevels.ts";
 import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
+import { Rational } from "../src/number/rational.ts";
 import type { View } from "../src/workspace/view.ts";
 import { A, at, block, changed, viewOf } from "./support.ts";
 
@@ -74,16 +75,27 @@ const SKELETON: View = changed(viewOf([A, "bare.yaml"]), {
   timeline: BOOK,
 });
 
-/** `SKELETON` with `meta` of the root `id` set to `meta`. */
-const withMeta = (meta: object, id = "book"): Manifest =>
-  block(changed(SKELETON, { type: "set", changes: [{ target: at(id), values: { meta } }] }))
-    .manifest;
+/** `SKELETON` with `values` set on the timeline `id`. */
+const withValues = (values: object, id: string): Manifest =>
+  block(changed(SKELETON, { type: "set", changes: [{ target: at(id), values }] })).manifest;
 
-/** Every timeline of `IDS` as `[id, level, unit]`, `null` where it is in no skeleton. */
+/** `SKELETON` with `meta` of the root `id` set to `meta`. */
+const withMeta = (meta: object, id = "book"): Manifest => withValues({ meta }, id);
+
+/** `n/d` as a rational. */
+const q = (n: bigint, d = 1n) => Rational.fromParts(n, d);
+
+/**
+ * Every timeline of `IDS` as `[id, [level, unit, item length]]`, the item
+ * length as `n/d` text; `null` where it is in no skeleton.
+ */
 const wordsOf = (manifest: Manifest) =>
   IDS.map((id) => {
     const words = skeletonWords(manifest, id);
-    return [id, words === null ? null : [words.level, words.unit]];
+    return [
+      id,
+      words === null ? null : [words.level, words.unit, words.itemLength?.toString() ?? null],
+    ];
   });
 
 describe("a skeleton's levels and unit", () => {
@@ -92,17 +104,17 @@ describe("a skeleton's levels and unit", () => {
   it("reads each level at its depth, the unit from the first level whose items are all 1 long", () => {
     expect(wordsOf(manifest)).toEqual([
       ["bare", null],
-      ["book", [null, "pages"]],
-      ["front", ["part", "pages"]],
-      ["front_p1", ["page", "pages"]],
-      ["chorales", ["part", "pages"]],
-      ["p129", ["page", "pages"]],
-      ["p129_a1", ["accolade", "pages"]],
-      ["m12", ["measure", "pages"]],
-      ["m13", ["measure", "pages"]],
-      ["p129_a2", ["accolade", "pages"]],
-      ["m14", ["measure", "pages"]],
-      ["p130", ["page", "pages"]],
+      ["book", [null, "pages", null]],
+      ["front", ["part", "pages", null]],
+      ["front_p1", ["page", "pages", null]],
+      ["chorales", ["part", "pages", null]],
+      ["p129", ["page", "pages", null]],
+      ["p129_a1", ["accolade", "accolades", "1/2"]],
+      ["m12", ["measure", "measures", "1/4"]],
+      ["m13", ["measure", "measures", "1/4"]],
+      ["p129_a2", ["accolade", "accolades", "1/2"]],
+      ["m14", ["measure", "measures", "1/2"]],
+      ["p130", ["page", "pages", null]],
     ]);
     expect(skeletonWords(manifest, "nothing")).toBe(null);
     expect([
@@ -114,25 +126,62 @@ describe("a skeleton's levels and unit", () => {
 
   it("names no level below a shorter list, keeping the unit", () => {
     expect(wordsOf(withMeta({ skeleton: ["part", "page"] })).slice(1)).toEqual([
-      ["book", [null, "pages"]],
-      ["front", ["part", "pages"]],
-      ["front_p1", ["page", "pages"]],
-      ["chorales", ["part", "pages"]],
-      ["p129", ["page", "pages"]],
-      ["p129_a1", [null, "pages"]],
-      ["m12", [null, "pages"]],
-      ["m13", [null, "pages"]],
-      ["p129_a2", [null, "pages"]],
-      ["m14", [null, "pages"]],
-      ["p130", ["page", "pages"]],
+      ["book", [null, "pages", null]],
+      ["front", ["part", "pages", null]],
+      ["front_p1", ["page", "pages", null]],
+      ["chorales", ["part", "pages", null]],
+      ["p129", ["page", "pages", null]],
+      ["p129_a1", [null, "pages", null]],
+      ["m12", [null, "pages", null]],
+      ["m13", [null, "pages", null]],
+      ["p129_a2", [null, "pages", null]],
+      ["m14", [null, "pages", null]],
+      ["p130", ["page", "pages", null]],
     ]);
   });
 
   it("counts ordinals where no level's items are all 1 long", () => {
     const words = withMeta({ skeleton: ["part"] });
     expect([skeletonWords(words, "front"), skeletonWords(words, "p129")]).toEqual([
-      { level: "part", unit: "ordinals" },
-      { level: null, unit: "ordinals" },
+      { level: "part", unit: "ordinals", itemLength: null },
+      { level: null, unit: "ordinals", itemLength: null },
+    ]);
+    expect(IDS.map((id) => skeletonWords(words, id)?.itemLength ?? null)).toEqual(
+      IDS.map(() => null),
+    );
+  });
+
+  it("counts pages on a lower level's timeline of unknown or zero length", () => {
+    const unknown = withValues({ length: null }, "p129_a1");
+    expect(wordsOf(unknown).slice(6, 9)).toEqual([
+      ["p129_a1", ["accolade", "pages", null]],
+      ["m12", ["measure", "measures", "1/4"]],
+      ["m13", ["measure", "measures", "1/4"]],
+    ]);
+    expect(skeletonWords(withValues({ length: [0, 1] }, "m14"), "m14")).toEqual({
+      level: "measure",
+      unit: "pages",
+      itemLength: null,
+    });
+  });
+
+  it("divides a value by the item length exactly, keeping it where there is none", () => {
+    expect([
+      countedValue(q(1n, 8n), "fraction", q(1n, 2n)),
+      countedValue(q(3n, 8n), "fraction", q(1n, 2n)),
+      countedValue(q(1n, 8n), "fraction", q(1n, 4n)),
+      countedValue(q(5n, 8n), "fraction", null),
+      countedValue(3n, "int", null),
+      countedValue(1n, "int", q(1n, 4n)),
+      countedValue(0.375, "float", q(1n, 2n)),
+    ]).toEqual([
+      { value: q(1n, 4n), numberType: "fraction" },
+      { value: q(3n, 4n), numberType: "fraction" },
+      { value: q(1n, 2n), numberType: "fraction" },
+      { value: q(5n, 8n), numberType: "fraction" },
+      { value: 3n, numberType: "int" },
+      { value: q(4n), numberType: "fraction" },
+      { value: q(3n, 4n), numberType: "fraction" },
     ]);
   });
 

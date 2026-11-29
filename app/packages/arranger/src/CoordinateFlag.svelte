@@ -61,7 +61,7 @@ function isHovered(row: Row): boolean {
         >
           <span class="tilie-coordinates-name">{item.row.map === null ? part.coordinateName : item.label}</span>
           <span class="tilie-coordinates-value" data-testid={item.row.map === null ? "coordinate" : undefined}
-            >{rowValueText(item, decimals, part.unit)}</span
+            >{rowValueText(item, decimals, part.counting)}</span
           >
         </div>
       {/each}

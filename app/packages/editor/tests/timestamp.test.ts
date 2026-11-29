@@ -1079,8 +1079,8 @@ describe("coordinates of a skeleton", () => {
     return store;
   }
 
-  /** The unnamed pin on `p129` at 5/8, read without its group. */
-  function onPage(store: Store): Pin {
+  /** The unnamed pin on `p129` at `position`, 5/8 unless given, read without its group. */
+  function onPage(store: Store, position = q(5, 8)): Pin {
     const block = store.view.blocks[A];
     if (block === undefined) throw new Error("no block A");
     const pin = timelinePin(
@@ -1088,7 +1088,7 @@ describe("coordinates of a skeleton", () => {
       A,
       drawingOf(block, store.view.graphical, fontMetrics),
       "p129",
-      q(5, 8),
+      position,
       store.view.settings.granularity,
       "no_server",
       false,
@@ -1104,14 +1104,30 @@ describe("coordinates of a skeleton", () => {
     const pin = onPage(store);
     drawer(store, true).pinTimestamp(pin);
     expect(groups()).toEqual([
-      ["measure 14", [row("ordinal", "1/8", "pages")]],
-      ["accolade 2", [row("ordinal", "1/8", "pages")]],
+      ["measure 14", [row("ordinal", "1/4", "measures")]],
+      ["accolade 2", [row("ordinal", "1/4", "accolades")]],
       ["page 129", [row("ordinal", "5/8", "pages")]],
       ["part Choräle", [row("ordinal", "5/8", "pages")]],
       ["Book", [row("ordinal", "13/8", "pages")]],
     ]);
-    const book = timelineRows(pin, store.view.blocks[A]?.manifest).at(-1)?.rows[0];
-    expect(book?.copies).toEqual({ value: "13/8", raw: "13/8 ordinals", pretty: "1 5/8 pages" });
+    const shown = timelineRows(pin, store.view.blocks[A]?.manifest);
+    expect([shown.at(-1)?.rows[0]?.copies, shown[1]?.rows[0]?.copies]).toEqual([
+      { value: "13/8", raw: "13/8 ordinals", pretty: "1 5/8 pages" },
+      { value: "1/4", raw: "1/8 ordinals", pretty: "1/4 accolades" },
+    ]);
+  });
+
+  it("read a value typed on an accolade in accolades, its coordinate that times its length", () => {
+    const store = skeleton();
+    const pin = onPage(store);
+    const inspector = drawer(store, true);
+    inspector.pinTimestamp(pin);
+    type(valueField("ordinal of accolade 2"), "3/4");
+    press(valueField("ordinal of accolade 2"), "Enter");
+    expect([inspector.shownPin(), valueField("ordinal of accolade 2").value]).toEqual([
+      pinAt(pin, q(7, 8)),
+      "3/4",
+    ]);
   });
 
   it("name a root without levels as before, its rows still ordinals", () => {

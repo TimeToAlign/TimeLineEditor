@@ -228,7 +228,9 @@ test("a child's flag lists what its line crosses in the card, the child's coordi
   await expect(primary).toHaveText("coordinate 2 ♩");
 });
 
-test("a skeleton's flag heads each part by its level and counts pages", async ({ page }) => {
+test("a skeleton's flag heads each part by its level and counts pages, below them its own items", async ({
+  page,
+}) => {
   const block = await importFixture(page, "skeleton_ordinals");
   const levels = { skeleton: ["page", "accolade", "measure"] };
   expect(
@@ -266,11 +268,17 @@ test("a skeleton's flag heads each part by its level and counts pages", async ({
         ]),
       );
   await expect.poll(parts).toEqual([
-    ["accolade 2", ["ordinal 1/8 pages"]],
-    ["measure 8", ["ordinal 1/40 pages"]],
+    ["accolade 2", ["ordinal 1/4 accolades"]],
+    ["measure 8", ["ordinal 1/4 measures"]],
     ["page 1", ["ordinal 5/8 pages"]],
     ["Skeleton", ["ordinal 5/8 pages"]],
   ]);
+  await page.mouse.click(point.x, Math.round(point.y));
+  const shown = await panel(page, "Timestamp");
+  const field = (name: string) => shown.getByLabel(`ordinal of ${name}`, { exact: true });
+  await expect(field("accolade 2")).toHaveValue("1/4");
+  await expect(field("measure 8")).toHaveValue("1/4");
+  await expect(field("page 1")).toHaveValue("5/8");
 });
 
 test("C toggles the flag", async ({ page }) => {

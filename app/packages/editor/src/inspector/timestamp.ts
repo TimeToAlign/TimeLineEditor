@@ -31,6 +31,7 @@ import type {
   NamedTimestamp,
   Pin,
   Row,
+  SkeletonWords,
   StyleCommand,
   TimestampDisplay,
   TimestampPart,
@@ -41,6 +42,7 @@ import {
   canonicalText,
   coordinateWord,
   copyValue,
+  countedValue,
   findTimeline,
   groupsHolding,
   groupstampByDefault,
@@ -100,6 +102,12 @@ export interface ValueRow {
   readonly numberType: NumberType | null;
   readonly copies: Copies | null;
   readonly editable: boolean;
+  /**
+   * Inside a skeleton, the length of one item the shown value counts (core's `SkeletonWords`):
+   * the coordinate is the shown value times it, and so is a typed value read; `null` where the
+   * value is shown as it is.
+   */
+  readonly itemLength: Rational | null;
 }
 
 /** The rows of one timeline the timestamp crosses: its coordinate's and its maps', top to bottom as drawn. */
@@ -134,6 +142,7 @@ function textRow(key: string, row: Row, label: string, text: string, copied: boo
     numberType: null,
     copies: copied ? { value: text, raw: null, pretty: null } : null,
     editable: false,
+    itemLength: null,
   };
 }
 
@@ -168,6 +177,7 @@ function valueRows(
         pretty: pretty === text ? null : pretty,
       },
       editable,
+      itemLength: null,
     },
   ];
 }
@@ -175,17 +185,19 @@ function valueRows(
 /**
  * The rows of one row of a timestamp: a coordinate's labelled `coordinate`
  * (`coordinateWord` of its unit), a map's by its label. Inside a skeleton
- * (`unit`, the unit its values count spelled out) a coordinate in
- * `ordinals` shows that unit and is copied pretty with it.
+ * (`words`) a coordinate in `ordinals` shows the value it counts (core's
+ * `countedValue`: divided by the item length, if any, exactly) with the
+ * unit spelled out, Copy and the pretty Copy writing that value; the raw
+ * Copy keeps the coordinate and its schema unit.
  */
-function rowsOf(item: TimestampRow, coordinate: string, unit: string | null): ValueRow[] {
+function rowsOf(item: TimestampRow, coordinate: string, words: SkeletonWords | null): ValueRow[] {
   const { row, value } = item;
   const key = JSON.stringify([row.timeline, row.map]);
   const label = row.map === null ? coordinate : item.label;
   if (value === null) return [textRow(key, row, label, item.missing ?? "", false)];
   const rows = valueRows(key, row, label, value, item.editable);
   if (
-    unit === null ||
+    words === null ||
     row.map !== null ||
     typeof value !== "object" ||
     !("unit" in value) ||
@@ -193,11 +205,17 @@ function rowsOf(item: TimestampRow, coordinate: string, unit: string | null): Va
   ) {
     return rows;
   }
-  const pretty = `${prettyText(value.value, value.numberType, null)} ${unit}`;
+  const { itemLength, unit } = words;
+  const counted = countedValue(value.value, value.numberType, itemLength);
+  const text = copyValue(counted.value, counted.numberType);
+  const pretty = `${prettyText(counted.value, counted.numberType, null)} ${unit}`;
   return rows.map((shown) => ({
     ...shown,
+    text,
     unit,
-    copies: shown.copies === null ? null : { ...shown.copies, pretty },
+    numberType: counted.numberType,
+    itemLength,
+    copies: shown.copies === null ? null : { ...shown.copies, value: text, pretty },
   }));
 }
 
@@ -207,8 +225,9 @@ function rowsOf(item: TimestampRow, coordinate: string, unit: string | null): Va
  * top to bottom as they are drawn, named by its coordinate row's label; the
  * group holding the primary coordinate (the anchor's coordinate row) marked
  * `primary`. With `manifest`, the pin's block's, a group inside a skeleton
- * is headed by its level and its coordinate counts the skeleton's unit
- * (core's `skeletonWords`). They are what the coordinate flag lists for the
+ * is headed by its level and its coordinate counts what its values count
+ * (core's `skeletonWords`): pages, or below the unit level its own
+ * level's items. They are what the coordinate flag lists for the
  * pin.
  */
 export function timelineRows(pin: Pin, manifest?: Manifest): TimelineRows[] {
@@ -220,11 +239,7 @@ export function timelineRows(pin: Pin, manifest?: Manifest): TimelineRows[] {
       item.timeline === anchor && item.row.map === null ? { primary: true as const } : {};
     const words = manifest === undefined ? null : skeletonWords(manifest, item.timeline);
     const unit = units.get(item.timeline);
-    const rows = rowsOf(
-      item,
-      unit === undefined ? COORDINATE : coordinateWord(unit),
-      words?.unit ?? null,
-    );
+    const rows = rowsOf(item, unit === undefined ? COORDINATE : coordinateWord(unit), words);
     const name = namedByLevel(item.label, words);
     const last = groups.at(-1);
     if (last === undefined || last.timeline !== item.timeline) {

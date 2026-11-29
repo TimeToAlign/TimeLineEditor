@@ -1466,12 +1466,18 @@ A skeleton is a root in `ordinals` whose `meta` `skeleton` names its
 levels, outermost first; a timeline below it is of the level at its depth
 (the root's children of the first), whether it has children or not, and
 every value on its timelines counts the items of the first level whose
-items are each exactly 1 long. `skeletonWords` gives a timeline's level
-(none for the root) and that unit, spelled out as the level's name and
-`s`; `namedByLevel` heads a name with the level. What proves them is a
-skeleton whose depths differ in what they hold, so that a level read at
-the wrong depth, a unit read from the wrong level or from one item
-instead of all, or a fallback missed gives another word.
+items are each exactly 1 long (the unit level, pages); a timeline of a
+named level below the unit level counts its own level's items instead,
+its own length being one. `skeletonWords` gives a timeline's level
+(none for the root), the unit its values count, spelled out as a level's
+name and `s`, and the length of one item of that unit on its own axis
+where its values are divided by it; `countedValue` divides a coordinate
+by that length, exactly, a fraction; `namedByLevel` heads a name with the
+level. What proves them is a skeleton whose depths differ in what they
+hold, so that a level read at the wrong depth, a unit read from the
+wrong level or from one item instead of all, a lower level counted in
+pages or a page in its own items, or a fallback missed gives another
+word or number.
 
 The skeleton is added by one `add` of a root into block A of `bare.yaml`
 (whose root `bare`, in quarters, stays beside it): `book` "Book"
@@ -1488,19 +1494,32 @@ long): eleven timelines.
 1. **Levels by depth, the unit from the first level all 1 long.** `book`
    gives level none; `front`, `chorales` `part`; `front_p1`, `p129`,
    `p130` `page`; `p129_a1`, `p129_a2` `accolade`; `m12`, `m13`, `m14`
-   `measure`; every one the unit `pages`: the parts are 1 and 2 long, so
-   not every part is 1 long, and every page is. `namedByLevel` gives
-   `page 129` for `p129`, `Book` for the root. `bare` (quarters) and an
-   ID no timeline carries give none.
+   `measure`. The unit level is `page`: the parts are 1 and 2 long, so
+   not every part is 1 long, and every page is. The root, the parts and
+   the pages count `pages`, no length dividing them; the accolades count
+   `accolades`, one 1/2 long, `m12`, `m13` `measures`, one 1/4 long,
+   `m14` `measures`, one 1/2 long (each its own length). `namedByLevel`
+   gives `page 129` for `p129`, `Book` for the root. `bare` (quarters)
+   and an ID no timeline carries give none.
 2. **A shorter list** `[part, page]`: the pages keep `page` and the unit
    `pages`, the accolades and measures get level none (the name alone)
-   and the unit `pages`.
+   and, having no level to count, the unit `pages`, no length.
 3. **No level all 1 long**: `[part]` gives `front` level `part` and every
-   timeline the unit `ordinals`, `p129` level none.
-4. **No skeleton**: `meta` `{}`, and `skeleton` stated as `"part"`, `[]`,
+   timeline the unit `ordinals`, `p129` level none, no length anywhere.
+4. **Unknown and zero lengths**: with `p129_a1`'s length set to null
+   (unknown) it counts `pages`, no length, while its measures still count
+   `measures`; a measure of length 0 (`m14` set to `[0, 1]`) counts
+   `pages`, no length, since nothing is divided by zero.
+5. **The counted value** (`countedValue`): 1/8 on `m14` (one 1/2 long) is
+   1/4, 3/8 on `p129_a1` 3/4, 1/8 on `m13` 1/2, each a fraction; 5/8 on
+   `p129` stays 5/8 in its own number type, and an int `3` (bigint) on a
+   timeline counting as it is stays the bigint 3, int; an int 1 divided
+   by an item 1/4 long is the fraction 4, a float 0.375 divided by 1/2 the
+   fraction 3/4 (the float's exact binary value, no float division).
+6. **No skeleton**: `meta` `{}`, and `skeleton` stated as `"part"`, `[]`,
    `[part, ""]` or `[part, 3]`, give none for every timeline; so does
    `[page]` stated on `bare`, whose unit is quarters.
-5. **Found once per root.** With a getter counting each read of a
+7. **Found once per root.** With a getter counting each read of a
    timeline's `children` (as in "One walk to find timelines"), asking all
    twelve timelines and `nothing` opens 23: the walk of the manifest (12,
    one per timeline) and the walk of `book`'s tree for its unit (11); a

@@ -3872,13 +3872,24 @@ and "2" at 1/2, the accolade "2" of the measure "14", 1/2 long, and the
 page "130"; core's README, "A skeleton's levels and unit", whose unit
 is `pages`), pinned unnamed on `p129` at 5/8, groups its rows as the
 flag lists them, each heading its level and name and each row the word
-`ordinal` with the unit `pages` beside its exact value: `measure 14`
-`1/8`, `accolade 2` `1/8`, `page 129` `5/8`, `part Choräle` `5/8`,
-`Book` `13/8`; Book's Copies write `13/8`, the raw `13/8 ordinals` (the
-schema's unit, unchanged) and the pretty `1 5/8 pages`. With `meta`
-`{}` the headings are the names alone and the unit `ordinals`, the word
+`ordinal` beside the exact value it counts and its unit: the page and
+everything above it count `pages`, its own coordinate; an accolade or a
+measure counts its own level's items, its coordinate divided by its own
+length: `measure 14` `1/4` `measures` (1/8 of 1/2), `accolade 2` `1/4`
+`accolades` (1/8 of 1/2), `page 129` `5/8` `pages`, `part Choräle`
+`5/8` `pages`, `Book` `13/8` `pages`. Book's Copies write `13/8`, the
+raw `13/8 ordinals` (the schema's unit, unchanged) and the pretty `1 5/8
+pages`; the accolade's write the value it shows, `1/4`, the raw `1/8
+ordinals` (its schema value and unit, undivided) and the pretty `1/4
+accolades`. Typing `3/4` into the accolade's field (Enter) moves the pin
+to where the accolade reads 3/4 accolades, its schema coordinate 3/8
+(3/4 × 1/2): the pin is `pinAt` of the pin at 7/8 on `p129`, and the
+field then shows `3/4`. With `meta` `{}` the headings are the names
+alone and the unit `ordinals`, every value undivided (`1/8`), the word
 still `ordinal`. What would be wrong: the heading or the word kept as
-`coordinate`, the unit symbol kept, or the raw Copy changed.
+`coordinate`, an accolade still counting pages, the unit symbol kept,
+the raw Copy changed, or a typed value read as the schema's (the pin at
+1/2 + 3/4).
 
 1. **Pinning, as a rule** (pure, a table). A pin selects Timestamp and
    remembers the tab shown before it; a second pin moves the pin and keeps

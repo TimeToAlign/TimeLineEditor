@@ -4539,12 +4539,17 @@ expand its measure map`. The footer says `click to pin`.
 **The flag names a skeleton's levels and unit.** Given the pin's block's
 manifest, a part on a timeline inside a skeleton (core's `skeletonWords`)
 is headed `<level> <name>`, the root by its name alone, and its coordinate
-in `ordinals` is its pretty number followed by the skeleton's unit
-spelled out; on every axis in `ordinals` the coordinate's row is called
-`ordinal` (core's `coordinateWord`), on every other `coordinate`. What
-would be wrong: a level read at another depth (`accolade 129`), the
-number of the root's axis instead of the part's own, the unit symbol
-kept, or a head changed for a timeline in no skeleton. The skeleton is
+in `ordinals` is its pretty number followed by the unit it counts spelled
+out: on the unit level (pages) and above it the skeleton's unit, its own
+coordinate as it is; below it its own level's plural, its coordinate
+divided by its own length exactly (core's `countedValue`); on every axis
+in `ordinals` the coordinate's row is called `ordinal` (core's
+`coordinateWord`), on every other `coordinate`. What would be wrong: a
+level read at another depth (`accolade 129`), the number of the root's
+axis instead of the part's own, an accolade or a measure still counting
+pages, a page counted in its own items, a length read from another
+timeline (the parent's), the unit symbol kept, or a head changed for a
+timeline in no skeleton. The skeleton is
 core's (its README, "A skeleton's levels and unit"): `book` "Book" (3
 long, `[part, page, accolade, measure]`) of the parts "Vorrede" (`front`,
 the page "I") and "Choräle" (`chorales`, at 1: the page `p129` "129" at
@@ -4553,11 +4558,18 @@ and "2" (`p129_a2` at 1/2, the measure `m14` "14", 1/2 long), and the
 page "130" at 1), added by one `add` beside `bare`'s root in block A;
 its unit is `pages`. Pinned on `p129` at 5/8 (`timelinePin`, without its
 group), the flag lists top to bottom, each child's line drawn above its
-parent's, `measure 14` `ordinal 1/8 pages` (5/8 − 1/2), `accolade 2`
-`ordinal 1/8 pages`, `page 129` `ordinal 5/8 pages`, `part Choräle`
-`ordinal 5/8 pages` (0 + 5/8) and `Book` `ordinal 1 5/8 pages` (1 +
-5/8). With `meta` `skeleton` `[part, page]` the measure and the accolade
-are headed `14` and `2`, still counting `pages`; with `meta` `{}` the
+parent's, `measure 14` `ordinal 1/4 measures` ((5/8 − 1/2) / 1/2),
+`accolade 2` `ordinal 1/4 accolades` ((5/8 − 1/2) / 1/2), `page 129`
+`ordinal 5/8 pages`, `part Choräle` `ordinal 5/8 pages` (0 + 5/8) and
+`Book` `ordinal 1 5/8 pages` (1 + 5/8). Pinned at 3/8, where the
+accolade's length and the measure's differ, `measure 13` `ordinal 1/2
+measures` ((3/8 − 1/4) / 1/4), `accolade 1` `ordinal 3/4 accolades`
+(3/8 / 1/2), `page 129` `ordinal 3/8 pages`, `part Choräle` `ordinal 3/8
+pages`, `Book` `ordinal 1 3/8 pages`. With `p129_a1`'s length unknown
+(a `set` of `length` null) the accolade counts `ordinal 3/8 pages`
+again while its measure still counts `1/2 measures`. With `meta`
+`skeleton` `[part, page]` the measure and the accolade are headed `14`
+and `2`, still counting `pages` (`1/8 pages`); with `meta` `{}` the
 heads are the names alone and every value counts `ordinals` (`5/8
 ordinals`), the row still `ordinal`. On `map`'s `melody` at 4 (quarters)
 the parts, given the manifest, are those without it: `Phrase` and
@@ -6941,10 +6953,10 @@ pole's left, at the node's left + 263.53662109375 − 0.5 − 180). It holds two
   On a skeleton (`SKELETON_BOOK` beside `bare`, section "Show
   coordinates", the flag naming a skeleton's levels), hovering `p129`'s
   line at 5/8 shows the heads and rows that section derives, as the
-  canvas writes them: `measure 14` `ordinal` `1/8 pages`, `accolade 2`,
-  `page 129` `ordinal` `5/8 pages`, `part Choräle`, `Book` `ordinal`
-  `1 5/8 pages`; on `melody` they stay `Phrase` and `Melody`, rows
-  `coordinate` (above).
+  canvas writes them: `measure 14` `ordinal` `1/4 measures`, `accolade 2`
+  `ordinal` `1/4 accolades`, `page 129` `ordinal` `5/8 pages`, `part
+  Choräle`, `Book` `ordinal` `1 5/8 pages`; on `melody` they stay
+  `Phrase` and `Melody`, rows `coordinate` (above).
 - **Pin.** Given an unnamed pin at 4 (the one a reading there makes), the
   pinned marks equal layout's at 263.53662109375; the pin replaced by the
   same pin moved to 2 (core's `pinAt`) moves them to 163.53662109375. A
