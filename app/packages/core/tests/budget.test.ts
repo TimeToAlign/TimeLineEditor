@@ -1,13 +1,16 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isLoadError } from "../src/errors.ts";
+import { addressKey } from "../src/manifest/address.ts";
 import type { ConversionMap } from "../src/manifest/types.ts";
 import { compileMap } from "../src/maps/compile.ts";
 import { Rational } from "../src/number/rational.ts";
+import type { Address } from "../src/workspace/address.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import type { Store } from "../src/workspace/store.ts";
 import { createStore } from "../src/workspace/store.ts";
 import { createView } from "../src/workspace/view.ts";
+import { SKELETON_ROOT, skeletonPages } from "./skeleton.ts";
 import { allFixtures, loadText, testClock } from "./support.ts";
 
 /** A store of `blocks` blocks (the fixtures of one root in turn) whose journal holds `entries` entries. */
@@ -69,6 +72,9 @@ function measure(blocks: number, entries: number) {
   };
 }
 
+/** The budget of 10^5 address keys, in milliseconds. */
+const ADDRESS_KEYS_MS = 120;
+
 describe("budgets", () => {
   it("opens 300 blocks with 1,000 entries within 300 ms, saves them within 250 ms, a command within 1 ms", () => {
     const { read, write, dispatch } = measure(300, 1000);
@@ -121,6 +127,29 @@ describe("budgets", () => {
       }
     });
     expect(evaluations, `1,000 evaluations took ${evaluations} ms`).toBeLessThanOrEqual(50);
+  });
+
+  it(`writes 10^5 address keys within ${ADDRESS_KEYS_MS} ms`, () => {
+    // The addresses a drawing of the edition skeleton keys: each page's line, its card, its
+    // name and one band, in the skeleton's block, its IDs' lengths; 10^5 of them in turn.
+    const kinds = (id: string): Address[] => [
+      { block: "0000000000", id },
+      { block: "0000000000", id, part: ["card"] },
+      { block: "0000000000", id, part: ["name"] },
+      { block: "0000000000", id, facet: "regions" as const },
+    ];
+    const pool = skeletonPages().flatMap(kinds);
+    const addresses = Array.from(
+      { length: 100_000 },
+      (_, n) => pool[n % pool.length] ?? { block: "0000000000", id: SKELETON_ROOT },
+    );
+    let length = 0;
+    const keys = fastest(() => {
+      length = 0;
+      for (const address of addresses) length += addressKey(address).length;
+    });
+    console.info(`10^5 address keys took ${keys.toFixed(2)} ms (${length} characters)`);
+    expect(keys, `10^5 address keys took ${keys} ms`).toBeLessThanOrEqual(ADDRESS_KEYS_MS);
   });
 
   const output = process.env.TILIE_MEASURE;

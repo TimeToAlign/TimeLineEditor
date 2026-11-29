@@ -54,6 +54,20 @@ double fast-check draws, on every odd multiple of 1/32 below 2^40 in
 magnitude (each a tie), on doubles one ulp beside those ties, on multiples
 of 1/10000 and on doubles of 1e21 and above, written as integers.
 
+## Budget (`budget.test.ts`)
+
+`formatNumber` writes every number of every drawn element's attributes, about 46,000 for a
+drawing of 6,400 elements, each time a block node's elements are written. The budget times it
+alone: `pnpm test` excludes the file and `pnpm test:budget` (in `app/`) runs it with the other
+packages' budgets. 10^5 doubles in [0, 1000), as a drawing's coordinates lie: `k`'s
+multiplicative hash `k × 2654435761 mod 2^32`, over `2^32`, times 1000, each a full mantissa,
+and in its place for every 32nd `k = 32j` the odd multiple `(2j + 1)/32` of 1/32, a tie the
+format moves to its even neighbour. The test checks its input first: every value in [0, 1000)
+and exactly 3,125 of them ties. The shortest of 5 runs after one warm-up formats them all
+within **50 ms**; the figure is printed with the characters written (776,829). Measured 16.7
+and 19.2 ms in two runs, at a load average of 7.5 to 8.6 on 12 cores; the budget is about 2.5
+times that, above the goal of 20 ms, which the code reaches at that load only just.
+
 ## Page (`page.test.ts`)
 
 Two hand-built drawings: `bare` (`W = 476.5771484375`, `H = 67.37890625`,

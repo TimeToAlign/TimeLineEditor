@@ -5277,3 +5277,31 @@ keeps those definitions as the oracle and proves the reads equal to them, value 
 - The list of lines for a hit test equals the definition's, entry for entry and in order.
 - For every key an axis has (an axis without an ID included, which no list holds) and for a
   key no line has, at the axis's start: each of the five reads equals the definition's.
+
+## Budgets (`budget.test.ts`)
+
+The budgets time the code, so they do not run with the default suite: `pnpm test` excludes the
+file and `pnpm test:budget` (in `app/`) runs it alone, one file at a time with the other
+packages' budgets. The subject is core's synthetic edition skeleton (`skeleton.ts` in core's
+tests: 4,960 timelines, 242 regions and section breaks), read from its JSON text as a file is
+read, drawn with the default layer and its own at the default placement: 5,708 drawn elements
+(6,419 SVG descriptors once written). Each figure is the shortest of 5 runs after one warm-up
+run.
+
+The drawing holds exactly 5,708 elements, checked first, so a budget times the drawing it
+names.
+
+- **A first draw**: each run draws a manifest object never drawn before (6 read up front), so
+  nothing kept per manifest (its index, its cascade, its length-independent preparation) is
+  reused: what an import or a reload pays. At most **750 ms**. Measured 297 and 316 ms in two
+  runs, the machine shared at a load average of 7.5 to 8.6 on 12 cores; the budget is about 2.5
+  times that. The goal, 150 ms, is not reached.
+- **A redraw at another length**: one manifest drawn already, each run at a length not drawn
+  before (the default length plus `37k`), so the preparation is reused and the items are placed
+  again: what a resize's exact relayout pays. At most **150 ms**. Measured 54.8 and 59.0 ms in
+  the same runs; the budget is about 2.5 times that. The goal, 50 ms, is missed by a few
+  milliseconds.
+
+A budget that fails is reported (each figure is a soft expectation, so both are printed); it
+is raised only where the cost is inherent to what the code now does, never to hide an
+accidental one.

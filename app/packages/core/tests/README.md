@@ -6923,6 +6923,15 @@ ms after compiling it once. The interval is found by a binary search over
 the breaks, so the cost grows with the logarithm of the breaks, not their
 number.
 
+A drawing keys its elements, its cascade's statements and its boxes by `addressKey`, so a
+drawing of the edition skeleton (above) writes tens of thousands of keys per layout. 10^5 keys of
+the addresses such a drawing keys (each of the skeleton's 158 pages as a timeline, its card, its
+name and its regions band, in a block of a 10-character ID, in turn) take at most **120 ms**:
+measured 47.4 and 49.3 ms in two runs, the shortest of 5 after a warm-up, at a load average of
+7.5 to 8.6 on 12 cores; the budget is about 2.5 times that. The figure is printed with the
+characters written (5,281,564). The goal of 10 ms is not reached: each key is a
+`JSON.stringify` of the address's members in their fixed order, about 0.5 µs.
+
 The MatchClaim table's anchor index (`matches-budget.test.ts`) is built
 when a table arrives and read on every hover: a generator writes 250,000
 claims over three timelines (instants, intervals, NOMATCH rows; values from

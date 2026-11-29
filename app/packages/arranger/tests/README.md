@@ -4499,6 +4499,19 @@ pointer frame and stays below 0.15 ms. Measured 0.062 ms; with the spec
 made on every frame 0.232 ms, which the bound fails. The figure is
 printed with the number of points read.
 
+On the synthetic edition skeleton (core's `skeleton.ts`: 4,960 timelines; block A at (40,
+80)) the cross-section of the root's line (`crossSectionSpec` on the line `axesOf` gives the
+root) holds every other timeline as a member, 4,959, since the root's card draws them all. One
+timestamp read on it (`timestampAt`, without MeasureMap rows), the mean over the 1,000 exact
+positions `158k / 999` across the root's 158 pages (4,796 parts in all), the fastest of five
+sweeps after one warm-up, takes at most **0.025 ms**. Each timestamp holds the root's part
+and one for each member crossed: a part and a page, and on the 142 pages holding accolades an
+accolade and a measure; 76 positions lie before page 12 and 26 from page 154 on, so the 1,000
+timestamps hold exactly 1,000 + 2 · 102 + 4 · 898 = 4,796 parts, checked with the members.
+Measured 0.0083 and 0.0097 ms in two runs at a load average of 7.5 to 8.6 on 12 cores; the
+budget is about 2.5 times that, well within the goal of 0.5 ms: the members are found through
+an index of their spans (core), so the cost follows the members crossed, not the members held.
+
 ## A reading and the pin made from it (`reading-places.test.ts`)
 
 The rule the Timestamp tab rests on: a coordinate is placed wherever it
