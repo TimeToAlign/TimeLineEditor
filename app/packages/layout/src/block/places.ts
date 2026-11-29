@@ -290,6 +290,22 @@ function cardOf(
 }
 
 /**
+ * Whether the root of `scope` has stored card elisions (`cardElisionsOf`),
+ * found once for each traversal's entries: a traversal kept across lengths
+ * keeps them.
+ */
+const storedElisions = new WeakMap<Scope["entries"], boolean>();
+
+/** Whether the root of `scope` has stored card elisions (`storedElisions`). */
+function holdsStoredElisions(scope: Scope): boolean {
+  const found = storedElisions.get(scope.entries);
+  if (found !== undefined) return found;
+  const holds = cardElisionsOf(scope).length > 0;
+  storedElisions.set(scope.entries, holds);
+  return holds;
+}
+
+/**
  * Every item of the block in drawing order, the frames then the block-held
  * cards (section 8.6), `block` the holder of the frames and the block-held
  * cards and `top` the default top of the first item, below the title's
@@ -484,8 +500,10 @@ export function placeItems(
       );
       // Its stored card elisions where its mode draws them (section 8.9), a placed virtual
       // card's left out of its run gaps; a switched card draws none (section 8.10).
-      const mode = drawnMode(card.style, cardElisionsOf(scope).length > 0);
-      const axis = unfolded === null ? ungroupedAxis(scope, mode) : undefined;
+      const stored = holdsStoredElisions(scope);
+      const mode = drawnMode(card.style, stored);
+      // Without stored card elisions a card draws no gap of its own.
+      const axis = unfolded === null && stored ? ungroupedAxis(scope, mode) : undefined;
       const layout = layoutScope(
         axis === undefined ? scope : withAxis(scope, axis),
         key,

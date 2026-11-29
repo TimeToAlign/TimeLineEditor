@@ -58,6 +58,12 @@ interface Span {
   readonly open: boolean;
   /** Its end is the root's open end, drawn at `x0 + L` whatever the reach. */
   readonly rootEnd: boolean;
+  /** Its length, null where it is not known. */
+  readonly length: Real | null;
+  /** The length its line is drawn with on its own axis: its length, else from its start to its end. */
+  readonly drawnEnd: Real;
+  /** The zero of its own axis. */
+  readonly zero: Real;
 }
 
 /**
@@ -87,7 +93,14 @@ function spansOf(manifest: Manifest, root: TimelineManifest, lambda: Real): Map<
               ? { end: next, ...known }
               : { end: parent.end, open: parent.open, rootEnd: parent.rootEnd }
             : { end: add(start, reachOf(timeline, manifest)), open: true, rootEnd: false };
-    const span: Span = { timeline, start, ...ending };
+    const span: Span = {
+      timeline,
+      start,
+      ...ending,
+      length,
+      drawnEnd: length ?? add(ending.end, negate(start)),
+      zero: zero(timeline.number_type),
+    };
     spans.set(timeline.id, span);
     const starts = orderedChildren(timeline).map((child) => ({
       child,
@@ -99,6 +112,74 @@ function spansOf(manifest: Manifest, root: TimelineManifest, lambda: Real): Map<
   };
   visit(root, undefined, zero(root.number_type));
   return spans;
+}
+
+/**
+ * What the axes of the lines of a member drawing of `root` read that no
+ * placement changes: the root's length `λ`, or its reach when its length is
+ * not known (section 3.2); the span of every timeline of its tree
+ * (`spansOf`); the line each timeline draws its maps at, its own or its
+ * segment line's for a segment without a line; and the segments of each
+ * segment line, found when first asked for.
+ */
+interface AxesSource {
+  readonly lambda: Real;
+  readonly spans: ReadonlyMap<string, Span>;
+  readonly rootOpen: boolean;
+  readonly lineOf: ReadonlyMap<string, string>;
+  readonly segments: Map<string, readonly AxisSegment[]>;
+}
+
+/** The sources of the axes of the trees of the timelines drawn as roots, by manifest and root. */
+const axesSources = new WeakMap<Manifest, WeakMap<TimelineManifest, AxesSource>>();
+
+/** The source of the axes of the tree of `root` in `manifest` (`AxesSource`), found once per manifest. */
+function axesSourceOf(manifest: Manifest, root: TimelineManifest): AxesSource {
+  let byRoot = axesSources.get(manifest);
+  if (byRoot === undefined) {
+    byRoot = new WeakMap();
+    axesSources.set(manifest, byRoot);
+  }
+  const known = byRoot.get(root);
+  if (known !== undefined) return known;
+  const lambda = lengthValue(root) ?? reachOf(root, manifest);
+  const spans = spansOf(manifest, root, lambda);
+  const lineOf = new Map<string, string>();
+  const visit = (timeline: TimelineManifest, parent: TimelineManifest | undefined) => {
+    const joins = parent?.is_segment_line === true && !timeline.is_segment_line;
+    lineOf.set(timeline.id, joins && parent !== undefined ? parent.id : timeline.id);
+    for (const child of timeline.children) visit(child, timeline);
+  };
+  visit(root, undefined);
+  const source: AxesSource = {
+    lambda,
+    spans,
+    rootOpen: spans.get(root.id)?.open === true,
+    lineOf,
+    segments: new Map(),
+  };
+  byRoot.set(root, source);
+  return source;
+}
+
+/** The segments of `timeline` of `source`'s tree when it is a segment line, each with its offset and length; else none. */
+function segmentsOf(source: AxesSource, timeline: TimelineManifest): readonly AxisSegment[] {
+  if (!timeline.is_segment_line) return [];
+  const known = source.segments.get(timeline.id);
+  if (known !== undefined) return known;
+  const segments = orderedChildren(timeline).flatMap((child): AxisSegment[] => {
+    const span = source.spans.get(child.id);
+    if (span === undefined) return [];
+    return [
+      {
+        id: child.id,
+        offset: coordinateValue(child.offset, timeline.number_type),
+        length: add(span.end, negate(span.start)),
+      },
+    ];
+  });
+  source.segments.set(timeline.id, segments);
+  return segments;
 }
 
 /**
@@ -144,8 +225,8 @@ export function axesOf(
   elided: CardAxis | undefined,
 ): DrawnAxis[] {
   const root = member.timeline;
-  // The root's length `λ`, or its reach when its length is not known (section 3.2).
-  const lambda = lengthValue(root) ?? reachOf(root, manifest);
+  const source = axesSourceOf(manifest, root);
+  const { lambda, spans, rootOpen, lineOf } = source;
   const relativeX = (value: Real) =>
     elided === undefined ? L * proportion(value, lambda) : elided.relative(value);
   // A run's start and end: at a seam on its right and its left side.
@@ -155,46 +236,23 @@ export function axesOf(
   // before it, a seam there counted on the side facing the protected span (section 3.2).
   const endX = (span: Pick<Span, "rootEnd" | "end">) =>
     x0 + (span.rootEnd ? (elided === undefined ? L : elided.endAt(span.end)) : relativeX(span.end));
-  const spans = spansOf(manifest, root, lambda);
-  const rootOpen = spans.get(root.id)?.open === true;
-  // The line each timeline of the tree draws its maps at: its own, or its segment line's for a
-  // segment without a line.
-  const lineOf = new Map<string, string>();
-  const visit = (timeline: TimelineManifest, parent: TimelineManifest | undefined) => {
-    const joins = parent?.is_segment_line === true && !timeline.is_segment_line;
-    lineOf.set(timeline.id, joins && parent !== undefined ? parent.id : timeline.id);
-    for (const child of timeline.children) visit(child, timeline);
-  };
-  visit(root, undefined);
   // The maps drawn, each at the line of the timeline it spans (`drawnMember`): a map's address
   // is `{id}`, the same for every timeline drawing it.
-  const drawnMaps = drawn.elements.flatMap((element) => {
+  const mapsByLine = new Map<string, AxisMap[]>();
+  for (const element of drawn.elements) {
     const { id } = element.address;
-    if (element.type !== "map" || id === undefined) return [];
+    if (element.type !== "map" || id === undefined) continue;
     const { entry, holder, offset } = drawnMember(element);
     const owner = entry.manifest.id;
     const line = lineOf.get(owner);
-    if (line === undefined) return [];
+    if (line === undefined) continue;
     const { xs, xe, yc } = element;
     const map: AxisMap = { id, owner, holder: holder.id, offset, xs, xe, yc };
-    return [{ line, map }];
-  });
-  const mapsAt = (id: string): AxisMap[] =>
-    drawnMaps.flatMap((item) => (item.line === id ? [item.map] : []));
-  const segmentsOf = (timeline: TimelineManifest): AxisSegment[] =>
-    !timeline.is_segment_line
-      ? []
-      : orderedChildren(timeline).flatMap((child) => {
-          const span = spans.get(child.id);
-          if (span === undefined) return [];
-          return [
-            {
-              id: child.id,
-              offset: coordinateValue(child.offset, timeline.number_type),
-              length: add(span.end, negate(span.start)),
-            },
-          ];
-        });
+    const maps = mapsByLine.get(line);
+    if (maps === undefined) mapsByLine.set(line, [map]);
+    else maps.push(map);
+  }
+  const mapsAt = (id: string): AxisMap[] => [...(mapsByLine.get(id) ?? [])];
   const ancestorIndex = new Map(
     member.ancestors.map(({ timeline }, index) => [timeline.id, index]),
   );
@@ -202,9 +260,7 @@ export function axesOf(
   const lineAxes = (element: LineElement): DrawnAxis[] => {
     const span = element.address.id === undefined ? undefined : spans.get(element.address.id);
     if (span === undefined) return [];
-    const { timeline } = span;
-    const length = lengthValue(timeline);
-    const drawnEnd = length ?? add(span.end, negate(span.start));
+    const { timeline, drawnEnd } = span;
     const whole: DrawnAxis = {
       address: element.address,
       card,
@@ -213,15 +269,17 @@ export function axesOf(
       xEnd: endX(span),
       unit: timeline.unit,
       numberType: timeline.number_type,
-      start: zero(timeline.number_type),
+      start: span.zero,
       end: span.open ? null : drawnEnd,
       drawnEnd,
-      segments: segmentsOf(timeline),
+      segments: segmentsOf(source, timeline),
       maps: mapsAt(timeline.id),
       marker: drawn.markers.get(element) ?? null,
       mark: null,
       timestamps: drawn.timestamps.get(element) ?? [],
     };
+    // On an axis without gaps a line is one run, its whole span.
+    if (elided === undefined) return [whole];
     const runs = runsOf(span.start, span.end, elided);
     const [first] = runs;
     if (
