@@ -564,6 +564,16 @@ describe("compound floating measures", () => {
     expect([q(1, 4), q(1, 2), 2n].map(read)).toEqual([1.5, 2, 3]);
   });
 
+  it("keeps apart a default successor expanded with its predecessor's stated offset 0", () => {
+    const rows = (secondOffset: Pair | null) =>
+      reader([
+        row(1, 5, [0, 1], four, [1, 1], [0, 1]),
+        row(2, 6, [1, 1], four, [3, 1], secondOffset),
+      ]);
+    expect([q(1, 2), 1n, q(5, 2), 4n].map(rows([0, 1]))).toEqual([1.5, 2, 2.5, 3]);
+    expect([1n, 4n].map(rows(null))).toEqual([1.25, 2]);
+  });
+
   it("reads nothing where knots of rows that cannot join coincide", () => {
     for (const read of [
       twoRows(5, 6, [2, 1], [null, null], [1, 2], [1, 1]),

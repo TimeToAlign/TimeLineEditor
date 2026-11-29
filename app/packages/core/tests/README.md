@@ -6099,8 +6099,11 @@ a Fraction, a `number` a float.
    that completes the bar so is the bar's closing part, read at the run's
    end. timetoalign warns about rows that do not add up to their bars;
    core reads them as stated and says nothing. A row's
-   `offset_within_measure` is `null` where the row states none, as the
-   server answers it; a run's first row stating none is read at 0, but for
+   `offset_within_measure` is `null` where the expanded row has none, as
+   the server answers it: a row the Measure Map compression omitted after
+   a row stating 0 keeps that 0 (timetoalign's expansion), one omitted
+   after a row stating another offset or none has none. Core reads the
+   expanded rows and expands nothing itself. A run's first row stating none is read at 0, but for
    the anacrusis convention below. The run places one knot, at its first
    row's nominal downbeat (qstamp minus offset), and ordinals count runs, from 0
    when the first run is an anacrusis (its first row read at an offset
@@ -6166,6 +6169,15 @@ a Fraction, a `number` a float.
      or numbered 5 and 5 under volta 1 and volta 2, all at the nominal
      downbeat 0, the rows never join, the knots do not increase and the map is `undefined`
      everywhere.
+   - The default successor's kept 0 (4/4): rows 5 (qstamp 0, sounding 1,
+     stating the offset 0) and 6 (qstamp 1, sounding 3), the second
+     omitted by the compression and so expanded with the offset 0: its
+     offset is not where the first ends (1), so they stay two floating
+     measures, knots 0 → 1, 1 → 2, 4 → 3: 1/2 → 1.5, 1 → 2.0, 5/2 → 2.5,
+     4 → 3.0. Had the expansion given the second row no offset, the two
+     would complete one bar and join: knots 0 → 1, 4 → 2, so 1 → 1.25,
+     4 → 2.0; the test pins both, so the join turns on the offset the
+     expansion carries and on nothing else.
    - The bar split at a repeat sign in the DCML Couperin musete
      (`c05n05_musete`, 6/8, nominal 3): rows 31 (number 28, qstamp 165/2,
      actual 3/2) and 32 (number 28, qstamp 84, actual 3/2, offset 3/2),

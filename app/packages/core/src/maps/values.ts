@@ -36,7 +36,11 @@ export interface MeasureKnot {
   readonly actual_length: QuarterPair | null;
   /** The pass or passes of the row's volta bracket, `null` under none. */
   readonly volta: number | readonly number[] | null;
-  /** Where the row's content begins in its bar, `null` where the row states none. */
+  /**
+   * Where the row's content begins in its bar, `null` where the expanded row
+   * has none: a row the compression omitted after a row stating 0 keeps that
+   * 0, one omitted after a row stating another offset or none has none.
+   */
   readonly offset_within_measure: QuarterPair | null;
 }
 
