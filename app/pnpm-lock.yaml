@@ -320,6 +320,10 @@ importers:
       '@timetoalign/timetoshare':
         specifier: link:../../../../TimeToShare/js
         version: link:../../../../TimeToShare/js
+    devDependencies:
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
 packages:
 

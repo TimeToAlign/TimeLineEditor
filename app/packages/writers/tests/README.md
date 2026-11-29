@@ -44,6 +44,16 @@ decimal spelling of it, is a double that lies a few 1e-15 off a decimal tie:
   `1000000000000000000000` (no exponent);
 - a non-finite value (NaN, infinity) is refused with a `RangeError`.
 
+The format is computed from the double's own decimal expansion at four places,
+which is exact, a tie going away from zero; a tie is a double that is an odd
+multiple of 1/32 (an odd multiple of 1/20000 is a double only when its
+numerator holds 625), and only a tie is moved to its even neighbour. The
+definition, the exact rational value of the double rounded half to even over
+BigInt, is kept in the test as the oracle: the two agree on every finite
+double fast-check draws, on every odd multiple of 1/32 below 2^40 in
+magnitude (each a tie), on doubles one ulp beside those ties, on multiples
+of 1/10000 and on doubles of 1e21 and above, written as integers.
+
 ## Page (`page.test.ts`)
 
 Two hand-built drawings: `bare` (`W = 476.5771484375`, `H = 67.37890625`,

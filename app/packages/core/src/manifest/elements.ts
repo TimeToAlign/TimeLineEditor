@@ -517,13 +517,31 @@ function alternates({ type, inside }: ElementKey): boolean {
   return type === "leader" && holder === "label" && outer === "region";
 }
 
-/** A timeline's children by offset, then id in code-point order, whatever their order in `children`. */
-export function orderedChildren(timeline: TimelineManifest): ChildTimeline[] {
-  const offset = (child: ChildTimeline) => realOf(axisCoordinate(child.offset, timeline));
-  return [...timeline.children].sort(
+const childOrders = new WeakMap<TimelineManifest, readonly ChildTimeline[]>();
+
+/**
+ * A timeline's children by offset, then id in code-point order, whatever their order in
+ * `children`. Memoised by the timeline's identity: a manifest's timelines are never changed.
+ */
+export function orderedChildren(timeline: TimelineManifest): readonly ChildTimeline[] {
+  const known = childOrders.get(timeline);
+  if (known !== undefined) return known;
+  // Each offset read once, and only when the sort compares it.
+  const offsets = new Map<ChildTimeline, Real>();
+  const offset = (child: ChildTimeline): Real => {
+    let read = offsets.get(child);
+    if (read === undefined) {
+      read = realOf(axisCoordinate(child.offset, timeline));
+      offsets.set(child, read);
+    }
+    return read;
+  };
+  const ordered = [...timeline.children].sort(
     (left, right) =>
       compareReal(offset(left), offset(right)) || compareCodePoints(left.id, right.id),
   );
+  childOrders.set(timeline, ordered);
+  return ordered;
 }
 
 /**

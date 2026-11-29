@@ -85,6 +85,24 @@ export function withValueAt(
 
 /** `-1`, `0` or `1` by Unicode code points, not by UTF-16 units as JavaScript's `<` compares. */
 export function compareCodePoints(left: string, right: string): number {
+  const shorter = Math.min(left.length, right.length);
+  let index = 0;
+  while (index < shorter && left.charCodeAt(index) === right.charCodeAt(index)) index += 1;
+  // Where the strings first differ in units that are no surrogates (or one of them ends), no
+  // surrogate pair spans `index`: the equal units before it are equal code points, and the code
+  // point at `index` is that one unit in each, so the units compare as code points.
+  const a = index < left.length ? left.charCodeAt(index) : -1;
+  const b = index < right.length ? right.charCodeAt(index) : -1;
+  if (!isSurrogate(a) && !isSurrogate(b)) return Math.sign(a - b);
+  return compareSplit(left, right);
+}
+
+function isSurrogate(unit: number): boolean {
+  return unit >= 0xd800 && unit <= 0xdfff;
+}
+
+/** `compareCodePoints` on the strings split into their code points. */
+function compareSplit(left: string, right: string): number {
   const a = Array.from(left, (character) => character.codePointAt(0) as number);
   const b = Array.from(right, (character) => character.codePointAt(0) as number);
   for (let index = 0; index < Math.min(a.length, b.length); index += 1) {

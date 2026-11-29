@@ -6681,6 +6681,33 @@ read from. On the case's index:
    number of the two, {6, 16, 20}, anchors 6, 11, claims `claim_4`,
    `claim_5`, `claim_6`, no name anchor.
 
+## Fast primitives equal their definitions (`primitives.test.ts`, fast-check)
+
+Five functions every drawing calls thousands of times are written for speed: the one string form
+of an address, the code-point comparison of two strings, reading a bare value on an axis, the
+exact value of a double and a timeline's children in order. Each is proven equal to its plain
+definition, the implementation it replaced, which the test keeps as the oracle; a speed-up that
+changes one answer, one error message or one error path fails.
+
+- `addressKey` equals the JSON of the address's stated members sorted by name in code-point
+  order, `undefined` ones left out: for every address of optional `block`, `facet`, `id` and
+  `part` (any text, part items words or integers, members present with the value `undefined`),
+  and for objects stating members beyond an address's, whose key lists them in their place.
+- `compareCodePoints` equals the comparison of the two strings split into code points: on any
+  two strings of UTF-16 units, lone surrogates included, on strings sharing a prefix, and on a
+  string and its own prefix.
+- `readAxisValue` returns what the eager definition returned, or throws a `CoordinateError` of
+  the same message and path, for every number type and for values of every JSON shape: integers
+  (beyond int64 too), floats (integral ones as `JsonFloat`), pairs of numbers of any kind, other
+  arrays, strings, booleans, objects and `null`.
+- `fromFloat` gives the numerator and denominator of the definition (the significand and the
+  power of two of the double's bits, then reduced to lowest terms) for every 64-bit pattern read
+  as a double (NaN and the infinities by their bits as the definition reads them), for every
+  double fast-check draws, the subnormals and both zeros among them.
+- `orderedChildren` of every timeline of every manifest fixture equals the definition's sort, by
+  offset and then ID in code-point order, and a second call returns the same array object: the
+  order is kept per timeline object, which a manifest never changes.
+
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite, whose

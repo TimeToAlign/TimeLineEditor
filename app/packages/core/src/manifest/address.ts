@@ -118,6 +118,25 @@ interface AddressMembers {
  * addresses give equal keys and different addresses different keys.
  */
 export function addressKey(address: AddressMembers): string {
+  for (const name in address) {
+    if (!ADDRESS_MEMBERS.has(name) && Object.hasOwn(address, name)) {
+      if (Reflect.get(address, name) !== undefined) return membersKey(address);
+    }
+  }
+  // An absent or undefined member is left out by `JSON.stringify` itself.
+  return JSON.stringify({
+    block: address.block,
+    facet: address.facet,
+    id: address.id,
+    part: address.part,
+  });
+}
+
+/** The names of an address's members in code-point order, the order `addressKey` writes them. */
+const ADDRESS_MEMBERS: ReadonlySet<string> = new Set(["block", "facet", "id", "part"]);
+
+/** `addressKey` of an object stating members beyond an address's: every member, sorted. */
+function membersKey(address: AddressMembers): string {
   const members = Object.entries(address)
     .filter(([, value]) => value !== undefined)
     .sort(([left], [right]) => compareCodePoints(left, right));

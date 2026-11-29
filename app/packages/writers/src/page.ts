@@ -3,7 +3,6 @@
  * (`docs/drawing.md` in TimeToShare, sections 7.1 and 7.3).
  */
 
-import { fromFloat } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 
 /** One drawing placed at canvas position `(x, y)` and scaled by `scale`. */
@@ -96,21 +95,21 @@ function cutPage(placed: readonly Placed[], cut: Cut): Page {
  */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) throw new RangeError(`${value} is not a finite number`);
-  const exact = fromFloat(value);
-  const scaled = exact.numerator * 10000n;
-  const { denominator } = exact;
-  let quotient = scaled / denominator;
-  let remainder = scaled - quotient * denominator;
-  if (remainder < 0n) {
-    quotient -= 1n;
-    remainder += denominator;
+  // A double this large is an integer, which `toFixed` would write with an exponent.
+  if (Math.abs(value) >= 1e21) return BigInt(value).toString();
+  // `toFixed` rounds the double's exact value to the nearest multiple of 1/10000, a tie away
+  // from zero. A tie is a double `k + 1/2` ten-thousandths, an odd multiple of 1/32 (an odd
+  // multiple of 1/20000 is a double only when its numerator holds 625), and its even neighbour
+  // is the one with the last digit one less: away from zero gave an odd last digit.
+  let text = value.toFixed(4);
+  const thirtySeconds = value * 32;
+  if (Number.isInteger(thirtySeconds) && thirtySeconds % 2 !== 0) {
+    const last = text.charCodeAt(text.length - 1) - 48;
+    if (last % 2 !== 0) text = `${text.slice(0, -1)}${last - 1}`;
   }
-  const twice = 2n * remainder;
-  if (twice > denominator || (twice === denominator && quotient % 2n !== 0n)) quotient += 1n;
-  if (quotient === 0n) return "0";
-  const negative = quotient < 0n;
-  const magnitude = negative ? -quotient : quotient;
-  const whole = magnitude / 10000n;
-  const fraction = (magnitude % 10000n).toString().padStart(4, "0").replace(/0+$/, "");
-  return `${negative ? "-" : ""}${whole}${fraction === "" ? "" : `.${fraction}`}`;
+  let end = text.length;
+  while (text.charCodeAt(end - 1) === 48) end -= 1;
+  if (text.charCodeAt(end - 1) === 46) end -= 1;
+  const written = text.slice(0, end);
+  return written === "0" || written === "-0" ? "0" : written;
 }

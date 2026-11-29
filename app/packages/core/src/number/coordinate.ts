@@ -96,7 +96,8 @@ export function readAxisValue(
   numberType: NumberType,
   path: readonly PathSegment[] = [],
 ): CoordinateValue {
-  const shown = showJson(data);
+  // The value's text serves only an error's message, so it is written only when one is thrown.
+  const shown = () => showJson(data);
   const asInteger = integer(data);
   const asFloat = float(data);
   let read: CoordinateValue;
@@ -106,7 +107,7 @@ export function readAxisValue(
     read = asFloat;
   } else if (Array.isArray(data)) {
     if (data.length !== 2) {
-      throw new CoordinateError(`invalid JSON Fraction ${shown}: expected two items`, path);
+      throw new CoordinateError(`invalid JSON Fraction ${shown()}: expected two items`, path);
     }
     // A member is any JSON integer, an integral float included (`[1, 8.0]` is 1/8), as
     // TimeToShare reads it: the number type fixes the form, the spelling within it is free.
@@ -114,13 +115,13 @@ export function readAxisValue(
     const denominator = jsonInteger(data[1]);
     if (numerator === null || denominator === null) {
       throw new CoordinateError(
-        `invalid JSON Fraction ${shown}: components must be integers`,
+        `invalid JSON Fraction ${shown()}: components must be integers`,
         path,
       );
     }
     if (denominator <= 0n) {
       throw new CoordinateError(
-        `invalid JSON Fraction ${shown}: denominator must be strictly positive`,
+        `invalid JSON Fraction ${shown()}: denominator must be strictly positive`,
         path,
       );
     }
@@ -129,7 +130,7 @@ export function readAxisValue(
       int64(denominator, "denominator", path),
     );
   } else {
-    throw new CoordinateError(`invalid coordinate value ${shown}`, path);
+    throw new CoordinateError(`invalid coordinate value ${shown()}`, path);
   }
   if (numberType === "int") {
     if (typeof read === "bigint") return read;
@@ -143,7 +144,7 @@ export function readAxisValue(
     return read;
   }
   throw new CoordinateError(
-    `coordinate value ${shown} is not a ${numberType} representation`,
+    `coordinate value ${shown()} is not a ${numberType} representation`,
     path,
   );
 }

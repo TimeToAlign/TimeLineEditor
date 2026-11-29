@@ -69,23 +69,39 @@ export function toFloat(value: Rational): number {
   return negative ? -result : result;
 }
 
+const BITS = new DataView(new ArrayBuffer(8));
+const ZERO = Rational.of(0n);
+
+/** The number of trailing zero bits of a nonzero 32-bit integer. */
+function trailingZeros(bits: number): number {
+  return 31 - Math.clz32(bits & -bits);
+}
+
 /**
  * The exact value of a double, as Python's `Fraction(float)`. For arithmetic
  * that must be exact on a float's value (a page transform); a coordinate is
  * never re-expressed through it.
  */
 export function fromFloat(value: number): Rational {
-  const view = new DataView(new ArrayBuffer(8));
-  view.setFloat64(0, value);
-  const bits = view.getBigUint64(0);
-  const sign = bits >> 63n === 1n ? -1n : 1n;
-  const exponent = Number((bits >> 52n) & 0x7ffn);
-  const fraction = bits & 0xfffffffffffffn;
-  const mantissa = exponent === 0 ? fraction : fraction | (1n << 52n);
-  const power = (exponent === 0 ? 1 : exponent) - 1075;
+  BITS.setFloat64(0, value);
+  const high = BITS.getUint32(0);
+  const low = BITS.getUint32(4);
+  const exponent = (high >>> 20) & 0x7ff;
+  // The significand's upper 21 bits (the implicit one included) and its lower 32.
+  const upper = exponent === 0 ? high & 0xfffff : (high & 0xfffff) | 0x100000;
+  if (upper === 0 && low === 0) return ZERO;
+  // The value is significand × 2^power; dividing out the significand's trailing zero bits leaves
+  // an odd significand over a power of two, which is in lowest terms.
+  const zeros = low === 0 ? 32 + trailingZeros(upper) : trailingZeros(low);
+  let power = (exponent === 0 ? 1 : exponent) - 1075;
+  const shift = power >= 0 ? 0 : Math.min(zeros, -power);
+  power += shift;
+  // At most 53 bits, so the significand is exact as a double.
+  const magnitude = (upper * 2 ** 32 + low) / 2 ** shift;
+  const significand = BigInt(high >>> 31 === 1 ? -magnitude : magnitude);
   return power >= 0
-    ? Rational.fromParts(sign * mantissa * 2n ** BigInt(power), 1n)
-    : Rational.fromParts(sign * mantissa, 2n ** BigInt(-power));
+    ? Rational.of(power === 0 ? significand : significand << BigInt(power))
+    : Rational.fromParts(significand, 1n << BigInt(-power));
 }
 
 /**
