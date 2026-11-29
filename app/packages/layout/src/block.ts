@@ -69,7 +69,8 @@ import type { Context, Holder } from "./traversal.ts";
  * `manifest` is in canonical order, as every manifest core reads or settles
  * is: the drawing follows the order of its arrays and never copies it. Its
  * timelines' ancestry and its containers are read from core's index of the
- * manifest, memoised by identity, so drawing one manifest again reuses them.
+ * manifest, memoised by identity, so drawing one manifest again reuses them, and
+ * so does its cascade while the layers' rules and styles are the same objects.
  *
  * `reading` is the reading in force of flow control (section 1); `null`, the
  * default, reads what no actor believes `false`. A flow-control element it
@@ -85,7 +86,7 @@ export function draw(
 ): Drawing {
   const measure = new TextMeasure(metrics);
   const index = indexOf(manifest);
-  const cascade = new Cascade(layers, index.ancestry, index.groups);
+  const cascade = cascadeOf(layers, index.ancestry, index.groups);
   const context: Context = { manifest, placement, cascade, measure, reading };
   const block: Holder = { key: BLOCK_KEY, style: cascade.resolve(BLOCK_KEY, undefined) };
 
@@ -170,6 +171,49 @@ export function draw(
     measure,
   );
   return arrangement === undefined ? drawing : { ...drawing, arrangement };
+}
+
+/** One step of the cascades kept: the next by the following object, and the cascade ending here. */
+interface Kept {
+  readonly next: WeakMap<object, Kept>;
+  cascade?: Cascade;
+}
+
+const KEPT: WeakMap<object, Kept> = new WeakMap();
+
+/** What stands for a layer or a layer's member that is absent. */
+const ABSENT = {};
+
+/**
+ * The cascade of `layers` over a manifest's ancestry and groups, one object for as long as they
+ * are the same objects: the ancestry and groups core's index of one manifest holds, and each
+ * layer's `rules` and `styles`, the only members a cascade reads (an absent layer reads as one
+ * without either). The layers themselves are compared by those members, never by identity: an
+ * application builds the list and the manifest's layer anew for every draw. Every value is
+ * immutable, so a cascade kept answers as a new one would.
+ */
+function cascadeOf(
+  layers: readonly (Graphical | undefined)[],
+  ancestry: ReadonlyMap<string, readonly string[]>,
+  groups: ReadonlySet<string>,
+): Cascade {
+  const path: object[] = [groups];
+  for (const layer of layers) path.push(layer?.rules ?? ABSENT, layer?.styles ?? ABSENT);
+  let step = KEPT.get(ancestry);
+  if (step === undefined) {
+    step = { next: new WeakMap() };
+    KEPT.set(ancestry, step);
+  }
+  for (const key of path) {
+    let next: Kept | undefined = step.next.get(key);
+    if (next === undefined) {
+      next = { next: new WeakMap() };
+      step.next.set(key, next);
+    }
+    step = next;
+  }
+  step.cascade ??= new Cascade(layers, ancestry, groups);
+  return step.cascade;
 }
 
 /**

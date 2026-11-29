@@ -17,7 +17,7 @@ import {
   type Graphical,
   type Selector,
 } from "@timetoalign/timetoshare";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cascade } from "../src/cascade.ts";
 import { Rows } from "../src/fit.ts";
 import { DEFAULT_LAYER, DEFAULT_PLACEMENT, draw } from "../src/index.ts";
@@ -248,7 +248,12 @@ describe("redraw operation counts", () => {
   const ranking = all.map(({ reads }) => reads());
   const drawn = listed(manifest);
   const { font, reads } = counting();
+  const resolving = (["resolve", "resolveBand", "resolveUnaddressed"] as const).map((method) =>
+    vi.spyOn(Cascade.prototype, method),
+  );
   draw(drawn.manifest, DEFAULT_PLACEMENT, [layer], font);
+  const resolves = resolving.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+  for (const spy of resolving) spy.mockRestore();
   // The tests each rule saw while drawing: its reads less a second ranking, draw's own cascade.
   const tests = all.map(({ reads: count }, index) => count() - 2 * (ranking[index] ?? 0));
 
@@ -261,7 +266,7 @@ describe("redraw operation counts", () => {
     expect(keys).toHaveLength(1119);
   });
 
-  it("tests the general rule once per element key and leader and twice per line, so resolves each once", () => {
+  it("resolves each element key and leader once and twice more per line", () => {
     // Each timeline or child line also resolves the wedge and the cross-section line no named
     // timestamp holds, once each; the ID labels of the breaks and the jump, which the
     // `label-display` `name label` leaves out of their stacks, are never resolved.
@@ -269,7 +274,18 @@ describe("redraw operation counts", () => {
     expect(unresolved).toHaveLength(27);
     // The 39 leaders of the region labels beyond their first tier resolve once each too, and the
     // 60 regions and their 60 labels once more each, once their places in their rows are known.
-    expect(tests[0]).toBe(keys.length - unresolved.length + 2 * lines + 39 + 2 * 60);
+    expect(resolves).toBe(keys.length - unresolved.length + 2 * lines + 39 + 2 * 60);
+  });
+
+  it("tests the general rule once per element type resolved", () => {
+    // No rule a key may match names a member beyond the key's type and class, and no key has
+    // the one class a rule names, so the keys of one type are told apart by nothing: the 15
+    // types of core's keys, a segment's `null` among them, and the leader and the cross-section
+    // line, which no key lists.
+    const types = new Set<string | null>(["leader", "cross_section"]);
+    for (const key of keys) if (!unresolved.includes(key)) types.add(key.type);
+    expect(types.size).toBe(17);
+    expect(tests[0]).toBe(17);
   });
 
   it("tests a rule with addresses, a class or an element only on keys it can match", () => {

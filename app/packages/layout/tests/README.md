@@ -5045,8 +5045,8 @@ and `nested_unknown` (its reach 0), a wedge and a coordinate label each
 segment line, 120 to 160). Every count comes from the inputs a
 draw is given, never from watching the code: each rule counts reads
 of its selector, the metrics table the code points asked, the manifest listings of
-its keys. The rule with no element, class or address is tested
-exactly `1,119 − 27 + 2 × 63 + 39 + 2 × 60 = 1,377` times: each key is resolved once
+its keys, and the cascade's resolves are counted as they are called. The draw
+resolves exactly `1,119 − 27 + 2 × 63 + 39 + 2 × 60 = 1,377` times: each key once
 but the 27 ID labels of the breaks and the jump, which the initial
 `label-display` `name label` leaves out of their stacks and so never resolves,
 and each of the 63 lines (the root, its 60 children, the nested child and the
@@ -5056,7 +5056,16 @@ holds, and each of the 39 leaders of the region labels beyond their first
 tier, which no key lists, once, and each of the 60 regions and its label
 once more, when the region's place in its row is known (section 2.3,
 `alternate`; a region whose label is not drawn would resolve its brace
-alone again, but every one of the 60 labels is drawn). The children have one band order, so the
+alone again, but every one of the 60 labels is drawn). The rule with no
+element, class or address is tested exactly 17 times, once per element type
+resolved: a cascade tests the rules a key may match once for each signature
+(its type, and its class, region classes and facet where a rule names them)
+and each value of the members those rules read beyond it, and here no rule a
+key may match reads any (the one class a rule names, `ChainMap`, no key has),
+so the keys of one type share one test. The types are the 15 of core's keys
+(`block`, `card`, `timeline`, `name`, `band`, `child`, `map`, `wedge`,
+`label`, `region`, `break`, `symbol`, `jump`, `boundary` and a segment's
+`null`) and the leader and the cross-section line, which no key lists. The children have one band order, so the
 root's children band is aligned and places each child by its line alone:
 child `i` at `2i` with the reach 1 and an open end, drawn without the
 default layer (stroke width 1), has the extent `[4i, 4i + 2 + 9.5] = [4i,
@@ -5141,3 +5150,54 @@ change that alters how many comparisons a placement makes, even within
 never re-derived over a row that converts the ends on entry: the identity
 check fails there, and its counts would be the conversions on entry, not
 the comparisons.
+
+## The cascade kept across draws (`cascade-reuse.test.ts`)
+
+An application draws a block again on every change: it builds the layer
+list anew each time, and `manifestLayer` a new layer object around the
+manifest's own `styles` and `rules`. The cascade a draw reads is kept as
+long as what it reads is the same: the ancestry and groups of core's index
+of the manifest (memoised per manifest object) and each layer's `rules` and
+`styles` objects, an absent layer read as one without either. Every
+cascade built is counted through a passthrough of the cascade module
+(`vi.mock`), the resolves and selector tests through spies on the
+cascade's methods:
+
+- `bare` (no title) drawn with the default layers builds one cascade and
+  resolves exactly 15 times: its 13 keys as core lists them (the block, the
+  card, the root's line, its name, its five bands, the wedges and the
+  coordinate labels of `origin` and `length`), each once, and the line's
+  wedge and cross-section line of a position no named timestamp holds.
+- Drawn again with a new layer list and a new manifest layer it builds no
+  cascade, resolves at most 15 times, gives an equal drawing, and tests no
+  rule: every key's rules are known by its signature, and the default
+  layer's one rule naming an address, `{part: [name]}`, is reached only by
+  a key whose address states no ID with that very address, which `bare`
+  lacks.
+- A layer with a new `rules` array builds one cascade, drawn once more with
+  the same array none; another manifest (`bare` renamed by a command)
+  builds one.
+
+What the cascade keeps per signature and per value of the members read is
+proven against two oracles, over the keys of five fixtures that hold
+regions with classes, groups' frames, virtual windows and stamps
+(`groups/group_child_member_stamps`, `groups/group_styled`,
+`flow/virtual_cards`, `flow/sections`, `flow/sonata_exposition`), each
+region and label key also with `alternate` false and true. fast-check
+builds one to three layers of up to eight rules, each member of a selector
+absent or taken from one key or from another, so that a rule matches some
+keys of a signature and fails on others; every rule sets its own stroke,
+some a display and a font size. A shared cascade then answers up to 60
+asks (a key, a parent style among none, the initial style and one with
+stroke, font size and display set, and `resolve`, `resolveBand` or
+`resolveUnaddressed`), and each answer equals that of a cascade built for
+that one ask, and its stroke is the stroke of the highest-ranked rule
+matching the key, ranked as section 2.5 orders them and matched by core's
+`selectorMatches` alone (no rule naming `addresses` for
+`resolveUnaddressed`), else the parent's, else `none`. Two cases fix what
+random rules reach rarely: on `flow/virtual_cards`, after every key is
+resolved once, a rule naming `tts:AtomicSection` styles a region that
+names that class (and not the same key without its region classes), and a
+rule naming a line's address and the element `band` does not style the
+line.
+
