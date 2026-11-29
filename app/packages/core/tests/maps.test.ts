@@ -493,6 +493,47 @@ describe("compound floating measures", () => {
     expect([29n, 32n, 33n, 37n].map(skeleton)).toEqual([1, 1.75, 2, 3]);
   });
 
+  describe("a repeat closing on a short bar before the upbeat (K. 280/III-like, 3/8)", () => {
+    const threeEight: Pair = [3, 2];
+    /** Bars 76 and 77 (sounding 1), the upbeat numbered 0, bars 1 and 2 at `one` and `two`. */
+    const unfolded = (upbeat: Pair, upbeatOffset: Pair | null, one: Pair, two: Pair) =>
+      reader([
+        row(1, 76, [0, 1], threeEight, threeEight),
+        row(2, 77, [3, 2], threeEight, [1, 1]),
+        row(3, 0, [5, 2], threeEight, upbeat, upbeatOffset),
+        row(4, 1, one, threeEight, threeEight),
+        row(5, 2, two, threeEight, threeEight),
+      ]);
+
+    it("joins an upbeat stating no offset that completes bar 77 into one measure", () => {
+      expect(
+        [0n, q(3, 2), q(5, 2), 3n, q(9, 2)].map(unfolded([1, 2], null, [3, 1], [9, 2])),
+      ).toEqual([1, 2, 2.666, 3, 4]);
+    });
+
+    it("reads the same where the upbeat states the offset where bar 77 ends", () => {
+      expect(
+        [0n, q(3, 2), q(5, 2), 3n, q(9, 2)].map(unfolded([1, 2], [1, 1], [3, 1], [9, 2])),
+      ).toEqual([1, 2, 2.666, 3, 4]);
+    });
+
+    it("keeps apart a short row stating no offset that completes no bar", () => {
+      expect([q(3, 2), q(5, 2), q(11, 4)].map(unfolded([1, 4], null, [11, 4], [17, 4]))).toEqual([
+        2, 3, 4,
+      ]);
+    });
+  });
+
+  it("joins rows completing one bar whatever their numbers, none included", () => {
+    for (const [first, second] of [
+      [null, null],
+      [5, null],
+      [null, 6],
+    ] as const) {
+      expect([0n, 1n, 2n].map(twoRows(first, second))).toEqual([1, 1.5, 2]);
+    }
+  });
+
   it("keeps two numbers apart where the second row's offset is not where the first ends", () => {
     const read = twoRows(5, 6, [2, 1], [null, null], [0, 1]);
     expect([q(1, 4), q(1, 2), 2n].map(read)).toEqual([1.5, 2, 3]);
@@ -501,7 +542,7 @@ describe("compound floating measures", () => {
   it("reads nothing where knots of rows that cannot join coincide", () => {
     for (const read of [
       twoRows(5, 6, [2, 1], [null, null], [1, 2], [1, 1]),
-      twoRows(null, null),
+      twoRows(null, null, [2, 1], [null, null], [1, 2], [1, 1]),
       twoRows(5, 5, [2, 1], [1, 2]),
     ]) {
       expect([0n, 1n, 2n].map(read)).toEqual([undefined, undefined, undefined]);

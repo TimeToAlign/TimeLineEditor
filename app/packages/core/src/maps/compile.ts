@@ -334,25 +334,26 @@ function sameNumber(row: MeasureKnot, following: MeasureKnot): boolean {
 }
 
 /**
- * Whether `following`, numbered apart from `row`, the last row of a run that
+ * Whether `following`, the row after `row`, the last row of a run that
  * reaches `end` into its bar (its first row's offset within the measure plus
- * its rows' actual lengths), completes that bar: both rows carry a number,
- * they do not state different voltas, `end` lies below the nominal length of
- * `row`, `following` has that nominal length, its offset within the measure
- * is `end`, and `end` plus its actual length is the nominal length. A split
- * bar whose two parts carry two numbers.
+ * its rows' actual lengths), completes that bar, whatever the numbers of the
+ * two rows, none included: they do not state different voltas, `end` lies
+ * below the nominal length of `row`, `following` has that nominal length,
+ * its offset within the measure is `end` or it states none, and `end` plus
+ * its actual length is the nominal length. A split bar whose parts carry two
+ * numbers or none; a row stating no offset that completes the bar so is its
+ * closing part, read at `end`.
  */
 function fillsSplitBar(row: MeasureKnot, end: Rational, following: MeasureKnot): boolean {
-  if (row.number === null || following.number === null || differentVoltas(row, following)) {
-    return false;
-  }
+  if (differentVoltas(row, following)) return false;
   if (row.nominal_length === null || following.nominal_length === null) return false;
   if (following.actual_length === null) return false;
   const nominal = exactPair(row.nominal_length);
   return (
     exactPair(following.nominal_length).equals(nominal) &&
     end.compare(nominal) < 0 &&
-    offsetOf(following).equals(end) &&
+    (following.offset_within_measure === null ||
+      exactPair(following.offset_within_measure).equals(end)) &&
     end.add(exactPair(following.actual_length)).equals(nominal)
   );
 }
@@ -379,16 +380,17 @@ function firstOffset(first: MeasureKnot, runLength: number): Rational {
  * Floating measures. A floating measure is a run of adjacent rows that make
  * one notated bar (a single row is a run of one): a row joins the run before
  * it when it carries the number of the run's last row (`sameNumber`) or,
- * numbered apart, completes the bar the run leaves incomplete
- * (`fillsSplitBar`), both reading the offsets the rows state (none read as
- * 0). So the rows of a split bar read as that one bar, and the endings under
- * different volta brackets count through as separate floating measures. One
- * knot per run at its first row's nominal downbeat (its qstamp minus its
- * offset within the measure) carrying the run's ordinal, and one at the end
- * of the last row. The first run's first row is read at `firstOffset`, so a
- * short first row stating no offset lies in bar 0; the first run is ordinal
- * 0 when it is an anacrusis: read at an offset above 0, its rows together
- * shorter than that row's nominal length. Linear between and beyond the
+ * whatever its number, completes the bar the run leaves incomplete
+ * (`fillsSplitBar`, where a row stating no offset is read at the run's end;
+ * a run's first row stating none is read at 0). So the rows of a split bar
+ * read as that one bar, and the endings under different volta brackets count
+ * through as separate floating measures. One knot per run at its first
+ * row's nominal downbeat (its qstamp minus its offset within the measure)
+ * carrying the run's ordinal, and one at the end of the last row. The first
+ * run's first row is read at `firstOffset`, so a short first row stating no
+ * offset lies in bar 0; the first run is ordinal 0 when it is an anacrusis:
+ * read at an offset above 0, its rows together shorter than that row's
+ * nominal length. Linear between and beyond the
  * knots in exact arithmetic, truncated to three decimals; knots that do not
  * increase give no floating measures. Rows that do not add up to their bars
  * are read as stated, without a word.

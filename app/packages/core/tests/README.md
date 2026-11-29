@@ -6090,17 +6090,19 @@ a Fraction, a `number` a float.
    row joins the run when the two do not state `volta`s naming different
    passes and either it has the `number` (not null) of the run's last row,
    nothing else being read, neither `next`, nor the `nominal_length`s, nor
-   the `offset_within_measure`; or, both numbered but differently, it
-   completes the bar the run leaves incomplete: the run's end (its first
+   the `offset_within_measure`; or, whatever the two `number`s, null
+   included, it completes the bar the run leaves incomplete: the run's end (its first
    row's `offset_within_measure` plus its rows' `actual_length`s) lies
    below the last row's `nominal_length`, the row has that nominal length,
-   its `offset_within_measure` is the end, and the end plus its
-   `actual_length` is the nominal length. timetoalign warns about rows
-   that do not add up to their bars; core reads them as stated and says
-   nothing. A row's `offset_within_measure` is `null` where the row states
-   none, as the server answers it; runs are formed from the stated offsets,
-   none read as 0. The run places one knot, at its first row's
-   nominal downbeat (qstamp minus offset), and ordinals count runs, from 0
+   its `offset_within_measure` is the end or it states none, and the end
+   plus its `actual_length` is the nominal length. A row stating no offset
+   that completes the bar so is the bar's closing part, read at the run's
+   end. timetoalign warns about rows that do not add up to their bars;
+   core reads them as stated and says nothing. A row's
+   `offset_within_measure` is `null` where the row states none, as the
+   server answers it; a run's first row stating none is read at 0, but for
+   the anacrusis convention below. The run places one knot, at its first
+   row's nominal downbeat (qstamp minus offset), and ordinals count runs, from 0
    when the first run is an anacrusis (its first row read at an offset
    above 0, its rows together shorter than that row's nominal length). The
    first row is read at the offset it states, 0 included; where it states
@@ -6149,10 +6151,13 @@ a Fraction, a `number` a float.
      2/4 bar (1/2 + 3/2 = 2) and join: 0 → 1.0, 1 → 1.5, 2 → 2.0. Numbered
      5 and 6 with the second at offset 0, they would complete the bar but
      the offset is not where the first ends: apart, knots 0 → 1, 1/2 → 2,
-     2 → 3, so 1/4 → 1.5, 1/2 → 2.0, 2 → 3.0. Numbered 5 and 6 with the
-     second sounding 1 (1/2 + 1 fills no bar), without numbers, or numbered
-     5 and 5 under volta 1 and volta 2, all at the nominal downbeat 0, the
-     rows never join, the knots do not increase and the map is `undefined`
+     2 → 3, so 1/4 → 1.5, 1/2 → 2.0, 2 → 3.0. Without numbers, or with
+     only one of them numbered (5 and none, none and 6), the second at
+     offset 1/2, the two complete one 2/4 bar and join, read as numbered:
+     0 → 1.0, 1 → 1.5, 2 → 2.0. Numbered 5 and 6 with the second sounding
+     1 (1/2 + 1 fills no bar), without numbers with the second sounding 1,
+     or numbered 5 and 5 under volta 1 and volta 2, all at the nominal
+     downbeat 0, the rows never join, the knots do not increase and the map is `undefined`
      everywhere.
    - The bar split at a repeat sign in the DCML Couperin musete
      (`c05n05_musete`, 6/8, nominal 3): rows 31 (number 28, qstamp 165/2,
@@ -6176,6 +6181,20 @@ a Fraction, a `number` a float.
      the remaining quarter: one measure. Read alone, the excerpt counts from
      1: knots 29 → 1, 33 → 2, 37 → 3. Readings: 29 → 1.0, 32 → 1 + 3/4 =
      1.75, 33 → 2.0, 37 → 3.0.
+   - An unfolded score whose repeat closes on a short bar and starts again
+     on the upbeat (K. 280/III-like, 3/8, nominal 3/2): rows 1 (number 76,
+     qstamp 0, actual 3/2), 2 (number 77, qstamp 3/2, actual 1), 3 (number
+     0, qstamp 5/2, actual 1/2), 4 (number 1, qstamp 3, actual 3/2) and 5
+     (number 2, qstamp 9/2, actual 3/2), no row stating an offset. Row 2
+     ends 1 into its bar and row 3, stating none, sounds the remaining 1/2:
+     one measure, so measure 1 begins one ordinal after measure 77, not
+     two. Read alone, the excerpt counts from 1: knots 0 → 1, 3/2 → 2,
+     3 → 3, 9/2 → 4, 6 → 5. Readings: 0 → 1.0, 3/2 → 2.0, 5/2 → 2 +
+     1/(3/2) → 2.666, 3 → 3.0, 9/2 → 4.0. The same with row 3 stating the
+     offset 1 (joined by its stated offset): the same readings. The same
+     with row 3 sounding 1/4 and stating none (1 + 1/4 completes no bar),
+     rows 4 and 5 at 11/4 and 17/4: apart, knots 0 → 1, 3/2 → 2, 5/2 → 3,
+     11/4 → 4, 17/4 → 5, 23/4 → 6, so 3/2 → 2.0, 5/2 → 3.0, 11/4 → 4.0.
 
 ## Picking a value (`grid.test.ts`)
 
