@@ -124,7 +124,11 @@ export interface MeasureRow {
    * map writes it (`1` and `[1]` are kept apart); `null` under no bracket.
    */
   readonly volta: number | readonly number[] | null;
-  readonly offset_within_measure: FractionPair;
+  /**
+   * Where the measure's content begins in its bar, `null` where the map
+   * states no offset; a stated 0 is `[0, 1]`, a statement of its own.
+   */
+  readonly offset_within_measure: FractionPair | null;
 }
 
 /** One entry of a manifest's `measure_maps`, expanded. */
@@ -370,7 +374,7 @@ function isMeasureRow(value: unknown): value is MeasureRow {
     Array.isArray(next) &&
     next.every(isInteger) &&
     (volta === null || isVolta(volta)) &&
-    isFractionPair(member("offset_within_measure"))
+    isPairOrNull(member("offset_within_measure"))
   );
 }
 

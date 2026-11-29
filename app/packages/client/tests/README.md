@@ -65,6 +65,18 @@ call or the exact result.
    `volta` that is none of these (`0`, `1.5`, `"1"`, `[]`, `[0]`,
    `[1, 1]`, `[1, 1.5]`, `[[1]]`) makes the answer malformed.
 
+   A row's `offset_within_measure` is `null` where the measure map states
+   no offset and a Fraction pair where it states one, a stated 0 included:
+   the two are different statements (core reads `null` as "not stated",
+   so a short first row stating none can be an anacrusis, and a stated
+   `[0, 1]` as a row beginning where its bar begins), and the client keeps
+   them apart. The fixture `group_measure_map` states no offset, so each of
+   its four rows answers `null`. A row with `offset_within_measure` `null`
+   and a row with `[0, 1]` are each accepted and resolve as written, compared
+   whole with `toStrictEqual` (`null` stays `null`, `[0, 1]` stays `[0, 1]`,
+   never one read as the other); an offset that is neither (`0`, `[0]`,
+   `[0, 0]`) makes the answer malformed.
+
 5. **MatchClaims.** `matchClaims(manifest, table)` takes a manifest's
    text and the MatchClaim table's files (a list of `Blob`s: the one
    `match_claims.parquet`, or the files of a folder) and sends one

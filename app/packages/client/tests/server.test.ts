@@ -139,7 +139,7 @@ describe("health", () => {
   });
 });
 
-/** An expanded row of four quarters in 4/4, as the server answers it. */
+/** An expanded row of four quarters in 4/4 stating no offset, as the server answers it. */
 function bar(count: number, next: readonly number[]) {
   return {
     ID: String(count),
@@ -154,7 +154,7 @@ function bar(count: number, next: readonly number[]) {
     end_repeat: false,
     next,
     volta: null,
-    offset_within_measure: [0, 1],
+    offset_within_measure: null,
   };
 }
 
@@ -280,6 +280,32 @@ describe("measureMaps", () => {
     stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows: [open] }] }));
     expect(await connect({ url: "api/", token: "" }).measureMaps(manifestText)).toEqual([
       { id: "m", rows: [open] },
+    ]);
+  });
+
+  it.each([
+    ["states no offset", null],
+    ["states the offset 0", [0, 1]],
+  ])("accepts a row that %s and keeps it as written", async (_case, offset) => {
+    const rows = [{ ...row, offset_within_measure: offset }];
+    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    expect(await connect({ url: "api/", token: "" }).measureMaps(manifestText)).toStrictEqual([
+      { id: "m", rows },
+    ]);
+  });
+
+  it.each([
+    ["a bare 0", 0],
+    ["a list of one", [0]],
+    ["a zero denominator", [0, 0]],
+  ])("rejects an offset that is %s as malformed", async (_case, offset) => {
+    const rows = [{ ...row, offset_within_measure: offset }];
+    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    const error = await rejection(connect({ url: "api/", token: "" }).measureMaps(manifestText));
+    expect([error.code, error.status, error.message]).toEqual([
+      "status",
+      200,
+      "the measure-maps answer is not a list of expanded measure maps",
     ]);
   });
 
