@@ -500,18 +500,19 @@ test.describe("a bundle workspace", () => {
     await setViewport(page, SHARED_VIEW);
     const score = line("score");
     // Four parts in each frame's member card (the ancestor line, the circle at `score`'s start or
-    // the arrowhead at its end, two chevrons where it runs on), three in each of `score`'s two
-    // ancestor cards, drawn whole (the line, the circle, the arrowhead). Inside each frame: its
-    // member card's four, and the ancestor card's mark behind it (the circle behind `group_1`,
-    // the arrowhead behind `group_2`), each line's centre lying beyond the frame.
-    await expect(element(page, BUNDLES.shared, score)).toHaveCount(14);
-    expect(await partsInside(page, BUNDLES.shared, score, frame("group_1"))).toBe(5);
-    expect(await partsInside(page, BUNDLES.shared, score, frame("group_2"))).toBe(5);
+    // the arrowhead at its end, two chevrons where it runs on), four in `score`'s once card (two
+    // groups share it, so the block is arranged side by side and the root drawn once): its line
+    // in two pieces either side of the arrangement gap, the circle and the arrowhead. Inside each
+    // frame: its member card's four, and the once card's piece and mark behind it (the first piece
+    // and the circle behind `group_1`, the second and the arrowhead behind `group_2`).
+    await expect(element(page, BUNDLES.shared, score)).toHaveCount(12);
+    expect(await partsInside(page, BUNDLES.shared, score, frame("group_1"))).toBe(6);
+    expect(await partsInside(page, BUNDLES.shared, score, frame("group_2"))).toBe(6);
     const { x, y } = await partCentre(page, BUNDLES.shared, score);
     await page.mouse.click(x, y);
     expect(await selection(page)).toEqual([{ block: BUNDLES.shared, id: "score" }]);
     expect(await marked(page, "selection")).toEqual(
-      Array.from({ length: 14 }, () => markOf(BUNDLES.shared, score)),
+      Array.from({ length: 12 }, () => markOf(BUNDLES.shared, score)),
     );
   });
 

@@ -250,7 +250,7 @@ test("an elision added on a virtual member's frame is drawn across it", async ({
   await drawn(page, block, id);
 });
 
-test("a root drawn once behind a row offers no mode, keeps its elision undrawn, and draws it free", async ({
+test("a root drawn once offers no mode, keeps its elision undrawn, and draws it once no longer shared", async ({
   page,
 }) => {
   const block = await importFixture(page, "bundles/bundle_arranged_roots");
@@ -284,19 +284,20 @@ test("a root drawn once behind a row offers no mode, keeps its elision undrawn, 
   await expect.poll(summary).toBe('Timeline Parent timeline "Session" Drawn once, 1 elision');
   await expect(tile.getByRole("radio")).toHaveCount(0);
   await expect(tile.locator(".once")).toHaveText(
-    "Drawn once behind the row: its elisions are not drawn while the bundle is arranged side by side.",
+    "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.",
   );
   await expect(tile.getByTestId("arranged-gaps").locator("li")).toHaveText([
     'between "Exposition" and "Recapitulation" 33″–44″',
   ]);
-  await expect(tile.locator(".rows .note")).toHaveText(["not drawn while arranged side by side"]);
+  await expect(tile.locator(".rows .note")).toHaveText(["not drawn while groups share it"]);
   await settledDrawing(page, block);
   expect(await drawnOf(page, block, id)).toEqual([]);
-  // Free, each of `session`'s two ancestor cards draws it: behind `group_1` and behind `group_3`.
+  // `take_b` out of `group_3`: `session` is hung on by `group_1` alone, no longer shared, and its
+  // one ancestor card, behind `group_1`'s frame, draws the elision.
   expect(
     await dispatch(page, {
       type: "set",
-      changes: [{ target: { block }, values: { arrangement: null } }],
+      changes: [{ target: { block, id: "take_b" }, values: { groups: [] } }],
     }),
   ).toBeNull();
   await settledDrawing(page, block);
@@ -305,7 +306,7 @@ test("a root drawn once behind a row offers no mode, keeps its elision undrawn, 
     { type: "ellipsis", part: ["ellipsis"] },
     { type: "label", part: ["name"] },
   ];
-  expect(await drawnOf(page, block, id)).toEqual([...pieces, ...pieces]);
+  expect(await drawnOf(page, block, id)).toEqual(pieces);
   await expect(
     element(page, block, { id, part: ["ellipsis"] } as ElementAddress).first(),
   ).toBeVisible();

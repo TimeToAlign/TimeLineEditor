@@ -1,12 +1,12 @@
 /**
  * Arrangements (TimeToShare's drawing specification, sections 1, 8.5, 8.6
- * and 8.8) in the browser: the Arrange menu switches a bundle's items side
- * by side, the root they hang on drawn once behind the row, and back; the
- * items arranged one under another are reordered by a drag and by a key,
- * and side by side then stores core's row; side by side is refused with its
- * reason where two stretches overlap; the canvas's blocks are packed in a
- * matrix of three and then two columns, and placed freely again. The
- * expected values are derived in `README.md` ("arrangement.spec.ts").
+ * and 8.8) in the browser: a bundle whose groups share a root stands side by
+ * side by default, the root drawn once, and the Arrange menu switches it one
+ * under another, in one column, and back; groups overlapping on a shared
+ * root stand in one column without a message, and a drag and a key reorder
+ * them within it; the canvas's blocks are packed in a matrix of three and
+ * then two columns, and placed freely again. The expected values are
+ * derived in `README.md` ("arrangement.spec.ts").
  */
 
 import type { Locator, Page } from "@playwright/test";
@@ -22,8 +22,8 @@ import {
   entriesLength,
   framePoint,
   importFixture,
+  messagesAt,
   newestCommand,
-  node,
   nodeTransform,
   open,
   placedAt,
@@ -44,18 +44,8 @@ test.use({
 /** The groups in core's row, their stretches' order on the root (README). */
 const GROUPS = ["group_1", "group_2", "group_3", "group_4"] as const;
 
-/** The groups in drawing order, their names' order (README): Clair de Lune, Menuet, Passepied, Prelude. */
-const DRAWN = ["group_3", "group_2", "group_4", "group_1"] as const;
-
 /** The root every group of the LayerIt bundle hangs on: its card is the ancestor card. */
 const ROOT = "clt_1";
-
-/** Import `name` and open its block's bundle editor; the block's ID. */
-async function inBundleEditor(page: Page, name: string): Promise<string> {
-  const block = await importFixture(page, name);
-  await enter(page, { block }, await viewportOf(page));
-  return block;
-}
 
 /**
  * Import `bundle_elided_layerit`, give its ancestor cards the mode `auto` as
@@ -75,23 +65,6 @@ async function elidedLayerIt(page: Page): Promise<string> {
   ).toBeNull();
   await enter(page, { block }, await viewportOf(page));
   return block;
-}
-
-/**
- * Set the viewport at zoom 1 so that block `block`'s node has its top left
- * corner at (`left`, `top`) of the pane: a drawing unit is then a pixel.
- */
-async function nodeAt(page: Page, block: string, left: number, top: number): Promise<void> {
-  const shown = await node(page, block).boundingBox();
-  const flow = await page.locator(".svelte-flow").boundingBox();
-  if (shown === null || flow === null) throw new Error(`block ${block} is not displayed`);
-  const view = await viewportOf(page);
-  if (view.zoom !== 1) throw new Error("the viewport is not at zoom 1");
-  await setViewport(page, {
-    x: view.x + left - (shown.x - flow.x),
-    y: view.y + top - (shown.y - flow.y),
-    zoom: 1,
-  });
 }
 
 /** Open the Arrange menu from the canvas controls; the menu's panel. */
@@ -156,36 +129,34 @@ async function cardsBehind(page: Page, block: string): Promise<string[]> {
   );
 }
 
-/**
- * The frames' tops one under another in the drawing order (README): `group_4`,
- * third, is 202.015625 high, every other frame 191.5390625.
- */
-const TOPS = [28.8046875, 228.34375, 427.8828125, 637.8984375];
-
-/** The tops with `group_4` second (README). */
-const STEPPED_TOPS = [28.8046875, 228.34375, 438.359375, 637.8984375];
-
 /** The frames side by side, in row order (README): `x`, `y` as the writer prints them. */
 const SIDE_BY_SIDE = [183.8974609375, 854.701171875, 1525.5048828125, 2196.30859375].map((x) => [
   attributeText(x),
   attributeText(28.8046875),
 ]);
 
-/** Expect block `block`'s frames to lie one under another, `groups` at `tops`. */
-async function expectUnderOneAnother(
+/**
+ * Expect block `block`'s frames in one column, `groups` from the top, each
+ * below and right of the one before (its stretch later on the root), and
+ * `clt_1` drawn once, behind the first: the column's abscissas follow the
+ * once card's runs, which read the pane (README), so only their order is
+ * compared.
+ */
+async function expectOneColumn(
   page: Page,
   block: string,
   groups: readonly string[],
-  tops: readonly number[],
 ): Promise<void> {
+  const increasing = (values: number[]) =>
+    values.every((value, at) => at === 0 || value > (values[at - 1] ?? 0));
   await expect
     .poll(async () => {
-      const frames = (await framesAt(page, block, groups)) as (string | null)[][];
-      return [new Set(frames.map(([x]) => x)).size, frames.map(([, y]) => y)];
+      const boxes = await Promise.all(groups.map((group) => frameBox(page, block, group)));
+      return [increasing(boxes.map(([x]) => x)), increasing(boxes.map(([, y]) => y))];
     })
-    .toEqual([1, tops.map(attributeText)]);
-  expect(await cardsBehind(page, block)).toEqual(groups);
-  await expect(element(page, block, cardAddress(ROOT))).toHaveCount(8);
+    .toEqual([true, true]);
+  expect(await cardsBehind(page, block)).toEqual(["group_1"]);
+  await expect(element(page, block, cardAddress(ROOT))).toHaveCount(2);
 }
 
 /** Expect block `block`'s frames side by side in the row, `clt_1` drawn once behind them. */
@@ -205,100 +176,117 @@ function places(page: Page, blocks: readonly string[]): Promise<number[][]> {
   );
 }
 
-test("a bundle's items are put side by side and back through the Arrange menu", async ({
+test("a bundle whose groups share a root stands side by side by default, one under another and back", async ({
   page,
 }) => {
   const block = await elidedLayerIt(page);
   const { x, y } = await placement(page, block);
   const menu = await arrangeMenu(page);
+  // A shared root: stating nothing, the items stand side by side, and no Free is offered.
   await expect(menu.getByRole("toolbar").getByRole("button")).toHaveText([
-    "Free",
     "Vertical",
     "Horizontal",
   ]);
   await expect(choice(page, "matrix")).toHaveCount(0);
-  await expect(choice(page, "free")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice(page, "horizontal")).toBeEnabled();
-  await expectUnderOneAnother(page, block, DRAWN, TOPS);
+  await expect(choice(page, "horizontal")).toHaveAttribute("aria-pressed", "true");
+  await expect(menu.getByTestId("arrange-refused")).toHaveCount(0);
+  expect(await storedArrangement(page, block)).toBeNull();
+  await expectSideBySide(page, block);
+  expect(await nodeTransform(page, block)).toBe(await placedAt(page, x, y));
 
-  // The items as shown are sent; core stores its row, the stretches' order on `clt_1`.
+  // The items as shown, core's row, are sent; one under another they stand in one column.
+  expect(await choose(page, "vertical")).toEqual(
+    arrangementSet(block, { direction: "vertical", order: [...GROUPS] }),
+  );
+  await expect(choice(page, "horizontal")).toHaveAttribute("aria-pressed", "false");
+  await expectOneColumn(page, block, GROUPS);
+
   expect(await choose(page, "horizontal")).toEqual(
-    arrangementSet(block, { direction: "horizontal", order: [...DRAWN] }),
+    arrangementSet(block, { direction: "horizontal", order: [...GROUPS] }),
   );
   expect(await storedArrangement(page, block)).toEqual({
     direction: "horizontal",
     order: [...GROUPS],
   });
-  await expect(choice(page, "free")).toHaveAttribute("aria-pressed", "false");
   await expectSideBySide(page, block);
-  expect(await nodeTransform(page, block)).toBe(await placedAt(page, x, y));
-  expect(await places(page, [block])).toEqual([[x, y]]);
-
-  expect(await choose(page, "free")).toEqual(arrangementSet(block, null));
-  expect(await storedArrangement(page, block)).toBeNull();
-  await expectUnderOneAnother(page, block, DRAWN, TOPS);
   expect(await places(page, [block])).toEqual([[x, y]]);
 });
 
-test("arranged items are reordered by a drag and by a key, and side by side stores the row", async ({
+/** The drawn `x`, `y` and height of frame `group`'s rectangle, as numbers of the printed text. */
+async function frameBox(
+  page: Page,
+  block: string,
+  group: string,
+): Promise<readonly [number, number, number]> {
+  const [x, y, height] = await element(page, block, idAddress(group))
+    .last()
+    .evaluate((drawn) => ["x", "y", "height"].map((name) => Number(drawn.getAttribute(name))));
+  return [x ?? Number.NaN, y ?? Number.NaN, height ?? Number.NaN];
+}
+
+/**
+ * Expect `upper`'s frame on top of block `block`'s one column and `lower`'s
+ * under it (README): `lower` the block's spacing 8 below, 200 to the right
+ * where `upper` is Theme A (Theme B's stretch starts 8 quarters later, at 25
+ * canvas units a quarter), 200 to the left where it is Theme B.
+ */
+async function expectThemes(page: Page, block: string, upper: string, lower: string) {
+  const dx = upper === "group_1" ? 200 : -200;
+  await expect
+    .poll(async () => {
+      const [ux, uy, uh] = await frameBox(page, block, upper);
+      const [lx, ly] = await frameBox(page, block, lower);
+      return [attributeText(lx - ux), attributeText(ly - (uy + uh))];
+    })
+    .toEqual([attributeText(dx), attributeText(8)]);
+}
+
+test("groups overlapping on a shared root stand in one column, side by side, without a message", async ({
   page,
 }) => {
-  const block = await elidedLayerIt(page);
-  await arrangeMenu(page);
-  expect(await choose(page, "vertical")).toEqual(
-    arrangementSet(block, { direction: "vertical", order: [...DRAWN] }),
-  );
-  await expectUnderOneAnother(page, block, DRAWN, TOPS);
+  const block = await importFixture(page, "bundles/bundle_arranged_conflict");
+  await expect(messagesAt(page, "warning")).toHaveCount(0);
+  await expect(messagesAt(page, "error")).toHaveCount(0);
+  await expectThemes(page, block, "group_1", "group_2");
+  await enter(page, { block }, await viewportOf(page));
+  const menu = await arrangeMenu(page);
+  await expect(menu.getByRole("toolbar").getByRole("button")).toHaveText([
+    "Vertical",
+    "Horizontal",
+  ]);
+  await expect(choice(page, "horizontal")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice(page, "horizontal")).toBeEnabled();
+  await expect(menu.getByTestId("arrange-refused")).toHaveCount(0);
+  expect(await storedArrangement(page, block)).toBeNull();
+  await expect(messagesAt(page, "warning")).toHaveCount(0);
+  await expect(messagesAt(page, "error")).toHaveCount(0);
 
-  // The node's top left corner at (40, 40), zoom 1: a drawing ordinate is a screen pixel.
-  await nodeAt(page, block, 40, 40);
-  const top = (await node(page, block).boundingBox())?.y;
-  if (top === undefined) throw new Error("the block is not displayed");
-  const from = await framePoint(page, block, idAddress("group_3"));
+  // Theme B dragged above Theme A's middle: it moves within its column, never out of it.
+  const from = await framePoint(page, block, idAddress("group_2"));
+  const above = await element(page, block, idAddress("group_1")).last().boundingBox();
+  if (above === null) throw new Error("Theme A is not displayed");
   const before = await entriesLength(page);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x, top + 440, { steps: 12 });
+  await page.mouse.move(from.x, above.y + 2, { steps: 12 });
   await page.mouse.up();
   await expect.poll(() => entriesLength(page)).toBe(before + 1);
-  const dragged = ["group_2", "group_3", "group_4", "group_1"];
   expect(await newestCommand(page)).toEqual(
-    arrangementSet(block, { direction: "vertical", order: dragged }),
+    arrangementSet(block, { direction: "horizontal", order: ["group_2", "group_1"] }),
   );
-  expect(await selection(page)).toEqual([{ block, id: "group_3" }]);
-  await expectUnderOneAnother(page, block, dragged, TOPS);
+  expect(await selection(page)).toEqual([{ block, id: "group_2" }]);
+  await expectThemes(page, block, "group_2", "group_1");
 
+  // Down steps it back within its column; Left, across the row, moves nothing.
   await arranger(page).focus();
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => entriesLength(page)).toBe(before + 2);
-  const stepped = ["group_2", "group_4", "group_3", "group_1"];
   expect(await newestCommand(page)).toEqual(
-    arrangementSet(block, { direction: "vertical", order: stepped }),
+    arrangementSet(block, { direction: "horizontal", order: ["group_1", "group_2"] }),
   );
-  await expectUnderOneAnother(page, block, stepped, STEPPED_TOPS);
-
-  expect(await choose(page, "horizontal")).toEqual(
-    arrangementSet(block, { direction: "horizontal", order: stepped }),
-  );
-  expect(await storedArrangement(page, block)).toEqual({
-    direction: "horizontal",
-    order: [...GROUPS],
-  });
-  await expectSideBySide(page, block);
-});
-
-test("side by side is refused with its reason where two stretches overlap", async ({ page }) => {
-  await inBundleEditor(page, "bundles/bundle_arranged_conflict");
-  const before = await entriesLength(page);
-  const menu = await arrangeMenu(page);
-  const reason = 'Horizontal: "Theme A" and "Theme B" overlap on "Score" (8–16 ♩)';
-  await expect(choice(page, "horizontal")).toBeDisabled();
-  await expect(choice(page, "horizontal")).toHaveAttribute("title", reason);
-  await expect(menu.getByTestId("arrange-refused")).toHaveText(reason);
-  await expect(choice(page, "free")).toBeEnabled();
-  await expect(choice(page, "free")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice(page, "vertical")).toBeEnabled();
-  expect(await entriesLength(page)).toBe(before);
+  await expectThemes(page, block, "group_1", "group_2");
+  await expect(messagesAt(page, "warning")).toHaveCount(0);
 });
 
 /** `small`'s blocks in index order. */

@@ -254,7 +254,9 @@ test.describe("the selection tab's settings", () => {
       "Matrix",
     ]);
     expect([await pressed(settings), await pressed(menu)]).toEqual([only(0, 4), only(0, 4)]);
-    expect(await nodeSpread(page)).toEqual([4, 4]);
+    // `bshared000` and `btwogroups`, both stated at x 640, draw from the place origin (0, 0):
+    // three left edges, four tops.
+    expect(await nodeSpread(page)).toEqual([3, 4]);
 
     // Chosen in the tab: one journal entry, shown by the canvas's menu, the blocks one under another.
     const before = await entries(page);
@@ -287,33 +289,36 @@ test.describe("the selection tab's settings", () => {
     await expect(tab(page, "Bundle")).toHaveAttribute("aria-selected", "true");
     const settings = (await panel(page, "Bundle")).getByTestId("selection-arrangement");
     const menu = await canvasMenu(page);
+    // The four groups share the root `clt_1`: stating no arrangement, the items stand side by
+    // side, Horizontal pressed, and no Free is offered.
     await expect(settings.getByRole("toolbar").getByRole("button")).toHaveText([
-      "Free",
       "Vertical",
       "Horizontal",
     ]);
-    expect([await pressed(settings), await pressed(menu)]).toEqual([only(0, 3), only(0, 3)]);
-    expect(await frameSpread(page, block, LAYERIT_GROUPS)).toEqual([1, 4]);
+    expect([await pressed(settings), await pressed(menu)]).toEqual([only(1, 2), only(1, 2)]);
+    expect(await direction(page, block)).toBeUndefined();
+    expect(await frameSpread(page, block, LAYERIT_GROUPS)).toEqual([4, 1]);
 
-    // Chosen in the tab: one entry of the editor's session, shown by the menu, the frames side by side.
+    // Chosen in the tab: one entry of the editor's session, shown by the menu, the frames in one
+    // column, each below the one before where its stretch lies on the root.
     const before = await entries(page);
-    await settings.getByTestId("arrange-horizontal").click();
+    await settings.getByTestId("arrange-vertical").click();
     await expect.poll(() => entries(page)).toBe(before + 1);
-    expect(await direction(page, block)).toBe("horizontal");
-    await expect.poll(() => pressed(menu)).toEqual(only(2, 3));
-    await expect.poll(() => frameSpread(page, block, LAYERIT_GROUPS)).toEqual([4, 1]);
-
-    // Chosen in the canvas's menu: shown by the tab, the frames one under another.
-    await menu.getByTestId("arrange-vertical").click();
-    await expect.poll(() => pressed(settings)).toEqual(only(1, 3));
     expect(await direction(page, block)).toBe("vertical");
-    await expect.poll(() => frameSpread(page, block, LAYERIT_GROUPS)).toEqual([1, 4]);
+    await expect.poll(() => pressed(menu)).toEqual(only(0, 2));
+    await expect.poll(() => frameSpread(page, block, LAYERIT_GROUPS)).toEqual([4, 4]);
 
-    // Undone: both show Horizontal again, the frames side by side.
-    await undo(page);
-    await expect.poll(() => pressed(settings)).toEqual(only(2, 3));
-    await expect.poll(() => pressed(menu)).toEqual(only(2, 3));
+    // Chosen in the canvas's menu: shown by the tab, the frames side by side.
+    await menu.getByTestId("arrange-horizontal").click();
+    await expect.poll(() => pressed(settings)).toEqual(only(1, 2));
+    expect(await direction(page, block)).toBe("horizontal");
     await expect.poll(() => frameSpread(page, block, LAYERIT_GROUPS)).toEqual([4, 1]);
+
+    // Undone: both show Vertical again, the frames in one column.
+    await undo(page);
+    await expect.poll(() => pressed(settings)).toEqual(only(0, 2));
+    await expect.poll(() => pressed(menu)).toEqual(only(0, 2));
+    await expect.poll(() => frameSpread(page, block, LAYERIT_GROUPS)).toEqual([4, 4]);
   });
 
   test("a switch of the Bundle tab is seen in the Manifest tab and its text, and back", async ({

@@ -149,7 +149,14 @@ test("the bundle editor's Horizontal stands groups on a shared root side by side
   const block = BUNDLES.shared;
   await matrixThenVertical(page, block);
   const frames = ["group_1", "group_2"].map((group) => element(page, block, idAddress(group)));
-  await expect.poll(async () => new Set((await rectanglesAt(frames)).map(([x]) => x)).size).toBe(1);
+  // One under another the two groups on `score` stand in one column, `group_2` below and to the
+  // right, where `recapitulation`'s stretch lies on the root.
+  await expect
+    .poll(async () => {
+      const [first, second] = (await rectanglesAt(frames)).map((at) => at.map(Number));
+      return [(second?.[0] ?? 0) > (first?.[0] ?? 0), (second?.[1] ?? 0) > (first?.[1] ?? 0)];
+    })
+    .toEqual([true, true]);
 
   await choose(page, "horizontal");
   expect(await stated(page, block)).toEqual({

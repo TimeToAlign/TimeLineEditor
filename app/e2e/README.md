@@ -1066,28 +1066,30 @@ height. Cases:
 4. The same fixture, the frame `{id: performance}` clicked: Add goes into
    the frame's first member in display order, `allegro_default`, with the
    same stretch, drawn alike.
-5. A root drawn once behind a row (drawing.md section 8.8, Drawn once:
-   a once card reads no elision property but `elision-display`, so it
-   draws no card elision): `bundles/bundle_arranged_roots` arranged
-   `{direction: horizontal, order: [page, group_3, group_1, group_2]}` by
-   one `set`, the canvas at zoom 0.5 so that the row lies inside the
-   window, `take_b`'s card clicked (its root `session`, 130.0 s, drawn once
-   behind `group_1` and `group_3`). The timeline's block offers no mode:
-   no radio, in their place the line "Drawn once behind the row: its
-   elisions are not drawn while the bundle is arranged side by side.",
+5. A root drawn once (drawing.md section 8.8, Drawn once: a once card
+   reads no elision property but `elision-display`, so it draws no card
+   elision): `bundles/bundle_arranged_roots` arranged `{direction:
+   horizontal, order: [page, group_3, group_1, group_2]}` by one `set`,
+   the canvas at zoom 0.5 so that the row lies inside the window,
+   `take_b`'s card clicked (its root `session`, 130.0 s, drawn once behind
+   `group_1` and `group_3`). The timeline's block offers no mode: no
+   radio, in their place the line "Drawn once behind the groups that share
+   it: its elisions are not drawn while two or more groups share it.",
    "Gaps between groups" listing `between "Exposition" and
    "Recapitulation" 33″–44″`. Add stays: the once card is the ancestor
    card behind the row's first group, `group_1`, whose anchor `take_a`
    covers 0.0–30.0, so Add is `{start: 63.333333333333336, end:
    96.66666666666667}` into `session`, the middle third of 30.0–130.0 as
    binary64 (`session` is float). Then the summary reads "Drawn once, 1
-   elision", the row carries the note "not drawn while arranged side by
-   side", and the drawing holds no element of it. The arrangement set to
-   `null` (free) by one `set`, each of `session`'s two ancestor cards
-   (behind `group_1`, whose anchor covers 0.0–30.0, and behind `group_3`,
-   100.0–130.0, neither touching 63.3–96.7) draws it under the initial
-   `custom`: its gap, ellipsis and name label twice, in that order, and the
-   page shows the ellipsis.
+   elision", the row carries the note "not drawn while groups share it",
+   and the drawing holds no element of it. A shared root is drawn once in
+   every arrangement, `null` included, so the elision is drawn only where
+   `session` is no longer shared: `take_b` taken out of `group_3` by one
+   `set` of its `groups` to `[]`, `session` is hung on by `group_1` alone
+   and keeps its one ancestor card behind `group_1`'s frame (whose anchor
+   covers 0.0–30.0, not touching 63.3–96.7), which draws it under the
+   initial `custom`: its gap, ellipsis and name label once, in that order,
+   and the page shows the ellipsis.
 
 **`elision-tab.spec.ts`** (Chromium, Firefox, WebKit) proves that an
 elision selected by a real pointer click on the canvas brings the Elisions
@@ -1504,20 +1506,23 @@ coordinate label and its line in two pieces around them (the cut of
 section 6.6), the ancestor card's first, then the groupstamp's frame line
 across `recording`'s card, nine in all. `score`'s line in `bshared000`
 (at the viewport showing that block, `(40, 40 − 952)`, where `(40, 40)`
-showed it before it moved below the others) is drawn as 14 parts: four
+showed it before it moved below the others) is drawn as 12 parts: four
 as the ancestor line in each frame's member card (the line, the circle
 at `score`'s start in `exposition`'s card or the arrowhead at its end in
 `recapitulation`'s, and two chevrons where it runs on beyond the member,
-section 8.3), and three in each of `score`'s two ancestor cards, drawn
-whole (the line, the circle at its start, the arrowhead at its end); five
-part centres lie inside each frame, the four of its member card and, of
-the ancestor card behind it, the mark that lies behind the frame (behind
-`group_1` the start circle at drawing x 961.4703776041667, behind
-`group_2` the arrowhead ending at 1370.4703776041667, the frames spanning
-834.0802408854167 to 1401.4703776041667), each ancestor line's centre
-(1514.8037109375 and 764.4419759114584) and the other mark lying beyond
-the frame's borders; a click on it selects `{block, id: "score"}` and
-marks all 14. Delete removes a timeline with its subtree from its group (one `remove`
+section 8.3), and four in `score`'s once card: two groups hang on
+`score`, so the block, stating no arrangement, stands its items side by
+side and draws `score` once (section 8.8, Drawn once), its line in two
+pieces either side of the arrangement gap between the groups (in the
+drawing 294.8037 to 728.137 and 776.8605 to 1310.1938, the schema
+package's figure `bundle__bundle_shared_parent`), the circle at its start
+and the arrowhead at its end; six part centres lie inside each frame
+(`group_1` from 167.4136 to 734.8037, `group_2` from 782.8037 to
+1350.1938), the four of its member card and, of the once card, the
+piece and the mark behind it (the first piece, centre 511.47, and the
+start circle behind `group_1`, the second piece, centre 1043.53, and the
+arrowhead behind `group_2`); a click on it selects `{block, id: "score"}` and
+marks all 12. Delete removes a timeline with its subtree from its group (one `remove`
 of `{block, id: T}`) and a region added into `second-half` (`region_1`,
 removed as `{block, id: "region_1"}`), and refuses a selection holding the
 manifest's title whole. Hover marks exactly one box
@@ -1795,9 +1800,10 @@ read as its ancestor's. The raised card is opened through the hook
 
 **`arrangement.spec.ts`** (Chromium, Firefox, WebKit) proves the Arrange
 menu (TimeToShare's drawing specification, sections 1, 8.5, 8.6 and 8.8,
-Drawn once) in a browser: a bundle's items switched side by side and back,
-reordered by a drag and by a key, side by side refused with its reason,
-and the canvas's blocks in a matrix. Reduced motion is emulated, so that
+Drawn once, and Columns) in a browser: a bundle whose groups share a root
+side by side by default, switched one under another and back; groups
+overlapping on a shared root in one column, without a message, reordered
+within it by a drag and by a key; and the canvas's blocks in a matrix. Reduced motion is emulated, so that
 nothing a press aims at is moving (the motions themselves are the
 arranger's tests'); the page is 1920 × 1080 at device scale 1, so that a
 drawing of the four groups one under another fits the canvas at zoom 1.
@@ -1836,39 +1842,10 @@ whatever order is asked, and `clt_1` is the one root any group hangs on.
 The groups are drawn in name order (section 8.1): `group_3` "Clair de
 Lune mm. 1–6", `group_2` "Menuet mm. 41–44", `group_4` "Passepied mm.
 153–156", `group_1` "Prelude mm. 1–4".
-Each group's frame holds its excerpt's card (a grandchild: 81.37890625
-high laid out alone) and its recording's (49.37890625). One under another,
-each group draws its own ancestor card of `clt_1`, whose derived elisions
-are named (`elision-display` `ellipsis name`), and the member card's rows
-align with the rows of that card, whose distances count every label stack
-it draws (section 8.3): a member row beyond a derived elision's stack lies
-one name line, 19.9765625, lower (the schema package's drawings README
-derives it for `group_elided_inside`, whose member hangs on its root as
-each excerpt here does), and its card grows by as much. In the card of
-`clt_1` the four movements lie in one row of one band order (section 6.4,
-Rows of one band order), so it is 97.35546875 high and draws one such
-stack between the excerpt's line and its ancestor rows behind every
-frame: the excerpt cards are 101.35546875 high, so a frame, `8 + h(11) +
-4 + Hm1 + 8 + Hm2 + 8` (the drawing facts above), is 191.5390625 high,
-every frame 622.8037109375 wide (section 8.9, the worked example of
-`bundle_elided_layerit`). Without an arrangement and one under another
-(section 8.6, the block's spacing 8 between items), each item lies 8
-below the largest bottom edge of the items before it **and of their
-displayed ancestor cards**, and so much lower that its own ancestor
-card's top lies 8 below too (sections 8.6 and 8.8, No room). Behind every
-frame the card lies 28.20703125 below the frame's top and ends at
-`28.20703125 + 97.35546875 = 125.5625`, inside its frame: no card rises
-above its frame or reaches below it, so each frame lies 8 below the one
-before it. At this page's pane, as at the specification's default view,
-`group_4`'s card draws the name "Clair de Lune" in a second tier and its
-frame is `191.5390625 + 10.4765625 = 202.015625` high (section 8.9), so in
-the drawing order the tops are 28.8046875 (`group_3`, its title gap below
-the place origin), 228.34375 (`group_2`, `+ 191.5390625 + 8`),
-427.8828125 (`group_4`) and 637.8984375 (`group_1`, `+ 202.015625 + 8`).
-Each group draws its
-own ancestor card of `clt_1` behind it, recorded in item order, so `{id:
-clt_1, part: ["card"]}` is drawn four times (eight parts, each a
-rectangle after its shadow). Side by side (section 8.8, Drawn once) the
+Two or more groups hang on `clt_1`, a shared root, so the block, stating
+no arrangement, stands its items side by side in drawing order (section
+8.6; core's `arrangementInEffect`), and `null` draws no free arrangement
+there: the menu offers no Free. Side by side (section 8.8, Drawn once) the
 row is packed from the once card's room, the upstream drawing
 `bundle__bundle_elided_layerit__horizontal`: the frames' tops are all
 28.8046875, the once card not rising above them, their left edges
@@ -1879,45 +1856,51 @@ block's spacing being less): 854.701171875, 1525.5048828125,
 2196.30859375; `clt_1` is drawn once, the card recorded behind the first
 group of the row, key `{item: group_1, member: clt_1}`, two parts; the
 drawing's origin is `(0, 0)`, so the node lies at the block's stated place.
+One under another the four groups, hanging on one shared root, stand in
+one column (section 8.8, Columns), laid out as a row of that column alone:
+each further group below the one before and where its stretch lies on
+`clt_1`'s run of the first group's anchor, so each frame lies right of and
+below the one before in the row's order, `clt_1` still drawn once (two
+parts, recorded behind `group_1`). Those abscissas follow the once card's
+runs, and the card's automatic proportion reads the pane, so only their
+order is compared.
 
-1. **Side by side and back.** In the block's bundle editor the menu offers
-   Free (pressed), Vertical and Horizontal, no Matrix; Horizontal is
-   enabled. Horizontal sends `set {block} {arrangement: {direction:
-   horizontal, order: [group_3, group_2, group_4, group_1]}}` (the items
-   as shown), the store holds core's row `[group_1, group_2, group_3,
-   group_4]` and Horizontal is pressed; the frames,
-   the once card and the node are as stated above; the block's stated `x`
-   and `y` are unchanged. Free sends `{arrangement: null}`: the block holds
-   no arrangement, Free is pressed, the four ancestor cards and the four
-   tops one under another return, the place still unchanged.
-2. **Reordered by a drag and by a key.** Vertical sends `{direction:
-   vertical, order: [group_3, group_2, group_4, group_1]}` (the drawing
-   order) and draws as without one.
-   The viewport puts the node's top left corner at (40, 40) of the pane,
-   zoom 1, so a drawing ordinate is a screen pixel. `group_3`'s frame is
-   pressed (`framePoint`) and dragged straight down to the drawing ordinate
-   440, below `group_2`'s middle (`228.34375 + 191.5390625 / 2 =
-   324.11328125`) and above `group_4`'s (`427.8828125 + 202.015625 / 2 =
-   528.890625`), and released: one
-   `set` of `{direction: vertical, order: [group_2, group_3, group_4,
-   group_1]}` (`orderAt`, the middles along the direction), the dragged
-   frame selected; `group_2` and `group_3` being as high and no card
-   rising, the tops are those of case 1, 28.8046875, 228.34375,
-   427.8828125 and 637.8984375, and the ancestor cards are recorded in
-   that order. With the arranger focused, ArrowDown moves the selected
-   frame one place on (`arrangedStep`): one `set` of `[group_2, group_4,
-   group_3, group_1]`, at the tops 28.8046875, 228.34375, 438.359375
-   (`228.34375 + 202.015625 + 8`) and 637.8984375. Horizontal then
-   sends that order as shown, and core stores its row: the store holds
-   `[group_1, group_2, group_3, group_4]` and the frames lie as in case 1.
-3. **Side by side refused.** `bundles/bundle_arranged_conflict`: Theme A
-   (0–16) and Theme B (8–24) hang on Score and overlap on 8–16, so no row
-   holds both (rule 2). In the bundle editor Horizontal is disabled, its
-   title `Horizontal: "Theme A" and "Theme B" overlap on "Score" (8–16 ♩)`
-   (core's reason for the drawing order, its numbers in quarters, the
-   unit's symbol ♩), the menu's note `arrange-refused` says the same; Free
-   (pressed) and Vertical stay enabled, and the journal is unchanged.
-4. **Blocks in a matrix.** `small`, on the arranger: the menu offers Free
+1. **Side by side by default, one under another and back.** In the
+   block's bundle editor the menu offers Vertical and Horizontal, no Free
+   and no Matrix; Horizontal is pressed, no refusal is shown, the block
+   states no arrangement, and the frames, the once card and the node are as
+   stated above. Vertical sends `set {block} {arrangement: {direction:
+   vertical, order: [group_1, group_2, group_3, group_4]}}` (the items as
+   shown, the row), Horizontal is no longer pressed, and the four frames
+   stand in one column in that order. Horizontal sends `{direction:
+   horizontal, order: [group_1, group_2, group_3, group_4]}` (the column's
+   items as shown), the store holds it, the frames lie side by side as
+   above, and the block's stated `x` and `y` are unchanged.
+2. **One column, without a message.** `bundles/bundle_arranged_conflict`
+   (the shape of BWV 846's themes): Theme A (`group_1`, 0–16) and Theme B
+   (`group_2`, 8–24) hang on Score and overlap on 8–16, so they stand in
+   one column, the row's only one (section 8.8, "A column"), and nothing
+   refuses. Imported, no warning and no error is posted. Both frames have
+   the length 400, the scale 1 and one `x0`, so Theme A's run is 25 canvas
+   units a quarter: Theme B's frame lies `8 × 25 = 200` right of Theme
+   A's and the block's spacing 8 below its bottom edge (`y + height` of
+   Theme A's rectangle), as the writer prints them (the schema package's
+   figure: 72.9844 and 272.9844, 34.5742 + 100.1836 + 8 = 142.7578). In
+   the bundle editor the menu offers Vertical and Horizontal, Horizontal
+   pressed and enabled, no `arrange-refused` note, the block stating no
+   arrangement. Theme B's frame pressed (`framePoint`) and dragged
+   straight up to 2 px below Theme A's top (above its middle) and released:
+   one `set` of `{direction: horizontal, order: [group_2, group_1]}` (the
+   item never leaves its column; within it `orderAt` one under another),
+   Theme B selected; Theme B now stands at the column's top and Theme A
+   200 left of it (its stretch 8 quarters earlier on Theme B's run) and 8
+   below. With the arranger focused, ArrowLeft (across the row: a column
+   of two holds its items) stores nothing, and ArrowDown one `set` of
+   `{direction: horizontal, order: [group_1, group_2]}`, the frames back
+   as imported. No warning is posted. Side by side is refused only by a
+   cycle of the stretches, which the arranger's `arrange-menu.test.ts`
+   proves.
+3. **Blocks in a matrix.** `small`, on the arranger: the menu offers Free
    (pressed), Vertical, Horizontal and Matrix. The five blocks are packed
    in index order (`bare`, `nested`, `map`, `flow_control`,
    `styled__score`) from the first one's node, `(0, 0)`, 32 apart, each
@@ -1968,7 +1951,10 @@ Vertical chosen.
   row's top was the smallest of no tops, every ordinate `NaN`: the node grew
   wide while the cards stayed one under another, the symptom reported.
 - `bshared000` (`bundle_shared_parent`: `group_1` and `group_2` hang on one
-  root): Vertical draws both frames at one `x`; Horizontal stores
+  root, shared): Vertical stands both in one column (section 8.8,
+  Columns), `group_2`'s frame below and right of `group_1`'s, where
+  `recapitulation`'s stretch (20–32) lies on `score` after `exposition`'s
+  (0–12); Horizontal stores
   `{direction: horizontal, order: [group_1, group_2, page]}` and draws
   `group_1` at (167.4136, 34.3125) and `group_2` at (782.8037, 28.8047), as
   the writer prints them: side by side, the `x` values the arranger's
@@ -2328,19 +2314,26 @@ controls stand on each arrangement, the selection tab's Arrangement area
 from the `arrange` toggle), both the arranger's one menu, so each shows
 what the other set (the buttons' `aria-pressed`, Free first) and an undo
 shows in both. On `bundles` at the top level the four blocks lie free at
-four distinct left edges and four distinct tops; Vertical pressed in the
+four distinct tops and three distinct left edges (stated at x 0, 640,
+640 and 0: `bshared000`, whose two groups share `score`, is arranged side
+by side by default, its once card raising no place origin, so its node
+lies at its stated place as `btwogroups`' does, while `bmixed0000`'s
+origin moves its node left of `bungroup00`'s); Vertical pressed in the
 Arranger tab journals one entry, stores `{direction: "vertical"}`, shows
 pressed in the canvas's menu and puts the four nodes at one left edge
 (four tops); Horizontal pressed in the canvas's menu shows pressed in the
 tab and puts them at one top (four left edges); undo shows Vertical in
 both and the nodes at one left edge again. In the bundle editor of the
 imported `bundle_elided_layerit` (the first editor opens the closed drawer
-on the Bundle tab) the four frames lie one under another, one drawn `x`
-and four `y`; Horizontal pressed in the tab adds one entry to the session,
-stores `horizontal`, shows pressed in the menu and draws the frames side
-by side (four `x`, one `y`); Vertical pressed in the menu shows pressed in
-the tab, stores `vertical` and draws them one under another; undo shows
-Horizontal in both and the frames side by side. The manifest file's
+on the Bundle tab) the four groups share the root `clt_1`, so the block,
+stating nothing, stands its items side by side: both controls offer
+Vertical and Horizontal alone (no Free: `null` draws side by side there),
+Horizontal pressed, the frames at four `x` and one `y`; Vertical pressed in
+the tab adds one entry to the session, stores `vertical`, shows pressed in
+the menu and draws the four groups in one column (four `x`, each frame
+where its stretch lies on the root, and four `y`); Horizontal pressed in
+the menu shows pressed in the tab, stores `horizontal` and draws them side
+by side; undo shows Vertical in both and the frames in one column. The manifest file's
 switch: in the bundle editor of `bmixed0000` the Manifest tab's YAML text
 is the schema package's `bundles/bundle_mixed.minimal.yaml` byte for
 byte, Minimal ticked (a block no file wrote is written minimal);
