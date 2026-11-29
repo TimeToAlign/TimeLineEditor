@@ -3132,9 +3132,12 @@ range measured in parentheses.
   move, the node scaled to the box it follows (`scale` not `none`): Stretch
   1.5 ms (0.49 to 0.58), Box 1.2 ms (0.41 to 0.57), Scale 1 ms (0.37 to
   0.86). The clock then run by the rest delay (`REST`) until the exact
-  preview replaces the scale: Stretch 400 ms (151 to 310), Box 400 ms (152
-  to 287), Scale 7 ms (2.4 to 5.6: a scale keeps its length, so nothing is
-  laid out again). The release, until the journal holds the resize: Stretch
+  preview replaces the scale: Stretch 400 ms (151 to 310 when a rest drew
+  seven times; 169 to 366 drawing five times, a load average of 8 to 29),
+  Box 70 ms (26.9 to 46.7, 73.7 at a load average of 29: a request draws the
+  block from its content's drawing and renders its rectangle alone, so
+  nothing is laid out; before, 152 to 287), Scale 7 ms (2.4 to 6.0: a scale
+  keeps its length, so nothing is laid out again). The release, until the journal holds the resize: Stretch
   20 ms (6.8 to 13.8), Box 25 ms (8.9 to 13.2), Scale 10 ms (3.3 to 9.0).
 - **A click selecting a timeline** (the second part's line, at the first
   pixel right of its middle where the line and no tick is hit, until the
@@ -3156,8 +3159,10 @@ range measured in parentheses.
 
 Not yet reached (the goals the budgets would tighten to): a selecting
 click of at most 16 ms, a zoom of at most 1 ms of script and 1 ms of
-style, at zoom 8 at most 1,000 elements rendered, and the exact preview at
-rest has no goal yet. These `≤` comparisons are budgets by definition.
+style, at zoom 8 at most 1,000 elements rendered, and a Stretch's exact
+preview at rest of at most 50 ms (each new length is laid out at least
+twice, the length and its neighbour that proves it, and the first rest of
+a drag three to five times; a Box's rest reaches it). These `≤` comparisons are budgets by definition.
 
 **`visual.spec.ts`** (`@visual`, the pinned container only) compares
 zero-tolerance screenshots: each of `small`'s five nodes and the pane at

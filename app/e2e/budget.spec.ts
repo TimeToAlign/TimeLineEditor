@@ -595,7 +595,7 @@ const SKELETON_BUDGETS = {
   /** Per pointer move of a resize drag, while the node is scaled to the box it follows. */
   move: { stretch: 1.5, box: 1.2, scale: 1 },
   /** Once the pointer rests: the exact preview at the new length (Stretch, Box). */
-  rest: { stretch: 400, box: 400, scale: 7 },
+  rest: { stretch: 400, box: 70, scale: 7 },
   /** The release: the command and the drawing it gives. */
   release: { stretch: 20, box: 25, scale: 10 },
   /** A click selecting a timeline. */
