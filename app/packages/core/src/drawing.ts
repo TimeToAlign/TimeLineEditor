@@ -5,17 +5,26 @@
  * timelines drawn as roots, the named timestamps each card draws with
  * their primary and secondary coordinates, the stored elisions of each
  * timeline with the words of their labels, the arrangement of a bundle's
- * items side by side, the virtual timelines drawn as roots, and how a
+ * items in columns, side by side or one under another, the virtual timelines drawn as roots, and how a
  * switched card is unfolded onto its FlowMap.
  */
 
-export type { Anchor, ArrangementConflict, Row } from "./manifest/arrangement.ts";
+export type {
+  Anchor,
+  ArrangementConflict,
+  Column,
+  ColumnStretch,
+  Row,
+} from "./manifest/arrangement.ts";
 export {
   anchorChange,
   anchorsOf,
+  arrangementInEffect,
+  hasSharedRoot,
   isArrangementConflict,
   itemOrder,
   rowOf,
+  stackOf,
 } from "./manifest/arrangement.ts";
 export type {
   CardStamp,

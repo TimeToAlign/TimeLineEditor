@@ -3643,30 +3643,38 @@ spells a value as canonical YAML does.
 ## Arrangements (`arrangement.test.ts`)
 
 An arrangement places a bundle's items, its groups and ungrouped roots, in
-an order instead of at their places: one under another (`vertical`) or
-side by side (`horizontal`), where every root the groups hang on is drawn
-once behind the row. Core owns the rules that decide whether and how the
+an order instead of at their places, in columns: one under another
+(`vertical`) or side by side (`horizontal`), every root two or more groups
+hang on drawn once. A block stating no arrangement in which a root is
+shared is arranged side by side in drawing order. Core owns the rules that decide whether and how the
 items stand side by side (TimeToShare's drawing specification, "Drawn
 once"), the two placement states (a block's `arrangement` and the
 workspace's), the commands that set them and the file that holds them;
 where things lie on the canvas is layout's. What proves each part:
 
 - **The rules** are proven by `rowOf` on manifests built for the case: the
-  exact row, the exact roots top to bottom and the exact anchors (group,
+  exact row and its exact columns (where every item stands alone, as in
+  items 2 to 12, its columns asserted to be its items one by one), the exact roots top to bottom and the exact anchors (group,
   root, member, start and end on the root's own axis), or the exact
   conflict (its groups, its roots and its reason, word for word). The
-  oracle is the specification's four sentences applied by hand to each
+  oracle is the specification's sentences applied by hand to each
   case: a group hangs on a root when one of its members lies inside it, its
   first such member in display order anchors it there, its stretch runs
   from the offsets summed down to that member to the member's drawn end
-  (section 3.4); along a root the stretches follow the row without
-  overlapping (touching allowed); in a group the anchors lie in the order of
-  their roots. Where the rules leave the row free it keeps the stored order;
-  roots no group orders follow by ID. A conflict is reported as the first
-  of: two stretches overlapping on a root (the first such root by ID, the
-  first pair in the stored order), the stretches ordering the groups in a
-  cycle, the groups ordering the roots in a cycle; a cycle is named from
-  its first group (or root) in the stored order (or by ID). A group or root
+  (section 3.4); side by side, groups whose stretches overlap on a shared
+  root stand in one **column**, and so, again and again, do columns whose
+  stretches (from the earliest start to the latest end of their groups')
+  overlap on one; one under another, every two groups hanging on one
+  shared root do; a column's anchor on a root is its first group's there;
+  along a root the columns follow the row without overlapping (touching
+  allowed); in a column its anchors lie in the order of their roots. Where
+  the rules leave the row free it keeps the stored order; roots no column
+  orders follow by name. A conflict is reported as the first of: the
+  stretches ordering the columns in a cycle, the columns ordering the roots
+  in a cycle; a cycle is named from its first column (or root) in the
+  stored order (or by name), a column by its first group on the step's
+  root. Overlapping stretches never refuse, and one under another is never
+  refused (`stackOf`, one row of one column for each column). A group or root
   that only follows a cycle, which it lies after, takes no part in it: the
   conflict is the cycle's alone, whatever comes first in the stored order
   or by ID.
@@ -3680,6 +3688,10 @@ where things lie on the canvas is layout's. What proves each part:
   passed over) gives `[allegro_single, allegro, performance,
   allegro_by_hand]`, and side by side that row with no root and no anchor
   (no group hangs on a root: `performance`'s members are roots).
+- **The arrangement in effect** is proven by `arrangementInEffect` and
+  `hasSharedRoot` on built manifests: the stated arrangement as stated,
+  else side by side with an empty order exactly where a root is shared,
+  else none.
 - **The commands** are proven by the block or workspace a `set` leaves
   (the exact `arrangement` member, or its absence), the exact code, path
   and message of a refusal, and the journal of the store (one entry per
@@ -3754,11 +3766,15 @@ text does (`5–10 ♩`).
     G1]`, roots `[R]`, the one anchor `{G2, R, r1, 0, 10}`.
 12. **Roots no group orders follow by ID.** `G1 [s1[0,10]]`, `G2
     [r1[0,10]]`, stored `[G1, G2]`: row `[G1, G2]`, roots `[R, S]`.
-13. **An overlap refuses.** `G1 [r1[0,10]]`, `G2 [r2[5,15]]`: the conflict
-    `{groups: [G1, G2], roots: [R], reason: "\"G1\" and \"G2\" overlap on
-    \"R\" (5–10 ♩)"}`. With the groups named "Theme A" and "Theme B", the
-    root named "Score", `r1[0,8]` and `r2[4,12]`: the reason is `"Theme
-    A" and "Theme B" overlap on "Score" (4–8 ♩)`.
+13. **Overlapping stretches stand in one column.** `G1 [r1[0,10]]`, `G2
+    [r2[5,15]]`: `rowOf` of `[]` gives the row `[G1, G2]`, one column
+    `{items: [G1, G2], anchors: [{G1, R, r1, 0, 10}], stretches: [{R, 0,
+    15}]}` (its anchor its first group's, its stretch from the earliest
+    start 0 to the latest end 15), the roots `[R]`, no pair above, and both
+    anchors; of the stored `[G2, G1]` the column `[G2, G1]`, anchored on
+    `G2`'s `{G2, R, r2, 5, 15}`, the stretch the same. A rule refusing an
+    overlap returns a conflict; a column anchored on any group but its
+    first, or a stretch taken from one group alone, changes the column.
 14. **The stretches order the groups in a cycle.** `G1 [r1[0,10],
     s1[20,30]]`, `G2 [r2[20,30], s2[0,10]]`: `{groups: [G1, G2], roots:
     [R, S], reason: "on \"R\" \"G1\" comes first, on \"S\" \"G2\""}`;
@@ -3796,9 +3812,10 @@ text does (`5–10 ♩`).
     then leaves the block without the member (`Object.hasOwn` false), and
     another `null` is `invalid_value` at `[{block: A}, "arrangement"]`,
     "the command changes nothing". On
-    case 13's manifest a horizontal `set` is `arrangement_conflict` at
-    `[{block: A}, "arrangement"]` with case 13's reason as its message, the
-    view unchanged. Shapes: `{direction: "diagonal", order: []}` is
+    case 14's first manifest a horizontal `set` is `arrangement_conflict`
+    at `[{block: A}, "arrangement"]` with case 14's reason as its message,
+    the view unchanged; on case 13's, with the order `[G2]`, it is accepted
+    and stores `[G2, G1]`, the one column from the top in the item order. Shapes: `{direction: "diagonal", order: []}` is
     `invalid_value` at `[…, "arrangement", "direction"]`, `expected
     "vertical" or "horizontal"`; `{direction: "vertical"}` `missing_member`
     at `[…, "order"]`, "missing member order"; `{direction: "vertical",
@@ -3808,8 +3825,8 @@ text does (`5–10 ♩`).
 18. **A later edit breaks side by side; the state is kept.** After the
     horizontal `set` of item 17, `set {block: A, id: r2} {offset: [5, 1]}`
     is accepted, the block's `arrangement` is unchanged, and `rowOf` of the
-    new manifest and the stored order is case 13's conflict, `"G1" and "G2"
-    overlap on "R" (5–10 ♩)` with groups `[G1, G2]` and roots `[R]`.
+    new manifest and the stored order is the row `[G1, G2, G3]` with
+    `G1` and `G2` in one column (0–10 and 5–15 overlap), `G3` in its own.
 19. **Setting the workspace's arrangement.** `set {} {arrangement:
     {direction: "matrix", columns: 3}}` stores it whole, `{direction:
     "matrix"}` without `columns`, `{direction: "horizontal"}` as given;
@@ -3889,22 +3906,45 @@ text does (`5–10 ♩`).
       offsets summed and the drawn end: a wrong member, a stretch taken
       from the root, or a root member (`notes`, `annotations`) taken as an
       anchor changes the anchors.
-24. **An overlap on the fixture `bundle_arranged_conflict`.** The score
+24. **A column on the fixture `bundle_arranged_conflict`.** The score
     `score` holds `theme_a` (16 at 0) and `theme_b` (16 at 8), each alone
     in a group named as it, "Theme A" (`group_1`) and "Theme B"
-    (`group_2`), the score named "Score": the stretches 0–16 and 8–24
-    overlap from the later start 8 to the earlier end 16. `rowOf` of `[]`
-    is exactly the conflict `{groups: [group_1, group_2], roots: [score],
-    reason: "\"Theme A\" and \"Theme B\" overlap on \"Score\" (8–16 ♩)"}`,
-    the reason word for word the drawing specification's example and the
-    fixture README's; of the stored `[group_2, group_1]` it is the
-    conflict of the pair in that order, `{groups: [group_2, group_1],
-    roots: [score], reason: "\"Theme B\" and \"Theme A\" overlap on
-    \"Score\" (8–16 ♩)"}`, since an overlap refuses whichever order is
-    stored. A rule
-    allowing overlaps returns a row; a stretch measured other than from
-    the later start to the earlier end, or a reason naming IDs where
-    names are given, changes the reason.
+    (`group_2`): the stretches 0–16 and 8–24 overlap, so `rowOf` of `[]`
+    is exactly the row `[group_1, group_2]` in one column `{items:
+    [group_1, group_2], anchors: [{group_1, score, theme_a, 0, 16}],
+    stretches: [{score, 0, 24}]}`, the roots `[score]`; of the stored
+    `[group_2, group_1]` the column `[group_2, group_1]` anchored on
+    `{group_2, score, theme_b, 8, 24}`, the stretch the same. A rule
+    refusing overlaps returns the conflict this fixture was once drawn
+    with.
+25. **Columns join again and again.** `G1 [r1[0,10], s1[0,10]]`, `G2
+    [r2[30,40], s2[5,15]]`, `G3 [r3[15,25]]`: on `S` `G1` and `G2` overlap
+    (5 < 10), so they stand in one column, whose stretch on `R` runs from 0
+    to 40; `G3`'s 15–25 overlaps neither `G1`'s 0–10 nor `G2`'s 30–40 but
+    the column's, so `rowOf` of `[]` is the row `[G1, G2, G3]` in one
+    column `{items: [G1, G2, G3], anchors: [{G1, R, r1, 0, 10}, {G1, S,
+    s1, 0, 10}], stretches: [{R, 0, 40}, {S, 0, 15}]}`, the roots `[R,
+    S]` and the pair `[R, S]` above (`G1` holds `R` above `S`). A rule
+    joining only groups whose own stretches overlap leaves `G3` a column
+    of its own.
+26. **One under another, never refused.** `stackOf` of `[]` on case 14's
+    first manifest (the stretches order the groups in a cycle) is one row of
+    one column `{items: [G1, G2], anchors: [{G1, R, r1, 0, 10}, {G1, S, s1,
+    20, 30}]}`, the roots `[R, S]`, the pair `[R, S]` above; on case 15's
+    first manifest (the groups order the roots in a cycle) the column
+    `[G1, G2]` anchored on `G1`'s `r1` and `s1`, the roots `[R, S]`. With
+    an ungrouped `U` beside case 14's groups, a second row of the one
+    column `[U]`, no roots. `G1 [r1[0,10]]`, `G2 [r2[20,30]]`, `G3
+    [s1[0,10]]`, `G4 [s2[0,5]]`: two rows, `[G1, G2]` on `[R]` and `[G3,
+    G4]` on `[S]`, the groups linked through a shared root standing
+    together whether their stretches overlap or not.
+27. **The arrangement in effect.** On case 2's manifest (`R` shared by `G1`
+    and `G2`) `hasSharedRoot` is true and `arrangementInEffect` of `null`,
+    and of `undefined`, is exactly `{direction: "horizontal", order: []}`;
+    of `{direction: "vertical", order: [G2]}` that object, a stated
+    arrangement kept as stated. On case 1's manifest (only `G2` hangs on
+    `R`) `hasSharedRoot` is false and `arrangementInEffect` of `null` is
+    `null`.
 
 ## Named MatchStamps (`matchstamps.test.ts`)
 

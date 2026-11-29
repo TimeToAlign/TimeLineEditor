@@ -398,8 +398,10 @@ const BLOCK_SET: Setters<BlockTarget> = {
   /**
    * How the block's items are arranged (`readItemArrangement`); `null` for
    * none, which deletes the member. Side by side, the order stored is the
-   * row the rules give from the order given (`rowOf`), and an arrangement
-   * the rules refuse is `arrangement_conflict` with the conflict's reason.
+   * row the rules give from the order given (`rowOf`), column by column from
+   * the left, each column's items from the top, and an arrangement the rules
+   * refuse, its columns ordered in a cycle by the stretches or its roots by
+   * the anchors, is `arrangement_conflict` with the conflict's reason.
    */
   arrangement: (view, target, value, path, changes) => {
     const read = readItemArrangement(value, path);

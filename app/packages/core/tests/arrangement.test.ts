@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { apply } from "../src/commands/apply.ts";
 import { isCommandError, isLoadError, JournalMismatchError } from "../src/errors.ts";
-import type { Anchor, ArrangementConflict, Row } from "../src/manifest/arrangement.ts";
-import { anchorChange, anchorsOf, itemOrder, rowOf } from "../src/manifest/arrangement.ts";
+import type { Anchor, ArrangementConflict, Column, Row } from "../src/manifest/arrangement.ts";
+import {
+  anchorChange,
+  anchorsOf,
+  arrangementInEffect,
+  hasSharedRoot,
+  itemOrder,
+  rowOf,
+  stackOf,
+} from "../src/manifest/arrangement.ts";
 import type { Manifest } from "../src/manifest/types.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Address } from "../src/workspace/address.ts";
@@ -97,11 +105,28 @@ const anchor = (group: string, root: string, member: string, start: number, end:
 });
 
 /** `rowOf`, failing loudly on a conflict. */
-function row(manifest: Manifest, order: readonly string[]): Row {
+function columned(manifest: Manifest, order: readonly string[]): Row {
   const found = rowOf(manifest, order);
   if ("reason" in found) throw new Error(found.reason);
   return found;
 }
+
+/**
+ * `rowOf` where every item stands in a column of its own, which it asserts: the row without its
+ * columns, those being its items one by one.
+ */
+function row(manifest: Manifest, order: readonly string[]): Omit<Row, "columns"> {
+  const { columns, ...rest } = columned(manifest, order);
+  expect(columns.map((column) => column.items)).toEqual(rest.row.map((id) => [id]));
+  return rest;
+}
+
+/** A column's stretch on `root` from `start` to `end`, exact quarters. */
+const stretch = (root: string, start: number, end: number) => ({
+  root,
+  start: q(start),
+  end: q(end),
+});
 
 /** `rowOf`, failing loudly where the items stand side by side. */
 function conflict(manifest: Manifest, order: readonly string[] = []): ArrangementConflict {
@@ -158,6 +183,35 @@ const TWO_ROOTS = built({
     ],
   },
   groups: { G1: ["r1", "x1", "s1"], G2: ["r2", "s2"] },
+});
+
+/** Case 14: the stretches order the groups in a cycle. */
+const ROW_CYCLE = built({
+  roots: {
+    R: [
+      ["r1", 0, 10],
+      ["r2", 20, 10],
+    ],
+    S: [
+      ["s1", 20, 10],
+      ["s2", 0, 10],
+    ],
+  },
+  groups: { G1: ["r1", "s1"], G2: ["r2", "s2"] },
+});
+/** Case 15: the groups order the roots in a cycle. */
+const ROOT_CYCLE = built({
+  roots: {
+    R: [
+      ["r1", 0, 10],
+      ["r2", 20, 10],
+    ],
+    S: [
+      ["s1", 0, 10],
+      ["s2", 20, 10],
+    ],
+  },
+  groups: { G1: ["r1", "s1"], G2: ["s2", "r2"] },
 });
 
 // ---------------------------------------------------------------- the rules
@@ -425,39 +479,54 @@ describe("the rules of items side by side", () => {
     expect(itemOrder(manifest, [])).toEqual(["G3", "G2", "G4", "G1", "U2", "U1"]);
   });
 
-  it("refuses an overlap", () => {
-    expect(conflict(OVERLAP)).toEqual({
-      groups: ["G1", "G2"],
+  it("stands overlapping stretches in one column", () => {
+    const one: Column = {
+      items: ["G1", "G2"],
+      anchors: [anchor("G1", "R", "r1", 0, 10)],
+      stretches: [stretch("R", 0, 15)],
+    };
+    expect(columned(OVERLAP, [])).toEqual({
+      row: ["G1", "G2"],
+      columns: [one],
       roots: ["R"],
-      reason: '"G1" and "G2" overlap on "R" (5–10 ♩)',
+      above: [],
+      anchors: [anchor("G1", "R", "r1", 0, 10), anchor("G2", "R", "r2", 5, 15)],
     });
-    const named = built({
-      roots: {
-        R: [
-          ["r1", 0, 8],
-          ["r2", 4, 8],
-        ],
-      },
-      groups: { G1: ["r1"], G2: ["r2"] },
-      names: { G1: "Theme A", G2: "Theme B", R: "Score" },
-    });
-    expect(conflict(named).reason).toBe('"Theme A" and "Theme B" overlap on "Score" (4–8 ♩)');
+    expect(columned(OVERLAP, ["G2", "G1"]).columns).toEqual([
+      { items: ["G2", "G1"], anchors: [anchor("G2", "R", "r2", 5, 15)], stretches: one.stretches },
+    ]);
   });
 
-  it("refuses stretches ordering the groups in a cycle", () => {
-    const two = built({
+  it("joins columns whose stretches overlap, again and again", () => {
+    const manifest = built({
       roots: {
         R: [
           ["r1", 0, 10],
-          ["r2", 20, 10],
+          ["r2", 30, 10],
+          ["r3", 15, 10],
         ],
         S: [
-          ["s1", 20, 10],
-          ["s2", 0, 10],
+          ["s1", 0, 10],
+          ["s2", 5, 10],
         ],
       },
-      groups: { G1: ["r1", "s1"], G2: ["r2", "s2"] },
+      groups: { G1: ["r1", "s1"], G2: ["r2", "s2"], G3: ["r3"] },
     });
+    const found = columned(manifest, []);
+    expect(found.row).toEqual(["G1", "G2", "G3"]);
+    expect(found.columns).toEqual([
+      {
+        items: ["G1", "G2", "G3"],
+        anchors: [anchor("G1", "R", "r1", 0, 10), anchor("G1", "S", "s1", 0, 10)],
+        stretches: [stretch("R", 0, 40), stretch("S", 0, 15)],
+      },
+    ]);
+    expect(found.roots).toEqual(["R", "S"]);
+    expect(found.above).toEqual([["R", "S"]]);
+  });
+
+  it("refuses stretches ordering the groups in a cycle", () => {
+    const two = ROW_CYCLE;
     expect(conflict(two)).toEqual({
       groups: ["G1", "G2"],
       roots: ["R", "S"],
@@ -513,19 +582,7 @@ describe("the rules of items side by side", () => {
   });
 
   it("refuses groups ordering the roots in a cycle", () => {
-    const manifest = built({
-      roots: {
-        R: [
-          ["r1", 0, 10],
-          ["r2", 20, 10],
-        ],
-        S: [
-          ["s1", 0, 10],
-          ["s2", 20, 10],
-        ],
-      },
-      groups: { G1: ["r1", "s1"], G2: ["s2", "r2"] },
-    });
+    const manifest = ROOT_CYCLE;
     const cycle = {
       groups: ["G1", "G2"],
       roots: ["R", "S"],
@@ -605,18 +662,120 @@ describe("the rules on the arranged fixtures", () => {
     });
   });
 
-  it("refuses bundle_arranged_conflict for its overlap", () => {
+  it("stands bundle_arranged_conflict's overlapping groups in one column", () => {
     const manifest = bundle("bundle_arranged_conflict");
-    expect(conflict(manifest)).toEqual({
-      groups: ["group_1", "group_2"],
+    const spanned = [stretch("score", 0, 24)];
+    expect(columned(manifest, [])).toEqual({
+      row: ["group_1", "group_2"],
+      columns: [
+        {
+          items: ["group_1", "group_2"],
+          anchors: [anchor("group_1", "score", "theme_a", 0, 16)],
+          stretches: spanned,
+        },
+      ],
       roots: ["score"],
-      reason: '"Theme A" and "Theme B" overlap on "Score" (8–16 ♩)',
+      above: [],
+      anchors: [
+        anchor("group_1", "score", "theme_a", 0, 16),
+        anchor("group_2", "score", "theme_b", 8, 24),
+      ],
     });
-    expect(conflict(manifest, ["group_2", "group_1"])).toEqual({
-      groups: ["group_2", "group_1"],
-      roots: ["score"],
-      reason: '"Theme B" and "Theme A" overlap on "Score" (8–16 ♩)',
+    expect(columned(manifest, ["group_2", "group_1"]).columns).toEqual([
+      {
+        items: ["group_2", "group_1"],
+        anchors: [anchor("group_2", "score", "theme_b", 8, 24)],
+        stretches: spanned,
+      },
+    ]);
+  });
+});
+
+describe("one under another", () => {
+  it("is never refused: a column of every group linked through a shared root", () => {
+    const [cycled] = stackOf(ROW_CYCLE, []);
+    expect(cycled).toEqual({
+      row: ["G1", "G2"],
+      columns: [
+        {
+          items: ["G1", "G2"],
+          anchors: [anchor("G1", "R", "r1", 0, 10), anchor("G1", "S", "s1", 20, 30)],
+          stretches: [stretch("R", 0, 30), stretch("S", 0, 30)],
+        },
+      ],
+      roots: ["R", "S"],
+      above: [["R", "S"]],
+      anchors: [
+        anchor("G1", "R", "r1", 0, 10),
+        anchor("G1", "S", "s1", 20, 30),
+        anchor("G2", "R", "r2", 20, 30),
+        anchor("G2", "S", "s2", 0, 10),
+      ],
     });
+    const stacked = stackOf(ROOT_CYCLE, []);
+    expect(stacked.map(({ columns, roots }) => ({ columns, roots }))).toEqual([
+      {
+        columns: [
+          {
+            items: ["G1", "G2"],
+            anchors: [anchor("G1", "R", "r1", 0, 10), anchor("G1", "S", "s1", 0, 10)],
+            stretches: [stretch("R", 0, 30), stretch("S", 0, 30)],
+          },
+        ],
+        roots: ["R", "S"],
+      },
+    ]);
+  });
+
+  it("stands an item linked to none alone, and two linked sets apart", () => {
+    const withLoose = built({
+      roots: {
+        R: [
+          ["r1", 0, 10],
+          ["r2", 20, 10],
+        ],
+        S: [
+          ["s1", 20, 10],
+          ["s2", 0, 10],
+        ],
+      },
+      groups: { G1: ["r1", "s1"], G2: ["r2", "s2"] },
+      ungrouped: ["U"],
+    });
+    expect(stackOf(withLoose, []).map(({ row: items, roots }) => ({ items, roots }))).toEqual([
+      { items: ["G1", "G2"], roots: ["R", "S"] },
+      { items: ["U"], roots: [] },
+    ]);
+    const apart = built({
+      roots: {
+        R: [
+          ["r1", 0, 10],
+          ["r2", 20, 10],
+        ],
+        S: [
+          ["s1", 0, 10],
+          ["s2", 0, 5],
+        ],
+      },
+      groups: { G1: ["r1"], G2: ["r2"], G3: ["s1"], G4: ["s2"] },
+    });
+    expect(stackOf(apart, []).map(({ row: items, roots }) => ({ items, roots }))).toEqual([
+      { items: ["G1", "G2"], roots: ["R"] },
+      { items: ["G3", "G4"], roots: ["S"] },
+    ]);
+  });
+});
+
+describe("the arrangement in effect", () => {
+  it("arranges a block stating none side by side where a root is shared", () => {
+    const byDefault = { direction: "horizontal", order: [] };
+    expect(hasSharedRoot(FIRST_INSIDE)).toBe(true);
+    expect(arrangementInEffect(FIRST_INSIDE, null)).toEqual(byDefault);
+    expect(arrangementInEffect(FIRST_INSIDE, undefined)).toEqual(byDefault);
+    const stated = { direction: "vertical", order: ["G2"] } as const;
+    expect(arrangementInEffect(FIRST_INSIDE, stated)).toBe(stated);
+    expect(hasSharedRoot(ITEMS)).toBe(false);
+    expect(arrangementInEffect(ITEMS, null)).toBeNull();
   });
 });
 
@@ -674,14 +833,23 @@ describe("a block's arrangement", () => {
   });
 
   it("refuses side by side where the rules refuse it", () => {
-    const view = viewWith(OVERLAP);
     expect(
-      refused(apply(view, setBlock({ arrangement: { direction: "horizontal", order: [] } }))),
+      refused(
+        apply(
+          viewWith(ROW_CYCLE),
+          setBlock({ arrangement: { direction: "horizontal", order: [] } }),
+        ),
+      ),
     ).toEqual({
       code: "arrangement_conflict",
       path: [BLOCK_KEY, "arrangement"],
-      message: '"G1" and "G2" overlap on "R" (5–10 ♩)',
+      message: 'on "R" "G1" comes first, on "S" "G2"',
     });
+    const view = changed(
+      viewWith(OVERLAP),
+      setBlock({ arrangement: { direction: "horizontal", order: ["G2"] } }),
+    );
+    expect(block(view).arrangement).toEqual({ direction: "horizontal", order: ["G2", "G1"] });
   });
 
   it("refuses a malformed arrangement", () => {
@@ -710,7 +878,7 @@ describe("a block's arrangement", () => {
     });
   });
 
-  it("keeps a horizontal arrangement a later edit breaks", () => {
+  it("keeps a horizontal arrangement a later edit changes", () => {
     let view = changed(
       viewWith(SPREAD),
       setBlock({ arrangement: { direction: "horizontal", order: [] } }),
@@ -721,11 +889,9 @@ describe("a block's arrangement", () => {
     });
     const { arrangement, manifest } = block(view);
     expect(arrangement).toEqual(HORIZONTAL);
-    expect(conflict(manifest, arrangement?.order)).toEqual({
-      groups: ["G1", "G2"],
-      roots: ["R"],
-      reason: '"G1" and "G2" overlap on "R" (5–10 ♩)',
-    });
+    const found = columned(manifest, arrangement?.order ?? []);
+    expect(found.row).toEqual(["G1", "G2", "G3"]);
+    expect(found.columns.map((column) => column.items)).toEqual([["G1", "G2"], ["G3"]]);
   });
 });
 

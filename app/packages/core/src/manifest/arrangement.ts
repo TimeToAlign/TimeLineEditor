@@ -1,10 +1,10 @@
 /**
- * The arrangement of a bundle's items side by side (`docs/drawing.md` in
- * TimeToShare, "Drawn once"): its groups, ungrouped roots and placed virtual
- * timelines in one row, and every **shared root**, one that two or more
- * groups hang on, drawn once behind the row on a line, several roots side by
- * side on one line where they do not overlap along the row (the lines are
- * the layout's, which knows the widths).
+ * The arrangement of a bundle's items (`docs/drawing.md` in TimeToShare,
+ * sections 8.6 and 8.8, Drawn once): its groups, ungrouped roots and placed
+ * virtual timelines in **columns**, one under another in each, and every
+ * **shared root**, one that two or more groups hang on, drawn once on a line,
+ * several roots side by side on one line where they do not overlap along the
+ * row (the lines are the layout's, which knows the widths).
  *
  * A group **hangs on** a root when one of its members lies inside that root
  * (a child, a grandchild, …; a member that is the root itself does not). Its
@@ -16,18 +16,24 @@
  * A root that one group hangs on is no shared root: its ancestor card stays
  * behind that group's frame, and no rule binds it.
  *
- * The rules: along every shared root the stretches of the groups hanging on
- * it follow the row from left to right without overlapping (touching is
- * allowed), and in every group the anchors on shared roots lie in the same
- * top-to-bottom order as the lines of their roots. The row and the roots are
- * ordered when neither relation has a cycle; otherwise the arrangement is
- * refused, naming the groups and roots in conflict.
+ * Side by side (`horizontal`), groups whose stretches overlap on a shared root
+ * stand in one column, and so do columns whose stretches overlap on one; one
+ * under another (`vertical`), every group linked through a shared root does.
+ * A column's anchor on a root is that of its first group hanging on it. The
+ * rules: along every shared root the columns hanging on it follow the row
+ * from left to right without overlapping (touching is allowed), and in every
+ * column its anchors lie in the same top-to-bottom order as the lines of
+ * their roots. The row and the roots are ordered when neither relation has a
+ * cycle; otherwise side by side is refused, naming the groups and roots in
+ * conflict. One under another is never refused.
+ *
+ * A block arranged `null` in which a root is shared is arranged side by side
+ * in drawing order (`arrangementInEffect`).
  */
 
-import type { TimeUnit } from "@timetoalign/timetoshare";
-import { prettyText, prettyUnit } from "../number/display.ts";
 import type { Real } from "../number/real.ts";
-import { compareReal, exactCoordinate } from "../number/real.ts";
+import { compareReal } from "../number/real.ts";
+import type { ItemArrangement } from "../workspace/blocks.ts";
 import { cardStamps } from "./elements.ts";
 import { compareByName, memberDrawings, ungroupedVirtuals } from "./files.ts";
 import { displayOrder } from "./order.ts";
@@ -47,24 +53,46 @@ export interface Anchor {
   readonly end: Real;
 }
 
-/** A bundle's items arranged side by side. */
+/** A column's stretch on one shared root: from the earliest start to the latest end of its groups' there. */
+export interface ColumnStretch {
+  readonly root: string;
+  readonly start: Real;
+  readonly end: Real;
+}
+
+/** The items of one column, one under another (section 8.8, Columns). */
+export interface Column {
+  /** The IDs of its items from the top, in the item order. */
+  readonly items: readonly string[];
+  /**
+   * Its anchors, one on each shared root it hangs on, the anchor there of its first group hanging
+   * on it: taken group by group from its top, each group's in display order.
+   */
+  readonly anchors: readonly Anchor[];
+  /** Its stretch on each shared root it hangs on, in the order of `anchors`. */
+  readonly stretches: readonly ColumnStretch[];
+}
+
+/** A bundle's items arranged in columns. */
 export interface Row {
-  /** The IDs of every item, left to right. */
+  /** The IDs of every item, column by column from the left, each column's from the top. */
   readonly row: readonly string[];
+  /** The columns, from the left. */
+  readonly columns: readonly Column[];
   /**
    * The IDs of the shared roots, each drawn once, in the order they take their lines: sorted by
-   * `above`, starting from the place in the row of the first group hanging on each, roots of one
-   * first group in name order.
+   * `above`, starting from the place in the row of the first column hanging on each, roots of one
+   * first column in name order.
    */
   readonly roots: readonly string[];
   /**
-   * The pairs of shared roots that some group's anchors order, `[upper, lower]`: the upper root's
-   * line lies above the lower's. Each pair once, in the order the groups give them.
+   * The pairs of shared roots that some column's anchors order, `[upper, lower]`: the upper root's
+   * line lies above the lower's. Each pair once, in the order the columns give them.
    */
   readonly above: readonly (readonly [string, string])[];
   /**
-   * Every anchor on a shared root, by its group's place in the row, then in the group's display
-   * order.
+   * Every anchor of every group on a shared root, column by column from the left, each column's
+   * group by group from its top, each group's in its display order.
    */
   readonly anchors: readonly Anchor[];
 }
@@ -244,30 +272,43 @@ function sorted(
   return { cycle: [...cycle.slice(first), ...cycle.slice(0, first)] };
 }
 
-/** The text of the stretch `[start, end]` on the axis of `root`: `5–10 ♩`, seconds as `1′05″–1′10″`. */
-function stretchText(root: TimelineManifest, start: Real, end: Real): string {
-  const unit: TimeUnit = root.unit;
-  const text = (value: Real, withUnit: boolean) => {
-    const coordinate = exactCoordinate(value, unit, root.number_type);
-    const written = coordinate === undefined ? value : coordinate.value;
-    return prettyText(written, root.number_type, withUnit ? unit : null);
-  };
-  return unit === "seconds"
-    ? `${text(start, true)}–${text(end, true)}`
-    : `${text(start, false)}–${text(end, false)} ${prettyUnit(unit)}`;
+/** Side by side in the item order, every root shared or not drawn once: `null` stated where a root is shared. */
+const BY_DEFAULT: ItemArrangement = { direction: "horizontal", order: [] };
+
+/** Whether two or more groups of `manifest` hang on one of its roots: whether it has a shared root. */
+export function hasSharedRoot(manifest: Manifest): boolean {
+  return sharedAnchors(manifest).length > 0;
+}
+
+/**
+ * The arrangement in effect in a block of `manifest` that states
+ * `arrangement` (sections 1 and 8.6): the one stated, `vertical` included;
+ * where none is (`null` or absent), side by side in drawing order
+ * (`{direction: "horizontal", order: []}`) when a root is shared
+ * (`hasSharedRoot`), else none, every item at its place. Every reader of a
+ * block's arrangement, the drawing, the commands and the canvas, decides by
+ * this function alone.
+ */
+export function arrangementInEffect(
+  manifest: Manifest,
+  arrangement: ItemArrangement | null | undefined,
+): ItemArrangement | null {
+  if (arrangement !== null && arrangement !== undefined) return arrangement;
+  return hasSharedRoot(manifest) ? BY_DEFAULT : null;
 }
 
 const foundRows = new WeakMap<Manifest, Map<string, Row | ArrangementConflict>>();
 
 /**
  * A bundle's items side by side, starting from the stored order `order`
- * (`itemOrder`): the row, which keeps that order wherever the stretches
- * leave it free, the shared roots drawn once in the order they take their
- * lines, the pairs of them the groups order, and the anchors on them; or the
- * conflict that makes it impossible, the first found of: two stretches
- * overlapping on a shared root (the first root in name order, the first pair
- * in the item order), the stretches ordering the groups in a cycle, the
- * groups ordering the roots in a cycle. Memoised by manifest and order.
+ * (`itemOrder`): the columns, groups whose stretches overlap on a shared root
+ * in one, and so, again and again, columns whose stretches overlap on one;
+ * the row, which keeps the item order of the columns wherever the stretches
+ * leave it free; the shared roots drawn once in the order they take their
+ * lines, the pairs of them the columns order, and the anchors on them; or the
+ * conflict that makes it impossible, the first found of: the stretches
+ * ordering the columns in a cycle, the columns ordering the roots in a cycle.
+ * Stretches that overlap never refuse. Memoised by manifest and order.
  */
 export function rowOf(manifest: Manifest, order: readonly string[]): Row | ArrangementConflict {
   let byOrder = foundRows.get(manifest);
@@ -278,85 +319,231 @@ export function rowOf(manifest: Manifest, order: readonly string[]): Row | Arran
   const key = JSON.stringify(order);
   const known = byOrder.get(key);
   if (known !== undefined) return known;
-  const found = arranged(manifest, itemOrder(manifest, order));
+  const items = itemOrder(manifest, order);
+  const found = arranged(manifest, columnsIn(manifest, items, "horizontal"));
   byOrder.set(key, found);
   return found;
 }
 
-function arranged(manifest: Manifest, items: readonly string[]): Row | ArrangementConflict {
+/**
+ * A bundle's items one under another, starting from the stored order `order`
+ * (`itemOrder`): its columns in the item order, every group linked to another
+ * through a shared root in one column with it, every other item alone in one,
+ * each column as the row of that column alone (sections 8.6 and 8.8). Never
+ * refused: no two columns share a shared root, and the anchors of one name
+ * each root once.
+ */
+export function stackOf(manifest: Manifest, order: readonly string[]): readonly Row[] {
+  const items = itemOrder(manifest, order);
+  return columnsIn(manifest, items, "vertical").map((column) => {
+    const found = arranged(manifest, [column]);
+    if (isArrangementConflict(found)) throw new Error(`a column was refused: ${found.reason}`);
+    return found;
+  });
+}
+
+/**
+ * The columns of the items `items` in the item order (section 8.8, Columns):
+ * `horizontal`, two groups whose stretches overlap on a shared root in one,
+ * and so, again and again, two columns whose stretches overlap on one;
+ * `vertical`, two groups hanging on one shared root in one. Each column's
+ * items in the item order, the columns where their first items stand.
+ */
+function columnsIn(
+  manifest: Manifest,
+  items: readonly string[],
+  direction: ItemArrangement["direction"],
+): readonly Column[] {
+  const anchors = sharedAnchors(manifest);
+  const place = new Map(items.map((id, index) => [id, index]));
+  const rank = (id: string) => present(place.get(id), `item '${id}'`);
+  // Each item's column, named by its first item.
+  const head = new Map(items.map((id) => [id, id]));
+  const columnOf = (id: string): string => {
+    const named = present(head.get(id), `item '${id}'`);
+    return named === id ? id : columnOf(named);
+  };
+  const join = (left: string, right: string): boolean => {
+    const a = columnOf(left);
+    const b = columnOf(right);
+    if (a === b) return false;
+    if (rank(a) < rank(b)) head.set(b, a);
+    else head.set(a, b);
+    return true;
+  };
+  const shared = sharedRootsOf(manifest, anchors);
+  if (direction === "vertical") {
+    for (const root of shared) {
+      const on = anchors.filter((anchor) => anchor.root === root);
+      for (const anchor of on.slice(1)) join(nth(on, 0).group, anchor.group);
+    }
+  } else {
+    let joined = true;
+    while (joined) {
+      joined = false;
+      for (const root of shared) {
+        const spans = stretchesOn(anchors, root, columnOf);
+        for (const [index, left] of spans.entries()) {
+          for (const right of spans.slice(index + 1)) {
+            if (overlap(left, right)) joined = join(left.column, right.column) || joined;
+          }
+        }
+        if (joined) break;
+      }
+    }
+  }
+  const members = new Map<string, string[]>();
+  for (const id of items) {
+    const column = columnOf(id);
+    const known = members.get(column) ?? [];
+    known.push(id);
+    members.set(column, known);
+  }
+  return [...members.values()].map((column) => columnFrom(manifest, column, anchors));
+}
+
+/** Whether two stretches overlap: neither ends at or before the start of the other, compared exactly. */
+const overlap = (
+  left: { readonly start: Real; readonly end: Real },
+  right: { readonly start: Real; readonly end: Real },
+): boolean => compareReal(left.end, right.start) > 0 && compareReal(right.end, left.start) > 0;
+
+/** On the shared root `root`, the stretch of each column `columnOf` names, from the earliest start to the latest end. */
+function stretchesOn(
+  anchors: readonly Anchor[],
+  root: string,
+  columnOf: (group: string) => string,
+): { readonly column: string; readonly start: Real; readonly end: Real }[] {
+  const spans = new Map<string, { start: Real; end: Real }>();
+  for (const anchor of anchors) {
+    if (anchor.root !== root) continue;
+    const column = columnOf(anchor.group);
+    const known = spans.get(column);
+    spans.set(
+      column,
+      known === undefined
+        ? { start: anchor.start, end: anchor.end }
+        : {
+            start: compareReal(anchor.start, known.start) < 0 ? anchor.start : known.start,
+            end: compareReal(anchor.end, known.end) > 0 ? anchor.end : known.end,
+          },
+    );
+  }
+  return [...spans].map(([column, span]) => ({ column, ...span }));
+}
+
+/** The column of the items `items`, in the item order: its anchors and its stretches on shared roots. */
+function columnFrom(manifest: Manifest, items: readonly string[], all: readonly Anchor[]): Column {
+  const anchors: Anchor[] = [];
+  for (const item of items) {
+    const own = all.filter((anchor) => anchor.group === item);
+    if (own.length === 0) continue;
+    const members = displayOrder(manifest, item);
+    own.sort((a, b) => members.indexOf(a.member) - members.indexOf(b.member));
+    for (const anchor of own) {
+      if (!anchors.some((each) => each.root === anchor.root)) anchors.push(anchor);
+    }
+  }
+  const inColumn = new Set(items);
+  const stretches = anchors.map(({ root }) => {
+    const [span] = stretchesOn(
+      all.filter((anchor) => inColumn.has(anchor.group)),
+      root,
+      () => "",
+    );
+    const { start, end } = present(span, `the stretch on '${root}'`);
+    return { root, start, end };
+  });
+  return { items, anchors, stretches };
+}
+
+/** The shared roots of `anchors` in name order. */
+function sharedRootsOf(manifest: Manifest, anchors: readonly Anchor[]): readonly string[] {
+  const roots = new Map(manifest.timelines.map((root) => [root.id, root]));
+  return [...new Set(anchors.map((anchor) => anchor.root))]
+    .map((id) => present(roots.get(id), `root '${id}'`))
+    .sort(compareByName)
+    .map((root) => root.id);
+}
+
+/** The `index`-th element of `list`, which the caller knows is there. */
+const nth = <T>(list: readonly T[], index: number): T => present(list[index], `element ${index}`);
+
+/** The row of the columns `columns`, in the item order, or the conflict refusing it. */
+function arranged(manifest: Manifest, columns: readonly Column[]): Row | ArrangementConflict {
   const groups = new Map(manifest.groups.map((group) => [group.id, group]));
   const roots = new Map(manifest.timelines.map((root) => [root.id, root]));
   const groupOf = (id: string) => present(groups.get(id), `group '${id}'`);
   const rootOf = (id: string) => present(roots.get(id), `root '${id}'`);
-  const anchors = sharedAnchors(manifest);
-  const place = new Map(items.map((id, index) => [id, index]));
-  const byPlace = (a: Anchor, b: Anchor) => (place.get(a.group) ?? 0) - (place.get(b.group) ?? 0);
-  const shared = [...new Set(anchors.map((anchor) => anchor.root))]
-    .map(rootOf)
-    .sort(compareByName)
-    .map((root) => root.id);
-  // Along each shared root: an overlap refuses; otherwise each pair of stretches orders its groups.
+  const inColumns = new Set(columns.flatMap((column) => column.items));
+  const anchors = sharedAnchors(manifest).filter((anchor) => inColumns.has(anchor.group));
+  // A column is named by its first item.
+  const nameOf = (column: Column) => nth(column.items, 0);
+  const byName = new Map(columns.map((column) => [nameOf(column), column]));
+  const columnNamed = (id: string) => present(byName.get(id), `column '${id}'`);
+  const shared = sharedRootsOf(manifest, anchors);
+  // Along each shared root each pair of columns hanging on it, in the item order, is ordered by its
+  // stretches; two stretches without length at one position order nothing.
   const precedes: Edge[] = [];
   for (const root of shared) {
-    const on = anchors.filter((anchor) => anchor.root === root).sort(byPlace);
+    const on = columns.flatMap((column) => {
+      const span = column.stretches.find((each) => each.root === root);
+      return span === undefined ? [] : [{ column: nameOf(column), ...span }];
+    });
     for (const [index, left] of on.entries()) {
       for (const right of on.slice(index + 1)) {
         const leftFirst = compareReal(left.end, right.start) <= 0;
         const rightFirst = compareReal(right.end, left.start) <= 0;
-        if (!leftFirst && !rightFirst) {
-          const start = compareReal(left.start, right.start) >= 0 ? left.start : right.start;
-          const end = compareReal(left.end, right.end) <= 0 ? left.end : right.end;
-          const reason = `${quoted(groupOf(left.group))} and ${quoted(groupOf(right.group))} overlap on ${quoted(rootOf(root))} (${stretchText(rootOf(root), start, end)})`;
-          return { groups: [left.group, right.group], roots: [root], reason };
-        }
-        if (leftFirst && rightFirst) continue;
+        if (leftFirst === rightFirst) continue;
         precedes.push(
           leftFirst
-            ? { from: left.group, to: right.group, by: root }
-            : { from: right.group, to: left.group, by: root },
+            ? { from: left.column, to: right.column, by: root }
+            : { from: right.column, to: left.column, by: root },
         );
       }
     }
   }
-  const row = sorted(items, precedes);
+  const row = sorted(columns.map(nameOf), precedes);
   if ("cycle" in row) {
+    // Each column is named by its first group hanging on the root of the step.
+    const groupOn = (column: string, root: string) =>
+      present(
+        columnNamed(column).anchors.find((anchor) => anchor.root === root),
+        `the anchor of '${column}' on '${root}'`,
+      ).group;
     const { cycle } = row;
     const steps = cycle.map((edge, index) =>
-      `on ${quoted(rootOf(edge.by))} ${quoted(groupOf(edge.from))} ${
+      `on ${quoted(rootOf(edge.by))} ${quoted(groupOf(groupOn(edge.from, edge.by)))} ${
         cycle.length === 2
           ? index === 0
             ? "comes first"
             : ""
-          : `${index === 0 ? "comes " : ""}before ${quoted(groupOf(edge.to))}`
+          : `${index === 0 ? "comes " : ""}before ${quoted(groupOf(groupOn(edge.to, edge.by)))}`
       }`.trimEnd(),
     );
     return {
-      groups: cycle.map((edge) => edge.from),
+      groups: cycle.map((edge) => groupOn(edge.from, edge.by)),
       roots: cycle.map((edge) => edge.by),
       reason: steps.join(", "),
     };
   }
-  // In each group, in drawing order, its anchors on shared roots in display order give the roots'
-  // order, top to bottom.
+  // In each column, in the item order, its anchors give the roots' order, top to bottom, each step
+  // by the group of its upper anchor.
   const above: Edge[] = [];
-  for (const { group } of memberDrawings(manifest).frames) {
-    const members = displayOrder(manifest, group.id);
-    const own = anchors
-      .filter((anchor) => anchor.group === group.id)
-      .sort((a, b) => members.indexOf(a.member) - members.indexOf(b.member));
-    for (const [index, upper] of own.entries()) {
-      const lower = own[index + 1];
-      if (lower !== undefined) above.push({ from: upper.root, to: lower.root, by: group.id });
+  for (const column of columns) {
+    for (const [index, upper] of column.anchors.entries()) {
+      const lower = column.anchors[index + 1];
+      if (lower !== undefined) above.push({ from: upper.root, to: lower.root, by: upper.group });
     }
   }
-  // The roots start from the place of their first group in the row, roots of one first group in
+  // The roots start from the place of their first column in the row, roots of one first column in
   // name order; a cycle is found among them in name order.
   const inRow = new Map(row.order.map((id, index) => [id, index]));
   const firstAt = (root: string) =>
     Math.min(
-      ...anchors
-        .filter((anchor) => anchor.root === root)
-        .map((anchor) => inRow.get(anchor.group) ?? 0),
+      ...columns
+        .filter((column) => column.stretches.some((each) => each.root === root))
+        .map((column) => inRow.get(nameOf(column)) ?? 0),
     );
   const byFirst = shared
     .map((root, index) => ({ root, index, first: firstAt(root) }))
@@ -381,14 +568,16 @@ function arranged(manifest: Manifest, items: readonly string[]): Row | Arrangeme
   for (const { from, to } of above) {
     if (!pairs.some(([upper, lower]) => upper === from && lower === to)) pairs.push([from, to]);
   }
+  const placed = row.order.map(columnNamed);
+  const items = placed.flatMap((column) => column.items);
+  const at = new Map(items.map((id, index) => [id, index]));
   const ordered = anchors
     .map((anchor, index) => ({ anchor, index }))
     .sort(
-      (a, b) =>
-        (inRow.get(a.anchor.group) ?? 0) - (inRow.get(b.anchor.group) ?? 0) || a.index - b.index,
+      (a, b) => (at.get(a.anchor.group) ?? 0) - (at.get(b.anchor.group) ?? 0) || a.index - b.index,
     )
     .map(({ anchor }) => anchor);
-  return { row: row.order, roots: stacked.order, above: pairs, anchors: ordered };
+  return { row: items, columns: placed, roots: stacked.order, above: pairs, anchors: ordered };
 }
 
 /** The anchors of `manifest` on its shared roots, the roots two or more groups hang on. */
