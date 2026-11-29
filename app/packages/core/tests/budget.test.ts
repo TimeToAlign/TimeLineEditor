@@ -5,7 +5,7 @@ import { preview } from "../src/commands/preview.ts";
 import { importedManifest } from "../src/commands/timestamps.ts";
 import { isCommandError, isLoadError } from "../src/errors.ts";
 import { addressKey } from "../src/manifest/address.ts";
-import { readManifestFile } from "../src/manifest/io.ts";
+import { readManifestFile, schemaProblems } from "../src/manifest/io.ts";
 import type { ConversionMap } from "../src/manifest/types.ts";
 import { compileMap } from "../src/maps/compile.ts";
 import { Rational } from "../src/number/rational.ts";
@@ -81,6 +81,12 @@ const SKELETON_READ_MS = { json: 1800, yaml: 4000 } as const;
 
 /** The budget of importing the edition skeleton's file, in milliseconds. */
 const SKELETON_IMPORT_MS = 4500;
+
+/**
+ * The budgets of one command on the edition skeleton, in milliseconds: its settling, and the
+ * schema check of a manifest one change apart from the one checked before.
+ */
+const SKELETON_COMMAND_MS = { settle: 250, check: 15 } as const;
 
 /** The budget of 10^5 address keys, in milliseconds. */
 const ADDRESS_KEYS_MS = 120;
@@ -188,6 +194,48 @@ describe("budgets", () => {
     expect.soft(asJson, `read as JSON in ${asJson} ms`).toBeLessThanOrEqual(SKELETON_READ_MS.json);
     expect.soft(asYaml, `read as YAML in ${asYaml} ms`).toBeLessThanOrEqual(SKELETON_READ_MS.yaml);
     expect.soft(imported, `imported in ${imported} ms`).toBeLessThanOrEqual(SKELETON_IMPORT_MS);
+  }, 120_000);
+
+  it(`settles a command on the edition skeleton within ${SKELETON_COMMAND_MS.settle} ms, its schema check within ${SKELETON_COMMAND_MS.check} ms`, () => {
+    // The skeleton imported as the editor imports it, then a page's name set, again and again:
+    // the command and its settling, the schema check of the manifest it leaves included.
+    const read = readManifestFile(skeletonText());
+    if (isLoadError(read)) throw new Error("the skeleton is refused");
+    const store = createStore({ view: createView(), journal: [], sessions: {} });
+    const block = { id: "0000000000", manifest: importedManifest(read.manifest), x: 0, y: 0 };
+    expect(store.dispatch({ type: "add", into: {}, block })).toBeNull();
+    const page = skeletonPages()[40] ?? SKELETON_ROOT;
+    let names = 0;
+    const settle = fastest(() => {
+      names += 1;
+      const target = { block: block.id, id: page };
+      const command = { type: "set", changes: [{ target, values: { name: `Page ${names}` } }] };
+      if (store.dispatch(command) !== null) throw new Error("the name is refused");
+    });
+    // The check alone: the manifest the store holds with one page renamed, its other parts its own.
+    const check = fastest(() => {
+      names += 1;
+      const manifest = store.view.blocks[block.id]?.manifest;
+      const [root] = manifest?.timelines ?? [];
+      if (manifest === undefined || root === undefined) throw new Error("the skeleton is held");
+      const parts = root.children.map((part) =>
+        part.children.some((child) => child.id === page)
+          ? {
+              ...part,
+              children: part.children.map((child) =>
+                child.id === page ? { ...child, name: `Page ${names}` } : child,
+              ),
+            }
+          : part,
+      );
+      const changed = { ...manifest, timelines: [{ ...root, children: parts }] };
+      if (schemaProblems(changed).length > 0) throw new Error("the renamed skeleton is refused");
+    });
+    console.info(
+      `a command on the skeleton settled in ${settle.toFixed(1)} ms, its schema check ${check.toFixed(2)} ms`,
+    );
+    expect.soft(settle, `settled in ${settle} ms`).toBeLessThanOrEqual(SKELETON_COMMAND_MS.settle);
+    expect.soft(check, `checked in ${check} ms`).toBeLessThanOrEqual(SKELETON_COMMAND_MS.check);
   }, 120_000);
 
   const output = process.env.TILIE_MEASURE;

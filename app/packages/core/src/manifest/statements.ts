@@ -221,10 +221,39 @@ export function withFullContext<T extends object>(manifest: T): T {
   return jsonEqual(own, context) ? manifest : { ...manifest, "@context": context };
 }
 
-/** The prefixes the statements and provenance of `manifest` use, the one rule of every context core writes or holds. */
+/**
+ * The prefixes the statements and provenance of `manifest` use, the one rule
+ * of every context core writes or holds: those of the manifest's own, then
+ * of each root's tree (`treePrefixes`).
+ */
 function usedPrefixSet(manifest: JsonObject): ReadonlySet<string> {
-  return new Set(usedPrefixes(describedOnly(manifest)));
+  const used = new Set(usedPrefixes(describedOnly({ ...manifest, timelines: [] })));
+  const { timelines } = manifest;
+  if (!Array.isArray(timelines)) return used;
+  for (const root of timelines) for (const prefix of treePrefixes(root)) used.add(prefix);
+  return used;
 }
+
+/**
+ * The prefixes the statements and provenance of a timeline, its regions and
+ * its children's trees use, read once per timeline: a timeline core holds
+ * never changes.
+ */
+function treePrefixes(timeline: Json): ReadonlySet<string> {
+  if (!isJsonObject(timeline)) return new Set();
+  const known = TREE_PREFIXES.get(timeline);
+  if (known !== undefined) return known;
+  const own = describedOnly({ ...timeline, children: [] });
+  const used = new Set(usedPrefixes({ timelines: [own] }));
+  const { children } = timeline;
+  if (Array.isArray(children)) {
+    for (const child of children) for (const prefix of treePrefixes(child)) used.add(prefix);
+  }
+  TREE_PREFIXES.set(timeline, used);
+  return used;
+}
+
+const TREE_PREFIXES = new WeakMap<object, ReadonlySet<string>>();
 
 /** Whether a member of a `@context` is a prefix: no format term, no keyword. */
 function isPrefix(member: string): boolean {

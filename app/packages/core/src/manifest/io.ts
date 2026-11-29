@@ -21,12 +21,14 @@ import type {
   Rule,
   Selector,
   UnknownKey,
+  Validator,
 } from "@timetoalign/timetoshare";
 import {
   canonicalOrder,
   complete,
   completeManifest,
   completeStyles,
+  createValidator,
   dumpsFile,
   FileIdError,
   fileForm,
@@ -60,6 +62,7 @@ import type { EntryKind, EntryTypes } from "./files.ts";
 import { ENTRY_LISTS } from "./files.ts";
 import { checkOrdered } from "./invariants.ts";
 import { withSegmentsUnlocked } from "./locks.ts";
+import { shared } from "./shared.ts";
 import {
   withContextOf,
   withFullContext,
@@ -130,6 +133,24 @@ export function manifestFileValue<T>(value: T): T {
 }
 
 /**
+ * The one validator of the manifests core holds (TimeToShare's
+ * `createValidator`): every manifest a command leaves shares most of its
+ * parts with the one before it, and a part checked once is not read again.
+ * A manifest core holds is never changed in place, nor any value read from
+ * it, which the validator requires.
+ */
+const VALIDATOR: Validator = createValidator();
+
+/**
+ * `manifestFileValue` of a value whose file form only the schema check
+ * reads: its parts converted once, by `VALIDATOR`.
+ */
+function checkedFileValue<T>(value: T): T {
+  const file = VALIDATOR.withFileIds(value);
+  return isJsonObject(file) ? withFullContext(file) : file;
+}
+
+/**
  * A manifest written with bare IDs, as TiLiE holds every manifest, as the
  * schema accepts it, or the schema's first problem: the value as a file
  * writes it (`manifestFileValue`) is checked, and the problem's path leads into the
@@ -145,8 +166,8 @@ export function manifestFileValue<T>(value: T): T {
  */
 export function schemaChecked(value: unknown): LosslessManifest | Problem {
   try {
-    const file = manifestFileValue(value);
-    validate(file);
+    const file = checkedFileValue(value);
+    VALIDATOR.validate(file);
     checkedThrough(value);
     if (!Object.hasOwn(value, "@context")) return value;
     return withContextOf(value, withStatementContext(file));
@@ -475,14 +496,16 @@ function known(manifest: Manifest): Manifest {
 
 /**
  * `value` in its complete form and canonical order, as a command's change
- * is checked; a value that cannot be ordered (an entry whose ordering member
- * is missing or of the wrong type) is refused with the schema's problem of
- * its complete form.
+ * is checked, every part equal to the part of `value` in its place being
+ * that part (`shared`): what a command did not change stays the object it
+ * was. A value that cannot be ordered (an entry whose ordering member is
+ * missing or of the wrong type) is refused with the schema's problem of its
+ * complete form.
  */
 export function completeOrdered<T>(value: T): T | Problem {
   const full = complete(value);
   try {
-    return canonicalOrder(full);
+    return shared(canonicalOrder(full), value);
   } catch (error) {
     if (!(error instanceof TypeError)) throw error;
     const checked = schemaChecked(full);

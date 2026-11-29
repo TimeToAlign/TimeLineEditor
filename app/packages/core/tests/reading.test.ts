@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LosslessManifest, Validator } from "@timetoalign/timetoshare";
 import { fileForm, JsonFloat, loads, validate, withBareIds } from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,9 @@ import { createView } from "../src/workspace/view.ts";
 import { skeletonText } from "./skeleton.ts";
 import { A, allFixtures, fileFormText, fileText, rejections } from "./support.ts";
 
+/** The checks of the validators `createValidator` made, counted. */
+const validatorChecks = vi.fn();
+
 vi.mock("@timetoalign/timetoshare", async (original) => {
   const actual = await original<typeof import("@timetoalign/timetoshare")>();
   return {
@@ -25,6 +29,16 @@ vi.mock("@timetoalign/timetoshare", async (original) => {
     loads: vi.fn(actual.loads),
     validate: vi.fn(actual.validate),
     fileForm: vi.fn(actual.fileForm),
+    createValidator: (): Validator => {
+      const validator: Validator = actual.createValidator();
+      return {
+        validate(value: unknown): asserts value is LosslessManifest {
+          validatorChecks(value);
+          validator.validate(value);
+        },
+        withFileIds: (value) => validator.withFileIds(value),
+      };
+    },
   };
 });
 
@@ -281,11 +295,17 @@ describe("an import reads its text once and checks its manifest", () => {
    * previewed (where the block will lie) and dispatched; the calls of
    * TimeToShare's `loads`, `validate` and `fileForm` it makes.
    */
-  function imported(text: string): { loads: number; validate: number; fileForm: number } {
+  function imported(text: string): {
+    loads: number;
+    validate: number;
+    validator: number;
+    fileForm: number;
+  } {
     const value = loads(text);
     vi.mocked(loads).mockClear();
     vi.mocked(validate).mockClear();
     vi.mocked(fileForm).mockClear();
+    validatorChecks.mockClear();
     const read = readManifestFile(text, value);
     if (isLoadError(read)) throw new Error("the manifest is refused");
     const manifest: Manifest = importedManifest(read.manifest, createIdMinter());
@@ -297,6 +317,7 @@ describe("an import reads its text once and checks its manifest", () => {
     return {
       loads: vi.mocked(loads).mock.calls.length,
       validate: vi.mocked(validate).mock.calls.length,
+      validator: validatorChecks.mock.calls.length,
       fileForm: vi.mocked(fileForm).mock.calls.length,
     };
   }
@@ -304,10 +325,15 @@ describe("an import reads its text once and checks its manifest", () => {
   it("checks a manifest stating its graphical object once", () => {
     const { text } = allFixtures.find(({ name }) => name === "bare.yaml") ?? {};
     if (text === undefined) throw new Error("bare.yaml is a fixture");
-    expect(imported(text)).toEqual({ loads: 0, validate: 1, fileForm: 1 });
+    expect(imported(text)).toEqual({ loads: 0, validate: 1, validator: 0, fileForm: 1 });
   });
 
   it("checks a manifest given its timestamps twice: as read and as given them", () => {
-    expect(imported(skeletonText())).toEqual({ loads: 0, validate: 2, fileForm: 1 });
+    expect(imported(skeletonText())).toEqual({
+      loads: 0,
+      validate: 1,
+      validator: 1,
+      fileForm: 1,
+    });
   });
 });

@@ -697,14 +697,16 @@ test builds. Digests are computed in the test by Node's
      `importChosen` is printed, never compared: a budget belongs in the
      budgets run.
 13. **Each file read once** (`import-once.test.ts`, TimeToShare's `loads`
-   and `validate` counted through a passthrough mock): Import manifest…
+   and `validate` counted through a passthrough mock, and the checks of the
+   validator core holds, `createValidator`'s `validate`): Import manifest…
    (`scan([], [file])`, `importChosen` with it checked) reads the text of
    the file once, for the candidate's label, and the import reads the
    manifest from that value, never from the text again: one `loads` in
    all. The manifest is checked once where it states its `graphical`
-   object (`bare`'s text): one `validate`; where it states none (core's
-   edition skeleton, as a `.tts.json` file) twice, as the file holds it and
-   once given its roots' default timestamps (the preview placing the block
+   object (`bare`'s text): one `validate`, no check of the validator; where
+   it states none (core's edition skeleton, as a `.tts.json` file) twice, as
+   the file holds it (one `validate`) and once given its roots' default
+   timestamps (one check of the validator: the preview placing the block
    and the `add` read that one manifest once). One block is added either
    way. The skeleton's case is given 30 s: it took 12.0 s at a load
    average of 19 on 12 cores, beside the other test files.

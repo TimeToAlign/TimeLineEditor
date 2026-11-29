@@ -92,6 +92,8 @@ function checkTimeline(
   problems: Problem[],
   root = false,
 ): void {
+  if (!root && CHECKED.has(timeline)) return;
+  const found = problems.length;
   const report = (value: Coordinate | Problem): Coordinate | undefined => {
     if (isProblem(value)) {
       problems.push(value);
@@ -141,7 +143,15 @@ function checkTimeline(
   timeline.flow_control.forEach((entry, index) => {
     report(readOnAxis(entry.coordinate, timeline, [...path, "flow_control", index, "coordinate"]));
   });
+  if (!root && problems.length === found) CHECKED.add(timeline);
 }
+
+/**
+ * The child timelines whose subtrees `checkTimeline` found no problem in: a
+ * timeline core holds never changes, so a subtree checked once is not
+ * checked again. A root is checked each time, its offset with it.
+ */
+const CHECKED = new WeakSet<TimelineManifest>();
 
 /** Every invariant violation of a manifest in canonical order, in traversal order, root by root. */
 export function checkOrdered(manifest: Manifest): Problem[] {
