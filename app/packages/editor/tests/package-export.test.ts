@@ -125,15 +125,16 @@ async function bytesOf(blob: Blob | undefined): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** The six files of `shared` its package sends, by the part each is in, from `first`. */
+/** The seven files of `shared` its package sends, by the part each is in, from `first`. */
 function sharedFiles(first: number): Record<string, number> {
   return Object.fromEntries(
     [
       "package.yaml",
       "registry.parquet",
       "tables/MatchClaim/part_a.parquet",
-      "tables/Note/part_a.parquet",
-      "tables/Note/part_b.parquet",
+      "tables/MidiNote/part_a.parquet",
+      "tables/ScoreNote/part_a.parquet",
+      "tables/ScoreNote/part_b.parquet",
       "tables/parses.parquet",
     ].map((file, at) => [file, first + at]),
   );
@@ -184,7 +185,7 @@ describe("a whole package", () => {
       ],
       sources: [{ files: sharedFiles(3) }],
     });
-    expect(request.parts).toHaveLength(8);
+    expect(request.parts).toHaveLength(9);
     expect(await textOf(request.parts[0])).toBe(sharedText("bach.tts.yaml"));
     expect(await textOf(request.parts[1])).toBe(sharedText("handel.tts.yaml"));
     await expectFiles(request, 0, (file) => readFileSync(path.join(SHARED, file)));
@@ -274,8 +275,9 @@ describe("a whole package", () => {
         "bach/alignment.csv",
         "registry.parquet",
         "tables/parses.parquet",
-        "tables/Note/part_a.parquet",
-        "tables/Note/part_b.parquet",
+        "tables/MidiNote/part_a.parquet",
+        "tables/ScoreNote/part_a.parquet",
+        "tables/ScoreNote/part_b.parquet",
       ]) {
         files[relative] = new Blob([readFileSync(path.join(SHARED, relative))]);
       }
@@ -305,7 +307,7 @@ describe("a whole package", () => {
       const [request] = asked;
       if (request === undefined) throw new Error("nothing posted");
       expect(request.header.sources).toEqual([{ files: sharedFiles(3) }]);
-      expect(request.parts).toHaveLength(8);
+      expect(request.parts).toHaveLength(9);
       expect(await textOf(request.parts[4])).toBe("beliefs");
       await expectFiles(request, 0, (file) =>
         file === "tables/MatchClaim/part_a.parquet"
@@ -324,8 +326,9 @@ const SHARED_FILES = [
   "bach/alignment.csv",
   "registry.parquet",
   "tables/MatchClaim/part_a.parquet",
-  "tables/Note/part_a.parquet",
-  "tables/Note/part_b.parquet",
+  "tables/MidiNote/part_a.parquet",
+  "tables/ScoreNote/part_a.parquet",
+  "tables/ScoreNote/part_b.parquet",
   "tables/parses.parquet",
 ];
 
@@ -396,7 +399,7 @@ describe("the files the server needs", () => {
         },
       ],
     });
-    expect(second.parts).toHaveLength(9);
+    expect(second.parts).toHaveLength(10);
     await expectFiles(second, 0, (file) => readFileSync(path.join(SHARED, file)));
     expect(saved.written).toHaveLength(1);
   });
@@ -452,9 +455,9 @@ describe("the files a manifest names", () => {
     expect(posted).toEqual([]);
     const [request] = asked;
     if (request === undefined) throw new Error("nothing posted");
-    expect(request.header.sources).toEqual([{ files: { ...sharedFiles(3), "take.flac": 9 } }]);
-    expect(request.parts).toHaveLength(9);
-    expect(await textOf(request.parts[8])).toBe("fLaC take");
+    expect(request.header.sources).toEqual([{ files: { ...sharedFiles(3), "take.flac": 10 } }]);
+    expect(request.parts).toHaveLength(10);
+    expect(await textOf(request.parts[9])).toBe("fLaC take");
     expect(await textOf(request.parts[0])).toBe(await (await folder.read("bach.tts.yaml"))?.text());
   });
 
@@ -505,7 +508,7 @@ describe("the files a manifest names", () => {
     await imported(session, [sharedWithRecording("https://example.org/take.flac")]);
     await session.exportPackage("workspace");
     expect(asked[0]?.header.sources).toEqual([{ files: sharedFiles(3) }]);
-    expect(asked[0]?.parts).toHaveLength(8);
+    expect(asked[0]?.parts).toHaveLength(9);
   });
 });
 
@@ -612,7 +615,7 @@ describe("a selection from two folders", () => {
       ],
       sources: [
         { files: sharedFiles(3) },
-        { files: { "match_claims.parquet": 9, "registry.parquet": 10 } },
+        { files: { "match_claims.parquet": 10, "registry.parquet": 11 } },
       ],
     });
     expect(await textOf(request.parts[0])).toBe(sharedText("bach.tts.yaml"));

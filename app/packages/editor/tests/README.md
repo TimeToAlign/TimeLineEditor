@@ -820,11 +820,12 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    text: 1, source: 0, path: "bach.tts.yaml"}, {file: "handel.tts.yaml",
    text: 2, source: 0, path: "handel.tts.yaml"}], sources: [{files:
    {"package.yaml": 3, "registry.parquet": 4,
-   "tables/MatchClaim/part_a.parquet": 5, "tables/Note/part_a.parquet": 6,
-   "tables/Note/part_b.parquet": 7, "tables/parses.parquet": 8}}]}` (the
-   hidden block included; `package.yaml` lists the registry, the Parse
-   table and the two folder tables; `bach/alignment.csv` is no table and
-   is not sent) and eight parts, each the bytes of the fixture's file of
+   "tables/MatchClaim/part_a.parquet": 5, "tables/MidiNote/part_a.parquet": 6,
+   "tables/ScoreNote/part_a.parquet": 7, "tables/ScoreNote/part_b.parquet": 8,
+   "tables/parses.parquet": 9}}]}` (the hidden block included;
+   `package.yaml` lists the registry, the Parse table and the three folder
+   tables, MatchClaim, ScoreNote and MidiNote; `bach/alignment.csv` is no
+   table and is not sent) and nine parts, each the bytes of the fixture's file of
    that path (the manifests' too: unchanged, they are sent as their
    files). The zip is offered as `untitled.zip` and written as answered.
    The workspace renamed "My pieces" posts `name: "My pieces"` and offers
@@ -848,7 +849,7 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    `part_a.parquet`, copies of its bytes), the block holding the unsaved
    file posts the same header as above, `{files: sharedFiles(3)}`, with
    `tables/MatchClaim/part_a.parquet` that file and neither `part_b` nor
-   `part_c` sent, and eight parts, both when the changed block comes first
+   `part_c` sent, and nine parts, both when the changed block comes first
    (Bach changed, Handel holding the table unchanged), where the unchanged
    block names the parts again after the changed one replaced them, and
    when it comes second (Bach unchanged, Handel changed).
@@ -856,9 +857,9 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    with `needed` `[{source: 0, path: "bach/alignment.csv"}, {source: 0,
    path: "bach/gone.csv"}]` (422, as the server names the source files of
    parses) and answering the second: two requests, the second's header the
-   first's but its source `{files: {"bach/alignment.csv": 3, then the six
+   first's but its source `{files: {"bach/alignment.csv": 3, then the seven
    of item 1 from 4}, absent: ["bach/gone.csv"]}` (the folder holds the one
-   file and not the other), nine parts each the bytes of its file; the zip
+   file and not the other), ten parts each the bytes of its file; the zip
    saved once, nothing posted. A route naming files needed in its answer to
    the second request too posts "The package was not exported: <its
    message>" after two requests, and nothing is saved. A needed file the
@@ -870,7 +871,7 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    file given a recording, a resource `{id: "#resource_3", media_type:
    audio/flac, timelines: ["#dpt_1"], type: Audio, url: take.flac}`, and
    the file `take.flac` (`fLaC take`): the source lists `take.flac` after
-   the six files of item 1 (by code point), its part `fLaC take`, Bach's
+   the seven files of item 1 (by code point), as part 10 `fLaC take`, Bach's
    part its file's bytes. Without `take.flac` in the folder nothing is
    posted, and the error is "The package was not exported: Bach names
    take.flac, which the folder shared does not hold."; with the URL
@@ -904,8 +905,8 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    too; Bach and that block selected: the header `{name: null, manifests:
    [{file: "bach.tts.yaml", text: 1, source: 0, path: "bach.tts.yaml"},
    {file: "tables.tts.yaml", text: 2, source: 1, path:
-   "tables.tts.yaml"}], sources: [{files: (item 1's six)}, {files:
-   {"match_claims.parquet": 9, "registry.parquet": 10}}]}`, the parts the
+   "tables.tts.yaml"}], sources: [{files: (item 1's seven)}, {files:
+   {"match_claims.parquet": 10, "registry.parquet": 11}}]}`, the parts the
    files' bytes, the zip offered as `bach.zip` (the first manifest's file
    name without `.tts.yaml`). Handel, neither selected nor shown, is not
    sent. A hidden block is never put into the selection: setting the

@@ -126,8 +126,9 @@ PACKAGE_FILES = (
     "package.yaml",
     "registry.parquet",
     "tables/MatchClaim/part_a.parquet",
-    "tables/Note/part_a.parquet",
-    "tables/Note/part_b.parquet",
+    "tables/MidiNote/part_a.parquet",
+    "tables/ScoreNote/part_a.parquet",
+    "tables/ScoreNote/part_b.parquet",
     "tables/parses.parquet",
 )
 """The files of the package fixture the recorded export posts, by code point,

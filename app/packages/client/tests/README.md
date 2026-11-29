@@ -376,8 +376,9 @@ call or the exact result.
       its parse) is a zip whose stored entries are, in this order,
       `package.yaml`, `bach.tts.yaml`, `handel.tts.yaml`,
       `bach/alignment.csv`, `registry.parquet`,
-      `tables/MatchClaim/part_a.parquet`, `tables/Note/part_a.parquet`,
-      `tables/Note/part_b.parquet` and `tables/parses.parquet`, each the
+      `tables/MatchClaim/part_a.parquet`, `tables/MidiNote/part_a.parquet`,
+      `tables/ScoreNote/part_a.parquet`, `tables/ScoreNote/part_b.parquet`
+      and `tables/parses.parquet`, each the
       fixture's file byte for byte (read from the TimeToShare checkout
       beside the repository, as CI lays it out).
     - An answer that does not start with a zip's signature (`PK` and

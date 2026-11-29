@@ -36,8 +36,9 @@ SHARED = package_fixture_path("shared")
 TABLE_FILES = (
     "registry.parquet",
     "tables/MatchClaim/part_a.parquet",
-    "tables/Note/part_a.parquet",
-    "tables/Note/part_b.parquet",
+    "tables/MidiNote/part_a.parquet",
+    "tables/ScoreNote/part_a.parquet",
+    "tables/ScoreNote/part_b.parquet",
     "tables/parses.parquet",
 )
 PARSE_SOURCE = "bach/alignment.csv"
@@ -366,8 +367,8 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
     ]
     assert names[4].startswith("tables/MatchClaim/")
     assert PART_NAME.fullmatch(names[4].removeprefix("tables/MatchClaim/"))
-    assert names[5].startswith("tables/Note/")
-    assert PART_NAME.fullmatch(names[5].removeprefix("tables/Note/"))
+    assert names[5].startswith("tables/ScoreNote/")
+    assert PART_NAME.fullmatch(names[5].removeprefix("tables/ScoreNote/"))
     assert names[6:] == ["tables/parses.parquet"]
     assert archive.read(PARSE_SOURCE) == fixture(PARSE_SOURCE)
     assert archive.read("bach.tts.yaml") == text
@@ -391,8 +392,8 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         "    url: tables/MatchClaim/\n"
         "  -\n"
         "    media_type: application/vnd.apache.parquet\n"
-        "    type: Note\n"
-        "    url: tables/Note/\n"
+        "    type: ScoreNote\n"
+        "    url: tables/ScoreNote/\n"
         'timetoshare: "0.2.0"\n'
     )
     folder = unpacked(archive, tmp_path / "out")
@@ -407,7 +408,7 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         ("claim_5", "tables/MatchClaim/"),
         ("parse_1", "tables/parses.parquet"),
         ("parse_3", "tables/parses.parquet"),
-        *[(f"note_{n}", "tables/Note/") for n in (1, 2, 3, 4)],
+        *[(f"note_{n}", "tables/ScoreNote/") for n in (1, 2, 3, 4)],
         *[(f"projection_{n}", None) for n in (1, 2, 7, 9)],
     ]
     assert keyed(rows(folder / "registry.parquet")) == {
@@ -417,8 +418,8 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
     assert {row["id"]: row for row in rows(folder / "tables/MatchClaim/")} == {
         claim: by_id[claim] for claim in ("claim_1", "claim_2", "claim_5")
     }
-    notes = {row["id"]: row for row in rows(SHARED / "tables/Note/")}
-    assert {row["id"]: row for row in rows(folder / "tables/Note/")} == {
+    notes = {row["id"]: row for row in rows(SHARED / "tables/ScoreNote/")}
+    assert {row["id"]: row for row in rows(folder / "tables/ScoreNote/")} == {
         f"note_{n}": notes[f"note_{n}"] for n in (1, 2, 3, 4)
     }
     parses = {row["id"]: row for row in rows(SHARED / "tables/parses.parquet")}
@@ -444,7 +445,8 @@ def test_two_sources_are_merged_into_one_table_of_each_type(
     for table, count in (
         ("tables/parses.parquet", 3),
         ("tables/MatchClaim/", 5),
-        ("tables/Note/", 7),
+        ("tables/ScoreNote/", 4),
+        ("tables/MidiNote/", 3),
     ):
         written = rows(folder / table)
         assert len(written) == count, table
@@ -1101,11 +1103,12 @@ def column_set(table: pa.Table, name: str, values: list[Any]) -> pa.Table:
 
 def with_kind(kind: str) -> dict[str, bytes]:
     """The fixture's files as a request posts them that tries to write
-    outside: the registry's rows of the kind ``Note`` of ``kind`` and located
-    at ``tables/Evil/``, and there the fixture's notes in one file without
-    type metadata, which the reader takes as a table of any type."""
+    outside: the registry's rows of the kind ``ScoreNote`` of ``kind`` and
+    located at ``tables/Evil/``, and there the fixture's ScoreNotes in one
+    file without type metadata, which the reader takes as a table of any
+    type."""
     registry = pq.read_table(SHARED / "registry.parquet")
-    notes = [value == "Note" for value in registry.column("kind").to_pylist()]
+    notes = [value == "ScoreNote" for value in registry.column("kind").to_pylist()]
     registry = column_set(
         registry,
         "kind",
@@ -1127,7 +1130,7 @@ def with_kind(kind: str) -> dict[str, bytes]:
         ],
     )
     content = pa.concat_tables(
-        pq.read_table(SHARED / "tables" / "Note" / name)
+        pq.read_table(SHARED / "tables" / "ScoreNote" / name)
         for name in ("part_a.parquet", "part_b.parquet")
     )
     files = shared_files()
@@ -1189,7 +1192,7 @@ def pyarrows_reason(data: bytes) -> str:
 @pytest.mark.parametrize(
     ("path", "table"),
     [
-        ("tables/Note/part_a.parquet", "tables/Note/"),
+        ("tables/ScoreNote/part_a.parquet", "tables/ScoreNote/"),
         ("registry.parquet", "registry.parquet"),
     ],
 )

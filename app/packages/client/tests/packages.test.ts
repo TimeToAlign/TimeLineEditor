@@ -108,8 +108,9 @@ describe("exportPackage", () => {
       "bach/alignment.csv",
       "registry.parquet",
       "tables/MatchClaim/part_a.parquet",
-      "tables/Note/part_a.parquet",
-      "tables/Note/part_b.parquet",
+      "tables/MidiNote/part_a.parquet",
+      "tables/ScoreNote/part_a.parquet",
+      "tables/ScoreNote/part_b.parquet",
       "tables/parses.parquet",
     ];
     const found = entries(bytes);

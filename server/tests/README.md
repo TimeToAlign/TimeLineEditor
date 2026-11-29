@@ -1346,9 +1346,11 @@ manifests the editor exports and the files it read from their sources and
 answers it as a zip. The oracle is TimeToShare's package fixture
 `fixtures/packages/<version>/shared/` (two manifests, `bach.tts.yaml` and
 `handel.tts.yaml`, sharing `registry.parquet`, `tables/parses.parquet`,
-`tables/MatchClaim/part_a.parquet` and `tables/Note/part_a.parquet`,
-`part_b.parquet`, and `bach/alignment.csv`, the source file `parse_1`
-names, no table), posted as the editor posts it: each manifest's text as a
+`tables/MatchClaim/part_a.parquet`, Bach's notes in
+`tables/ScoreNote/part_a.parquet` and `part_b.parquet` (the kind
+`ScoreNote`), Handel's in `tables/MidiNote/part_a.parquet` (the kind
+`MidiNote`), and `bach/alignment.csv`, the source file `parse_1` names, no
+table), posted as the editor posts it: each manifest's text as a
 part, and every file of `package.yaml` and of its table entries as a part
 of the one source, with `bach/alignment.csv`, which the editor sends once
 the server named it (it reads no Parquet, so it cannot know a parse's
@@ -1372,7 +1374,7 @@ Audio`, `url: take.flac`
 
 | Case | Answer |
 | --- | --- |
-| both manifests, unchanged | 200 `application/zip`; the entries, in this order, `package.yaml`, `bach.tts.yaml`, `handel.tts.yaml`, `bach/alignment.csv`, `registry.parquet`, `tables/MatchClaim/part_a.parquet`, `tables/Note/part_a.parquet`, `tables/Note/part_b.parquet`, `tables/parses.parquet`, each the source file's SHA-256; every entry stored, dated 1980-01-01 00:00:00; two equal requests answer equal bytes |
+| both manifests, unchanged | 200 `application/zip`; the entries, in this order, `package.yaml`, `bach.tts.yaml`, `handel.tts.yaml`, `bach/alignment.csv`, `registry.parquet`, `tables/MatchClaim/part_a.parquet`, `tables/MidiNote/part_a.parquet`, `tables/ScoreNote/part_a.parquet`, `tables/ScoreNote/part_b.parquet`, `tables/parses.parquet`, each the source file's SHA-256; every entry stored, dated 1980-01-01 00:00:00; two equal requests answer equal bytes |
 | both manifests, `bach/alignment.csv` not posted | 422 at `["sources"]`, `the parses name source files the request does not carry: 'bach/alignment.csv' of source 0`, and `needed` `[{"source": 0, "path": "bach/alignment.csv"}]` (no `problems`) |
 | both manifests, `bach/alignment.csv` not posted and the source stating `absent: ["bach/alignment.csv"]` | 200; the entries of the unchanged case but `bach/alignment.csv`, each the source file's SHA-256: the format lets a package leave a parse's source file out, and the source package did |
 | bach with a recording and handel, `take.flac` posted | 200; the entries of the unchanged case with `take.flac` last (after `tables/parses.parquet`, by path), its bytes `fLaC take`; `bach.tts.yaml` the posted text byte for byte |
@@ -1392,8 +1394,8 @@ Audio`, `url: take.flac`
 | the fixture with its registry a folder of parts: `registry/part_a.parquet` its 17 non-event rows and `registry/part_b.parquet` its 16 event rows, each written by TimeToShare's `write_registry`, named `registry/` by `package.yaml` and by both manifests' Registry resources; both manifests, `bach.tts.yaml`'s resource `#resource_2` renamed `#resource_9` | the non-event rows rebuilt in the part holding them: the parts' rows, read as one table, equal the source's but the row `resource_2` at `bach.tts.yaml`, which is `resource_9`; `registry/part_a.parquet` differs, and every other entry, `registry/part_b.parquet` among them, is the posted file's SHA-256 |
 | the same folder of parts, `bach.tts.yaml` alone (its Registry resource naming `registry/`) | byte for byte the zip of `bach.tts.yaml` alone from the fixture as it is: a registry in parts is read as one table, and the composed package's registry is one file, `registry.parquet`, which the manifest's resource is rewritten to name |
 | `bach.tts.yaml` alone, `bach/alignment.csv` not posted | 422 at `["sources"]` with `needed` `[{"source": 0, "path": "bach/alignment.csv"}]`, as for the whole package; stated `absent`, the package of the next case without the entry `bach/alignment.csv` |
-| `bach.tts.yaml` alone | a composed package: the entries `package.yaml`, `bach.tts.yaml`, `bach/alignment.csv` (the fixture's bytes), `registry.parquet`, then the MatchClaim, Note and Parse tables: every file after the manifests by path; `package.yaml` lists `bach.tts.yaml` and `Registry registry.parquet`, `Parse tables/parses.parquet`, `MatchClaim tables/MatchClaim/`, `Note tables/Note/`, in this order, and no name; `bach.tts.yaml` is the posted text byte for byte (its resources already name these tables); the registry holds the 9 non-event rows of `clt_1`, `dpt_1`, `resource_1`, `resource_2` at `bach.tts.yaml`, `claim_1`, `claim_2`, `claim_5`, `parse_1`, `parse_3`, and the 8 event rows `note_1` to `note_4` and `projection_1`, `projection_2`, `projection_7`, `projection_9`, each equal to the source's row but the `location` of a note, `tables/Note/`; the MatchClaim table `claim_1`, `claim_2`, `claim_5`, the Note table `note_1` to `note_4`, the Parse table `parse_1` (its `source` `bach/alignment.csv`, as the source states it) and `parse_3`, each row equal to the source's; the MatchClaim and Note tables one file each, named `part_` and 13 base-36 characters |
-| `bach.tts.yaml` from one source and `handel.tts.yaml` from another (both the fixture) | a composed package of every row of the fixture once: 33 registry rows, 3 parses, 5 MatchClaims, 7 notes, each ID's row equal to the source's (a note's `location` `tables/Note/`); the package's name the header's `name`, `Two sources`; `bach/alignment.csv` once, though both sources carry it |
+| `bach.tts.yaml` alone | a composed package: the entries `package.yaml`, `bach.tts.yaml`, `bach/alignment.csv` (the fixture's bytes), `registry.parquet`, then the MatchClaim, ScoreNote and Parse tables: every file after the manifests by path; `package.yaml` lists `bach.tts.yaml` and `Registry registry.parquet`, `Parse tables/parses.parquet`, `MatchClaim tables/MatchClaim/`, `ScoreNote tables/ScoreNote/`, in this order, and no name (no MidiNote table: Bach holds no MidiNote); `bach.tts.yaml` is the posted text byte for byte (its resources already name these tables); the registry holds the 9 non-event rows of `clt_1`, `dpt_1`, `resource_1`, `resource_2` at `bach.tts.yaml`, `claim_1`, `claim_2`, `claim_5`, `parse_1`, `parse_3`, and the 8 event rows `note_1` to `note_4` and `projection_1`, `projection_2`, `projection_7`, `projection_9`, each equal to the source's row but the `location` of a note, `tables/ScoreNote/`; the MatchClaim table `claim_1`, `claim_2`, `claim_5`, the ScoreNote table `note_1` to `note_4` (from both parts of the source's folder), the Parse table `parse_1` (its `source` `bach/alignment.csv`, as the source states it) and `parse_3`, each row equal to the source's; the MatchClaim and ScoreNote tables one file each, named `part_` and 13 base-36 characters |
+| `bach.tts.yaml` from one source and `handel.tts.yaml` from another (both the fixture) | a composed package of every row of the fixture once: 33 registry rows, 3 parses, 5 MatchClaims, 4 ScoreNotes and 3 MidiNotes, each ID's row equal to the source's; the package's name the header's `name`, `Two sources`; `bach/alignment.csv` once, though both sources carry it |
 | the same, both manifests with a recording (handel's of its timeline `dpt_2`), `take.flac` posted in both sources | `take.flac` once, `fLaC take`; with `fLaC other` in the second source, 422 at `[]`, `the file 'take.flac' of source 1 would lie at 'take.flac', where a file lies already` |
 | the same with bach's recording at `a` and handel's at `a/b`, each posted in its own source; and the other way round | 422 at `[]`, `the file 'a/b' of source 1 would lie at 'a/b', below the file 'a'`; the other way round `the file 'a' of source 1 would lie at 'a', the folder of the file 'a/b'`: each refusal names both paths |
 | `solo.tts.yaml`, a manifest of no source with the one timeline `dpt_1` and the recording's resource alone | 422 at `[]`, `the resource '#resource_3' of 'solo.tts.yaml' names 'take.flac', but the manifest has no source` |
@@ -1424,9 +1426,9 @@ folder to a folder outside it (skipped where links need a privilege), and
 answering `<folder>/a/b` for `a/b`. Through the route, what proves it is a
 request that tried, the one that wrote outside the folder before:
 `bach.tts.yaml` alone from the fixture whose registry's rows of the kind
-`Note` name another kind K and lie at `tables/Evil/`, the registry
+`ScoreNote` name another kind K and lie at `tables/Evil/`, the registry
 otherwise the fixture's (written by pyarrow with its schema), and a file
-`tables/Evil/a.parquet` holding the fixture's notes without type
+`tables/Evil/a.parquet` holding the fixture's ScoreNotes without type
 metadata, which the reader takes as a table of any type. For K the path of a folder outside the temporary folder,
 reached by twenty `../` and the test's own folder `pwn`, and for `../x`,
 `a/b`, `a\b`, `..`, `.`, the empty name, `D:x` and `.hidden`, the answer
@@ -1438,9 +1440,9 @@ system's temporary folder, a fresh one for the test, is empty again.
 
 **Readers' errors.** A posted file a reader cannot read is refused 422,
 never answered 500, and the answer never names the server's temporary
-folder: `bach.tts.yaml` alone with `tables/Note/part_a.parquet` (or
+folder: `bach.tts.yaml` alone with `tables/ScoreNote/part_a.parquet` (or
 `registry.parquet`) the seven bytes `garbage` answers at `[]` `the table
-'tables/Note/' of source 0 cannot be read: <reason>` (`'registry.parquet'`
+'tables/ScoreNote/' of source 0 cannot be read: <reason>` (`'registry.parquet'`
 for the registry), the reason pyarrow's own message for those bytes read
 as a Parquet file (its words, not the server's). Both manifests with the
 fixture's `package.yaml` stating `integrity: {algorithm: md6, digest:
