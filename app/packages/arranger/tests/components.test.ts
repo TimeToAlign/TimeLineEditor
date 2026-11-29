@@ -175,13 +175,13 @@ function render(
 }
 
 /**
- * The drawing's elements as the node renders them: the children of `svg` but the marks and the
- * selected strokes' halos, which an export never draws.
+ * The drawing's elements as the node renders them: the children of `svg` but the layer of the
+ * marks and the selected strokes' halos, which an export never draws.
  */
 function drawn(svg: SVGSVGElement): Element[] {
   return Array.from(svg.children).filter(
     (element) =>
-      !element.classList.contains("tilie-mark") && !element.classList.contains("tilie-halo"),
+      !element.classList.contains("tilie-marks") && !element.classList.contains("tilie-halo"),
   );
 }
 

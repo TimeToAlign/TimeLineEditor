@@ -5,6 +5,7 @@ import { TextMeasure } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { ADDRESS_ATTRIBUTES, attributeText } from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
+import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { CardMotions } from "./animation/cardMotions.svelte.ts";
@@ -34,6 +35,7 @@ import {
 } from "./boxes.ts";
 import { LEVELS } from "./containers.ts";
 import { affordancesOf, HIT_TOLERANCE } from "./coordinates.ts";
+import { CullWindow, cullIndexOf, visibleRegion } from "./culling.ts";
 import { raisedLayers } from "./drawing.ts";
 import { addressParts, bandTimelineOf } from "./editing.ts";
 import type { Entry } from "./entries.svelte.ts";
@@ -73,8 +75,19 @@ import type { ChunkRef, LitChunk } from "./ribbons.ts";
 import { allLights, chunkOf, chunksAt, chunkZones, litSpans } from "./ribbons.ts";
 import { type Owner, ownerOf } from "./selectionRules.ts";
 
-/** Svelte Flow passes every node prop; the node reads only its data. */
-let { data }: Pick<NodeProps<BlockNodeType>, "data"> = $props();
+/**
+ * Svelte Flow passes every node prop; the node reads its data and where it
+ * lies on the canvas, which culls what it draws (none given: nothing is culled).
+ */
+let {
+  data,
+  positionAbsoluteX,
+  positionAbsoluteY,
+}: Pick<NodeProps<BlockNodeType>, "data"> &
+  Partial<Pick<NodeProps<BlockNodeType>, "positionAbsoluteX" | "positionAbsoluteY">> = $props();
+
+/** The canvas engine's state: the view of the pane and its size, which cull what the node draws. */
+const flow = useStore();
 
 /** This node's own prefix for the IDs its drawing defines (the clips of raised cards). */
 const uid = $props.id();
@@ -175,6 +188,32 @@ const raisedCards = $derived(
 const below = $derived(splitBelow(layers.below));
 const backdrop = $derived(below.backdrop);
 const drawnBelow = $derived(below.rest);
+
+/**
+ * The part of the drawing rendered (`culling.ts`): what the pane shows
+ * widened by a margin, kept while the view moves within it (`CullWindow`);
+ * `null`, rendering everything, until the pane has a size.
+ */
+const cullWindow = new CullWindow();
+const region = $derived.by(() => {
+  const visible = visibleRegion(
+    flow.viewport,
+    flow,
+    { x: positionAbsoluteX, y: positionAbsoluteY },
+    block.scale,
+  );
+  return visible === null ? null : cullWindow.regionFor(visible);
+});
+
+/**
+ * The entries below the raised cards that are rendered: those meeting the
+ * rendered region (`CullIndex`), every frame's and card's rectangle among
+ * them; the halos follow them. The marks read every entry, and the exports
+ * the drawing's descriptors, never this.
+ */
+const shownBelow = $derived(
+  region === null ? drawnBelow : cullIndexOf(drawnBelow, drawing, measure).within(region),
+);
 
 /** Every entry in the order the block shows it: below the raised cards, then theirs. */
 const entries = $derived(
@@ -491,8 +530,8 @@ function haloed(entry: Entry): boolean {
   return entry.stroked && glows(entry);
 }
 
-/** The selected strokes below the raised cards, whose halos the layer after them draws. */
-const belowHalos = $derived(drawnBelow.filter(haloed));
+/** The rendered selected strokes below the raised cards, whose halos the layer after them draws. */
+const belowHalos = $derived(shownBelow.filter(haloed));
 
 /**
  * The boxes whose holding mark is drawn: the block's background when the
@@ -613,6 +652,16 @@ const bandMarks: readonly BandMark[] = $derived(
     }
     return isHoveredBand(box, hover) ? [{ band: box, mark: "hover" }] : [];
   }),
+);
+
+/** Whether anything is marked over the drawing: a ribbon, a lit chunk, a box's, a boundary's or a band's mark. */
+const marked = $derived(
+  lights.ribbons.length > 0 ||
+    litChunks.length > 0 ||
+    holdingMarks.length > 0 ||
+    selectionMarks.length > 0 ||
+    hoverMarks.length > 0 ||
+    bandMarks.length > 0,
 );
 
 /**
@@ -831,7 +880,7 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         {/each}
       </g>
     {/each}
-    {#each drawnBelow as entry (entry.key)}
+    {#each shownBelow as entry (entry.key)}
       {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
       <svelte:element
         this={entry.descriptor.tag}
@@ -969,42 +1018,51 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         </g>
       </g>
     {/each}
-    <Ribbons ribbons={lights.ribbons} lit={litChunks} />
-    {#each holdingMarks as entry (entry.key)}
-      <rect
-        {...shapeOf(entry)}
-        class="tilie-mark"
-        data-mark="holding"
-        data-marks={entry.addressKey}
-        data-box={entry.role}
-        aria-hidden="true"
-      />
-    {/each}
-    {#each [...selectionMarks, ...hoverMarks] as { entry, mark } (`${mark} ${entry.key}`)}
-      <svelte:element
-        this={entry.descriptor.tag}
-        {...shapeOf(entry)}
-        class="tilie-mark"
-        data-mark={mark}
-        data-marks={entry.addressKey}
-        data-box={isBoxShape(entry.role) ? entry.role : undefined}
-        aria-hidden="true"
-      />
-    {/each}
-    {#each bandMarks as { band, mark } (band)}
-      <rect
-        class="tilie-mark"
-        data-mark={mark}
-        data-marks={addressKey(band.address)}
-        data-box="band"
-        x={band.x}
-        y={band.y}
-        width={band.width}
-        height={band.height}
-        rx={radiusOf(drawing, band)}
-        aria-hidden="true"
-      />
-    {/each}
+    <!--
+      The ribbons and the marks, whose widths and dashes are divided by the
+      canvas zoom: it is set on their layer alone, so a zoom step restyles
+      them and no element of the drawing; no layer where nothing is marked.
+    -->
+    {#if marked}
+      <g class="tilie-marks" style:--tilie-zoom={actions.zoom()}>
+        <Ribbons ribbons={lights.ribbons} lit={litChunks} />
+        {#each holdingMarks as entry (entry.key)}
+          <rect
+            {...shapeOf(entry)}
+            class="tilie-mark"
+            data-mark="holding"
+            data-marks={entry.addressKey}
+            data-box={entry.role}
+            aria-hidden="true"
+          />
+        {/each}
+        {#each [...selectionMarks, ...hoverMarks] as { entry, mark } (`${mark} ${entry.key}`)}
+          <svelte:element
+            this={entry.descriptor.tag}
+            {...shapeOf(entry)}
+            class="tilie-mark"
+            data-mark={mark}
+            data-marks={entry.addressKey}
+            data-box={isBoxShape(entry.role) ? entry.role : undefined}
+            aria-hidden="true"
+          />
+        {/each}
+        {#each bandMarks as { band, mark } (band)}
+          <rect
+            class="tilie-mark"
+            data-mark={mark}
+            data-marks={addressKey(band.address)}
+            data-box="band"
+            x={band.x}
+            y={band.y}
+            width={band.width}
+            height={band.height}
+            rx={radiusOf(drawing, band)}
+            aria-hidden="true"
+          />
+        {/each}
+      </g>
+    {/if}
     {#if ghost !== null}
       <g
         class="tilie-dragged"

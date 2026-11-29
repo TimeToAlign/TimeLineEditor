@@ -1,6 +1,28 @@
+<script lang="ts" module>
+/*
+ * The canvas engine's store reads `matchMedia` when it is made (its colour
+ * mode), which jsdom lacks: installed once, matching no query, as `dom.ts`
+ * installs `getAnimations`; a case stubbing it (`stubCanvasGlobals`) still wins.
+ */
+globalThis.matchMedia ??= (media: string): MediaQueryList => {
+  const list: MediaQueryList = Object.assign(new EventTarget(), {
+    matches: false,
+    media,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+  });
+  return list;
+};
+</script>
+
 <script lang="ts">
-/* A block node with the canvas's side of its edits set as the canvas sets it. */
+/*
+ * A block node with the canvas's side of its edits set as the canvas sets it,
+ * inside the canvas engine's provider, whose pane has no size, so nothing is culled.
+ */
 import { fontMetrics } from "@timetoalign/timetoshare";
+import { SvelteFlowProvider } from "@xyflow/svelte";
 import BlockNode from "../src/BlockNode.svelte";
 import { LEVELS } from "../src/containers.ts";
 import { GestureSlot } from "../src/gesture.ts";
@@ -62,4 +84,6 @@ setNodeActions({
 });
 </script>
 
-<BlockNode {data} />
+<SvelteFlowProvider>
+  <BlockNode {data} />
+</SvelteFlowProvider>

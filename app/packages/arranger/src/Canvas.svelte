@@ -255,29 +255,6 @@ let {
  */
 const flowId = $props.id();
 
-/** The elements that divide their widths and dashes by the canvas zoom (`canvas.css`, `Ribbons.svelte`). */
-const ZOOMED = [".tilie-mark", ".tilie-ribbon", ".tilie-lit"] as const;
-
-/**
- * The canvas zoom as `--tilie-zoom` on the zoomed elements of this canvas
- * alone, through the one rule of a style sheet the canvas owns, rewritten at
- * each zoom step. A changed rule restyles only the elements it selects (the
- * marks and ribbons, a handful); an inherited property set on the canvas
- * would restyle every element of every drawing at each step.
- */
-function zoomRule(canvas: HTMLElement): () => void {
-  const sheet = canvas.ownerDocument.createElement("style");
-  const root = canvas.getRootNode();
-  (root instanceof ShadowRoot ? root : canvas.ownerDocument.head).append(sheet);
-  const selector = ZOOMED.map((each) => `.tilie-canvas[data-canvas="${flowId}"] ${each}`).join(
-    ", ",
-  );
-  $effect(() => {
-    sheet.textContent = `${selector} { --tilie-zoom: ${viewport.zoom}; }`;
-  });
-  return () => sheet.remove();
-}
-
 /** Above this many blocks only the blocks in view are mounted. */
 const CULLING_THRESHOLD = 500;
 const nodeTypes = { block: BlockNode };
@@ -1262,8 +1239,6 @@ function onkeydowncapture(event: KeyboardEvent) {
   aria-label="Arranger"
   tabindex="0"
   bind:this={root}
-  data-canvas={flowId}
-  {@attach zoomRule}
   data-reading={reading === null && matchHover === null ? undefined : ""}
   data-picking={picking === null ? undefined : ""}
   data-arranged={editing === null && arranged !== null ? "" : undefined}

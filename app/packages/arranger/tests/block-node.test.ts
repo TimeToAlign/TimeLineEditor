@@ -227,16 +227,23 @@ function mountOn(view: View, id: string, editing: Editing | null, options: Optio
 }
 
 /**
- * The drawing's elements of `svg`, the boxes' and bands' marks, the selected strokes' halos and a
- * dragged copy left out.
+ * The drawing's elements of `svg`, the layer of the marks and ribbons, the selected strokes' halos
+ * and a dragged copy left out.
  */
 function drawn(svg: SVGSVGElement): Element[] {
   return Array.from(svg.children).filter(
     (element) =>
-      !element.classList.contains("tilie-mark") &&
+      !element.classList.contains("tilie-marks") &&
       !element.classList.contains("tilie-halo") &&
       !element.classList.contains("tilie-dragged"),
   );
+}
+
+/** The layer of `svg` holding the ribbons and the marks of boxes, boundaries and bands. */
+function marksLayer(svg: SVGSVGElement): Element {
+  const layer = svg.querySelector(":scope > g.tilie-marks");
+  if (layer === null) throw new Error("no layer of marks");
+  return layer;
 }
 
 /** The element address `element` draws, read from its descriptor's source; `null` for none. */
@@ -397,12 +404,15 @@ describe("the hover marks", () => {
     changes.observe(svg, { subtree: true, childList: true, attributes: true });
     move(svg, 52.294921875, 68.953125);
     const records = changes.takeRecords();
+    const layer = marksLayer(svg);
     changes.disconnect();
     expect(hovered(svg)).toEqual([
       tagged("rect", cardAddress("form")),
       tagged("rect", bandAddress("form", "markers")),
     ]);
-    expect(records.every(({ type, target }) => type === "childList" && target === svg)).toBe(true);
+    expect(records.every(({ type, target }) => type === "childList" && target === layer)).toBe(
+      true,
+    );
     const elements = (nodes: NodeList[]) =>
       nodes.flatMap((list) => Array.from(list)).filter((node) => node instanceof Element);
     expect(elements(records.map(({ removedNodes }) => removedNodes)).map(named)).toEqual([
@@ -1170,7 +1180,8 @@ describe("bands in the timeline editor", () => {
     const marks = hovered.svg.querySelectorAll('rect.tilie-mark[data-box="band"]');
     expect(marks).toHaveLength(1);
     const mark = marks[0] as Element;
-    expect(hovered.svg.lastElementChild).toBe(mark);
+    expect(hovered.svg.lastElementChild).toBe(marksLayer(hovered.svg));
+    expect(marksLayer(hovered.svg).lastElementChild).toBe(mark);
     expect(
       Object.fromEntries(
         Array.from(mark.attributes, (attribute) => [attribute.name, attribute.value]),
@@ -1191,7 +1202,7 @@ describe("bands in the timeline editor", () => {
 
     const selected = shown(TIMELINE, { selected: [bandAddress("score", "markers")] });
     expect(bandMarks(selected.svg)).toEqual([`${MARKERS_BAND} selection`]);
-    const children = Array.from(selected.svg.children);
+    const children = Array.from(marksLayer(selected.svg).children);
     const holding = children.filter((element) => element.getAttribute("data-mark") === "holding");
     expect(holding.map((element) => element.getAttribute("data-box"))).toEqual([
       "block",

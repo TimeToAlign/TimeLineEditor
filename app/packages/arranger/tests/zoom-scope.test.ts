@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * The canvas zoom on the marks alone (README, "The canvas zoom on the marks
- * alone"): no element carries `--tilie-zoom` in its own style, one rule per
- * canvas declares it, holding the canvas's zoom, and that rule selects the
- * canvas's marks and nothing of a drawing.
+ * alone"): only a block's layer of marks carries `--tilie-zoom` in its own
+ * style, holding its canvas's zoom; no rule declares it, and that layer holds
+ * every mark and ribbon and nothing of the drawing.
  */
 
 import { idAddress, inBlock } from "@timetoalign/tilie-core";
@@ -57,9 +57,19 @@ function zoomRules(): CSSStyleRule[] {
   );
 }
 
-/** The elements of the page `rule` selects. */
-function selectedBy(rule: CSSStyleRule): Element[] {
-  return [...document.querySelectorAll(rule.selectorText)];
+/** Every element of `root` carrying the zoom in its own style. */
+function carriers(root: ParentNode): Element[] {
+  return [...root.querySelectorAll("*")].filter(
+    (element) =>
+      (element instanceof HTMLElement || element instanceof SVGElement) &&
+      element.style.getPropertyValue(ZOOM) !== "",
+  );
+}
+
+/** The zoom an element carries in its own style. */
+function zoomOf(element: Element): string {
+  if (!(element instanceof SVGElement)) throw new Error("the zoom is carried by an SVG element");
+  return element.style.getPropertyValue(ZOOM).trim();
 }
 
 /** What each mark is: its kind and its box. */
@@ -77,53 +87,65 @@ const HOLDING = [
   ["tilie-mark", "holding", "card"],
 ];
 
+const ZOOMED = ".tilie-mark, .tilie-ribbon, .tilie-lit";
+
 describe("the canvas zoom", () => {
-  it("is declared by one rule holding the zoom, on no element's own style", async () => {
+  it("is carried by the block's marks layer alone, holding the zoom, declared by no rule", async () => {
     const harness = await canvas();
     harness.select(selectionOf([inBlock(A, idAddress("score"))]));
     await settle();
-    const own = [...document.querySelectorAll("*")].filter(
-      (element) =>
-        (element instanceof HTMLElement || element instanceof SVGElement) &&
-        element.style.getPropertyValue(ZOOM) !== "",
-    );
-    expect(own).toEqual([]);
-    const mountedAt = String(harness.current().viewport.zoom);
-    expect(zoomRules().map((rule) => rule.style.getPropertyValue(ZOOM).trim())).toEqual([
-      mountedAt,
+    const own = carriers(document);
+    expect(own.map((element) => [element.tagName, element.getAttribute("class")])).toEqual([
+      ["g", "tilie-marks"],
     ]);
+    expect(own.every((element) => element.closest(".tilie-block svg") !== null)).toBe(true);
+    expect(zoomRules()).toEqual([]);
+    const mountedAt = String(harness.current().viewport.zoom);
+    expect(own.map(zoomOf)).toEqual([mountedAt]);
     harness.showAt({ x: 0, y: 0, zoom: 2.5 });
     await settle();
     expect(harness.current().viewport.zoom).toBe(2.5);
-    expect(zoomRules().map((rule) => rule.style.getPropertyValue(ZOOM).trim())).toEqual(["2.5"]);
+    expect(carriers(document).map(zoomOf)).toEqual(["2.5"]);
   });
 
-  it("selects the canvas's marks and no element of the drawing", async () => {
+  it("has no layer while nothing is marked", async () => {
+    await canvas();
+    expect([carriers(document), document.querySelectorAll(".tilie-marks").length]).toEqual([[], 0]);
+  });
+
+  it("reaches the marks and no element of the drawing", async () => {
     const harness = await canvas();
     harness.select(selectionOf([inBlock(A, idAddress("score"))]));
     await settle();
-    const [rule] = zoomRules();
-    if (rule === undefined) throw new Error("no rule declares the zoom");
-    const selected = selectedBy(rule);
-    expect(marksOf(selected)).toEqual(HOLDING);
-    expect(selected.every((element) => element.closest(".tilie-block") !== null)).toBe(true);
+    const [layer] = carriers(document);
+    if (layer === undefined) throw new Error("no element carries the zoom");
+    expect(marksOf([...layer.querySelectorAll(".tilie-mark")])).toEqual(HOLDING);
+    expect([...document.querySelectorAll(ZOOMED)].every((each) => layer.contains(each))).toBe(true);
+    expect(layer.querySelectorAll("[data-source]").length).toBe(0);
   });
 
-  it("is a rule of each canvas's own, gone with its canvas", async () => {
+  it("is each canvas's own, gone with its canvas", async () => {
     const first = await canvas();
-    await canvas();
+    const second = await canvas();
     first.select(selectionOf([inBlock(A, idAddress("score"))]));
+    second.select(selectionOf([inBlock(A, idAddress("score"))]));
     await settle();
-    const rules = zoomRules();
-    expect(rules.map((rule) => marksOf(selectedBy(rule)))).toEqual([HOLDING, []]);
+    second.showAt({ x: 0, y: 0, zoom: 2.5 });
+    await settle();
+    expect([first.current().viewport.zoom, second.current().viewport.zoom]).toEqual([0.05, 2.5]);
     const [canvasOne, canvasTwo] = document.querySelectorAll(".tilie-canvas");
-    expect(selectedBy(rules[0] as CSSStyleRule).every((mark) => canvasOne?.contains(mark))).toBe(
-      true,
-    );
-    expect(canvasTwo).toBeDefined();
-    const styles = document.querySelectorAll("style").length;
+    if (canvasOne === undefined || canvasTwo === undefined) throw new Error("two canvases");
+    expect([carriers(canvasOne).map(zoomOf), carriers(canvasTwo).map(zoomOf)]).toEqual([
+      [String(first.current().viewport.zoom)],
+      ["2.5"],
+    ]);
+    for (const each of [canvasOne, canvasTwo]) {
+      expect(marksOf([...(carriers(each)[0]?.querySelectorAll(".tilie-mark") ?? [])])).toEqual(
+        HOLDING,
+      );
+    }
     for (const each of mounted) unmount(each);
     mounted = [];
-    expect([zoomRules(), document.querySelectorAll("style").length]).toEqual([[], styles - 2]);
+    expect([carriers(document), zoomRules()]).toEqual([[], []]);
   });
 });

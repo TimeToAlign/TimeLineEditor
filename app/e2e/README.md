@@ -1447,6 +1447,28 @@ nodes whose boxes overlap the shown rectangle by a positive area are
 mounted, counted from the grid's formula for the pane's actual size (the
 formula itself pinned by a worked example).
 
+**`block-culling.spec.ts`** (Chromium) proves culling inside one block
+on `small`'s block `bare` at canvas (0, 0), whose drawing is the 11
+elements of its `figure.svg`: the block's rectangle, the card's shadow and
+rectangle, the line, its start circle and arrowhead, the two timestamps'
+wedges and coordinates and the manifest's title. At viewport (40, 40,
+zoom 1) all 11 are rendered. At (−5000, 40, zoom 1) the pane shows canvas
+x from 5000 on, more than one pane width (the margin) beyond the block's
+right edge (476.58), so only the two rectangles always rendered remain:
+the block's and the card's, both `rect`. At (−14080, −960, zoom 32) the
+pane shows canvas x from 440 and y from 30 (the second timestamp's
+coordinate, baseline 47.26, on screen), so the rendered region starts
+at x 440 − w / 32 for a pane `w` pixels wide, right of x 96 for any pane
+under 11,000 pixels: the drawing elements ending left of it by more than
+the culling slack of 8 units are left out with every descriptor they
+write, the first timestamp's wedge (right edge 52.58) and coordinate
+(centred at 49.58) and the title (from x 16, 24.8 wide), so 8 remain; the
+line's start circle stays, written by the line's element, whose bounds
+reach x 458.58; the second
+timestamp's coordinate, rendered again, takes a click, which selects its timestamp
+(`{block: bare, id: "timestamp_2"}`). Back at (40,
+40, zoom 1) all 11 are rendered again.
+
 **`groups.spec.ts`** (Chromium, Firefox, WebKit) proves manifests holding
 groups on the canvas, `groups` and `bundles` at viewport (40, 40). The
 drawn structure of every block (frames, titles, cards and lines in DOM

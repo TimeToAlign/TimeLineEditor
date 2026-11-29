@@ -5872,7 +5872,9 @@ screen position chosen for the case or a value derived above.
    markup. A test reads the address a drawn element draws from the source
    of its descriptor (`sourceAt`), never from its attributes; the index an
    element names its source by (`data-source`) is the node's own and left
-   out of the comparison.
+   out of the comparison. jsdom's pane has no size, so the node culls
+   nothing (`culling.test.ts`), and with nothing marked it draws no layer
+   of marks.
 2. **A selection marks, and changes nothing else.** On `styled__score`
    with the region `{id: "intro"}` selected, exactly that element carries
    `data-selected`, the block's node alone carries
@@ -6227,25 +6229,83 @@ Mounted on a store holding `bundle_mixed` at (40, 80) and `bare` at
 The marks and the ribbons divide their widths and dashes by the canvas
 zoom, `--tilie-zoom`. A zoom step must restyle those few elements and no
 element of a drawing: an inherited property changed on the canvas, or on
-any ancestor of a drawing, restyles every element below it at each step.
-So what proves it is where the property is declared, never a timing:
+any ancestor of a drawing, restyles every element below it at each step,
+and a rewritten style sheet makes the engine match its rules again over
+the whole page. So what proves it is where the property is set, never a
+timing:
 
-1. No element of the page carries `--tilie-zoom` in its own style, the
-   canvas and every ancestor of a drawing included.
-2. Exactly one rule of the page's style sheets declares it, its value the
-   zoom the canvas holds, as the harness reads it back: once mounted (in
-   jsdom's empty pane the canvas starts at its smallest zoom, 0.05), and
-   `2.5` after the view is set to zoom 2.5.
-3. The elements that rule selects are exactly the marks, ribbons and lit
-   chunks of this canvas: on `bundle_mixed` with `score` selected, the
-   three holding marks (block, frame `group_1`, card `score`, the ones the
-   end-to-end selection test lists), and no element of the drawing.
-4. Two canvases on one page each hold their own rule, selecting only
-   their own marks; unmounted, a canvas leaves no rule and no style
-   element behind.
+1. On `bundle_mixed` with `score` selected, exactly one element of the
+   page carries `--tilie-zoom` in its own style: the block's layer of
+   marks (`g.tilie-marks`), inside the block's `<svg>`; no rule of the
+   page's style sheets declares it. Its value is the zoom the canvas
+   holds, as the harness reads it back: once mounted (in jsdom's empty
+   pane the canvas starts at its smallest zoom, 0.05), and `2.5` after
+   the view is set to zoom 2.5.
+2. With nothing marked there is no layer, so the node's element tree is
+   the drawing's alone (the screen-equals-export cases).
+3. The layer holds every mark, ribbon and lit chunk of the page, on
+   `score` selected the three holding marks (block, frame `group_1`,
+   card `score`, the ones the end-to-end selection test lists), and no
+   element of the drawing (none naming a source).
+4. Two canvases on one page, `score` selected on both and the second at
+   zoom 2.5, each hold their own layer with their own zoom (0.05 and
+   2.5) and their own three holding marks; unmounted, they leave no
+   element carrying the property and no rule declaring it.
 
 The look this keeps (the widths and dashes as computed at zoom 1 and 2) is
 the end-to-end selection test's; jsdom computes neither.
+
+### In-block culling (`culling.test.ts`)
+
+A block node renders only the elements of its drawing whose bounds meet
+the part of the drawing the pane shows, widened by a margin of one
+visible region on each side (`MARGIN`); the exports write the drawing's
+descriptors and never read the page. Every expected value is derived from
+the definitions here or from a brute-force filter, never read off the
+index:
+
+1. **The visible region** in drawing units, from the pane's view `(x, y,
+   zoom)`, its size `w × h` in screen pixels, the node's place `(px, py)`
+   on the canvas and the block's scale `s`: left `(−x / zoom − px) / s`,
+   top `(−y / zoom − py) / s`, right `left + w / (zoom · s)`, bottom
+   `top + h / (zoom · s)`. At view `(−100, −50, 2)`, pane 800 × 600, node
+   `(10, 20)`, scale 0.5: `(80, 10, 880, 610)`. A pane of width or height 0
+   (jsdom's, or one not measured yet) or a node without a place gives
+   `null`: nothing is culled.
+2. **The rendered region** (`CullWindow`): the first visible region
+   `(0, 0, 100, 50)` gives `(−100, −50, 200, 100)`, the visible region
+   widened by one of itself on each side. Moved by less than half the
+   margin (to `(49, 24, 149, 74)`) the same object is returned; moved
+   beyond it (to `(51, 0, 151, 50)`) a new region, `(−49, −50, 251,
+   100)`. Zoomed out until the visible region widened by half the margin
+   leaves the held one (to `(−26, −12.5, 126, 62.5)`), a new one,
+   `(−178, −87.5, 278, 137.5)`, where `(−25, −12.5, 125, 62.5)` still
+   keeps it; zoomed in so the held region is more than 1.5 times as wide
+   or as tall as the region made now would be (to `(17, 8.5, 83, 41.5)`,
+   whose region is 198 wide against the held 300), a new one, `(−49,
+   −24.5, 149, 74.5)`, where `(15, 7.5, 85, 42.5)` (210 wide) still keeps
+   it.
+3. **The index equals the brute force.** Over `bundle_mixed`,
+   `segment_line` and the skeleton book's drawing (its entries as the node
+   keys them), for any region fast-check draws (corners within the
+   drawing's box widened by its size), `within(region)` lists exactly the
+   entries whose element's bounds (layout's `boundsOf`) widened by `SLACK`
+   meet the region, plus every frame's and card's own rectangle, in the
+   order of the entries; an equal result is the same array as the call
+   before.
+4. **Exact counts.** On `bundle_mixed` at the arranger's default view: a
+   region holding the drawing's box renders every entry below the raised
+   cards (all of them, the block's rectangle aside); a region beyond its
+   right edge by more than `SLACK` renders the frames' and cards' own
+   rectangles alone (an ancestor card's included), one per frame, card
+   and ancestor card element of the drawing; the left half of the box renders the entries whose bounds
+   start left of its middle plus `SLACK`, the brute force's count.
+5. **One index per drawing**: `cullIndexOf` gives the same index for the
+   same entries and drawing, a new one for another drawing.
+
+What the canvas shows of a culled drawing (elements appearing as the view
+moves onto them, the export complete) is the end-to-end culling test's;
+jsdom has no pane size, so every component test renders every element.
 
 ### The gesture engine (`gestures.test.ts`, `motion.test.ts`)
 
