@@ -7,6 +7,7 @@
 
 import type { PlaceKey, View } from "@timetoalign/tilie-core";
 import { inBlock } from "@timetoalign/tilie-core";
+import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { isItem, itemOf, keyedBox } from "../boxes.ts";
@@ -81,7 +82,7 @@ export function arrangedGesture(
   };
   const commandOf = (press: ArrangedPress, order: readonly string[]) => {
     const block = blockOf(press);
-    const direction = block.arrangement?.direction;
+    const direction = arrangementInEffect(block.manifest, block.arrangement)?.direction;
     return direction === undefined
       ? null
       : itemArrangementCommand(block, { direction, order: [...order] });

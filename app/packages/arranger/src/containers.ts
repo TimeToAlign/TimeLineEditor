@@ -24,7 +24,7 @@ import {
   isCommandError,
   resolveAddress,
 } from "@timetoalign/tilie-core";
-import { isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
+import { arrangementInEffect, isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { blockBox, boxOf, isAncestorCard, isHeld, isItem, workedBox } from "./boxes.ts";
@@ -103,7 +103,8 @@ export function shownBlockCount(view: View): number {
  * the arranger the workspace's arrangement of its blocks (a matrix's columns
  * `columnsOf` the number of shown blocks, `shownBlockCount`: a hidden one
  * takes no place); in the bundle editor of a block its
- * items' arrangement, `vertical` where `horizontal` is stated but the rules
+ * items' arrangement in effect (core's `arrangementInEffect`: side by side
+ * where none is stated and a root is shared), `vertical` where `horizontal` is stated but the rules
  * refuse it (the block is then drawn one item under another, core's
  * `rowOf`); `null` where the contents lie at their places, and in a group
  * or timeline editor, whose cards keep their own order.
@@ -118,8 +119,9 @@ export function arrangedOf(view: View, editing: Editing | null): Arranged | null
   }
   if (editing.kind !== "bundle") return null;
   const block = view.blocks[addressParts(editing.target).block];
-  const arrangement = block?.arrangement;
-  if (block === undefined || arrangement === undefined) return null;
+  if (block === undefined) return null;
+  const arrangement = arrangementInEffect(block.manifest, block.arrangement);
+  if (arrangement === null) return null;
   const refused =
     arrangement.direction === "horizontal" &&
     isArrangementConflict(rowOf(block.manifest, arrangement.order));

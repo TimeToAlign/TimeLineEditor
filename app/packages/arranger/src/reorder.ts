@@ -28,7 +28,7 @@ import {
   samePlaceKey,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import { anchorsOf, itemOrder, rowOf } from "@timetoalign/tilie-core/drawing";
+import { anchorsOf, arrangementInEffect, itemOrder, rowOf } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { CardBox } from "./boxes.ts";
@@ -230,14 +230,16 @@ export function rowRefusal(
 }
 
 /**
- * The order of `block`'s items as it draws them arranged: for `horizontal`
+ * The order of `block`'s items as it draws them in the arrangement in effect
+ * (core's `arrangementInEffect`): for `horizontal`
  * the row core's rules give (`rowOf`; where they refuse it, the item order,
  * as the block is then drawn one item under another), else the item order
  * (`itemOrder`) of the stored order.
  */
 export function shownItemOrder(block: Block): readonly string[] {
-  const order = block.arrangement?.order ?? [];
-  if (block.arrangement?.direction === "horizontal") {
+  const arrangement = arrangementInEffect(block.manifest, block.arrangement);
+  const order = arrangement?.order ?? [];
+  if (arrangement?.direction === "horizontal") {
     const row = rowOf(block.manifest, order);
     if ("row" in row) return row.row;
   }

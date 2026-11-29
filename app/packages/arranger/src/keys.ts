@@ -19,6 +19,7 @@ import {
   isElementAddress,
   resolveAddress,
 } from "@timetoalign/tilie-core";
+import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
 import { bandStepCommand } from "./bands.ts";
@@ -272,7 +273,7 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
   if (selected === null) return null;
   const { block, item } = selected;
   const next = steppedOrder(shownItemOrder(block), item, step);
-  const direction = block.arrangement?.direction;
+  const direction = arrangementInEffect(block.manifest, block.arrangement)?.direction;
   if (next === null || direction === undefined) return true;
   const refused = direction === "horizontal" ? rowRefusal(block.manifest, next, item) : null;
   if (refused !== null) {
