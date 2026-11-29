@@ -3,7 +3,10 @@
  * keeps the slot in step with the open workspace and where its file lies
  * (`autosave.ts` writes it),
  * writes a pending snapshot at once when the page is hidden, and offers
- * what an earlier session left in the slot when it starts.
+ * what an earlier session left in the slot when it starts. While a pointer
+ * is pressed on the page (a drag, a resize, any gesture under way) no
+ * snapshot is written: one falling due waits until the last pointer is
+ * released, then for the page to be idle (`autosave.ts`).
  */
 
 import {
@@ -181,8 +184,41 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
     if (document.visibilityState === "hidden") autosave.flush().catch(failure);
   }
 
+  /** The pointers pressed on the page: while any is, the autosave is held. */
+  const pressed = new Set<number>();
+
+  function onpointerdown(event: PointerEvent): void {
+    pressed.add(event.pointerId);
+    autosave.hold();
+  }
+
+  function onpointerup(event: PointerEvent): void {
+    if (pressed.delete(event.pointerId) && pressed.size === 0) autosave.release();
+  }
+
+  /** A pointer moving with no button pressed was released where the page did not see it. */
+  function onpointermove(event: PointerEvent): void {
+    if (event.buttons === 0 && pressed.has(event.pointerId)) onpointerup(event);
+  }
+
+  /** The window lost the focus: a release may come where the page does not see it. */
+  function onblur(): void {
+    pressed.clear();
+    autosave.release();
+  }
+
+  /** The window's listeners, in the capture phase, so no handler stopping an event hides it. */
+  const listeners = [
+    ["pointerdown", onpointerdown],
+    ["pointerup", onpointerup],
+    ["pointercancel", onpointerup],
+    ["pointermove", onpointermove],
+  ] as const;
+
   const unlisten = session.listen(track);
   document.addEventListener("visibilitychange", onvisibilitychange);
+  for (const [type, listener] of listeners) window.addEventListener(type, listener, true);
+  window.addEventListener("blur", onblur);
   void start();
 
   return {
@@ -192,6 +228,8 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
       stopped = true;
       unlisten();
       document.removeEventListener("visibilitychange", onvisibilitychange);
+      for (const [type, listener] of listeners) window.removeEventListener(type, listener, true);
+      window.removeEventListener("blur", onblur);
       releaseLock?.();
       // Nothing is shown any more, so a failure here has nowhere to go.
       autosave.flush().catch(() => {});

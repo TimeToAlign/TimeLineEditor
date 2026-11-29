@@ -1034,6 +1034,39 @@ elsewhere, so changes here are not autosaved." when it does not, gives back
 a lock granted after it went, and writes nothing when it went during its
 recovery read. A failing storage is shown once and editing goes on.
 
+## Autosave during gestures and in idle time (`autosave-gestures.test.ts`)
+
+The autosave stays off the interaction path: a write that falls due waits
+for an idle moment of the page, and no write is made while a pointer is
+pressed (a drag, a resize, any gesture); hiding the page and unmounting
+still write at once. jsdom has no `requestIdleCallback`, so these cases
+install one that keeps every requested callback (and its options) until the
+test runs them, as a browser does once the page is idle; the clock is
+faked. What is counted is exact: snapshots made (the store's `snapshot`,
+which only the autosave calls here) and IndexedDB `put`s.
+
+- The storage alone (delay 100 ms): once the delay has passed, the write is
+  requested as one idle callback with `{timeout: 2000}`, and the snapshot
+  function is called 0 times until that callback runs, then once, and the
+  slot holds it. A snapshot scheduled after the delay cancels the requested
+  callback and starts the delay again: only the later one is written.
+  Held, 30 steps of 100 ms each with every idle callback run make 0
+  snapshots; the release requests one idle callback, which writes it once;
+  a release with nothing due requests none. A flush writes at once, held
+  or not. Without `requestIdleCallback` the write is made when the delay
+  passes, as the "Autosave" cases above assert.
+- The editor (delay 1000 ms), its slot claimed and a first change written,
+  then one change more: a press, 30 moves each followed by 100 ms and the
+  idle callbacks (3 s, three times the delay), make 0 snapshots and 0
+  puts; the release, a change made at it as the canvas makes its command,
+  and 1 s later exactly 1 snapshot and 1 put, the slot holding
+  `writeWorkspace` of the store. Two pointers pressed: releasing the first
+  writes nothing in 2 s, cancelling the second writes once. A move without
+  buttons (a release the page missed) ends the press, so does the window
+  losing the focus: once each. Hiding the page during a press makes the
+  snapshot at once and writes it. Once the autosave is stopped, a press, a
+  change and 2 s make nothing and request no idle callback.
+
 ## Attributions and the build (`attributions.test.ts`)
 
 This test builds the production page with source maps, so it runs under
