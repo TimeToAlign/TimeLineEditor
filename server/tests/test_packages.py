@@ -14,10 +14,16 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
-from timetoshare.tables import package_fixture_path, read_table
+from timetoshare.tables import (
+    NON_EVENT_KINDS,
+    package_fixture_path,
+    read_table,
+    write_registry,
+)
 
 from tilie_server.app import create_app
 from tilie_server.manifests import Refusal
@@ -260,6 +266,85 @@ def test_a_manifest_from_a_subfolder_names_the_tables_from_the_root(
     archive = exported(client, body(manifests, [files]))
     assert archive.read("bach.tts.yaml") == fixture("bach.tts.yaml")
     assert archive.read("package.yaml") == fixture("package.yaml")
+
+
+# ------------------------------------------------------- a registry in parts
+
+PARTS = ("registry/part_a.parquet", "registry/part_b.parquet")
+"""The two parts of the fixture's registry as a folder: its non-event rows,
+then its event rows."""
+
+
+def in_parts(text: bytes) -> bytes:
+    """A manifest's or ``package.yaml``'s text naming the registry ``registry/``."""
+    return text.replace(b"url: registry.parquet\n", b"url: registry/\n")
+
+
+def parted_files(folder: Path) -> dict[str, bytes]:
+    """The fixture's files with its registry written as a folder of two parts
+    by TimeToShare's writer, the parts written into ``folder`` first."""
+    registry = read_table(SHARED / "registry.parquet")
+    non_event = pc.is_in(registry.column("kind"), value_set=pa.array(NON_EVENT_KINDS))
+    for part, rows_of in zip(PARTS, (non_event, pc.invert(non_event)), strict=True):
+        write_registry(registry.filter(rows_of), folder / part)
+    files = {
+        path: data
+        for path, data in shared_files().items()
+        if path != "registry.parquet"
+    }
+    files["package.yaml"] = in_parts(files["package.yaml"])
+    for part in PARTS:
+        files[part] = (folder / part).read_bytes()
+    return files
+
+
+def test_the_parts_fixture_holds_the_registrys_rows(tmp_path: Path) -> None:
+    files = parted_files(tmp_path)
+    assert [len(read_table(tmp_path / part)) for part in PARTS] == [17, 16]
+    assert keyed(rows(tmp_path / "registry/")) == keyed(
+        rows(SHARED / "registry.parquet")
+    )
+    assert files["package.yaml"] != fixture("package.yaml")
+
+
+def test_a_renamed_element_rebuilds_the_non_event_rows_in_their_part(
+    client: TestClient, tmp_path: Path
+) -> None:
+    files = parted_files(tmp_path / "parts")
+    bach = in_parts(fixture("bach.tts.yaml")).replace(
+        b'"#resource_2"', b'"#resource_9"'
+    )
+    manifests = both(bach=bach, handel=in_parts(fixture("handel.tts.yaml")))
+    archive = exported(client, body(manifests, [files]))
+    assert archive.read("bach.tts.yaml") == bach
+    posted = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
+    changed = digests(archive)
+    assert changed.pop("registry/part_a.parquet") != posted.pop(PARTS[0])
+    assert changed.pop("bach.tts.yaml") != source_digest("bach.tts.yaml")
+    posted["handel.tts.yaml"] = hashlib.sha256(manifests[1][1]).hexdigest()
+    assert changed == posted
+    expected = keyed(rows(SHARED / "registry.parquet"))
+    row = expected.pop(("resource_2", "bach.tts.yaml"))
+    expected[("resource_9", "bach.tts.yaml")] = {**row, "id": "resource_9"}
+    folder = unpacked(archive, tmp_path / "out")
+    assert keyed(rows(folder / "registry/")) == expected
+
+
+def test_a_manifest_reading_a_registry_in_parts_is_composed_as_from_one_file(
+    client: TestClient, tmp_path: Path
+) -> None:
+    parted = body(
+        [("bach.tts.yaml", in_parts(fixture("bach.tts.yaml")), 0, "bach.tts.yaml")],
+        [parted_files(tmp_path)],
+    )
+    whole = body(
+        [("bach.tts.yaml", fixture("bach.tts.yaml"), 0, "bach.tts.yaml")],
+        [shared_files()],
+    )
+    first = client.post("/api/packages", headers=AUTH, content=parted)
+    assert first.status_code == 200, first.text
+    second = client.post("/api/packages", headers=AUTH, content=whole)
+    assert first.content == second.content
 
 
 # ---------------------------------------------------------- composed packages

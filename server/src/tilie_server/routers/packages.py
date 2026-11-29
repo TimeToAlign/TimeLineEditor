@@ -972,7 +972,7 @@ def composed_package(
             pyarrow.array(written_locations, pyarrow.string()),
         )
         registry_parts.append(rows)
-        named = strings(rows, "parse_id") + strings(rows, "vanished_in")
+        named = strings(rows, "parse_id")
         if named:
             found = parse_rows(tables, index, source, target, root, named)
             parses.append(found)
@@ -1232,6 +1232,11 @@ def checked(composed: Composed, folder: Path) -> Composed:
     """The package written into ``folder``, its registry's non-event rows
     rebuilt where the manifests no longer give them, and checked whole.
 
+    TimeToShare's ``write_non_event_rows`` rebuilds them in the registry's
+    file, or in the parts of a registry that is a folder; each file of the
+    registry is then taken back into the package, the parts it did not
+    write byte for byte as they were.
+
     Raises:
         Refusal: 422 with every problem of TimeToShare's package check; as
             :func:`~tilie_server.paths.write_placed` for a file that cannot
@@ -1245,9 +1250,8 @@ def checked(composed: Composed, folder: Path) -> Composed:
     try:
         if tables.stale_non_event_rows(folder):
             registry = tables.write_non_event_rows(folder)
-            composed.files[registry.relative_to(folder).as_posix()] = (
-                registry.read_bytes()
-            )
+            for file in tables.table_files(registry):
+                composed.files[file.relative_to(folder).as_posix()] = file.read_bytes()
         problems = tables.package_problems(folder / PACKAGE_FILE)
     except (pyarrow.ArrowException, OSError, ValueError) as error:
         reason = without_folder(str(error), folder)
