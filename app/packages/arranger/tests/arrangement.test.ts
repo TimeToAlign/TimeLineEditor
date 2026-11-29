@@ -2,8 +2,8 @@
 /**
  * Arrangements on the canvas (README, "Arrangements on the canvas"): the
  * rules of an arranged level, where a content drops, the blocks of an
- * arranged canvas, the items of an arranged block and the cards pinned side
- * by side, the scale beside an arrangement gap and the editor's zoom.
+ * arranged canvas, the items of an arranged block and the cards of a group
+ * side by side, the scale beside an arrangement gap and the editor's zoom.
  */
 
 import type { Command, View } from "@timetoalign/tilie-core";
@@ -28,7 +28,7 @@ import type { Editing } from "../src/editing.ts";
 import { elidedReach } from "../src/focus.ts";
 import { DEFAULT_GAP_MODES, gapsOf, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";
-import { heldGesture, heldRefusal, isPinned } from "../src/gestures/held.ts";
+import { heldGesture } from "../src/gestures/held.ts";
 import type { NodeHost } from "../src/gestures/host.ts";
 import type { KeyContext } from "../src/keys.ts";
 import { arrangedStep, handleKey } from "../src/keys.ts";
@@ -873,64 +873,88 @@ describe("the columns of an arranged block", () => {
 });
 
 describe("the cards of a group side by side", () => {
-  const sideBySide = drawn(SIDE_BY_SIDE);
-
-  it("pins the anchors of a group, side by side only", () => {
-    expect(
-      ["recapitulation", "annotations", "take_b"].map((member) =>
-        isPinned(ROOTS_MANIFEST, sideBySide, "group_3", member),
-      ),
-    ).toEqual([true, false, true]);
-    expect(isPinned(ROOTS_MANIFEST, drawn(ONE_UNDER_ANOTHER), "group_3", "recapitulation")).toBe(
-      false,
-    );
-  });
-
   const editing = groupOf(A, "group_3");
 
-  it("takes no press on a pinned card", () => {
+  /** The card of `member` in `group_3`'s frame of `view` pressed and released at the drawing ordinate `y`. */
+  function dropCard(view: View, member: string, y: number) {
+    const { host, calls, refused } = hostOf(view, editing);
+    const strategy = heldGesture(host, "group_3", member);
+    const press = strategy.takes(new PointerEvent("pointerdown"), at(1500, 0));
+    if (press === null) throw new Error("not taken");
+    const value = strategy.value(press, at(1500, y));
+    if (value === null) throw new Error("no value");
+    strategy.preview(press, value);
+    const command = strategy.command(press, value);
+    strategy.preview(press, null);
+    const previews = calls.flatMap((call) => ("preview" in call ? [call.with] : []));
+    return { value, command, refused, previews };
+  }
+
+  const orderSet = (order: readonly string[] | null): Command => ({
+    type: "set",
+    changes: [{ target: inBlock(A, idAddress("group_3")), values: { order } }],
+  });
+
+  it("takes a press on an anchor's card", () => {
     const { host } = hostOf(SIDE_BY_SIDE, editing);
     const strategy = heldGesture(host, "group_3", "recapitulation");
-    expect(strategy.takes(new PointerEvent("pointerdown"), at(1500, 80))).toBe(null);
+    expect(strategy.takes(new PointerEvent("pointerdown"), at(1500, 80))).not.toBe(null);
   });
 
   it("stores a root member's drop above an anchor", () => {
-    const { host, refused } = hostOf(SIDE_BY_SIDE, editing);
-    const strategy = heldGesture(host, "group_3", "annotations");
-    const press = strategy.takes(new PointerEvent("pointerdown"), at(1500, 150));
-    if (press === null) throw new Error("not taken");
-    const value = strategy.value(press, at(1500, 40));
-    if (value === null) throw new Error("no value");
+    const { value, command, refused } = dropCard(SIDE_BY_SIDE, "annotations", 40);
     expect(value.order).toEqual(["annotations", "recapitulation", "take_b"]);
     expect(value.refused).toBe(null);
-    expect(strategy.command(press, value)).toEqual({
-      type: "set",
-      changes: [
-        // The group's members are listed in that order, so its entry is deleted.
-        { target: inBlock(A, idAddress("group_3")), values: { order: null } },
-      ],
-    });
+    // The group's members are listed in that order, so its entry is deleted.
+    expect(command).toEqual(orderSet(null));
     expect(refused).toEqual([]);
   });
 
-  it("refuses an order that changes an anchor", () => {
+  const CYCLE =
+    '"Exposition" holds "Score" above "Session", "Recapitulation" holds "Session" above "Score"';
+
+  it("refuses a drop that orders the roots in a cycle, with the rules' reason", () => {
+    const { value, command, refused, previews } = dropCard(SIDE_BY_SIDE, "take_b", 40);
+    expect(value.order).toEqual(["take_b", "recapitulation", "annotations"]);
+    expect(value.refused).toBe(CYCLE);
+    expect(command).toBe(null);
+    expect(refused).toEqual([CYCLE]);
+    expect(previews).toEqual([{ view: SIDE_BY_SIDE }, null]);
+    const below = dropCard(ONE_UNDER_ANOTHER, "take_b", 40);
+    expect(below.value.order).toEqual(["take_b", "recapitulation", "annotations"]);
+    expect(below.value.refused).toBe(null);
+    expect(below.command).toEqual(orderSet(["take_b", "recapitulation", "annotations"]));
+  });
+
+  it("recomputes the columns from a member's new place", () => {
     let view = changed(SIDE_BY_SIDE, {
       type: "add",
       into: inBlock(A, idAddress("score")),
-      child: { id: "coda", unit: "quarters", offset: [40, 1], length: [8, 1] },
+      child: { id: "coda", unit: "quarters", offset: [20, 1], length: [8, 1] },
     });
     view = changed(view, {
       type: "set",
       changes: [{ target: inBlock(A, idAddress("coda")), values: { groups: ["group_3"] } }],
     });
-    const manifest = blockIn(view, A).manifest;
-    const order = ["coda", "recapitulation", "annotations", "take_b"];
-    expect(heldRefusal(manifest, drawn(view), "group_3", order)).toBe(
-      'would anchor "coda" on "Score" instead of "Recapitulation"',
+    view = changed(view, orderSet(["coda", "recapitulation", "annotations", "take_b"]));
+    expect(shownColumns(blockIn(view, A))).toEqual([["group_1"], ["group_2", "group_3"], ["page"]]);
+    const coda = drawn(view).boxes.find(
+      (box) => box.key?.item === "group_3" && box.key.member === "coda",
     );
-    expect(heldRefusal(manifest, drawn(itemsArranged(view, "vertical")), "group_3", order)).toBe(
-      null,
-    );
+    if (coda === undefined) throw new Error("no card of coda");
+    const order = ["recapitulation", "coda", "annotations", "take_b"];
+    const { value, command, refused } = dropCard(view, "recapitulation", coda.y);
+    expect(value.order).toEqual(order);
+    expect(value.refused).toBe(null);
+    expect(refused).toEqual([]);
+    expect(command).toEqual(orderSet(order));
+    if (command === null) throw new Error("nothing stored");
+    expect(shownColumns(blockIn(changed(view, command), A))).toEqual([
+      ["group_1"],
+      ["group_2"],
+      ["group_3"],
+      ["page"],
+    ]);
   });
 });
 

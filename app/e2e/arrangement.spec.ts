@@ -4,7 +4,9 @@
  * side by default, the root drawn once, and the Arrange menu switches it one
  * under another, in one column, and back; groups overlapping on a shared
  * root stand in one column without a message, and a drag and a key reorder
- * them within it; the canvas's blocks are packed in a matrix of three and
+ * them within it; a group's member anchoring it on a shared root moves, and
+ * only a drop ordering the roots in a cycle is refused; the canvas's blocks
+ * are packed in a matrix of three and
  * then two columns, and placed freely again. The expected values are
  * derived in `README.md` ("arrangement.spec.ts").
  */
@@ -17,12 +19,15 @@ import {
   arranger,
   boxesOf,
   dispatch,
+  drag,
   element,
   enter,
   entriesLength,
   framePoint,
+  graphicalOrder,
   importFixture,
   messagesAt,
+  messageTexts,
   newestCommand,
   nodeTransform,
   open,
@@ -287,6 +292,47 @@ test("groups overlapping on a shared root stand in one column, side by side, wit
   );
   await expectThemes(page, block, "group_1", "group_2");
   await expect(messagesAt(page, "warning")).toHaveCount(0);
+});
+
+/** The screen middle `y` of `member`'s card in block `block`'s drawing. */
+async function cardMiddle(page: Page, block: string, member: string): Promise<number> {
+  const box = await element(page, block, cardAddress(member)).last().boundingBox();
+  if (box === null) throw new Error(`${member}'s card is not displayed`);
+  return box.y + box.height / 2;
+}
+
+test("a member anchoring its group on a shared root moves, and only a cycle refuses", async ({
+  page,
+}) => {
+  const block = await importFixture(page, "bundles/bundle_arranged_roots");
+  const { x, y } = await placement(page, block);
+  const group = { block, id: "group_3" };
+  await enter(page, group, { x: 20 - x / 2, y: 20 - y / 2, zoom: 0.5 });
+  const before = await entriesLength(page);
+
+  // Recapitulation's anchor on Score dropped between Annotations and Take B: the members' order.
+  const from = await framePoint(page, block, cardAddress("recapitulation"));
+  const between =
+    ((await cardMiddle(page, block, "annotations")) + (await cardMiddle(page, block, "take_b"))) /
+    2;
+  await drag(page, from, 0, between - from.y);
+  await expect.poll(() => entriesLength(page)).toBe(before + 1);
+  expect(await newestCommand(page)).toEqual({
+    type: "set",
+    changes: [{ target: group, values: { order: null } }],
+  });
+  expect(Object.keys((await graphicalOrder(page, block)) ?? {})).toEqual(["group_1", "group_2"]);
+
+  // Take B's anchor on Session dropped at the top: the roots in a cycle, refused with the reason.
+  const take = await framePoint(page, block, cardAddress("take_b"));
+  const top = await element(page, block, cardAddress("annotations")).last().boundingBox();
+  if (top === null) throw new Error("Annotations' card is not displayed");
+  await drag(page, take, 0, top.y + 2 - take.y);
+  await expect(messageTexts(page, "info")).toHaveText([
+    '"Exposition" holds "Score" above "Session", "Recapitulation" holds "Session" above "Score"',
+  ]);
+  expect(await entriesLength(page)).toBe(before + 1);
+  expect(Object.keys((await graphicalOrder(page, block)) ?? {})).toEqual(["group_1", "group_2"]);
 });
 
 /** `small`'s blocks in index order. */

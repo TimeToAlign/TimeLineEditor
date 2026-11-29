@@ -244,6 +244,20 @@ export function rowRefusal(
 }
 
 /**
+ * Why `block`'s items cannot stand side by side as its arrangement in effect
+ * (core's `arrangementInEffect`) has them: where that is `horizontal` and
+ * core's rules refuse its row (`rowOf`: a cycle, the one refusal), the
+ * conflict's reason; `null` where they give one, and where the items are not
+ * arranged side by side. The block is then drawn one item under another.
+ */
+export function sideBySideRefusal(block: Block): string | null {
+  const arrangement = arrangementInEffect(block.manifest, block.arrangement);
+  if (arrangement?.direction !== "horizontal") return null;
+  const row = rowOf(block.manifest, arrangement.order);
+  return isArrangementConflict(row) ? row.reason : null;
+}
+
+/**
  * The columns `block` draws its items in, in the arrangement in effect
  * (core's `arrangementInEffect`), from the left or the top, each column's
  * items from the top (the drawing specification's "Columns"): side by side

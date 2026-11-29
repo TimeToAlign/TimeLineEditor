@@ -1803,7 +1803,9 @@ menu (TimeToShare's drawing specification, sections 1, 8.5, 8.6 and 8.8,
 Drawn once, and Columns) in a browser: a bundle whose groups share a root
 side by side by default, switched one under another and back; groups
 overlapping on a shared root in one column, without a message, reordered
-within it by a drag and by a key; and the canvas's blocks in a matrix. Reduced motion is emulated, so that
+within it by a drag and by a key; a group's member that anchors it on a
+shared root reordered by a drag, and a drop that would order the roots in
+a cycle refused with its reason; and the canvas's blocks in a matrix. Reduced motion is emulated, so that
 nothing a press aims at is moving (the motions themselves are the
 arranger's tests'); the page is 1920 × 1080 at device scale 1, so that a
 drawing of the four groups one under another fits the canvas at zoom 1.
@@ -1900,7 +1902,26 @@ order is compared.
    as imported. No warning is posted. Side by side is refused only by a
    cycle of the stretches, which the arranger's `arrange-menu.test.ts`
    proves.
-3. **Blocks in a matrix.** `small`, on the arranger: the menu offers Free
+3. **A member on a shared root moves; only a cycle refuses.**
+   `bundles/bundle_arranged_roots`, stating no arrangement: `score` and
+   `session` are shared, so the block stands side by side by default.
+   The viewport shows the whole block at zoom 0.5, its place at screen
+   (20, 20) of the pane. In `group_3`'s ("Recapitulation") editor the
+   cards stand in its display order `[recapitulation, annotations,
+   take_b]`; `recapitulation`'s card, its anchor on `score`, pressed
+   inside its top left (`framePoint`) and released halfway between the
+   middles of `annotations`' and `take_b`'s cards gives `[annotations,
+   recapitulation, take_b]`, the group's `members`, so one `set` of
+   `{block, id: group_3}` `{order: null}` and the group's entry gone from
+   `graphical.order` (`group_1` and `group_2` keep theirs). `take_b`'s
+   card, its anchor on `session`, then pressed alike and released 2 px
+   below the top card's top gives `[take_b, annotations, recapitulation]`:
+   `group_3` would hold `session` above `score` and Exposition `score`
+   above `session`, so the rules refuse the row (a cycle of the roots, the
+   arranger's `arrangement.test.ts`), nothing is stored and the reason is
+   posted as information, exactly `"Exposition" holds "Score" above
+   "Session", "Recapitulation" holds "Session" above "Score"`.
+4. **Blocks in a matrix.** `small`, on the arranger: the menu offers Free
    (pressed), Vertical, Horizontal and Matrix. The five blocks are packed
    in index order (`bare`, `nested`, `map`, `flow_control`,
    `styled__score`) from the first one's node, `(0, 0)`, 32 apart, each

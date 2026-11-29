@@ -24,7 +24,7 @@ import {
   isCommandError,
   resolveAddress,
 } from "@timetoalign/tilie-core";
-import { arrangementInEffect, isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
+import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { blockBox, boxOf, isAncestorCard, isHeld, isItem, workedBox } from "./boxes.ts";
@@ -32,6 +32,7 @@ import { drawingOf } from "./drawing.ts";
 import type { Editing } from "./editing.ts";
 import { addressParts } from "./editing.ts";
 import type { PaneSource } from "./pane.ts";
+import { sideBySideRefusal } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
 import type { Selection } from "./selection.ts";
 
@@ -105,8 +106,8 @@ export function shownBlockCount(view: View): number {
  * takes no place); in the bundle editor of a block its
  * items' arrangement in effect (core's `arrangementInEffect`: side by side
  * where none is stated and a root is shared), `vertical` where `horizontal` is stated but the rules
- * refuse it (the block is then drawn one item under another, core's
- * `rowOf`); `null` where the contents lie at their places, and in a group
+ * refuse it (the block is then drawn one item under another,
+ * `sideBySideRefusal`); `null` where the contents lie at their places, and in a group
  * or timeline editor, whose cards keep their own order.
  */
 export function arrangedOf(view: View, editing: Editing | null): Arranged | null {
@@ -122,9 +123,7 @@ export function arrangedOf(view: View, editing: Editing | null): Arranged | null
   if (block === undefined) return null;
   const arrangement = arrangementInEffect(block.manifest, block.arrangement);
   if (arrangement === null) return null;
-  const refused =
-    arrangement.direction === "horizontal" &&
-    isArrangementConflict(rowOf(block.manifest, arrangement.order));
+  const refused = sideBySideRefusal(block) !== null;
   return { direction: refused ? "vertical" : arrangement.direction, columns: 1 };
 }
 

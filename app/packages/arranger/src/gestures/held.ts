@@ -3,18 +3,17 @@
  * the group editor of that group.
  */
 
-import type { Manifest, PlaceKey, View } from "@timetoalign/tilie-core";
+import type { BlockId, IdMinter, PlaceKey, View } from "@timetoalign/tilie-core";
 import { cardAddress, inBlock } from "@timetoalign/tilie-core";
-import { anchorChange, anchorsOf } from "@timetoalign/tilie-core/drawing";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { keyedBox } from "../boxes.ts";
 import { drawingOf } from "../drawing.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import { sameSequence } from "../numbers.ts";
-import { memberOrderAt, reorderCommand } from "../reorder.ts";
+import { memberOrderAt, reorderCommand, sideBySideRefusal } from "../reorder.ts";
 import type { NodeHost } from "./host.ts";
-import { previewCommand } from "./host.ts";
+import { previewCommand, previewed } from "./host.ts";
 
 /** What a press on a held card holds. */
 export interface HeldPress {
@@ -30,6 +29,8 @@ export interface HeldPress {
   shown: readonly string[] | null;
   /** The pointer's travel last shown, where the copy of the card lies; `null` before the first. */
   offset: Point | null;
+  /** Why each display order the pointer has given is refused (`heldRefusal`), keyed by its JSON text. */
+  readonly refusals: Map<string, string | null>;
 }
 
 /**
@@ -54,41 +55,32 @@ function sideBySide(drawing: Drawing): boolean {
 }
 
 /**
- * Whether the card of `member` in `group`'s frame is pinned where `drawing`
- * draws the block's items side by side: the member anchors its group on a
- * shared root, one drawn once (`drawing.arrangement.roots`, core's
- * `anchorsOf`), so the columns and the roots keep their order (the drawing
- * specification's "Drawn once"); an anchor on a root that one group hangs on
- * is bound by no rule. A press on it is not taken.
- */
-export function isPinned(
-  manifest: Manifest,
-  drawing: Drawing,
-  group: string,
-  member: string,
-): boolean {
-  const roots = drawing.arrangement?.roots ?? [];
-  return (
-    sideBySide(drawing) &&
-    anchorsOf(manifest).some(
-      (anchor) => anchor.group === group && anchor.member === member && roots.includes(anchor.root),
-    )
-  );
-}
-
-/**
- * Why `group` may not take the display order `order` where `drawing` draws
- * the block's items side by side: the order would change one of its anchors
- * (core's `anchorChange`); `null` where it may, and wherever the items are
- * not side by side.
+ * Why the drop giving `group` of block `block` the display order `order` is
+ * refused, where `drawing` (the block's at the press) draws its items side by
+ * side: the order applied to `view` as the release would store it
+ * (`reorderCommand` through core's `preview`, what it creates given the IDs
+ * `minter` mints), the rules refuse the row of the block's arrangement in
+ * effect (`sideBySideRefusal`: a cycle, the one refusal), and the reason is
+ * theirs. `null` wherever the rules give a row, the columns then those the
+ * new order gives, and wherever the items are not side by side: one under
+ * another is never refused, and a block already drawn one under another
+ * because the rules refuse its row refuses no further drop.
  */
 export function heldRefusal(
-  manifest: Manifest,
+  view: View,
+  block: BlockId,
   drawing: Drawing,
   group: string,
   order: readonly string[],
+  minter: IdMinter,
 ): string | null {
-  return sideBySide(drawing) ? anchorChange(manifest, group, order) : null;
+  const stored = view.blocks[block];
+  if (stored === undefined) throw new RangeError(`${block} is no block of the view`);
+  if (!sideBySide(drawing)) return null;
+  const command = reorderCommand(stored, group, order);
+  if (command === null) return null;
+  const shown = previewed(view, command, minter).blocks[block];
+  return shown === undefined ? null : sideBySideRefusal(shown);
 }
 
 /**
@@ -179,10 +171,11 @@ export function endReorder(host: NodeHost, key: PlaceKey, dropped: Dropped): voi
 
 /**
  * The drag of the card of `member` held by the frame of `group`. A press is
- * taken while the canvas reorders cards (`rulesOf(...).reorder`), except on
- * a pinned card (`isPinned`); the press that becomes a drag selects the
- * card. A drop the arrangement refuses (`heldRefusal`) previews the stored
- * order, stores nothing and shows its reason (`NodeActions.refuse`). The order follows the pointer's
+ * taken while the canvas reorders cards (`rulesOf(...).reorder`), on every
+ * card, an anchor's included; the press that becomes a drag selects the
+ * card. A drop the arrangement refuses (`heldRefusal`: the new display order
+ * gives the rules a cycle) previews the stored order, stores nothing and
+ * shows its reason (`NodeActions.refuse`). The order follows the pointer's
  * drawing point through the drawing as stored at the press
  * (`memberOrderAt`); the other cards slide apart in the preview while a copy
  * of the dragged card's drawing follows the pointer, the card itself left
@@ -209,8 +202,7 @@ export function heldGesture(
     moves: true,
     takes(_event, at) {
       if (!actions.rules().reorder) return null;
-      const { block, drawing, descriptors } = host.data();
-      if (isPinned(block.manifest, drawing, group, member)) return null;
+      const { drawing, descriptors } = host.data();
       return {
         view: actions.view(),
         drawing,
@@ -218,6 +210,7 @@ export function heldGesture(
         at: at.drawing,
         shown: null,
         offset: null,
+        refusals: new Map(),
       };
     },
     start() {
@@ -226,10 +219,17 @@ export function heldGesture(
     value(press, at) {
       const { manifest } = blockOf(press);
       const order = memberOrderAt(manifest, press.drawing, group, member, at.drawing.y);
+      const key = JSON.stringify(order);
+      let refused = press.refusals.get(key);
+      if (refused === undefined) {
+        const block = host.data().block.id;
+        refused = heldRefusal(press.view, block, press.drawing, group, order, actions.minter());
+        press.refusals.set(key, refused);
+      }
       return {
         order,
         offset: { x: at.drawing.x - press.at.x, y: at.drawing.y - press.at.y },
-        refused: heldRefusal(manifest, press.drawing, group, order),
+        refused,
       };
     },
     preview(press, value) {
