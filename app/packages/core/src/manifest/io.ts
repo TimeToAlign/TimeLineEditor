@@ -428,22 +428,49 @@ export function manifestProblems(value: unknown): Problem[] {
  * Unknown keys are kept.
  */
 export function normalizeManifest(value: unknown): Manifest | LoadError {
+  const known = typeof value === "object" && value !== null ? NORMALIZED.get(value) : undefined;
+  if (known !== undefined) return known;
   const checked = schemaChecked(isJsonObject(value) ? withStatementContext(value) : value);
-  return "code" in checked ? refuse(checked) : normalized(checked);
+  if ("code" in checked) return refuse(checked);
+  const manifest = normalized(checked);
+  if (!isLoadError(manifest) && typeof value === "object" && value !== null) {
+    NORMALIZED.set(value, manifest);
+  }
+  return manifest;
 }
+
+/**
+ * The manifests `normalizeManifest` and `loadManifest` gave, by the value
+ * each read and by itself: a value core holds is never changed in place,
+ * so the one it was read as is given back without reading it again, and a
+ * manifest given back is read as itself (`normalizeManifest` of a manifest
+ * it gave is that manifest: the complete form in canonical order is its own
+ * complete form). An import reads the manifest once, then adds it to a
+ * block twice (the preview placing the block and the command), and each
+ * reading checks it against the schema: about 0.2 s on a manifest of 5,000
+ * timelines.
+ */
+const NORMALIZED = new WeakMap<object, Manifest>();
 
 /** A value the schema accepts, its IDs bare, as `normalizeManifest` reads it after the check. */
 function normalized(checked: LosslessManifest): Manifest | LoadError {
   const manifest = completed(checked);
-  if (isLoadError(manifest) || manifest.graphical === undefined) return manifest;
+  if (isLoadError(manifest)) return manifest;
+  if (manifest.graphical === undefined) return known(manifest);
   // completeStyles issues the one warning naming every missing style and adds it to the
   // styles, the one member it changes; it reads the styling alone, never the named timestamps,
   // MatchStamps and elisions.
   const { timestamps: _, matchstamps: __, elisions: ___, ...styling } = manifest.graphical;
   const { styles } = completeStyles(styling).graphical;
-  return styles === undefined
-    ? manifest
-    : { ...manifest, graphical: { ...manifest.graphical, styles } };
+  return known(
+    styles === undefined ? manifest : { ...manifest, graphical: { ...manifest.graphical, styles } },
+  );
+}
+
+/** `manifest`, which `normalizeManifest` reads as itself from now on (`NORMALIZED`). */
+function known(manifest: Manifest): Manifest {
+  NORMALIZED.set(manifest, manifest);
+  return manifest;
 }
 
 /**
@@ -563,7 +590,11 @@ function readValue(text: string): unknown {
  * `normalizeManifest` reads one. A problem's path leads into the file.
  */
 export function loadManifest(text: string): Manifest | LoadError {
-  const value = readValue(text);
+  return manifestOf(readValue(text));
+}
+
+/** The manifest of a file's value (`readValue`), as `loadManifest` reads it. */
+function manifestOf(value: unknown): Manifest | LoadError {
   if (isLoadError(value)) return value;
   const checked = fileChecked(value);
   return "code" in checked ? refuse(checked) : normalized(checked);
@@ -578,11 +609,15 @@ export interface ReadManifestFile {
 /**
  * A manifest from a file's text (`loadManifest`) and how the text writes
  * it (TimeToShare's `fileForm`), so that the manifest is written back as it
- * came.
+ * came. The text is read once. A caller that has read it already (TimeToShare's
+ * `loads`, to show the manifest's name) passes the value read, `value`, which
+ * is then not read again; `undefined` where the text could not be read, which
+ * is then read here and refused as `loadManifest` refuses it.
  */
-export function readManifestFile(text: string): ReadManifestFile | LoadError {
-  const manifest = loadManifest(text);
-  return isLoadError(manifest) ? manifest : { manifest, file: fileForm(text) };
+export function readManifestFile(text: string, value?: unknown): ReadManifestFile | LoadError {
+  const read = value === undefined ? readValue(text) : value;
+  const manifest = manifestOf(read);
+  return isLoadError(manifest) ? manifest : { manifest, file: fileForm(text, read) };
 }
 
 /**

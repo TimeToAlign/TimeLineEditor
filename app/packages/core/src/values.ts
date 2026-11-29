@@ -23,45 +23,86 @@ function invalid(message: string, path: readonly PathSegment[]): Problem {
  * A value as the JSON `parse` would read: plain objects and arrays, strings,
  * booleans, null and `JsonNumber`s. A non-finite number is
  * `non_finite_number`; anything else without a JSON form is `invalid_value`.
+ * A value in that form already is given back itself, and so is every part of
+ * it that is (a value core holds is never changed in place): only what is
+ * read differently is new, and the objects and lists holding it.
  */
 export function toJson(value: unknown, path: readonly PathSegment[]): Json | Problem {
+  return jsonOf(value, [...path]);
+}
+
+/**
+ * The objects and lists `toJson` gave back as they were, each in JSON form
+ * with all it holds: read again (a command's manifest is read by its
+ * preview, its command and its journal entry), each is given back at once.
+ */
+const IN_JSON_FORM = new WeakSet<object>();
+
+/** Whether `toJson` gave `value` back as it was (`IN_JSON_FORM`). */
+function knownJson(value: object): value is JsonObject | Json[] {
+  return IN_JSON_FORM.has(value);
+}
+
+/** `value`, which `toJson` gives back at once from now on (`IN_JSON_FORM`). */
+function inJsonForm<T extends object>(value: T): T {
+  IN_JSON_FORM.add(value);
+  return value;
+}
+
+/** `toJson` of `value` at `at`, the path to it, which is the same list again once it returns. */
+function jsonOf(value: unknown, at: PathSegment[]): Json | Problem {
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
   if (typeof value === "bigint") return parsedInteger(value);
   if (value instanceof JsonFloat) return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
-      return problem(ErrorCode.nonFiniteNumber, `${value} is not a finite number`, path);
+      return problem(ErrorCode.nonFiniteNumber, `${value} is not a finite number`, [...at]);
     }
     if (Object.is(value, -0)) return new JsonFloat(-0);
     if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
-      return invalid(`${value} is beyond 2^53; pass an integer as a bigint`, path);
+      return invalid(`${value} is beyond 2^53; pass an integer as a bigint`, [...at]);
     }
     return value;
   }
+  if (typeof value === "object" && knownJson(value)) return value;
   if (Array.isArray(value)) {
-    const items: Json[] = [];
-    for (const [index, item] of value.entries()) {
-      const converted = toJson(item, [...path, index]);
+    // A list of another prototype is read as a plain one, so it is new.
+    let items: Json[] | undefined =
+      Object.getPrototypeOf(value) === Array.prototype ? undefined : [];
+    for (let index = 0; index < value.length; index += 1) {
+      const item: unknown = value[index];
+      at.push(index);
+      const converted = jsonOf(item, at);
+      at.pop();
       if (isCommandError(converted)) return converted;
-      items.push(converted);
+      if (items === undefined && converted !== item) items = value.slice(0, index);
+      items?.push(converted);
     }
-    return items;
+    return inJsonForm(items ?? value);
   }
   if (typeof value === "object") {
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
-      return invalid("expected a plain JSON object", path);
+      return invalid("expected a plain JSON object", [...at]);
     }
+    // An object without a prototype is read as a plain one, so it is new.
+    let changed = prototype === null;
     const entries: [string, Json][] = [];
     for (const [key, item] of Object.entries(value)) {
-      if (item === undefined) continue;
-      const converted = toJson(item, [...path, key]);
+      if (item === undefined) {
+        changed = true;
+        continue;
+      }
+      at.push(key);
+      const converted = jsonOf(item, at);
+      at.pop();
       if (isCommandError(converted)) return converted;
+      if (converted !== item) changed = true;
       entries.push([key, converted]);
     }
-    return Object.fromEntries(entries);
+    return inJsonForm(!changed && isJsonObject(value) ? value : Object.fromEntries(entries));
   }
-  return invalid(`${typeof value} is not a JSON value`, path);
+  return invalid(`${typeof value} is not a JSON value`, [...at]);
 }
 
 /** A JSON object. */

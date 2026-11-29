@@ -472,6 +472,53 @@ by its `dumps` in the other two serializations.
    - An `original` that cannot be read (`timelines: [`) gives the text
      without `original`.
 
+## A manifest read once (`reading.test.ts`, fast-check)
+
+A manifest core holds is never changed in place, so what was read once is
+not read again: `toJson` gives back a value already in JSON form itself
+(and every part of it that is), `normalizeManifest` gives back the manifest
+it read a value as when given that value again and reads a manifest it gave
+as itself, and `readManifestFile` reads its text once. Every result is the
+one the earlier reading gave, compared as an exact text that shows every
+difference (each object's prototype and own keys in their order, each
+number's kind: `-0`, a bigint, a `JsonFloat`):
+
+1. **`toJson`.** The copying reader it replaced is kept in the test as the
+   oracle. Over 2,000 values of every kind (null, booleans, strings,
+   doubles with `-0`, NaN and the infinities, integers beyond 2^53,
+   bigints, `JsonFloat`s, a date, a map, a function and a symbol, lists,
+   objects with and without a prototype, members `undefined`, nested), its
+   result is the oracle's, a refusal with its code, message and path
+   included; a value it gives is given back itself when read again; a
+   value the oracle copies unchanged, held in plain objects and lists, is
+   given back itself. The manifest of every fixture, of every minimal twin
+   and of the edition skeleton is given back itself.
+2. **`normalizeManifest`.** For each of those texts, the manifest
+   `loadManifest` reads is given back itself, and a copy of its top level
+   (a value never read) is read to the same exact text: the complete form
+   in canonical order is its own. The value of each text with its IDs bare
+   is read once: given again, the same manifest comes back, which is read
+   as itself, and a copy of the value reads to the same exact text. Each
+   rejection case is refused twice alike.
+3. **`readManifestFile`.** For each of those texts, each case of the
+   schema package's `fixtures/file_forms/` and the first 20 texts written
+   as RFC 8785 JSON, it gives the manifest `loadManifest` gives and the
+   form TimeToShare's `fileForm` gives of the text, and the same when given
+   the value `loads` read of the text; each rejection case it reads as
+   those two read apart; the unreadable texts `{`, `a: [`, `- 1\n-: :` and
+   a tab are refused as `loadManifest` refuses them, with or without an
+   `undefined` value.
+4. **An import, counted.** TimeToShare's `loads`, `validate` and
+   `fileForm` are counted through a passthrough mock. An import as the
+   editor makes it (`readManifestFile` given the value read for the
+   candidate's label, `importedManifest`, a `preview` of the `add` and its
+   `dispatch`) reads no text again (`loads` 0; `fileForm` once, given the
+   text and that value) and checks the manifest once when it states its
+   `graphical` object (`bare.yaml`): `validate` 1; and twice when it
+   states none (the edition skeleton): once as read and once given its
+   roots' default timestamps, a new manifest, which the preview and the
+   `add` read once.
+
 ## IDs in a file and in memory (`ids.test.ts`)
 
 A manifest file writes every ID and every reference to one `#id`; core
