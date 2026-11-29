@@ -135,6 +135,13 @@ export interface Store {
   /**
    * Apply a command and journal it, with the IDs of every element it
    * created as its `ids`; `null` when it was accepted.
+   *
+   * The store keeps the values of an accepted command as they were given,
+   * not copies: the manifest it leaves, the journal entry and every reading
+   * remembered by identity hold them. So a value given to `dispatch` is
+   * never changed afterwards, by the caller or anyone, and is no reactive
+   * proxy, whose later changes would change history in place (a Svelte
+   * `$state` value is given as `$state.snapshot` of it).
    */
   dispatch(command: unknown): CommandError | null;
   /**

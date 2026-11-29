@@ -447,7 +447,9 @@ export function manifestProblems(value: unknown): Problem[] {
  * its invariants checked, its graphical declarations' numbers made doubles,
  * and its missing styles completed. Every schema or invariant problem
  * refuses it, and so does a declaration's integer that no double holds.
- * Unknown keys are kept.
+ * Unknown keys are kept. The manifest is remembered by the value it was read
+ * from (`NORMALIZED`), so `value` must never be changed afterwards and must
+ * be no reactive proxy.
  */
 export function normalizeManifest(value: unknown): Manifest | LoadError {
   const known = typeof value === "object" && value !== null ? NORMALIZED.get(value) : undefined;

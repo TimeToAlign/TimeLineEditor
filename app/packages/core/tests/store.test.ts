@@ -10,7 +10,7 @@ import type { Store, Workspace } from "../src/workspace/store.ts";
 import { createStore, RECENT_VIEWS, sameView, VIEW_CHECKPOINT } from "../src/workspace/store.ts";
 import type { View } from "../src/workspace/view.ts";
 import { createView } from "../src/workspace/view.ts";
-import { A, addBlock, B, refusal, testClock } from "./support.ts";
+import { A, addBlock, B, load, refusal, testClock } from "./support.ts";
 
 const empty = () => ({ view: createView(), journal: [], sessions: {} });
 const move = (block: string, x: number): SetCommand => ({
@@ -168,6 +168,29 @@ describe("the store", () => {
     expect(store.openings).toBe(2);
     expect(store.open({ block: A })).toBeNull();
     expect(store.openings).toBe(3);
+  });
+});
+
+describe("the values a command carries", () => {
+  it("are kept as given, and frozen by the tests' harness", () => {
+    const store = createStore(empty(), { clock: testClock() });
+    const manifest = load("bare.yaml");
+    const add = { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 } };
+    expect(store.dispatch(add)).toBeNull();
+    expect(store.view.blocks[A]?.manifest).toBe(manifest);
+    const [entry] = store.journal;
+    if (entry === undefined || isSessionEntry(entry)) throw new Error("the add is a command entry");
+    expect(Reflect.get(Reflect.get(entry.command, "block"), "manifest")).toBe(manifest);
+    const [root] = manifest.timelines;
+    if (root === undefined) throw new Error("bare.yaml holds a root");
+    const meta: Record<string, string> = { note: "kept" };
+    const set = { type: "set", changes: [{ target: { block: A, id: root.id }, values: { meta } }] };
+    expect(store.dispatch(set)).toBeNull();
+    expect(store.view.blocks[A]?.manifest.timelines[0]?.meta).toBe(meta);
+    expect([manifest, root, meta].map(Object.isFrozen)).toEqual([true, true, true]);
+    expect(() => {
+      meta.note = "changed";
+    }).toThrow(TypeError);
   });
 });
 

@@ -25,7 +25,11 @@ function invalid(message: string, path: readonly PathSegment[]): Problem {
  * `non_finite_number`; anything else without a JSON form is `invalid_value`.
  * A value in that form already is given back itself, and so is every part of
  * it that is (a value core holds is never changed in place): only what is
- * read differently is new, and the objects and lists holding it.
+ * read differently is new, and the objects and lists holding it. Each object
+ * and list given back is remembered as being in JSON form, so a value given
+ * here must never be changed afterwards and must be no reactive proxy (a
+ * Svelte `$state` value is given as `$state.snapshot` of it): a later change
+ * would reach every holder of it unchecked.
  */
 export function toJson(value: unknown, path: readonly PathSegment[]): Json | Problem {
   return jsonOf(value, [...path]);

@@ -18,7 +18,10 @@ except the budgets, stated as the requirement they test; no network;
 nothing written outside temporary state. Block ids in examples are `A =
 "0000000000"`, `B = "0000000001"`, `C = "0000000002"`, or `bundle0001`
 where a section says so. A view given to a command is deep-frozen, so a
-mutation throws.
+mutation throws; so is every command given to a store's `dispatch`, in
+every test file (`tests/setup.ts`), since the store keeps the values a
+command carries, not copies: a test changing a value after dispatching it
+fails ("The store and the journal", item 9).
 
 **Addresses in this file.** An address is an object (TimeToShare's
 drawing specification, section 2.2): `{}` the workspace, `{block: A}` a
@@ -4602,6 +4605,15 @@ time `clock().toISOString()`. The tests inject a clock from
      after the reducer took its ID); after Cancel `store.minter()` still
      mints that very ID first, and the next `dispatch` of the `add`
      journals it as its `ids`.
+9. **The values given are kept.** The store holds what an accepted
+   command carries as it was given: after the `add` of block `A` with
+   `bare.yaml`'s manifest, the block's manifest is that manifest object
+   (`toBe`), and the journal entry's block carries it too; a `set` of the
+   root's `meta` to an object holds that object. So the values given to
+   `dispatch` are never changed afterwards, which the tests' harness
+   enforces: the command dispatched is deep-frozen (`Object.isFrozen` of
+   the manifest, its first root and the `meta` object is true after the
+   dispatch), and changing it afterwards throws a `TypeError`.
 
 ## Hidden blocks (`hidden.test.ts`)
 
