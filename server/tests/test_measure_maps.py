@@ -158,12 +158,29 @@ def test_floats_volta_and_unknown_keys(server: TestClient, serialization: str) -
 
 
 @pytest.mark.parametrize("serialization", ["json", "yaml"])
-def test_a_stated_offset_of_0_is_kept_apart_from_none(
+def test_a_row_leaving_the_offset_out_keeps_the_stated_0_before_it(
     server: TestClient, serialization: str
 ) -> None:
     rows: list[dict[str, Any]] = [
         {"count": 1, "time_signature": "4/4", "offset_within_measure": 0},
         {"count": 2},
+    ]
+    response = post(
+        server, dumps({"measure_maps": [{"id": "#bars", "rows": rows}]}, serialization)
+    )
+    assert response.status_code == 200
+    (answered,) = response.json()["measure_maps"]
+    offsets = [entry["offset_within_measure"] for entry in answered["rows"]]
+    assert offsets == [[0, 1], [0, 1]]
+
+
+@pytest.mark.parametrize("serialization", ["json", "yaml"])
+def test_a_stated_offset_of_0_is_kept_apart_from_none(
+    server: TestClient, serialization: str
+) -> None:
+    rows: list[dict[str, Any]] = [
+        {"count": 1, "time_signature": "4/4", "offset_within_measure": 0},
+        {"count": 2, "offset_within_measure": None},
     ]
     response = post(
         server, dumps({"measure_maps": [{"id": "#bars", "rows": rows}]}, serialization)

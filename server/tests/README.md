@@ -372,7 +372,10 @@ values (`qstamp`, the two lengths, `offset_within_measure`) are Fraction
 pairs `[numerator, denominator]`, `null` where the map gives none; `next`
 lists the successors' counts. `offset_within_measure` is `null` where a row
 states no offset and its pair where it states one, a stated 0 answering
-`[0, 1]`: the two are different statements, and the answer keeps them apart. A row's keys outside the row form are kept by
+`[0, 1]`: the two are different statements, and the answer keeps them apart.
+A row leaving the key out keeps its predecessor's stated 0 (the measure map's
+default row repeats the row before it), so it answers `[0, 1]` too; a row
+writing `offset_within_measure: null` states no offset and answers `null`. A row's keys outside the row form are kept by
 the expansion and left out of the answer: they are no member of a measure.
 
 **IDs.** A manifest file writes every ID as `#id`; the answer is the
@@ -388,7 +391,8 @@ with timetoshare's path and message, before any map is expanded.
 | two rows of 3/4 in a map `"#bars"`: count 1 with `actual_length` 0.5 and `offset_within_measure` 2.5 (floats), count 2 with `volta` 1 and an unknown key `"extra"`; posted once as pretty JSON and once as canonical YAML | 200, both alike: one map `bars` of two rows: row 1 qstamp `[0, 1]`, number 0 and name `"0"` (a first row shorter than its nominal length is the anacrusis), lengths `[3, 1]` and `[1, 2]`, offset `[5, 2]` (each float read as its exact binary value), `next` `[2]`; row 2 qstamp `[1, 2]`, number and name 2, lengths `[3, 1]`, `next` `[]`, `volta` 1, offset `null` (it states none); no `"extra"` |
 | three rows of 4/4 in a map `"#bars"`, each four quarters long: count 1 with `volta` `[1, 3]`, count 2 with `volta` `[1]`, count 3 with `volta` `[3, 1]`; posted once as pretty JSON and once as canonical YAML | 200, both alike: the three rows' `volta` as written, `[1, 3]`, `[1]` (a list, not `1`) and `[3, 1]` (not sorted); qstamps `[0, 1]`, `[4, 1]`, `[8, 1]` |
 | a map `"#measuremap_1"` of three 9/8 rows written as a score importer writes them, each stating its own `ID` (`qhghzyb`, `t1ajik95`, `l1lqnom3`), `count` and `number` 1 to 3, `name` `"1"` to `"3"`, qstamps `[0, 1]`, `[9, 2]`, `[9, 1]`, both lengths `[9, 2]`, no repeats, `next` naming the following row's `ID` (`["t1ajik95"]`, `["l1lqnom3"]`, `[]`), read by a quarters timeline's `MeasureRecordMap` with `target_unit: null`; posted as canonical YAML under the editor's `Content-Type: application/json` | 200, one map `measuremap_1` of three rows: each row's `ID`, count, number, name, qstamp, lengths and time signature as written, `next` the following row's count (`[2]`, `[3]`, `[]`), `volta` `null`, `offset_within_measure` `null` (none stated) |
-| two rows of 4/4 in a map `"#bars"`, each four quarters long: count 1 stating `offset_within_measure` 0, count 2 stating none; posted once as pretty JSON and once as canonical YAML | 200, both alike: offsets `[0, 1]` and `null`, a stated 0 never read as an absent offset nor the reverse |
+| two rows of 4/4 in a map `"#bars"`, each four quarters long: count 1 stating `offset_within_measure` 0, count 2 leaving the key out; posted once as pretty JSON and once as canonical YAML | 200, both alike: offsets `[0, 1]` and `[0, 1]`, the second row keeping the stated 0 of the row before it |
+| the same two rows, count 2 writing `offset_within_measure: null`; posted once as pretty JSON and once as canonical YAML | 200, both alike: offsets `[0, 1]` and `null`, a stated 0 never read as an absent offset nor the reverse |
 | no `measure_maps`, or an empty list | 200 `{"measure_maps": []}` |
 | a body that is no UTF-8 (the byte `0xff`) | 422 `{"detail": {"path": [], "message": "the body is not UTF-8 text"}}` |
 | a body neither serialization reads (`{not json`) | 422 at path `[]`; the server's words `the body is neither JSON nor YAML: ` exact, then timetoshare's message, of which `line 1, column 2` is asserted |
