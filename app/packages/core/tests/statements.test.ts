@@ -1,27 +1,43 @@
 /** Statements and provenance of the manifest, its timelines and its regions; the expected values are derived in `README.md` ("Statements"). */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { dumps, loads, SCHEMA_VERSION, subjectPath } from "@timetoalign/timetoshare";
+import {
+  dumps,
+  FORMAT_CONTEXT,
+  loads,
+  SCHEMA_VERSION,
+  subjectPath,
+  usedPrefixes,
+  validate,
+  withBareIds,
+} from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { apply } from "../src/commands/apply.ts";
 import { isCommandError } from "../src/errors.ts";
 import type { JsonObject } from "../src/json.ts";
 import {
   loadManifest,
+  manifestProblems,
   manifestWarnings,
+  normalizeManifest,
   readManifestFile,
   saveManifest,
 } from "../src/manifest/io.ts";
-import { skeletonOf, statementHolder, statementHolders } from "../src/manifest/statements.ts";
+import {
+  skeletonOf,
+  statementHolder,
+  statementHolders,
+  withFullContext,
+} from "../src/manifest/statements.ts";
 import { findTimeline } from "../src/manifest/tree.ts";
 import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
 import type { Address } from "../src/workspace/address.ts";
 import { DEFAULT_USER, readOrcid, statedBy } from "../src/workspace/user.ts";
 import type { View } from "../src/workspace/view.ts";
 import { createView } from "../src/workspace/view.ts";
-import { A, at, block, changed, key, loadText, storeOf } from "./support.ts";
+import { A, allFixtures, at, block, changed, key, loadText, storeOf } from "./support.ts";
 
 const packageDir = path.dirname(
   createRequire(import.meta.url).resolve("@timetoalign/timetoshare/package.json"),
@@ -354,5 +370,71 @@ describe("the context core holds", () => {
     const unused = changed(held, set(BLOCK, { statements: L.statements }));
     expect("@context" in manifestOf(unused)).toBe(false);
     expect(fileContext(unused)).toEqual(L_CONTEXT);
+  });
+});
+
+describe("a prefix used only in an element's provenance", () => {
+  const ED = "https://example.org/people/";
+
+  const provenance = [{ method: "manual", stated_by: ["ed:editor"] }];
+
+  /** A value read from a fixture's text, changed in place before anything reads it. */
+  type Writable = { [key: string]: unknown };
+
+  /**
+   * `fixture`'s value with the prefix `ed` declared in its `@context` and
+   * `provenance` given to the object at `holder`, the one use of `ed`.
+   */
+  function withEditor(fixture: string, holder: readonly (string | number)[]): JsonObject {
+    const value = loads(packageText(`${SCHEMA_VERSION}/${fixture}.yaml`)) as Writable;
+    value["@context"] = { ...(value["@context"] as JsonObject), ed: ED };
+    const found = holder.reduce<unknown>((member, step) => (member as Writable)[step], value);
+    if (typeof found !== "object" || found === null) throw new Error(`${fixture} holds ${holder}`);
+    (found as Writable).provenance = provenance;
+    return value as JsonObject;
+  }
+
+  const cases: [string, JsonObject][] = [
+    ["flow control", withEditor("flow_control", ["timelines", 0, "flow_control", 0])],
+    [
+      "a child's flow control",
+      withEditor("child_flow_control", ["timelines", 0, "children", 0, "flow_control", 0]),
+    ],
+    ["a FlowMap", withEditor("flow/flow_map_by_hand", ["flow_maps", 0])],
+    [
+      "a metric map's oscillator",
+      withEditor("bundles/bundle_metric_maps", ["metric_maps", 0, "readings", 0, "oscillators", 0]),
+    ],
+  ];
+
+  it.each(cases)("is kept in the context core holds: %s", (_, value) => {
+    expect(() => validate(value)).not.toThrow();
+    const read = loadManifest(dumps(value));
+    if ("problems" in read) throw new Error(JSON.stringify(read.problems));
+    expect(read["@context"]).toEqual({ ed: ED });
+    expect(manifestProblems(read)).toEqual([]);
+    const again = normalizeManifest(withBareIds(value));
+    if ("problems" in again) throw new Error(JSON.stringify(again.problems));
+    expect(again["@context"]).toEqual({ ed: ED });
+  });
+
+  it("is found tree by tree as the schema package finds it in the whole manifest", () => {
+    const statementsDir = path.join(packageDir, "fixtures", SCHEMA_VERSION, "statements");
+    const values = [
+      ...allFixtures.map(({ text }) => loads(text) as JsonObject),
+      ...readdirSync(statementsDir)
+        .filter((name) => name.endsWith(".yaml") && !name.endsWith(".minimal.yaml"))
+        .map((name) => loads(statementsText(name.replace(/\.yaml$/, ""))) as JsonObject),
+      ...cases.map(([, value]) => value),
+    ];
+    expect(values.length).toBe(114);
+    let prefixes = 0;
+    for (const value of values) {
+      const full = withFullContext(withBareIds(value))["@context"] as JsonObject;
+      const found = Object.keys(full).filter((key) => !Object.hasOwn(FORMAT_CONTEXT, key));
+      expect(found.sort()).toEqual(usedPrefixes(value));
+      prefixes += found.length;
+    }
+    expect(prefixes).toBe(54);
   });
 });

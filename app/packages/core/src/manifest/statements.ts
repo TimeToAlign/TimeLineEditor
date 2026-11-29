@@ -165,26 +165,6 @@ export function skeletonOf(manifest: Manifest): Skeleton {
   return skeleton;
 }
 
-/** The members of an element that carry statements, or that lead to elements that do. */
-const DESCRIBED_MEMBERS = ["@context", "id", "statements", "provenance"];
-const ELEMENT_LISTS = ["timelines", "children", "regions"];
-
-/** Any manifest value cut to what a context is made from: the context, the statements and the elements holding them. */
-function describedOnly(value: JsonObject): JsonObject {
-  const result: { [key: string]: Json } = {};
-  for (const key of DESCRIBED_MEMBERS) {
-    const member = value[key];
-    if (member !== undefined) result[key] = member;
-  }
-  for (const key of ELEMENT_LISTS) {
-    const list = value[key];
-    if (Array.isArray(list)) {
-      result[key] = list.map((item: Json) => (isJsonObject(item) ? describedOnly(item) : item));
-    }
-  }
-  return result;
-}
-
 /**
  * The full context of `manifest` as a file writes it: the format's terms
  * and every prefix its statements and provenance use, a prefix the manifest
@@ -222,12 +202,14 @@ export function withFullContext<T extends object>(manifest: T): T {
 }
 
 /**
- * The prefixes the statements and provenance of `manifest` use, the one rule
- * of every context core writes or holds: those of the manifest's own, then
- * of each root's tree (`treePrefixes`).
+ * The prefixes the statements and provenance of `manifest` use (the schema
+ * package's `usedPrefixes`), the one rule of every context core writes or
+ * holds: those of the manifest's own statements and provenance and of its
+ * FlowMaps', readings' and oscillators' provenance, then those of each
+ * root's tree (`treePrefixes`).
  */
 function usedPrefixSet(manifest: JsonObject): ReadonlySet<string> {
-  const used = new Set(usedPrefixes(describedOnly({ ...manifest, timelines: [] })));
+  const used = new Set(usedPrefixes({ ...manifest, timelines: [] }));
   const { timelines } = manifest;
   if (!Array.isArray(timelines)) return used;
   for (const root of timelines) for (const prefix of treePrefixes(root)) used.add(prefix);
@@ -235,16 +217,15 @@ function usedPrefixSet(manifest: JsonObject): ReadonlySet<string> {
 }
 
 /**
- * The prefixes the statements and provenance of a timeline, its regions and
- * its children's trees use, read once per timeline: a timeline core holds
- * never changes.
+ * The prefixes the statements and provenance of a timeline and its regions,
+ * the provenance of its flow-control elements, and its children's trees
+ * use, read once per timeline: a timeline core holds never changes.
  */
 function treePrefixes(timeline: Json): ReadonlySet<string> {
   if (!isJsonObject(timeline)) return new Set();
   const known = TREE_PREFIXES.get(timeline);
   if (known !== undefined) return known;
-  const own = describedOnly({ ...timeline, children: [] });
-  const used = new Set(usedPrefixes({ timelines: [own] }));
+  const used = new Set(usedPrefixes({ timelines: [{ ...timeline, children: [] }] }));
   const { children } = timeline;
   if (Array.isArray(children)) {
     for (const child of children) for (const prefix of treePrefixes(child)) used.add(prefix);

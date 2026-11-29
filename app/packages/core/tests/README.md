@@ -4501,6 +4501,30 @@ the block's manifest.
   `wd` with the catalogue's namespace dropped), and `F` is `C` with `mbw`
   added. `set` of the bundle's `statements` back to `L`'s: no statement uses
   `mbw`, the manifest holds no `@context`, and `F` is `C`.
+- **(p) A prefix used only in an element's provenance.** The schema
+  package reads the prefixes of the provenance of flow-control elements,
+  FlowMaps, readings and oscillators as it reads those of statements, so
+  core must keep such a prefix too, or the context it holds lacks it and
+  the next check refuses the manifest. Four values, each a fixture with the
+  prefix `ed` (`https://example.org/people/`, not in the catalogue) added
+  to its `@context` and one provenance `[{method: "manual", stated_by:
+  ["ed:editor"]}]` using it, nothing else using it: on the first
+  flow-control element of `flow_control`'s first root; on the first
+  flow-control element of `child_flow_control`'s first root's first child
+  (the prefixes of a root's tree are read child by child); on the first
+  FlowMap of `flow/flow_map_by_hand`; on the first oscillator of the first
+  reading of `bundles/bundle_metric_maps`'s first metric map. Each is
+  accepted by the schema package's `validate`; `loadManifest` of its text
+  holds exactly `{"ed": "https://example.org/people/"}` as its
+  `@context`, and `manifestProblems` of what it read is `[]`;
+  `normalizeManifest` of its value with bare IDs holds the same context.
+  Core reads a manifest's prefixes once per timeline tree, so the rule is
+  also checked against the schema package's reading of the whole manifest:
+  for every manifest fixture (the 106 of `fixtures/<version>/`, `groups/`,
+  `bundles/` and `flow/`), the four of `statements/` and the four values
+  above (114), the prefixes of the full context core writes, the format's
+  terms left out, are the schema package's `usedPrefixes` of the value, 54
+  prefixes in all.
 
 ## The store and the journal (`store.test.ts`)
 
