@@ -6,7 +6,7 @@
  * side.
  */
 
-import type { TimelineManifest } from "@timetoalign/tilie-core";
+import type { ElementAddress, TimelineManifest } from "@timetoalign/tilie-core";
 import { idAddress, partAddress } from "@timetoalign/tilie-core";
 import { elementKey, playedAt } from "@timetoalign/tilie-core/drawing";
 import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
@@ -16,8 +16,18 @@ import type { Cut, LineElement } from "./elements.ts";
 import { type Extent, labelExtent, oneTierFit, Rows } from "./fit.ts";
 import { centredLabel } from "./names.ts";
 import { midpoint } from "./numbers.ts";
-import { type Entry, endOf, keptSize, nth, rootPieces, type Scope, shown } from "./traversal.ts";
-import { chunkSpans, chunkStarts } from "./virtual.ts";
+import {
+  type Entry,
+  endOf,
+  type Holder,
+  keptSize,
+  nth,
+  rootPieces,
+  type Scope,
+  type Styled,
+  shown,
+} from "./traversal.ts";
+import { type ChunkSpan, chunkSpans, chunkStarts } from "./virtual.ts";
 
 /** A timeline's line and its segments' boundaries and labels, before any distance is known. */
 export interface LevelZero {
@@ -243,19 +253,55 @@ export function drawnEntries(scope: Scope, line: Entry): readonly Entry[] {
 }
 
 /**
- * Level 0 of the timeline drawn with the line `line` (sections 6.1, 6.4, 6.6
- * and 8.10): its segments are its children when it is a segment line, every
- * one of them, with a line of its own or not, and, on the root's line of a
- * virtual or switched card, the drawn chunks of its FlowMap, each over its
- * drawn span; their labels are placed by one first fit into the
- * segment-label tiers above the line, the chunks' first in the order of
- * the FlowMap's entries (`{id, part: [k, "label"]}`, the text `chunk.text`),
- * then the segments' in canonical order. A segment's or chunk's boundary
- * and label are held by the line, directly and in no band (section 2.1),
- * and drawn only with that line.
+ * What level 0 of a line draws that no length, spacing or text measure
+ * changes (`levelZero`): whether the line is displayed, its displayed
+ * boundaries with their styles, the gaps of its FlowMap, and its displayed
+ * labels with their styles and texts, the chunks' first.
  */
-export function levelZero(scope: Scope, line: Entry): StagedZero {
-  const { index, rootEntry, member, styled, measured, relativeX, relativeEnd, h, d } = scope;
+interface ZeroSource {
+  readonly drawn: boolean;
+  readonly boundaries: readonly ZeroBoundary[];
+  readonly chunkBoundaries: readonly ZeroBoundary[];
+  readonly flowGaps: readonly ChunkSpan[];
+  readonly bounded: boolean;
+  readonly texts: readonly ZeroText[];
+}
+
+/** A boundary level 0 draws: its segment, its position on the root's axis, its key and style. */
+interface ZeroBoundary extends Holder {
+  readonly segment: Entry;
+  readonly at: Real;
+  readonly address: ElementAddress;
+}
+
+/** A label level 0 draws, before it is measured: its segment, label, text and centre. */
+interface ZeroText {
+  readonly segment: Entry;
+  readonly label: Styled & Holder;
+  readonly text: string;
+  readonly at: Real;
+  readonly first: boolean;
+}
+
+/**
+ * The sources of the lines of the traversals `traverse` keeps, by line: a
+ * line of a card drawing no FlowMap's chunks is drawn alike at every length.
+ */
+const zeroSources = new WeakMap<Entry, ZeroSource>();
+
+/** What level 0 of `line` draws at any length (`ZeroSource`), found once for a card drawing no FlowMap's chunks. */
+function zeroSourceOf(scope: Scope, line: Entry): ZeroSource {
+  const kept = scope.flow === null && scope.unfolding === null;
+  const known = kept ? zeroSources.get(line) : undefined;
+  if (known !== undefined) return known;
+  const source = zeroSource(scope, line);
+  if (kept) zeroSources.set(line, source);
+  return source;
+}
+
+/** What level 0 of `line` draws at any length (`ZeroSource`). */
+function zeroSource(scope: Scope, line: Entry): ZeroSource {
+  const { index, rootEntry, styled } = scope;
   const drawn = shown(line.style);
   const segments = drawn ? (index.segmentsByLine.get(line) ?? []) : [];
   const part = (segment: Entry, word: "start" | "label") => {
@@ -309,7 +355,6 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       {
         segment: line,
         label,
-        ...measured(label, chunk.text),
         at: midpoint(start, end),
         first: chunk.index === 0,
         text: chunk.text,
@@ -324,18 +369,50 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       {
         segment,
         label,
-        ...measured(label, text),
         at: midpoint(segment.start, segment.end),
         first: segment.first,
         text,
       },
     ];
   });
+  return {
+    drawn,
+    boundaries,
+    chunkBoundaries,
+    flowGaps,
+    bounded,
+    texts: [...chunkLabels, ...segmentLabels],
+  };
+}
+
+/**
+ * Level 0 of the timeline drawn with the line `line` (sections 6.1, 6.4, 6.6
+ * and 8.10): its segments are its children when it is a segment line, every
+ * one of them, with a line of its own or not, and, on the root's line of a
+ * virtual or switched card, the drawn chunks of its FlowMap, each over its
+ * drawn span; their labels are placed by one first fit into the
+ * segment-label tiers above the line, the chunks' first in the order of
+ * the FlowMap's entries (`{id, part: [k, "label"]}`, the text `chunk.text`),
+ * then the segments' in canonical order. A segment's or chunk's boundary
+ * and label are held by the line, directly and in no band (section 2.1),
+ * and drawn only with that line.
+ */
+export function levelZero(scope: Scope, line: Entry): StagedZero {
+  const { member, rootEntry, measured, relativeX, relativeEnd, h, d } = scope;
+  const { drawn, boundaries, chunkBoundaries, flowGaps, bounded, texts } = zeroSourceOf(
+    scope,
+    line,
+  );
   // The labels of a line in `ordinals` lie in one tier, `g` apart (section 6.3).
   const oneTier = line.manifest.unit === "ordinals";
-  const labels = [...chunkLabels, ...segmentLabels].map((item) => {
+  const labels = texts.map((item) => {
     const size = item.label.style["font-size"];
-    return { ...item, size, separation: oneTier ? scope.measure.width("0", size) : 1 };
+    return {
+      ...item,
+      ...measured(item.label, item.text),
+      size,
+      separation: oneTier ? scope.measure.width("0", size) : 1,
+    };
   });
   const w = line.style["stroke-width"];
   const end = relativeEnd(line);

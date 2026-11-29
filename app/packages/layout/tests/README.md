@@ -5027,6 +5027,36 @@ the bound, is `1.999999985098839`, the double nearest `(2^27 + 1) / (2^26 +
 1)`; and `2/3` over
 the float `0.5` is `1.3333333333333333`.
 
+## Length-independent preparation (`preparation.test.ts`)
+
+What a member drawing reads only from the manifest and the cascade (the
+traversal of its timelines with their keys, styles and spans, level 0's
+boundaries and labels with their styles and texts) is the same at every
+length, so a second placement of one manifest with one cascade at another
+length finds none of it again. The proof counts what the cascade is asked,
+never time: every band of every traversed timeline is resolved once
+(`resolveBand`, which nothing but the traversal asks), every traversed
+timeline's own key once, and every displayed boundary once.
+`segment_pages_accolades` is one root, the segment line `pages`, holding
+four pages, each a segment line, each holding four accolades, which are no
+segment lines: 21 timelines, all in the one card of the block. The first
+placement at length 400 resolves `5 × 21 = 105` bands, one key of type
+`timeline` (the root), four of type `child` (the pages, segment lines drawn
+with a line of their own), 16 of no type (the accolades, segments without a
+line, section 6.1) and 15 boundaries (each segment but the first: three of
+the root's four pages, three of each page's four accolades, `3 + 4 × 3`).
+The second placement, at length 250 with the same cascade, resolves 0 of
+each; with another cascade, a styling found anew, the first counts again.
+That the kept preparation changes nothing is proven over every fixture:
+placed at 400 and then at 250 with one cascade, the items at 250 (their
+places, every card's layout and its member drawing drawn at its place:
+elements, bands, framed gaps, markers, wedge marks, timestamps, ancestor
+bands) are equal, written out as text, to those of a placement at 250 with
+a new cascade, which finds everything anew. A card that draws a FlowMap's
+chunks (a virtual or switched card, a card of a switched frame) is
+traversed anew at every placement, so its fixtures prove only that this
+path is unchanged.
+
 ## Redraw operation counts (`scale.test.ts`)
 
 A synthetic manifest has exactly 1,119 element keys, as core enumerates

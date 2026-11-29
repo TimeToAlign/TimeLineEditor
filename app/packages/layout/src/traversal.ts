@@ -8,6 +8,7 @@
  */
 
 import {
+  addressKey,
   type ConversionMap,
   type ElementAddress,
   FACETS,
@@ -514,6 +515,11 @@ export function endOf(timeline: TimelineManifest, topLevel: boolean, open = fals
  * source's children visited under it, clipped to the piece; a chunk none of
  * whose window bands is displayed holds none, and a window whose children
  * band is not displayed visits no child.
+ *
+ * A card that draws no FlowMap's chunks is traversed once per manifest,
+ * cascade, root and holder (`traversals`): another length, spacing, margin
+ * or text measure reuses its entries, and only the distances `L × u` are
+ * measured anew.
  */
 export function traverse(
   context: Context,
@@ -525,16 +531,212 @@ export function traverse(
   flow: DrawnFlow | null = null,
   switched: { readonly unfolding: Unfolding; readonly name: string | null } | null = null,
 ): Scope {
-  const { manifest, placement, cascade, measure, reading } = context;
-  const root = member.timeline;
+  const { placement, measure } = context;
+  const found =
+    flow === null && switched === null
+      ? remembered(context, member.timeline, holder)
+      : traversalOf(context, member.timeline, holder, flow, switched);
+  const L = placement.length;
+  const relativeX = (value: Real) => L * found.u(value);
+  return {
+    ...context,
+    member: keptMember(context.manifest, member),
+    holder,
+    flow,
+    frame: frame === null ? null : keptFrame(context.manifest, frame),
+    ...found,
+    L,
+    S,
+    V,
+    relativeX,
+    axis: undefined,
+    drawnX: relativeX,
+    relativeEnd: (entry) => (entry.rootEnd ? L : relativeX(entry.end)),
+    h: (size) => measure.lineHeight(size),
+    a: (size) => measure.ascent(size),
+    d: (size) => measure.descent(size),
+    measured: (owner, text) => {
+      const clean = cleanText(text);
+      return { clean, width: measure.width(clean, owner.style["font-size"]) };
+    },
+  };
+}
+
+/**
+ * One member drawing object for each timeline of a manifest and one frame
+ * object for each group, the first met: core lists its member drawings anew
+ * on every call, and what core memoises per member drawing or frame (a
+ * card's stamps, a member's offsets) is then found once for every drawing of
+ * the manifest.
+ */
+const keptMembers = new WeakMap<Manifest, WeakMap<TimelineManifest, MemberDrawing>>();
+const keptFrames = new WeakMap<Manifest, WeakMap<GroupFrame["group"], GroupFrame>>();
+
+/** Whether two member drawings draw one timeline below the same ancestors at the same offsets. */
+const sameMember = (left: MemberDrawing, right: MemberDrawing): boolean =>
+  left === right ||
+  (left.timeline === right.timeline &&
+    left.ancestors.length === right.ancestors.length &&
+    left.ancestors.every(
+      (ancestor, index) =>
+        ancestor.timeline === right.ancestors[index]?.timeline &&
+        ancestor.offset === right.ancestors[index]?.offset,
+    ));
+
+/** The member drawing of `member`'s timeline first met in `manifest`, where it equals `member`; else `member`. */
+function keptMember(manifest: Manifest, member: MemberDrawing): MemberDrawing {
+  let byTimeline = keptMembers.get(manifest);
+  if (byTimeline === undefined) {
+    byTimeline = new WeakMap();
+    keptMembers.set(manifest, byTimeline);
+  }
+  const kept = byTimeline.get(member.timeline);
+  if (kept !== undefined) return sameMember(kept, member) ? kept : member;
+  byTimeline.set(member.timeline, member);
+  return member;
+}
+
+/** The frame of `frame`'s group first met in `manifest`, where it holds the same members; else `frame`. */
+function keptFrame(manifest: Manifest, frame: GroupFrame): GroupFrame {
+  let byGroup = keptFrames.get(manifest);
+  if (byGroup === undefined) {
+    byGroup = new WeakMap();
+    keptFrames.set(manifest, byGroup);
+  }
+  const kept = byGroup.get(frame.group);
+  if (kept === undefined) {
+    byGroup.set(frame.group, frame);
+    return frame;
+  }
+  const same =
+    kept === frame ||
+    (kept.members.length === frame.members.length &&
+      kept.members.every((member, index) => {
+        const other = frame.members[index];
+        return other !== undefined && sameMember(member, other);
+      }));
+  return same ? kept : frame;
+}
+
+/**
+ * What the traversal of one timeline drawn as a root finds that no length,
+ * spacing, margin or text measure changes: its entries in traversal order
+ * with their keys, styles and spans on the root's axis, their index, the
+ * root's `λ` and the proportions on its axis, and the cascade's readings of
+ * the elements its bands hold.
+ */
+type Traversal = Pick<
+  Scope,
+  | "unfolding"
+  | "carried"
+  | "at"
+  | "over"
+  | "play"
+  | "root"
+  | "entries"
+  | "rootEntry"
+  | "index"
+  | "byTraversal"
+  | "lambda"
+  | "u"
+  | "styled"
+  | "textOf"
+  | "leaderOf"
+  | "mapped"
+  | "owned"
+>;
+
+/** A traversal kept with the holder it was found under, compared by value on the next lookup. */
+interface Kept {
+  readonly holder: Holder;
+  readonly traversal: Traversal;
+}
+
+/**
+ * The traversals of the timelines drawn as roots with no FlowMap's chunks,
+ * by manifest, cascade, root and holder key: manifests and their timelines
+ * are immutable, and one cascade resolves one key under one parent style
+ * alike every time, so drawing a manifest again at another length or
+ * spacing traverses none of them again.
+ */
+const traversals = new WeakMap<
+  Manifest,
+  WeakMap<Cascade, WeakMap<TimelineManifest, Map<string, Kept>>>
+>();
+
+/**
+ * Whether two values of a key or a style are the same: identical, or arrays
+ * of the same values, or plain objects holding the same members with the
+ * same values.
+ */
+function sameValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => sameValue(item, right[index]))
+    );
+  }
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(right, key) && sameValue(Reflect.get(left, key), Reflect.get(right, key)),
+    )
+  );
+}
+
+/** The traversal of `root` held by `holder`, drawing no FlowMap's chunks, found once (`traversals`). */
+function remembered(context: Context, root: TimelineManifest, holder: Holder): Traversal {
+  const { manifest, cascade } = context;
+  let byCascade = traversals.get(manifest);
+  if (byCascade === undefined) {
+    byCascade = new WeakMap();
+    traversals.set(manifest, byCascade);
+  }
+  let byRoot = byCascade.get(cascade);
+  if (byRoot === undefined) {
+    byRoot = new WeakMap();
+    byCascade.set(cascade, byRoot);
+  }
+  let byHolder = byRoot.get(root);
+  if (byHolder === undefined) {
+    byHolder = new Map();
+    byRoot.set(root, byHolder);
+  }
+  const key = `${holder.key.type}|${addressKey(holder.key.address)}`;
+  const kept = byHolder.get(key);
+  if (
+    kept !== undefined &&
+    sameValue(kept.holder.key, holder.key) &&
+    sameValue(kept.holder.style, holder.style)
+  ) {
+    return kept.traversal;
+  }
+  const traversal = traversalOf(context, root, holder, null, null);
+  byHolder.set(key, { holder, traversal });
+  return traversal;
+}
+
+/** The traversal `traverse` reads, its arguments as there. */
+function traversalOf(
+  context: Context,
+  root: TimelineManifest,
+  holder: Holder,
+  flow: DrawnFlow | null,
+  switched: { readonly unfolding: Unfolding; readonly name: string | null } | null,
+): Traversal {
+  const { manifest, cascade } = context;
   const unfolding = switched?.unfolding ?? null;
   // The pieces the windows of a virtual card are unfolded over, on its own axis: no carry.
   const windows = switched === null ? (flow?.windows ?? null) : null;
   const windowed = windows?.unfolding ?? null;
-  const L = placement.length;
-  const h = (size: number) => measure.lineHeight(size);
-  const a = (size: number) => measure.ascent(size);
-  const d = (size: number) => measure.descent(size);
   const styled = (key: ElementKey, parent: Style): Styled => ({
     address: key.address,
     style: cascade.resolve(key, parent),
@@ -544,10 +746,6 @@ export function traverse(
     return { ...styled(key, owner.style), key };
   };
   const leaderOf = (label: Holder): Styled => styled(leaderKey(label.key), label.style);
-  const measured = (owner: Styled, text: string): Measured => {
-    const clean = cleanText(text);
-    return { clean, width: measure.width(clean, owner.style["font-size"]) };
-  };
 
   const entries: Entry[] = [];
   const reaches = new WeakMap<TimelineManifest, Real>();
@@ -807,8 +1005,6 @@ export function traverse(
   const byTraversal = (left: Entry, right: Entry) =>
     known(traversal, left) - known(traversal, right);
   const u = (value: Real) => proportion(value, lambda);
-  const relativeX = (value: Real) => L * u(value);
-  const relativeEnd = (entry: Entry) => (entry.rootEnd ? L : relativeX(entry.end));
   // How each entry is drawn: as written; on a switched card in its piece, the root holding
   // nothing; on a virtual card as written but in a window, in that window's piece.
   const unfoldingAt = (entry: Entry): Unfolding | null =>
@@ -865,15 +1061,6 @@ export function traverse(
   };
 
   return {
-    manifest,
-    placement,
-    cascade,
-    measure,
-    reading,
-    member,
-    holder,
-    flow,
-    frame,
     unfolding,
     carried: switched !== null && switched.name === null,
     at,
@@ -885,21 +1072,10 @@ export function traverse(
     index,
     byTraversal,
     lambda,
-    L,
-    S,
-    V,
     u,
-    relativeX,
-    axis: undefined,
-    drawnX: relativeX,
-    relativeEnd,
-    h,
-    a,
-    d,
     styled,
     textOf,
     leaderOf,
-    measured,
     mapped,
     owned,
   };
