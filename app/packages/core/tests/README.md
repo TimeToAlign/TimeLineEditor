@@ -6850,6 +6850,41 @@ of the set counts too:
    and for another manifest object holding the same members (a shallow copy) another list,
    equal to the first entry for entry.
 
+## The edition skeleton (`skeleton.ts`, `skeleton.test.ts`)
+
+The timing budgets of core, the layout, the arranger and the canvas read one large manifest,
+built from counts alone so that no file of about a megabyte is kept: `skeletonManifest()`, a
+skeleton of an edition's shape. One root (`book`, unit `ordinals`, its
+`meta.skeleton` `["part", "page", "accolade", "measure"]`, a segment line) holds three parts of
+12, 124 and 22 pages; the 142 pages from the second part's first page on hold 560 accolades,
+and those hold 4,238 measures: 4,960 timelines. Every count is spread as evenly as can be
+(holder `i` of `k` takes `⌊n(i + 1)/k⌋ − ⌊ni/k⌋` of `n` items): 134 pages of 4 accolades and 8
+of 3, accolades of 7 or 8 measures. A page lasts one ordinal, an accolade `1/k` of its page of
+`k`, a measure `1/n` of its accolade of `n`, each child starting where the one before ends.
+242 regions (the pieces) of 2 or 3 accolades each start on an accolade, each ending where the
+next starts and the last at the end of the last page holding accolades (154), with a section
+break at each region's start. Pages, accolades and measures carry bare names (page and
+accolade numbers, bar numbers counted from 1 in each region), the first part's pages in roman
+numerals; the title and the parts' and regions' names are about as long as an edition's own,
+since the labels' widths set the card's. The manifest is written in the form a TimeToShare file
+holds (`#` IDs, Fractions `[n, d]` in lowest terms, defaults omitted, the format's
+`@context` with the prefixes `lrmoo`, `rdf` and `schema` its root's statements and provenance
+use) and its JSON text (`skeletonText()`) is about 0.5 MB; the editor imports it as a
+`.tts.json` file.
+
+What proves the generator (`skeleton.test.ts`): the text loads without a problem, without
+warnings and without unknown keys, and each call gives a new, equal object; the four levels
+hold exactly 3 parts of 12, 124 and 22 pages, the page IDs in their order (`skeletonPages`),
+142 pages with accolades, 560 accolades (134 pages of 4 and 8 of 3), 4,238 measures of 7 or 8
+per accolade, 4,960 timelines; every child of every timeline starts where the one before it
+ends and the children's lengths sum to the parent's, exactly (rationals); the 242 regions
+each start on an accolade's start and end where the next starts, the last at 154; the 242
+flow-control elements are section breaks at the regions' starts. Drawn with the defaults and
+its own layer at the default length, the skeleton holds 5,708 drawn elements (an exact count
+the layout's budget checks), written as 6,419 SVG elements (4,499 `line`, 706 `circle`, 706
+`polygon`, 263 `text`, 242 `path`, 3 `rect`, as `pnpm -C app/packages/writers draw` writes
+them), on a card 615.2 wide: the size of the drawings the timing budgets are set for.
+
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite, whose
