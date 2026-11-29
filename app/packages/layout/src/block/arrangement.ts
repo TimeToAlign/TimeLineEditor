@@ -10,14 +10,8 @@
  * places them.
  */
 
-import {
-  cardAddress,
-  idAddress,
-  type PlaceKey,
-  placeKeyText,
-  type Real,
-} from "@timetoalign/tilie-core";
-import type { Anchor, Row } from "@timetoalign/tilie-core/drawing";
+import { cardAddress, idAddress, placeKeyText, type Real } from "@timetoalign/tilie-core";
+import { type Anchor, type Column, compareByName, type Row } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { NumberType } from "@timetoalign/timetoshare";
 import { packed } from "../arrangement.ts";
@@ -51,7 +45,7 @@ import {
   frameRoom,
   type LaidAncestorCard,
   lineAt,
-  protectedSpan,
+  reachesOf,
 } from "./ancestors.ts";
 import { axesOf } from "./axes.ts";
 import { columnsOf, contentRight, type Horizontal, horizontalOf } from "./horizontal.ts";
@@ -67,7 +61,7 @@ const LEAST_ROW_GAP = 48;
 /** How far beyond its outer frame's edge a shared root's start or end gap may begin (section 8.8). */
 const OUTER_REACH = 8;
 
-/** A block laid out side by side: its items at their places, laid out, and its ancestor cards. */
+/** A block laid out in columns: its items at their places, laid out, and its ancestor cards. */
 export interface RowLayout {
   readonly items: readonly Item[];
   readonly drawings: readonly ItemDrawing[];
@@ -75,11 +69,11 @@ export interface RowLayout {
   readonly laid: readonly LaidItem[];
   /**
    * The ancestor cards in the order they are written (section 8.5): the once cards of the shared
-   * roots line by line from the top and on each line from the left, then the ancestor cards of the
-   * roots one group hangs on, frame by frame in the row.
+   * roots, row by row, each row's line by line from the top and on each line from the left, then
+   * the ancestor cards of the roots one group hangs on, frame by frame in the item order.
    */
   readonly ancestors: readonly LaidAncestorCard[];
-  /** The shared roots line by line from the top and on each line from the left (section 1). */
+  /** The shared roots row by row, each row's line by line from the top and on each line from the left (section 1). */
   readonly roots: readonly string[];
 }
 
@@ -91,9 +85,24 @@ interface Anchored {
   readonly first: MemberLayout;
 }
 
+/**
+ * A column's anchor on a shared root (section 8.8, Columns): the anchor of its first group hanging
+ * on the root, the column's stretch there, and the room right of the column.
+ */
+interface ColumnAnchor {
+  readonly anchored: Anchored;
+  readonly start: Real;
+  readonly end: Real;
+  /** The largest right edge of the column's frames and cards, in place coordinates. */
+  readonly right: number;
+  /** The smallest left edge of the frames and cards of the next column of the row; `right` where none is. */
+  readonly next: number;
+}
+
 /** A shared root drawn once along the row, before its ordinates are known. */
 interface OnceCard {
-  readonly anchors: readonly Anchored[];
+  /** The anchors of the columns hanging on it, from the left. */
+  readonly anchors: readonly ColumnAnchor[];
   readonly layout: MemberLayout;
   readonly axis: CardAxis;
   /** The `display` of the gaps the arrangement cuts in it: its `elision-display`. */
@@ -120,87 +129,211 @@ interface Overhang {
 }
 
 /**
- * The block of `context` arranged side by side in the row `row` (sections
- * 8.6 and 8.8): its items in the row's order, each item's row extent (its
- * drawn width and the ancestor cards of roots one group hangs on that lie
- * beyond it) the row gap `max(S, 48)` right of the previous one's; the once
- * card of each shared root behind the row, drawn in runs at its anchors'
- * scales, with a gap or a seam between two anchors and a start or an end gap
- * where it runs on past its outer frames; the shared roots on lines, one
- * under another and side by side where their extents lie `S` apart, the
- * groups' cards padded so that every anchor lies on its root's line; the
- * tops so that the highest frame, card, once card or ancestor card lies at
- * the first item's default `y`, `top`; the row packed again further right
- * where a once card would lie left of `P`.
+ * The block of `context` arranged in the rows `rows` (sections 8.6 and 8.8,
+ * Drawn once): side by side one row of columns, one under another (`stacked`)
+ * one row of one column for each column, in their order. A column's items
+ * stand one under another, each at its x in the column, the first at 0 and
+ * each further group so that its stretch starts where the run of the first
+ * group placed on a shared root they share puts it; a column's row extent
+ * runs from the least to the largest edge of its items' (their drawn widths
+ * and the ancestor cards of roots one group hangs on that lie beyond them),
+ * the columns of a row packed from `P` the row gap `max(S, 48)` apart, the one
+ * column of a stacked row from `P`, an item of a stacked row hanging on no
+ * shared root at its default `x`. The once card of each shared root lies
+ * behind its row, drawn in runs at its columns' anchors' scales, with a gap or
+ * a seam between two columns and a start or an end gap where it runs on past
+ * its outer frames; a row's shared roots lie on lines, one under another and
+ * side by side where their extents lie `S` apart, the cards and the groups of
+ * each column padded so that every column anchor lies on its root's line; the
+ * tops so that the highest frame, card, once card or ancestor card of a row
+ * lies at the first item's default `y`, `top`, or, stacked, a row the
+ * block's spacing below everything above it, an item hanging on no shared root
+ * at its default `y`; a row packed again further right where a once card
+ * would lie left of `P`.
  */
 export function rowLayout(
   context: Context,
   block: Holder,
   top: number,
-  row: Row,
+  rows: readonly Row[],
+  stacked: boolean,
   measure: TextMeasure,
 ): RowLayout {
-  const { placement } = context;
-  const order = row.row;
-  const shared = new Set(row.roots);
+  const { placement, manifest } = context;
+  const spacing = placement.spacing;
+  const order = rows.flatMap((row) => row.row);
+  const shared = new Set(rows.flatMap((row) => row.roots));
   // The once cards are found on the items as first laid out: what they read of the row, its
   // frames' places, widths and heights and the block's columns, no ancestor row moves.
   const placed = placeItems(context, block, top, new Map(), [], { order });
   const before = laidOut(context, placed, measure);
   const { horizontal } = before;
+  const s0 = horizontal.s0;
   const frames = before.laid.map(({ boxes }) => boxes[0] ?? { x: 0, width: 0, height: 0 });
+  // An item a drawing passes over (an unplaced virtual timeline) stands in no column.
+  const indexOf = new Map(placed.map((item, index) => [item.key.item, index] as const));
+  const indexAt = (id: string) => known(indexOf, id);
+  const drawnItems = (column: Column) => column.items.filter((id) => indexOf.has(id));
 
   // A root that one group hangs on keeps its ancestor card behind that group's frame, laid out as
   // in a block not arranged; its abscissas widen the frame's row extent.
-  const elided = elidedRoots(context, block, frameBoxes(before.laid), horizontal.s0);
+  const elided = elidedRoots(context, block, frameBoxes(before.laid), s0);
   const ownRoot = (at: Behind) =>
     shared.has(at.ancestor.root.timeline.id) ? undefined : elided(at);
   const ownCards = (laid: LaidOut) =>
     ancestorCards(context, block, laid.items, laid.drawings, laid.horizontal, measure, ownRoot);
   const overhangs = overhangsOf(before, ownCards(before));
-  const gap = Math.max(placement.spacing, LEAST_ROW_GAP);
-  const extents = before.laid.map(({ item }, index) => {
-    const { left, right } = nth(overhangs, index);
-    return { width: left + item.scale * nth(frames, index).width + right, height: 0 };
-  });
-  const lefts = (start: number) =>
-    packed(extents, { direction: "horizontal", gap, start: { x: start, y: 0 } }).map(
-      (offset, index) => offset.x + nth(overhangs, index).left,
-    );
+  const gap = Math.max(spacing, LEAST_ROW_GAP);
 
   const ats = new Map(
-    behind(context, block, placed, horizontal.s0).map((at) => [placeKeyText(at.key), at] as const),
+    behind(context, block, placed, s0).map((at) => [placeKeyText(at.key), at] as const),
   );
-  const anchored = (anchor: Anchor): Anchored | undefined => {
-    const key: PlaceKey = { item: anchor.group, member: anchor.root };
-    const at = ats.get(placeKeyText(key));
-    if (at === undefined) return undefined;
-    return { anchor, at, first: alone(context, block, at) };
+  const atOf = (group: string, root: string) =>
+    ats.get(placeKeyText({ item: group, member: root }));
+  // Each anchor's root laid out alone once (section 8.8, step 1), however often a row reads it.
+  const anchoredFound = new Map<string, Anchored | undefined>();
+  const anchoredOf = (anchor: Anchor): Anchored | undefined => {
+    const key = placeKeyText({ item: anchor.group, member: anchor.root });
+    if (anchoredFound.has(key)) return anchoredFound.get(key);
+    const at = atOf(anchor.group, anchor.root);
+    const found = at === undefined ? undefined : { anchor, at, first: alone(context, block, at) };
+    anchoredFound.set(key, found);
+    return found;
   };
-  const byRoot = row.roots.map((root) =>
-    row.anchors
-      .filter((anchor) => anchor.root === root)
-      .flatMap((anchor) => anchored(anchor) ?? []),
-  );
-  const onceAt = (start: number) => {
-    const xs = lefts(start);
-    return byRoot.map((anchors) => onceCard(anchors, xs, frames, horizontal, measure));
-  };
-  let xs = lefts(P);
-  let once = onceAt(P);
-  const leftmost = Math.min(...once.map((card) => card.left));
-  if (leftmost < P) {
-    const start = P + (P - leftmost);
-    xs = lefts(start);
-    once = onceAt(start);
+  const named = new Map(manifest.timelines.map((root) => [root.id, root] as const));
+  const byName = (left: string, right: string) =>
+    compareByName(known(named, left), known(named, right));
+
+  // Each item's x in its column (section 8.8, Horizontally first): the first at 0, then, again and
+  // again, the first group in the item order not yet placed that hangs on a shared root a placed
+  // group hangs on, on the first such root in name order, its stretch starting where the run of
+  // the first group placed on that root puts its start.
+  const inColumn = new Map<string, number>();
+  for (const row of rows) {
+    for (const column of row.columns) {
+      const items = drawnItems(column);
+      const hanging = (group: string) => row.anchors.filter((anchor) => anchor.group === group);
+      const placedOrder: string[] = [];
+      const put = (id: string, x: number) => {
+        inColumn.set(id, x);
+        placedOrder.push(id);
+      };
+      const [head] = items;
+      if (head !== undefined) put(head, 0);
+      for (;;) {
+        const reached = new Set(placedOrder.flatMap((id) => hanging(id).map((a) => a.root)));
+        const next = items.find(
+          (id) => !inColumn.has(id) && hanging(id).some((anchor) => reached.has(anchor.root)),
+        );
+        if (next === undefined) break;
+        const [root] = hanging(next)
+          .map((anchor) => anchor.root)
+          .filter((id) => reached.has(id))
+          .sort(byName);
+        const ref = placedOrder.find((id) => hanging(id).some((anchor) => anchor.root === root));
+        const own = hanging(next).find((anchor) => anchor.root === root);
+        const refAt = ref === undefined || root === undefined ? undefined : atOf(ref, root);
+        const ownAt = root === undefined ? undefined : atOf(next, root);
+        put(
+          next,
+          refAt === undefined || ownAt === undefined || own === undefined || ref === undefined
+            ? 0
+            : runOf(refAt, s0, known(inColumn, ref))(own.start) - runOf(ownAt, s0, 0)(own.start),
+        );
+      }
+      for (const id of items) if (!inColumn.has(id)) put(id, 0);
+    }
   }
 
-  // The once card of each shared root is the ancestor card behind the first group of the row
-  // hanging on it; it aligns its frame's rows on its own rows (section 8.3), every label stack it
-  // draws counted, and an ancestor card of a root one group hangs on aligns its frame's as in a
-  // block not arranged.
+  // The row extent of each item, `left` at its x in the column less what reaches left of it, and
+  // its width; a column's from its least `left` to its largest right edge.
+  const extentOf = (id: string) => {
+    const index = indexAt(id);
+    const { left, right } = nth(overhangs, index);
+    const scale = nth(placed, index).scale;
+    return {
+      left: known(inColumn, id) - left,
+      width: left + scale * nth(frames, index).width + right,
+    };
+  };
+  const columnExtent = (column: Column) => {
+    const extents = drawnItems(column).map(extentOf);
+    const left = Math.min(...extents.map((extent) => extent.left));
+    const width = Math.max(...extents.map((extent) => extent.left - left + extent.width));
+    return { left, width };
+  };
+
+  // The places along each row and its once cards, which follow from them alone.
+  const xs = new Map<string, number>();
+  const onces: OnceCard[][] = [];
+  for (const row of rows) {
+    const hangsOnNothing = stacked && row.roots.length === 0;
+    const extents = row.columns.map(columnExtent);
+    const lefts = (start: number) => {
+      const offsets = packed(
+        extents.map(({ width }) => ({ width, height: 0 })),
+        { direction: "horizontal", gap, start: { x: start, y: 0 } },
+      );
+      const found = new Map<string, number>();
+      row.columns.forEach((column, index) => {
+        const at = nth(offsets, index).x;
+        const { left } = nth(extents, index);
+        for (const id of drawnItems(column)) {
+          found.set(id, hangsOnNothing ? P : at + (known(inColumn, id) - left));
+        }
+      });
+      return found;
+    };
+    const onceAt = (found: ReadonlyMap<string, number>) =>
+      row.roots.flatMap((root) => {
+        const anchors = columnAnchors(row, root, found);
+        return anchors.length === 0 ? [] : [onceCard(anchors, found, frames, horizontal, measure)];
+      });
+    const columnAnchors = (
+      at: Row,
+      root: string,
+      found: ReadonlyMap<string, number>,
+    ): ColumnAnchor[] => {
+      const edges = at.columns.map((column) => {
+        const items = drawnItems(column).map((id) => {
+          const index = indexAt(id);
+          const x = known(found, id);
+          return { x, right: x + nth(placed, index).scale * nth(frames, index).width };
+        });
+        return {
+          left: Math.min(...items.map((item) => item.x)),
+          right: Math.max(...items.map((item) => item.right)),
+        };
+      });
+      return at.columns.flatMap((column, index): ColumnAnchor[] => {
+        const anchor = column.anchors.find((each) => each.root === root);
+        const stretch = column.stretches.find((each) => each.root === root);
+        const anchored = anchor === undefined ? undefined : anchoredOf(anchor);
+        if (anchored === undefined || stretch === undefined) return [];
+        const { right } = nth(edges, index);
+        const next = edges[index + 1]?.left ?? right;
+        return [{ anchored, start: stretch.start, end: stretch.end, right, next }];
+      });
+    };
+    let found = lefts(P);
+    let once = onceAt(found);
+    const leftmost = Math.min(...once.map((card) => card.left));
+    if (leftmost < P) {
+      found = lefts(P + (P - leftmost));
+      once = onceAt(found);
+    }
+    for (const [id, x] of found) xs.set(id, x);
+    onces.push(once);
+  }
+
+  // The once card of each shared root is the ancestor card behind the group of the anchor of the
+  // first column of the row hanging on it; it aligns its frame's rows on its own rows (section 8.3),
+  // every label stack it draws counted, and an ancestor card of a root one group hangs on aligns
+  // its frame's as in a block not arranged.
   const onceRows = new Map(
-    once.map((card) => [placeKeyText(nth(card.anchors, 0).at.key), card.layout] as const),
+    onces
+      .flat()
+      .map((card) => [placeKeyText(nth(card.anchors, 0).anchored.at.key), card.layout] as const),
   );
   const aligned = alignedRows(
     context,
@@ -213,124 +346,226 @@ export function rowLayout(
     aligned.size === 0 ? placed : placeItems(context, block, top, aligned, placed, { order });
   const first = aligned.size === 0 ? before : laidOut(context, items, measure);
 
-  // The anchors' lines in their cards, and each group's anchors on shared roots in display order.
+  // The ordinate `yM` of each column's anchors in their cards.
   const yM = new Map<Anchored, number>();
-  for (const anchors of byRoot) {
-    for (const each of anchors) {
-      const line = anchorLine(first.drawings, each);
-      if (line !== undefined) yM.set(each, line);
+  for (const card of onces.flat()) {
+    for (const { anchored } of card.anchors) {
+      const line = anchorLine(first.drawings, anchored);
+      if (line !== undefined) yM.set(anchored, line);
     }
   }
-  const inGroup = (group: string) =>
-    byRoot
+  const anchoredByKey = new Map(
+    onces
       .flat()
-      .filter((each) => each.anchor.group === group && yM.has(each))
-      .sort((left, right) => row.anchors.indexOf(left.anchor) - row.anchors.indexOf(right.anchor));
-  const spacing = placement.spacing;
+      .flatMap((card) => card.anchors.map(({ anchored }) => anchored))
+      .map((anchored) => [placeKeyText(anchored.at.key), anchored] as const),
+  );
+  /** The column's anchors whose lines are drawn, group by group from its top, each group's in display order. */
+  const anchorsIn = (column: Column) =>
+    column.anchors.flatMap((anchor) => {
+      const anchored = anchoredByKey.get(placeKeyText({ item: anchor.group, member: anchor.root }));
+      return anchored === undefined || !yM.has(anchored) ? [] : [anchored];
+    });
 
-  // The lines (section 8.8, Vertically, step 1): each shared root in its order takes the highest
-  // line below the lines of the roots above it on which its extent overlaps none already there.
-  const extentOf = (card: OnceCard) => ({
+  // The items of a column one under another (section 8.8, Vertically): `hG`, the top of each in
+  // its column, the first at 0, each further one the block's spacing below the largest bottom edge
+  // of the items above it and of their ancestor cards of roots one group hangs on, lower where its
+  // own such cards rise above it, and lower by the gap `grown` grows above it.
+  const stackedIn = (
+    laid: LaidOut,
+    own: readonly LaidAncestorCard[],
+    grown: ReadonlyMap<string, number>,
+  ) => {
+    const reaches = reachesOf(own);
+    const tops = new Map<string, number>();
+    for (const row of rows) {
+      for (const column of row.columns) {
+        let lowest: number | undefined;
+        for (const id of drawnItems(column)) {
+          const item = nth(laid.items, indexAt(id));
+          const reach = reaches.get(placeKeyText(item.key));
+          const h =
+            (lowest === undefined
+              ? 0
+              : lowest + spacing - item.scale * Math.min(0, reach?.top ?? 0)) +
+            (grown.get(id) ?? 0);
+          tops.set(id, h);
+          const bottom = h + item.scale * Math.max(item.height, reach?.bottom ?? item.height);
+          lowest = lowest === undefined ? bottom : Math.max(lowest, bottom);
+        }
+      }
+    }
+    return tops;
+  };
+  const h0 = stackedIn(first, ownCards(first), new Map());
+  /** `ŷM = hG + sG × yM`, the ordinate of a column's anchor in its column. */
+  const yHat = (anchored: Anchored) =>
+    known(h0, anchored.anchor.group) + anchored.at.item.scale * known(yM, anchored);
+
+  // Row by row: its lines (section 8.8, Vertically, step 1), each shared root in its order taking
+  // the highest line below the lines of the roots above it on which its extent overlaps none
+  // already there; their ordinates (step 2), the first at 0, each further one below the cards of
+  // the line above and as low as each column lying on both needs; the padding (step 3), the gap
+  // above each later anchor's card in its frame, or above its group in its column, grown by what
+  // its root's line asks beyond the column's own distance.
+  const extentOfCard = (card: OnceCard) => ({
     left: card.left,
     right: card.left + card.scale * (card.right + SHADOW_OFFSET),
   });
-  const lineOf = new Map<string, number>();
-  const lines: number[][] = [];
-  row.roots.forEach((root, index) => {
-    const mine = extentOf(nth(once, index));
-    let line = 0;
-    for (const [upper, lower] of row.above) {
-      if (lower === root) line = Math.max(line, known(lineOf, upper) + 1);
-    }
-    const apart = (other: number) => {
-      const theirs = extentOf(nth(once, other));
-      return mine.right + spacing <= theirs.left || theirs.right + spacing <= mine.left;
-    };
-    while (line < lines.length && !nth(lines, line).every(apart)) line++;
-    if (line === lines.length) lines.push([]);
-    nth(lines, line).push(index);
-    lineOf.set(root, line);
-  });
-
-  // The ordinates of the lines (step 2): the first at 0, each further one below the cards of the
-  // line above and as low as each group lying on both needs.
-  const lineY: number[] = [];
-  const ordinate = new Map<string, number>();
-  lines.forEach((indices, line) => {
-    if (line === 0) {
-      lineY.push(0);
-    } else {
-      const above = nth(lines, line - 1);
-      const candidates = [
-        nth(lineY, line - 1) +
-          Math.max(...above.map((index) => extentBelow(nth(once, index)))) +
-          spacing +
-          Math.max(...indices.map((index) => extentAbove(nth(once, index)))),
-      ];
-      for (const index of indices) {
-        for (const each of nth(byRoot, index)) {
-          const own = inGroup(each.anchor.group);
-          const at = own.indexOf(each);
-          const previous = at > 0 ? own[at - 1] : undefined;
-          if (previous === undefined) continue;
-          const Q = ordinate.get(previous.anchor.root);
-          if (Q === undefined) continue;
-          candidates.push(Q + each.at.item.scale * (known(yM, each) - known(yM, previous)));
-        }
-      }
-      lineY.push(Math.max(...candidates));
-    }
-    for (const index of indices) ordinate.set(nth(row.roots, index), nth(lineY, line));
-  });
-
-  // Padding (step 3): each later anchor's card lies lower by what its root's line asks beyond the
-  // group's own distance, the gap above it grown so.
   const padding = new Map<string, number>();
-  const groups = [...new Set(row.anchors.map((anchor) => anchor.group))];
-  for (const group of groups) {
-    const own = inGroup(group);
-    own.forEach((each, index) => {
-      const previous = index > 0 ? own[index - 1] : undefined;
-      if (previous === undefined) return;
-      const sG = each.at.item.scale;
-      const delta =
-        (known(ordinate, each.anchor.root) - known(ordinate, previous.anchor.root)) / sG -
-        (known(yM, each) - known(yM, previous));
-      if (delta !== 0)
-        padding.set(placeKeyText({ item: group, member: each.anchor.member }), delta);
+  const grown = new Map<string, number>();
+  const laidRows = rows.map((row, rowAt) => {
+    const once = nth(onces, rowAt);
+    const cardOf = new Map(
+      once.map((card) => [nth(card.anchors, 0).anchored.anchor.root, card] as const),
+    );
+    const roots = row.roots.filter((root) => cardOf.has(root));
+    const lineOf = new Map<string, number>();
+    const lines: string[][] = [];
+    for (const root of roots) {
+      const mine = extentOfCard(known(cardOf, root));
+      let line = 0;
+      for (const [upper, lower] of row.above) {
+        const above = lineOf.get(upper);
+        if (lower === root && above !== undefined) line = Math.max(line, above + 1);
+      }
+      const apart = (other: string) => {
+        const theirs = extentOfCard(known(cardOf, other));
+        return mine.right + spacing <= theirs.left || theirs.right + spacing <= mine.left;
+      };
+      while (line < lines.length && !nth(lines, line).every(apart)) line++;
+      if (line === lines.length) lines.push([]);
+      nth(lines, line).push(root);
+      lineOf.set(root, line);
+    }
+    const lineY: number[] = [];
+    const ordinate = new Map<string, number>();
+    lines.forEach((onLine, line) => {
+      if (line === 0) {
+        lineY.push(0);
+      } else {
+        const above = nth(lines, line - 1);
+        const candidates = [
+          nth(lineY, line - 1) +
+            Math.max(...above.map((root) => extentBelow(known(cardOf, root)))) +
+            spacing +
+            Math.max(...onLine.map((root) => extentAbove(known(cardOf, root)))),
+        ];
+        for (const column of row.columns) {
+          const own = anchorsIn(column);
+          own.forEach((each, index) => {
+            const previous = index > 0 ? own[index - 1] : undefined;
+            if (previous === undefined || !onLine.includes(each.anchor.root)) return;
+            const Q = ordinate.get(previous.anchor.root);
+            if (Q === undefined) return;
+            candidates.push(Q + (yHat(each) - yHat(previous)));
+          });
+        }
+        lineY.push(Math.max(...candidates));
+      }
+      for (const root of onLine) ordinate.set(root, nth(lineY, line));
     });
-  }
+    for (const column of row.columns) {
+      const own = anchorsIn(column);
+      own.forEach((each, index) => {
+        const previous = index > 0 ? own[index - 1] : undefined;
+        if (previous === undefined) return;
+        const delta =
+          known(ordinate, each.anchor.root) -
+          known(ordinate, previous.anchor.root) -
+          (yHat(each) - yHat(previous));
+        if (delta === 0) return;
+        const { group } = each.anchor;
+        if (group === previous.anchor.group) {
+          const key = placeKeyText({ item: group, member: each.anchor.member });
+          padding.set(key, delta / each.at.item.scale);
+        } else {
+          grown.set(group, (grown.get(group) ?? 0) + delta);
+        }
+      });
+    }
+    return { row, once, lines, ordinate };
+  });
   const padded =
     padding.size === 0
       ? items
       : placeItems(context, block, top, aligned, items, { order, padding });
   const paddedLaid = padding.size === 0 ? first : laidOut(context, padded, measure);
-
-  // The tops (step 4): a group at its first anchor's on a shared root, a once card at its line less
-  // its reach above it, every item hanging on no shared root at the highest of them, the row's
-  // top, or 0 where there is none; then all moved so that the highest frame, card, once card or
-  // ancestor card of a root one group hangs on lies at `top`.
-  const tops = new Map<string, number>();
-  for (const group of groups) {
-    const [head] = inGroup(group);
-    if (head === undefined) continue;
-    tops.set(group, known(ordinate, head.anchor.root) - head.at.item.scale * known(yM, head));
-  }
-  const onceTops = once.map(
-    (card, index) => known(ordinate, nth(row.roots, index)) - extentAbove(card),
-  );
-  const highest = [...tops.values(), ...onceTops];
-  const T0 = highest.length === 0 ? 0 : Math.min(...highest);
-  const itemTop = (item: Item) => tops.get(item.key.item) ?? T0;
   const own = ownCards(paddedLaid);
-  const ownTops = own.map((card) => {
-    const item = padded.find((each) => each.key.item === card.group);
-    return item === undefined ? T0 : itemTop(item) + item.scale * card.y;
-  });
-  const T = Math.min(...onceTops, ...ownTops, ...padded.map(itemTop));
-  const shift = top - T;
+  const reaches = reachesOf(own);
+  const hG = stackedIn(paddedLaid, own, grown);
+
+  // The tops (step 4), row by row: a column at its first anchor's on its root less that anchor's
+  // ordinate in it, each of its items that top plus its own; a once card at its line less its
+  // reach above it; every column hanging on no shared root at the highest of them, the row's top,
+  // or 0 where there is none. Then everything moves so that the highest frame, card, once card or
+  // ancestor card of a root one group hangs on lies at `top`; stacked, each row the block's spacing
+  // below the largest bottom edge of everything above it, an item hanging on no shared root at its
+  // default `y`.
+  const ys = new Map<string, number>();
+  const onceTops = new Map<OnceCard, number>();
+  let lowest: number | undefined;
+  for (const { row, once, ordinate } of laidRows) {
+    const columnTops = new Map<Column, number>();
+    for (const column of row.columns) {
+      const [head] = anchorsIn(column);
+      if (head !== undefined) {
+        columnTops.set(column, known(ordinate, head.anchor.root) - yHat(head));
+      }
+    }
+    const cardTops = once.map(
+      (card) => known(ordinate, nth(card.anchors, 0).anchored.anchor.root) - extentAbove(card),
+    );
+    const highest = [...columnTops.values(), ...cardTops];
+    const T0 = highest.length === 0 ? 0 : Math.min(...highest);
+    const tops = new Map<string, number>();
+    for (const column of row.columns) {
+      const columnTop = columnTops.get(column) ?? T0;
+      for (const id of drawnItems(column)) tops.set(id, columnTop + known(hG, id));
+    }
+    const ids = row.columns.flatMap(drawnItems);
+    const bottomOf = (id: string, y: number) => {
+      const item = nth(padded, indexAt(id));
+      const reach = reaches.get(placeKeyText(item.key));
+      return y + item.scale * Math.max(item.height, reach?.bottom ?? item.height);
+    };
+    let shift: number;
+    if (stacked && row.roots.length === 0) {
+      // An item hanging on no shared root lies at its default `y` (section 8.6).
+      const [id] = ids;
+      const item = id === undefined ? undefined : nth(padded, indexAt(id));
+      const reach = item === undefined ? undefined : reaches.get(placeKeyText(item.key));
+      const y =
+        lowest === undefined || item === undefined
+          ? top
+          : lowest + spacing - item.scale * Math.min(0, reach?.top ?? 0);
+      shift = y - (id === undefined ? 0 : known(tops, id));
+    } else {
+      const ownTops = own.flatMap((card) => {
+        const y = tops.get(card.group);
+        if (y === undefined) return [];
+        const item = nth(padded, indexAt(card.group));
+        return [y + item.scale * card.y];
+      });
+      const T = Math.min(...cardTops, ...ownTops, ...ids.map((id) => known(tops, id)));
+      const Y = !stacked || lowest === undefined ? top : lowest + spacing;
+      shift = Y - T;
+    }
+    for (const id of ids) {
+      const y = known(tops, id) + shift;
+      ys.set(id, y);
+      const bottom = bottomOf(id, y);
+      lowest = lowest === undefined ? bottom : Math.max(lowest, bottom);
+    }
+    once.forEach((card, index) => {
+      const y = nth(cardTops, index) + shift;
+      onceTops.set(card, y);
+      const bottom = y + card.scale * card.height;
+      lowest = lowest === undefined ? bottom : Math.max(lowest, bottom);
+    });
+  }
   const final = padded.map(
-    (item, index): Item => ({ ...item, x: nth(xs, index), y: itemTop(item) + shift }),
+    (item): Item => ({ ...item, x: known(xs, item.key.item), y: known(ys, item.key.item) }),
   );
   const result = laidOut(context, final, measure);
   // The ancestor cards of roots one group hangs on move with their frames.
@@ -340,27 +575,46 @@ export function rowLayout(
     const place = { x: item.x, y: item.y, scale: item.scale };
     return { ...card, place, exposure: { ...card.exposure, place } };
   });
-  // The once cards, line by line from the top and on each line from the left.
-  const written = lines.flatMap((indices) =>
-    [...indices].sort((left, right) => nth(once, left).left - nth(once, right).left),
-  );
+  // The once cards row by row, each row's line by line from the top and on each line from the left.
+  const written = laidRows.flatMap(({ once, lines }) => {
+    const cardOf = new Map(
+      once.map((card) => [nth(card.anchors, 0).anchored.anchor.root, card] as const),
+    );
+    return lines.flatMap((onLine) =>
+      onLine
+        .map((root) => ({ root, card: known(cardOf, root) }))
+        .sort((left, right) => left.card.left - right.card.left),
+    );
+  });
+  const rowOfRoot = new Map(rows.flatMap((row) => row.roots.map((root) => [root, row] as const)));
   return {
     ...result,
     ancestors: [
-      ...written.flatMap((index) => {
-        const card = nth(once, index);
-        return yM.has(nth(card.anchors, 0))
-          ? laidOnce(
-              context,
-              card,
-              nth(onceTops, index) + shift,
-              groupsOn(row, nth(row.roots, index)),
-            )
-          : [];
-      }),
+      ...written.flatMap(({ root, card }) =>
+        yM.has(nth(card.anchors, 0).anchored)
+          ? laidOnce(context, card, known(onceTops, card), groupsOn(known(rowOfRoot, root), root))
+          : [],
+      ),
       ...ownPlaced,
     ],
-    roots: written.map((index) => nth(row.roots, index)),
+    roots: written.map(({ root }) => root),
+  };
+}
+
+/**
+ * The run of the anchor of the ancestor card `at` with its frame at `xG` (section 8.8, The axis of
+ * a once card): `XM(t) = xG + sG × (x0 + (L × u − D))`, `u` the proportion of `t − a` of `λ`, `x0`
+ * the start `s0` of the block's member drawings and `D` the shrinks of the frame's gaps with `q ≤
+ * u`; where `R`'s ancestor line in `M`'s card puts `t`, continued to either side of `M`'s span.
+ */
+function runOf(at: Behind, s0: number, xG: number): (t: Real) => number {
+  const { item } = at;
+  const frameGaps = item.elisions?.gaps ?? [];
+  return (t: Real): number => {
+    const u = proportion(add(t, negate(at.below)), at.lambda);
+    let D = 0;
+    for (const gap of frameGaps) if (gap.ub <= u) D = D + gap.shrink;
+    return xG + item.scale * (s0 + (item.length * u - D));
   };
 }
 
@@ -416,61 +670,48 @@ interface OuterGap {
 }
 
 /**
- * The once card of a shared root along the row, its items' left edges `xs`
- * and their laid boxes `frames` (section 8.8, Drawn once, The axis of a once
- * card): `R`'s line in runs, the run of an anchor `M` of a group `G` at
- * `(xG, sG)` giving `t` the x `XM(t) = xG + sG × (x0 + (L × u − D))`; between
- * two anchors next to each other a gap from the largest whole unit `s` no
- * less than the first's end with `XA(s) ≤ c − 16` to the smallest `e` no
- * more than the second's start with `XB(e) ≥ c + 16`, or a seam at
- * `max(b, min(a, s))` where `s` is not below `e`; the gaps carried from each
- * anchor's frame in its run; left of the first stretch and right of the last
- * `R` running on outwards from the outer frames' edges (`XO`), cut by a
+ * The once card of a shared root along the row, the anchors `anchors` of the
+ * columns hanging on it from the left, the items' left edges `xs` by ID and
+ * their laid boxes `frames` (section 8.8, Drawn once, The axis of a once
+ * card): `R`'s line in runs, one for each column, at its anchor's frame's
+ * scale (`runOf`); between two columns next to each other a gap from the
+ * largest whole unit `s` no less than the first's stretch's end with `XA(s) ≤
+ * c − 16` to the smallest `e` no more than the second's stretch's start with
+ * `XB(e) ≥ c + 16`, `c` the middle of the room right of the first column, or
+ * a seam at `max(b, min(a, s))` where `s` is not below `e`; the gaps carried
+ * from each column's anchor's frame in its run; left of the first column's
+ * stretch and right of the last's `R` running on outwards (`XO`), cut by a
  * start gap or an end gap 32 wide where more than 32 of it lies beyond the
- * whole unit within 8 of that edge, so that it ends at most 40 beyond the
- * outer frames. It draws no card elision and derives none, whatever its
- * mode. `R` is laid out alone behind its first group, at that card's `LA`,
- * on that axis.
+ * whole unit within 8 of `xl` or `xr`, so that it ends at most 40 beyond
+ * them. It draws no card elision and derives none, whatever its mode. `R` is
+ * laid out alone behind the group of the first column's anchor, at that
+ * card's `LA`, on that axis.
  */
 function onceCard(
-  anchors: readonly Anchored[],
-  xs: readonly number[],
+  anchors: readonly ColumnAnchor[],
+  xs: ReadonlyMap<string, number>,
   frames: readonly { readonly x: number; readonly width: number; readonly height: number }[],
   horizontal: Horizontal,
   measure: TextMeasure,
 ): OnceCard {
-  const head = nth(anchors, 0);
-  const last = nth(anchors, anchors.length - 1);
+  const head = nth(anchors, 0).anchored;
+  const last = nth(anchors, anchors.length - 1).anchored;
   const { first } = head;
   const scope = first.scope;
   const R = scope.rootEntry.manifest;
   const numberType = R.number_type;
   const s0 = horizontal.s0;
   const s1 = head.at.item.scale;
-  // `XM(t)` of each anchor's run: where `R`'s ancestor line in `M`'s card puts `t`, continued.
-  const runOf = ({ at }: Anchored) => {
-    const { item } = at;
-    const xG = nth(xs, at.frameAt);
-    const frameGaps = item.elisions?.gaps ?? [];
-    return (t: Real): number => {
-      const u = proportion(add(t, negate(at.below)), at.lambda);
-      let D = 0;
-      for (const gap of frameGaps) if (gap.ub <= u) D = D + gap.shrink;
-      return xG + item.scale * (s0 + (item.length * u - D));
-    };
-  };
-  const runs = anchors.map(runOf);
-  // The room right of each anchor's frame: the mean of its right edge and the next item's left.
+  // `XM(t)` of each column's anchor's run: where `R`'s ancestor line in `M`'s card puts `t`, continued.
+  const runs = anchors.map(({ anchored: { at } }) => runOf(at, s0, known(xs, at.key.item)));
+  // The room right of each column: the mean of its largest right edge and the next column's least left.
   const between = anchors.slice(1).map((after, index) => {
     const before = nth(anchors, index);
     const XA = nth(runs, index);
     const XB = nth(runs, index + 1);
-    const frameAt = before.at.frameAt;
-    const right = nth(xs, frameAt) + before.at.item.scale * nth(frames, frameAt).width;
-    const next = xs[frameAt + 1] ?? right;
-    const c = (right + next) / 2;
-    const b = before.anchor.end;
-    const a = after.anchor.start;
+    const c = (before.right + before.next) / 2;
+    const b = before.end;
+    const a = after.start;
     const s = largestWhole(b, numberType, (t) => XA(t) <= c - HALF_GAP) ?? b;
     const e = smallestWhole(a, numberType, (t) => XB(t) >= c + HALF_GAP) ?? a;
     if (compareReal(s, e) < 0) return { start: s, end: e, XA, XB };
@@ -479,8 +720,8 @@ function onceCard(
     return { start: m, end: m, XA, XB };
   });
 
-  const [protectedStart] = protectedSpan(head.at);
-  const [, protectedEnd] = protectedSpan(last.at);
+  const protectedStart = nth(anchors, 0).start;
+  const protectedEnd = nth(anchors, anchors.length - 1).end;
   const sN = last.at.item.scale;
   // The room the first and the last group's frames leave left and right of their member drawings
   // (section 8.8, step 2), the widths of the card's seams at the ends of its stretches.
@@ -559,8 +800,7 @@ function onceCard(
   const gaps: PlacedGap[] =
     startGap === undefined ? [] : [outer(startGap, XO(startGap.e) - STANDARD_GAP)];
   const seams: PlacedSeam[] = [];
-  anchors.forEach((each, index) => {
-    const { at } = each;
+  anchors.forEach(({ anchored: { at } }, index) => {
     const scale = at.item.scale;
     for (const carried of carriedGaps(at.item.elisions, at.ts, at.lambda, numberType)) {
       gaps.push({
@@ -681,7 +921,7 @@ function laidOnce(
   groups: readonly string[],
 ): LaidAncestorCard[] {
   if (!card.drawn) return [];
-  const head = nth(card.anchors, 0);
+  const head = nth(card.anchors, 0).anchored;
   const { at } = head;
   const { ancestor, ref, style, key } = at;
   const root = ancestor.root;

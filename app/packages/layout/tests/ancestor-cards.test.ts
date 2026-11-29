@@ -1,10 +1,19 @@
 import {
   type ElementAddress,
+  isLoadError,
+  loadManifest,
   type Manifest,
   sameAddress,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
-import { canonicalOrder, type Graphical, validate, withFileIds } from "@timetoalign/timetoshare";
+import { hasSharedRoot } from "@timetoalign/tilie-core/drawing";
+import {
+  canonicalOrder,
+  dumps,
+  type Graphical,
+  validate,
+  withFileIds,
+} from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { placedAt, placedAxis, placedBox } from "../src/canvas.ts";
 import { groupstampElements } from "../src/groupstamps.ts";
@@ -30,7 +39,6 @@ import {
   AUTO_ELISIONS,
   at,
   BLOCK,
-  boxesOf,
   drawFixture,
   edit,
   FULL_CARDS,
@@ -39,7 +47,6 @@ import {
   loadFile,
   manifestNames,
   metrics,
-  ROOT_ARCS_ALONE,
   set,
 } from "./support.ts";
 
@@ -51,18 +58,18 @@ const plain = (name: string, extra: Graphical[] = []) =>
 
 /**
  * The number of ancestor cards each manifest fixture draws with the defaults (section 8.8, Which):
- * one per group and root of a child member, so two for the score of `bundle_shared_parent`
- * behind its two frames, three for the three roots behind the one frame of
- * `group_parents_mixed` and four for the Suite behind the four frames of
- * `bundle_elided_layerit`; none for every fixture not listed.
+ * one per group and root of a child member, a shared root drawn once (section 8.8, Drawn once),
+ * so one for the score of `bundle_shared_parent` and one for the Suite of
+ * `bundle_elided_layerit`, three for the three roots behind the one frame of
+ * `group_parents_mixed`; none for every fixture not listed.
  */
 const ANCESTOR_CARDS: Readonly<Record<string, number>> = {
-  "bundles/bundle_arranged_conflict": 2,
-  "bundles/bundle_arranged_roots": 5,
-  "bundles/bundle_elided_layerit": 4,
+  "bundles/bundle_arranged_conflict": 1,
+  "bundles/bundle_arranged_roots": 2,
+  "bundles/bundle_elided_layerit": 1,
   "bundles/bundle_elisions_stored": 2,
   "bundles/bundle_mixed": 1,
-  "bundles/bundle_shared_parent": 2,
+  "bundles/bundle_shared_parent": 1,
   "groups/group_child_member": 1,
   "groups/group_child_member_stamps": 1,
   "groups/group_elided_inside": 1,
@@ -671,137 +678,6 @@ describe("an ancestor card and the alignment anchors", () => {
   });
 });
 
-describe("the ancestor cards of bundle_shared_parent", () => {
-  // Drawn whole: their gaps are the subject of `elisions.test.ts`; `score`'s jump with its arc.
-  const drawing = drawFixture("bundles/bundle_shared_parent", [FULL_CARDS, ROOT_ARCS_ALONE]);
-  const keys = [
-    { item: "group_1", member: "score" },
-    { item: "group_2", member: "score" },
-  ];
-
-  it("lie behind both frames, each at its own frame's proportions", () => {
-    expect(drawing.origin).toEqual({ x: 826.0802408854167, y: 10.671875 });
-    expect([drawing.width, drawing.height]).toEqual([2095.416097005208, 516.6796875]);
-    expect(
-      ancestorsOf(drawing).map((box) => [
-        box.key,
-        box.address,
-        box.holder,
-        box.ancestor,
-        box.x,
-        box.y,
-        box.width,
-        box.height,
-      ]),
-    ).toEqual([
-      [
-        keys[0],
-        { id: "score", part: ["card"] },
-        null,
-        { group: "group_1", member: "exposition", groups: ["group_1"] },
-        674.6666666666667,
-        28.8046875,
-        1410.7494303385415,
-        166.8828125,
-      ],
-      [
-        keys[1],
-        { id: "score", part: ["card"] },
-        null,
-        { group: "group_2", member: "recapitulation", groups: ["group_2"] },
-        8,
-        258.4921875,
-        1370.7494303385417,
-        166.8828125,
-      ],
-    ]);
-  });
-
-  it("each is score drawn alone at its length, moved", () => {
-    const manifest = edit("bundles/bundle_shared_parent", {
-      type: "remove",
-      targets: ["group_1", "group_2", "take_1", "take_2", "page"].map((id) => ({
-        block: BLOCK,
-        id,
-      })),
-    });
-    const reference = draw(
-      manifest,
-      { ...DEFAULT_PLACEMENT, length: 1066.6666666666665 },
-      [DEFAULT_LAYER, ROOT_ARCS_ALONE, manifestLayer(manifest)],
-      metrics,
-    );
-    const [, rootCard] = reference.boxes;
-    if (rootCard === undefined) throw new Error("the reference draws no card");
-    expect(rootCard.height).toBe(166.8828125);
-    expect(span(lineOf(reference.elements, "timeline", at("score")))[0] - rootCard.y).toBe(
-      110.4296875,
-    );
-    // Its line lies on score's ancestor row in its member's card, as drawn with the hiding layer.
-    const without = drawFixture("bundles/bundle_shared_parent", [
-      HIDDEN_ANCESTOR_CARDS,
-      ROOT_ARCS_ALONE,
-    ]);
-    expect(without.origin).toEqual({ x: 0, y: 0 });
-    expect(
-      without.elements
-        .filter((item) => item.type === "ancestor" && sameAddress(item.address, at("score")))
-        .map((item) => span(item)[0]),
-    ).toEqual([128.5625, 358.25]);
-    expect(boxesOf(without, "frame")[0]?.y).toBe(28.8046875);
-    expect(without.height).toBe(506.0078125);
-  });
-
-  it("draw score's line twice, keyed by each card", () => {
-    const lines = [...lineAxes(drawing).values()].filter(
-      (line) => line.ancestor !== undefined && line.timeline === "score",
-    );
-    expect(
-      lines.map((line) => [
-        line.card,
-        line.y,
-        line.xStart,
-        line.xEnd,
-        String(line.drawnLength),
-        line.ancestor,
-      ]),
-    ).toEqual([
-      [
-        keys[0],
-        139.234375,
-        961.4703776041667,
-        1361.4703776041667,
-        "12",
-        { group: "group_1", member: "exposition" },
-      ],
-      [
-        keys[0],
-        139.234375,
-        1401.4703776041667,
-        2068.137044270833,
-        "20",
-        { group: "group_1", member: "exposition" },
-      ],
-      [
-        keys[1],
-        368.921875,
-        167.41357421875,
-        834.0802408854167,
-        "20",
-        { group: "group_2", member: "recapitulation" },
-      ],
-      [
-        keys[1],
-        368.921875,
-        961.4703776041667,
-        1361.4703776041667,
-        "12",
-        { group: "group_2", member: "recapitulation" },
-      ],
-    ]);
-  });
-});
-
 describe("the hover readers on the lines of the ancestor card of group_parent_both", () => {
   const drawing = shown("group_parent_both");
   const lines = [...lineAxes(drawing).entries()];
@@ -868,6 +744,71 @@ describe("the hover readers on the lines of the ancestor card of group_parent_bo
     });
   });
 });
+
+/**
+ * The bundle "Rising": `score` and `parts`, 32 quarters each, each holding two children 16 long at
+ * 0 and 8, as `bundle_arranged_conflict`'s `score` holds its two themes, each child with an editor's
+ * named timestamps `origin` and `length`, the first child of each the one member of a group, so
+ * that each root hangs one group.
+ */
+function rising(): Manifest {
+  const pair = (value: number) => [value, 1];
+  const timeline = (id: string, name: string, length: number, extra: object = {}) => ({
+    id,
+    name,
+    unit: "quarters",
+    number_type: "fraction",
+    length: pair(length),
+    ...extra,
+  });
+  const root = (id: string, name: string, children: readonly [string, string][]) =>
+    timeline(id, name, 32, {
+      children: children.map(([child, title], index) =>
+        timeline(child, title, 16, { offset: pair(8 * index), locked: true }),
+      ),
+    });
+  const children = ["theme_a", "theme_b", "part_a", "part_b"];
+  const timestamps = children.flatMap((child, index) =>
+    [
+      ["origin", 0],
+      ["length", 16],
+    ].map(([name, at], second) => ({
+      id: `timestamp_${2 * index + second + 1}`,
+      timeline: child,
+      name,
+      coordinate: pair(Number(at)),
+      display: ["wedge", "coordinate", "cross_section"],
+      // A groupstamp needs a member: the first child of each root.
+      groupstamp: index % 2 === 0,
+    })),
+  );
+  const value = {
+    timetoshare: "0.2.0",
+    name: "Rising",
+    timelines: [
+      root("score", "Score", [
+        ["theme_a", "Theme A"],
+        ["theme_b", "Theme B"],
+      ]),
+      root("parts", "Parts", [
+        ["part_a", "Part A"],
+        ["part_b", "Part B"],
+      ]),
+    ],
+    groups: [
+      { id: "group_1", name: "A", members: ["theme_a"] },
+      { id: "group_2", name: "B", members: ["part_a"] },
+    ],
+    graphical: { timestamps },
+  };
+  const manifest = loadManifest(dumps(withFileIds(value)));
+  if (isLoadError(manifest)) throw new Error(JSON.stringify(manifest.problems));
+  return manifest;
+}
+
+/** A manifest drawn with the defaults. */
+const drawManifest = (manifest: Manifest) =>
+  draw(manifest, DEFAULT_PLACEMENT, [DEFAULT_LAYER, manifestLayer(manifest)], metrics);
 
 describe("no card overlaps another item's", () => {
   /** The record of the item keyed `{item: id}`. */
@@ -940,7 +881,7 @@ describe("no card overlaps another item's", () => {
   });
 
   it("moves a frame whose card rises above it down by the rise", () => {
-    const drawing = drawFixture("bundles/bundle_arranged_conflict");
+    const drawing = drawManifest(rising());
     const [f1, f2] = ["group_1", "group_2"].map((id) => itemOf(drawing, id)) as [
       DrawnBox,
       DrawnBox,
@@ -966,7 +907,7 @@ describe("no card overlaps another item's", () => {
     expect(f2.y).toBe(c2.y + rise2);
   });
 
-  it.each(manifestNames())(
+  it.each(manifestNames().filter((name) => !hasSharedRoot(loadFile(name))))(
     "%s: each item lies 8 below every extent before it, its cards included",
     (name) => {
       const drawing = drawFixture(name);

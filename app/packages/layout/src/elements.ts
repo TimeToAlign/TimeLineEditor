@@ -52,14 +52,15 @@ export interface Placement {
 }
 
 /**
- * The arrangement a drawing states (section 1): its direction as asked, the IDs of its items in
- * the order they are drawn (for `horizontal` the row, else the item order), the shared roots drawn
- * once, line by line from the top and on each line from the left (none unless drawn side by side),
- * and, where `horizontal` is refused and the block drawn `vertical`, the conflict.
+ * The arrangement a drawing states (section 1), one in effect by default included: its direction,
+ * its columns in the order they stand (for `horizontal` the row, else the item order), each the
+ * IDs of its items from the top, the shared roots drawn once, column by column for `vertical`,
+ * line by line from the top and on each line from the left, and, where `horizontal` is refused and
+ * the block drawn `vertical`, the conflict.
  */
 export interface DrawnArrangement {
   readonly direction: ItemDirection;
-  readonly row: readonly string[];
+  readonly columns: readonly (readonly string[])[];
   readonly roots: readonly string[];
   readonly refused?: ArrangementConflict;
 }

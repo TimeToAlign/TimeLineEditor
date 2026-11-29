@@ -12,16 +12,16 @@ import {
   indexOf,
   isNamed,
   type Manifest,
-  placeKeyText,
   TITLE_ADDRESS,
 } from "@timetoalign/tilie-core";
 import {
   type ArrangementConflict,
+  arrangementInEffect,
   BLOCK_KEY,
   isArrangementConflict,
-  itemOrder,
   type Row,
   rowOf,
+  stackOf,
 } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
 import { anchorElements } from "./anchors.ts";
@@ -31,11 +31,12 @@ import {
   elidedRoots,
   frameBoxes,
   type LaidAncestorCard,
+  reachesOf,
 } from "./block/ancestors.ts";
 import { rowLayout } from "./block/arrangement.ts";
 import { emitDrawing } from "./block/emit.ts";
 import { type LaidItem, laidOut } from "./block/items.ts";
-import { placeItems, type Reach, titleOf } from "./block/places.ts";
+import { placeItems, titleOf } from "./block/places.ts";
 import type { DrawnAxis, DrawnBox } from "./boxes.ts";
 import { Cascade } from "./cascade.ts";
 import { F, P } from "./constants.ts";
@@ -59,12 +60,13 @@ import type { Context, Holder } from "./traversal.ts";
  * anchors of its named MatchStamps are drawn last, over everything (section
  * 8.7).
  *
- * An arranged block (sections 8.6 and 8.8) takes its items in the
- * arrangement's item order, each at its default place; side by side, in the
- * row core's `rowOf` gives, every root that two or more groups hang on drawn
- * once behind it, a root that one group hangs on behind that group's frame;
- * where `rowOf` refuses the row, one under another in the item order. The
- * drawing states the arrangement, the shared roots line by line.
+ * An arranged block (sections 8.6 and 8.8), one arranged by default
+ * included (a block stating none in which a root is shared is side by side),
+ * takes its items in the arrangement's item order, in columns, every root
+ * that two or more groups hang on drawn once, a root that one group hangs on
+ * behind that group's frame: side by side, in the row core's `rowOf` gives;
+ * one under another, and where `rowOf` refuses the row, column under column.
+ * The drawing states the arrangement, its columns and its shared roots.
  *
  * `manifest` is in canonical order, as every manifest core reads or settles
  * is: the drawing follows the order of its arrays and never copies it. Its
@@ -100,21 +102,24 @@ export function draw(
   const Pt = (title === undefined ? P : P + measure.lineHeight(title.size) + F) + margin;
 
   const asked = arranged(manifest, placement);
-  const { row } = asked;
+  const { rows: arrangedRows, stacked } = asked;
   let { arrangement } = asked;
   let laid: readonly LaidItem[];
   let ancestors: readonly LaidAncestorCard[];
-  if (row !== null) {
-    const side = rowLayout(context, block, Pt, row, measure);
+  if (arrangement !== undefined && (!stacked || arrangedRows.some((row) => row.roots.length > 0))) {
+    const side = rowLayout(context, block, Pt, arrangedRows, stacked, measure);
     laid = side.laid;
     ancestors = side.ancestors;
-    // The shared roots as the drawing states them: line by line, on each line from the left.
-    if (arrangement !== undefined) arrangement = { ...arrangement, roots: side.roots };
+    // The shared roots as the drawing states them: row by row, each row's line by line, on each
+    // line from the left.
+    arrangement = { ...arrangement, roots: side.roots };
   } else {
-    // The member cards whose ancestor rows lie at their roots' heights (section 8.3) are laid out
-    // again on the rows of the ancestor cards behind them, which read their frames as first laid
-    // out; nothing else moves.
-    const order = arrangement === undefined ? {} : { order: arrangement.row };
+    // Free, or one under another without a shared root: every item at its place, or at its
+    // default place in the item order. The member cards whose ancestor rows lie at their roots'
+    // heights (section 8.3) are laid out again on the rows of the ancestor cards behind them,
+    // which read their frames as first laid out; nothing else moves.
+    const order =
+      arrangement === undefined ? {} : { order: arrangedRows.flatMap((row) => row.row) };
     const placed = placeItems(context, block, Pt, new Map(), [], order);
     const before = laidOut(context, placed, measure);
     const rootOf = elidedRoots(context, block, frameBoxes(before.laid), before.horizontal.s0);
@@ -217,44 +222,44 @@ function cascadeOf(
 }
 
 /**
- * How far the displayed ancestor cards behind each frame reach, in its item coordinates (section
- * 8.8, No room), by the frame's place key text: their least top (0 where none rises above the
- * frame) and their largest bottom edge, shadows not counted; none for a frame without them.
- */
-function reachesOf(cards: readonly LaidAncestorCard[]): Map<string, Reach> {
-  const reaches = new Map<string, Reach>();
-  for (const card of cards) {
-    const key = placeKeyText({ item: card.group });
-    const known = reaches.get(key) ?? { top: 0, bottom: Number.NEGATIVE_INFINITY };
-    reaches.set(key, {
-      top: Math.min(known.top, card.y),
-      bottom: Math.max(known.bottom, card.y + card.height),
-    });
-  }
-  return reaches;
-}
-
-/**
- * The arrangement `placement` asks of `manifest` (sections 1 and 8.6): none,
- * or what the drawing states of it, and for `horizontal` the row core's
- * `rowOf` gives, null where it refuses the row, which is then drawn
- * `vertical` in the item order and states the conflict. The shared roots it
- * states are in core's order; the layout states them line by line.
+ * The arrangement in effect in a block of `manifest` (sections 1 and 8.6,
+ * core's `arrangementInEffect`: the one `placement` states, else side by side
+ * in drawing order where a root is shared): none, or what the drawing states
+ * of it, its columns, and the rows that lay it out. Side by side, the one row
+ * core's `rowOf` gives; one under another, and side by side where `rowOf`
+ * refuses the row, which the drawing states, a row of one column for each
+ * column core's `stackOf` gives, in the item order. The shared roots it states
+ * are in core's order; the layout states them line by line.
  */
 function arranged(
   manifest: Manifest,
   placement: Placement,
-): { readonly arrangement: DrawnArrangement | undefined; readonly row: Row | null } {
-  const asked = placement.arrangement ?? null;
-  if (asked === null) return { arrangement: undefined, row: null };
+): {
+  readonly arrangement: DrawnArrangement | undefined;
+  readonly rows: readonly Row[];
+  readonly stacked: boolean;
+} {
+  const asked = arrangementInEffect(manifest, placement.arrangement);
+  if (asked === null) return { arrangement: undefined, rows: [], stacked: false };
   const { direction, order } = asked;
-  const items = itemOrder(manifest, order);
-  if (direction === "vertical") {
-    return { arrangement: { direction, row: items, roots: [] }, row: null };
+  const columnsOf = (rows: readonly Row[]) =>
+    rows.flatMap((row) => row.columns.map((column) => column.items));
+  const rootsOf = (rows: readonly Row[]) => rows.flatMap((row) => row.roots);
+  const found: Row | ArrangementConflict | null =
+    direction === "horizontal" ? rowOf(manifest, order) : null;
+  if (found !== null && !isArrangementConflict(found)) {
+    const rows = [found];
+    return {
+      arrangement: { direction, columns: columnsOf(rows), roots: rootsOf(rows) },
+      rows,
+      stacked: false,
+    };
   }
-  const found: Row | ArrangementConflict = rowOf(manifest, order);
-  if (isArrangementConflict(found)) {
-    return { arrangement: { direction, row: items, roots: [], refused: found }, row: null };
-  }
-  return { arrangement: { direction, row: found.row, roots: found.roots }, row: found };
+  const rows = stackOf(manifest, order);
+  const refused = found === null ? {} : { refused: found };
+  return {
+    arrangement: { direction, columns: columnsOf(rows), roots: rootsOf(rows), ...refused },
+    rows,
+    stacked: true,
+  };
 }

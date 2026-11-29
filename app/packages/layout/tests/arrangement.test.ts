@@ -96,30 +96,49 @@ describe("packing", () => {
   });
 });
 
-describe("vertical, in the item order", () => {
+describe("vertical, in columns", () => {
   const drawing = drawn("bundle_arranged_roots", {
     ...arranged("vertical"),
     places: { group_1: { x: 500, y: 300 } },
   });
-  it("takes the items in the order and at their default places", () => {
+  // The column of the three groups, each placed on `score` by Recapitulation's run (25 a quarter):
+  // Exposition 800 left of it, Development 400; packed again from `P + δx` so that `session`'s
+  // once card, the leftmost, starts at `P`.
+  const x1 = 639.5862630208335;
+  it("stands page alone at its default place and the groups in one column below it", () => {
     const items = itemBoxes(drawing);
     expect(items.map((box) => box.key?.item)).toEqual(STORED);
-    // In place coordinates: the block grows to the left for the ancestor cards.
-    const { origin } = drawing;
-    expect(items.map((box) => box.x - origin.x)).toEqual([8, 8, 8, 8]);
-    expect((items[0]?.y ?? 0) - origin.y).toBe(28.8046875);
+    expect(items.map((box) => [box.x, box.y])).toEqual([
+      [8, 28.8046875],
+      [x1 + 800, 86.18359375],
+      [x1, 327.125],
+      [x1 + 400, 510.6875],
+    ]);
     expect(items[2]?.item?.stated).toEqual({ x: 500, y: 300 });
-    expect(items[2]?.item?.place.x).toBe(8);
+    expect(drawing.origin).toEqual({ x: 0, y: 0 });
   });
-  it("states the arrangement and records the ancestor cards in the item order", () => {
-    expect(drawing.arrangement).toEqual({ direction: "vertical", row: STORED, roots: [] });
+  it("states the columns and draws each shared root once, behind Recapitulation", () => {
+    expect(drawing.arrangement).toEqual({
+      direction: "vertical",
+      columns: [["page"], ["group_3", "group_1", "group_2"]],
+      roots: ["score", "session"],
+    });
     const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
-    expect(cards.map((box) => box.ancestor?.group)).toEqual([
-      "group_3",
-      "group_3",
-      "group_1",
-      "group_1",
-      "group_2",
+    expect(
+      cards.map((box) => [box.key?.member, box.ancestor?.group, box.ancestor?.groups]),
+    ).toEqual([
+      ["score", "group_3", ["group_3", "group_1", "group_2"]],
+      ["session", "group_3", ["group_3", "group_1"]],
+    ]);
+    expect(Math.min(...cards.map((box) => box.x))).toBe(8);
+    const lines = drawing.elements.flatMap((element) =>
+      element.type === "timeline" && element.address.part === undefined
+        ? [[element.address.id, element.y]]
+        : [],
+    );
+    expect(lines.filter(([id]) => id === "score" || id === "session")).toEqual([
+      ["score", 163.3671875],
+      ["session", 296.125],
     ]);
   });
 });
@@ -129,7 +148,7 @@ describe("horizontal, the worked example of section 8.8", () => {
   it("states the row and the roots", () => {
     expect(drawing.arrangement).toEqual({
       direction: "horizontal",
-      row: ["page", "group_1", "group_2", "group_3"],
+      columns: [["page"], ["group_1"], ["group_2"], ["group_3"]],
       roots: ["score", "session"],
     });
   });
@@ -218,23 +237,85 @@ describe("horizontal, the worked example of section 8.8", () => {
   });
 });
 
-describe("a refused horizontal arrangement", () => {
-  it("is drawn one under another in the item order and states the conflict", () => {
-    const refused = drawn("bundle_arranged_conflict", {
-      arrangement: { direction: "horizontal", order: [] },
+describe("a column (section 8.8, Columns)", () => {
+  const byDefault = drawn("bundle_arranged_conflict");
+  it("draws bundle_arranged_conflict alike with the arrangement null and horizontal", () => {
+    expect(byDefault).toEqual(
+      drawn("bundle_arranged_conflict", { arrangement: { direction: "horizontal", order: [] } }),
+    );
+    expect(byDefault.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["group_1", "group_2"]],
+      roots: ["score"],
     });
+  });
+  it("stands Theme B where Theme A's run puts 8, the spacing below it", () => {
+    const [a, b] = itemBoxes(byDefault) as [DrawnBox, DrawnBox];
+    expect([a.key?.item, b.key?.item]).toEqual(["group_1", "group_2"]);
+    expect(b.x).toBe(a.x + 200);
+    expect(b.y).toBe(a.y + a.height + 8);
+    expect(b.width).toBe(a.width);
+    const [card] = byDefault.boxes.filter((box) => box.ancestor !== undefined);
+    expect(card?.ancestor).toEqual({
+      group: "group_1",
+      member: "theme_a",
+      groups: ["group_1", "group_2"],
+    });
+    // `score`'s line runs on Theme A's run to `xr`, Theme B's right edge, and an end gap leaves
+    // out 24 to 32 from `xr` to `xr + 32`.
+    const xr = b.x + b.width;
+    const gaps = byDefault.elements.flatMap((element) =>
+      element.type === "elision" && element.address.id === "score"
+        ? [[element.x1, element.x2]]
+        : [],
+    );
+    expect(gaps).toEqual([[xr, xr + 32]]);
+  });
+});
+
+describe("a refused horizontal arrangement", () => {
+  // The stretches order the groups in a cycle: on `R` "G1" comes first, on `S` "G2".
+  const value = {
+    timetoshare: "0.2.0",
+    name: "Cycle",
+    timelines: ["R", "S"].map((root) => ({
+      id: root,
+      unit: "quarters",
+      number_type: "fraction",
+      length: [40, 1],
+      children: [`${root.toLowerCase()}1`, `${root.toLowerCase()}2`].map((id, index) => ({
+        id,
+        unit: "quarters",
+        number_type: "fraction",
+        length: [10, 1],
+        offset: [(root === "R") === (index === 0) ? 0 : 20, 1],
+      })),
+    })),
+    groups: [
+      { id: "G1", members: ["r1", "s1"] },
+      { id: "G2", members: ["r2", "s2"] },
+    ],
+  };
+  const cycle = loadManifest(dumps(withFileIds(value)));
+  if (isLoadError(cycle)) throw new Error(JSON.stringify(cycle.problems));
+  it("is drawn one under another in columns and states the conflict", () => {
+    const refused = drawnManifest(cycle);
     expect(refused.arrangement).toEqual({
       direction: "horizontal",
-      row: ["group_1", "group_2"],
-      roots: [],
+      columns: [["G1", "G2"]],
+      roots: ["R", "S"],
       refused: {
-        groups: ["group_1", "group_2"],
-        roots: ["score"],
-        reason: '"Theme A" and "Theme B" overlap on "Score" (8–16 ♩)',
+        groups: ["G1", "G2"],
+        roots: ["R", "S"],
+        reason: 'on "R" "G1" comes first, on "S" "G2"',
       },
     });
     const { arrangement, ...rest } = refused;
-    expect(rest).toEqual(drawn("bundle_arranged_conflict"));
+    const { arrangement: stacked, ...vertical } = drawnManifest(cycle, {
+      arrangement: { direction: "vertical", order: [] },
+    });
+    expect(stacked).toEqual({ direction: "vertical", columns: [["G1", "G2"]], roots: ["R", "S"] });
+    expect(rest).toEqual(vertical);
   });
 });
 
@@ -245,7 +326,7 @@ describe("horizontal, nothing hanging on a root", () => {
     });
     expect(row.arrangement).toEqual({
       direction: "horizontal",
-      row: ["score", "pages", "recording"],
+      columns: [["score"], ["pages"], ["recording"]],
       roots: [],
     });
     expect(itemBoxes(row).map((box) => [box.key, box.x, box.y, box.width])).toEqual([
@@ -386,7 +467,7 @@ describe("horizontal, shared roots on one line, a root of one group behind its f
   it("takes the row in name order and draws the two shared roots once", () => {
     expect(drawing.arrangement).toEqual({
       direction: "horizontal",
-      row: ROW,
+      columns: ROW.map((id) => [id]),
       roots: ["track_1", "track_2"],
     });
     expect(items.map((box) => box.key?.item)).toEqual(ROW);
@@ -483,5 +564,173 @@ describe("horizontal, shared roots on one line, a root of one group behind its f
         ["70", "100", right("g_d2"), right("g_d2") + 32],
       ],
     ]);
+  });
+});
+
+/**
+ * The shape of the RWC manifest of BWV 846 (two recordings, their MIDI files aligned and
+ * original): its timelines, names, lengths, offsets, regions, groups and display orders, without
+ * its conversion maps, statements and provenance.
+ */
+function bwv846Shaped(): Manifest {
+  const BWV = "Bach, The Well-Tempered Clavier, Book 1, No.1 in C major, BWV 846";
+  const timeline = (id: string, name: string, unit: string, length: number | null, extra = {}) => ({
+    id,
+    name,
+    unit,
+    length,
+    ...extra,
+  });
+  const region = (id: string, name: string, start: number, end: number) => ({
+    id,
+    name,
+    start,
+    end,
+  });
+  const value = {
+    timetoshare: "0.2.0",
+    name: `${BWV}, RWC_C025A and RWC_C025B`,
+    timelines: [
+      timeline("original", `${BWV}, original MIDI files`, "ticks", 124800, {
+        is_segment_line: true,
+        children: [
+          timeline("midi_a", "RWC_C025A, MIDI", "ticks", 69120, { offset: 0 }),
+          timeline("midi_b", "RWC_C025B, MIDI", "ticks", 55680, { offset: 69120 }),
+        ],
+      }),
+      timeline("aligned", `${BWV}, aligned MIDI files`, "ticks", 122862, {
+        is_segment_line: true,
+        children: [
+          timeline("aligned_a", "RWC_C025A, aligned MIDI", "ticks", 69101, { offset: 0 }),
+          timeline("aligned_b", "RWC_C025B, aligned MIDI", "ticks", 53761, { offset: 69101 }),
+        ],
+      }),
+      timeline("structure_b", "RWC_C025B, structure", "frames", null),
+      timeline("recordings", `${BWV}, recordings`, "samples", 11091833, {
+        is_segment_line: true,
+        children: [
+          timeline("recording_a", "RWC_C025A, recording", "samples", 5369311, {
+            offset: 0,
+            regions: [region("music_a", "music, 0.029 s to 116.5584 s", 1279, 5140225)],
+            children: [
+              timeline(
+                "span_a",
+                "RWC_C025A, recording, span of the aligned MIDI",
+                "samples",
+                5320862,
+                { offset: 0, locked: true },
+              ),
+            ],
+          }),
+          timeline("recording_b", "RWC_C025B, recording", "samples", 5722522, {
+            offset: 5369311,
+            regions: [region("music_b", "music, 0.0059 s to 124.1165 s", 260, 5473538)],
+            children: [
+              timeline(
+                "span_b",
+                "RWC_C025B, recording, span of the aligned MIDI",
+                "samples",
+                5663150,
+                { offset: 0, locked: true },
+              ),
+            ],
+          }),
+        ],
+      }),
+      timeline("structure_a", "RWC_C025A, structure", "frames", null),
+    ],
+    groups: [
+      {
+        id: "notes_b",
+        name: "RWC_C025B, recording and its annotations",
+        members: ["recording_b", "structure_b"],
+      },
+      {
+        id: "midi_a_group",
+        name: "RWC_C025A, recording and aligned MIDI",
+        members: ["aligned_a", "span_a"],
+      },
+      {
+        id: "midi_b_group",
+        name: "RWC_C025B, recording and aligned MIDI",
+        members: ["aligned_b", "span_b"],
+      },
+      {
+        id: "notes_a",
+        name: "RWC_C025A, recording and its annotations",
+        members: ["recording_a", "structure_a"],
+      },
+    ],
+    graphical: {
+      order: {
+        notes_b: ["recording_b", "structure_b"],
+        midi_a_group: ["span_a", "aligned_a"],
+        midi_b_group: ["span_b", "aligned_b"],
+        notes_a: ["recording_a", "structure_a"],
+      },
+    },
+  };
+  const manifest = loadManifest(dumps(withFileIds(value)));
+  if (isLoadError(manifest)) throw new Error(JSON.stringify(manifest.problems));
+  return manifest;
+}
+
+describe("two columns side by side by default: the shape of BWV 846", () => {
+  const drawing = drawnManifest(bwv846Shaped());
+  const items = itemBoxes(drawing);
+  const itemOf = (id: string) => {
+    const found = items.find((box) => box.key?.item === id);
+    if (found === undefined) throw new Error(`no item ${id}`);
+    return found;
+  };
+  it("stands each recording's two groups in one column, the original MIDI files beside them", () => {
+    expect(drawing.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["midi_a_group", "notes_a"], ["midi_b_group", "notes_b"], ["original"]],
+      roots: ["recordings", "aligned"],
+    });
+    const [c1, c2, original] = [itemOf("midi_a_group"), itemOf("midi_b_group"), itemOf("original")];
+    expect([c1.x, c2.x, original.x]).toEqual([182.18408203125, 882.25830078125, 1582.33251953125]);
+    expect(itemOf("notes_a").x).toBe(c1.x);
+    expect(itemOf("notes_b").x).toBe(c2.x);
+    expect(c2.x).toBe(c1.x + c1.width + 48);
+    expect(original.x).toBe(c2.x + c2.width + 48);
+    for (const [upper, lower] of [
+      ["midi_a_group", "notes_a"],
+      ["midi_b_group", "notes_b"],
+    ] as const) {
+      expect(itemOf(lower).y).toBe(itemOf(upper).y + itemOf(upper).height + 8);
+    }
+    expect([c1.y, c2.y, original.y]).toEqual([28.8046875, 28.8046875, 28.8046875]);
+  });
+  it("draws each shared root once, behind the first column's aligned-MIDI group", () => {
+    const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
+    expect(cards.map((box) => [box.key?.member, box.ancestor])).toEqual([
+      [
+        "recordings",
+        {
+          group: "midi_a_group",
+          member: "span_a",
+          groups: ["midi_a_group", "notes_a", "midi_b_group", "notes_b"],
+        },
+      ],
+      [
+        "aligned",
+        { group: "midi_a_group", member: "aligned_a", groups: ["midi_a_group", "midi_b_group"] },
+      ],
+    ]);
+    // Each root's line lies on its ancestor line in the first frame written, Aligned A's, in the
+    // card of its anchor there.
+    const first = (type: string, id: string) =>
+      drawing.elements.find(
+        (element) => element.type === type && "address" in element && element.address.id === id,
+      );
+    for (const root of ["recordings", "aligned"]) {
+      const line = first("timeline", root);
+      const ancestor = first("ancestor", root);
+      expect(line !== undefined && "y" in line && line.y).toBe(
+        ancestor !== undefined && "y" in ancestor && ancestor.y,
+      );
+    }
   });
 });

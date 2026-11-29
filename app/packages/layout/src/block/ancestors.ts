@@ -51,7 +51,7 @@ import {
   horizontalOf,
 } from "./horizontal.ts";
 import type { ItemDrawing, LaidItem } from "./items.ts";
-import type { AlignedRows, Card, Item } from "./places.ts";
+import type { AlignedRows, Card, Item, Reach } from "./places.ts";
 
 /**
  * A displayed ancestor card laid out behind its frame, in that frame's item
@@ -525,4 +525,22 @@ export function ancestorCards(
       },
     ];
   });
+}
+
+/**
+ * How far the displayed ancestor cards behind each frame reach, in its item coordinates (section
+ * 8.8, No room), by the frame's place key text: their least top (0 where none rises above the
+ * frame) and their largest bottom edge, shadows not counted; none for a frame without them.
+ */
+export function reachesOf(cards: readonly LaidAncestorCard[]): Map<string, Reach> {
+  const reaches = new Map<string, Reach>();
+  for (const card of cards) {
+    const key = placeKeyText({ item: card.group });
+    const known = reaches.get(key) ?? { top: 0, bottom: Number.NEGATIVE_INFINITY };
+    reaches.set(key, {
+      top: Math.min(known.top, card.y),
+      bottom: Math.max(known.bottom, card.y + card.height),
+    });
+  }
+  return reaches;
 }

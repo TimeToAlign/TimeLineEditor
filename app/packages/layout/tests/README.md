@@ -1960,13 +1960,16 @@ the chevrons of the ancestor line running on to the right, but in
 1. **Shown by default, hidden by a rule.** For every manifest fixture
    drawn with the default layer, the `ancestor_card` elements and the
    records carrying `ancestor` number one per group and root of a child
-   member (section 8.8, Which): two in `bundle_shared_parent` (`score`
-   behind both frames), three in `group_parents_mixed` (`sonata`,
-   `session`, `page`), four in `bundle_elided_layerit` (the Suite behind
-   each of its four frames), two in `bundle_elisions_stored` (`score` and
-   `session`), two in `bundle_arranged_conflict` (`score` behind each of
-   its two frames), five in `bundle_arranged_roots` (`score` and `session`
-   behind `group_1` and `group_3`, `score` behind `group_2`), one in
+   member (section 8.8, Which), except that a root two or more groups
+   hang on, a shared root, makes the block arranged side by side by
+   default and is drawn once (section 8.8, Drawn once), one card behind its
+   first column's group and none behind the others: one in
+   `bundle_shared_parent` (`score`, shared by both frames), three in
+   `group_parents_mixed` (`sonata`, `session`, `page`), one in
+   `bundle_elided_layerit` (the Suite, shared by its four frames), two in
+   `bundle_elisions_stored` (`score` and `session`, one group each), one in
+   `bundle_arranged_conflict` (`score`), two in `bundle_arranged_roots`
+   (`score` and `session`), one in
    `bundle_mixed`, `group_child_member`, `group_child_member_stamps`,
    `group_elided_inside`, `group_elided_members`, `group_grandchild`,
    `group_grandchild_parent_on_top`, `group_parent_both`,
@@ -2126,99 +2129,12 @@ the chevrons of the ancestor line running on to the right, but in
    gives it the segment of the member card, the `x` and `segment` its axis
    records: one `alignment_anchor` is drawn, the hiding layer's moved by
    the origin.
-11. **`bundle_shared_parent`: one root behind two frames** (section 8.8,
-   Which), drawn with `FULL_CARDS`. `score` (32 quarters) holds the members `exposition` (12 at 0)
-   of `group_1` and `recapitulation` (12 at 20) of `group_2`; no line runs
-   on to the left of `exposition`, but `score` does to the left of
-   `recapitulation`, so the block's one horizontal layout has the chevron
-   term: `N = w("Recapitulation", 11) = 14781 × 11 / 2048 =
-   79.39013671875`, `x0 = 16 + 79.39013671875 + 8 + 24 =
-   127.39013671875`, the frames at `x = P = 8`. The card's own name
-   column holds the row of `exposition` and `recapitulation`, named
-   together: `N' = w("Exposition, Recapitulation", 11) = 26701 × 11 /
-   2048 = 143.41357421875`, `s0' = 159.41357421875`; its right margin is
-   the half of `w("12 ♩", 9) = 18.55810546875` centred at
-   `recapitulation`'s end, which is `score`'s, `Mr = 9.279052734375`. In
-   binary64:
-   - behind `group_1` (aligned to `exposition`): `ts = 0`, `λ = 12`, `te =
-     32`, `us = 0`, `ue = 32 / 12 = 2.6666666666666665`, `xs = x0`, `xe =
-     x0 + 400 × ue = 1194.0568033854165`, `LA = 1066.6666666666665`; left
-     `8 + (xs − s0') = −24.0234375` (place), width `s0' + LA + Mr + 8 =
-     1243.3592936197915`;
-   - behind `group_2` (aligned to `recapitulation`): `ts = −20`, `te = 12`,
-     `us = −20 / 12 = −1.6666666666666667`, `ue = 1`, `xs = x0 + 400 × us
-     = −539.2765299479167`, `xe = 527.39013671875`, `LA =
-     1066.6666666666667`; left `8 + (xs − s0') = −690.6901041666667`, width
-     `1243.3592936197917`: the two widths differ in their last bit, each
-     card laid out with its own frame's proportions.
-   Vertically each card is `score` as the one ungrouped root of a block
-   holding nothing else (the fixture after core's `remove` of both groups,
-   both takes and `page`, at `L = LA`): `166.8828125` high, its line
-   `110.4296875` below its top. Every map is an unnamed LinearMap, so the
-   maps of a row share one key and take sub-slots by first fit over their
-   extents (section 6.4), in the order taken: line by line, each line's
-   own, then those its segments without a line join, then those it
-   inherits. Its children `exposition` and `recapitulation` share one row
-   and one band order, so they lay out their bands together (section 6.4,
-   Rows of one band order): `exposition`'s `cmap_2` (`[0, 12]`) sub-slot 1,
-   the joined `cmap_3` of its segment `exposition_second` (`[6, 12]`)
-   sub-slot 2, the inherited `cmap_1` over its whole span (`[0, 12]`)
-   sub-slot 3, then `recapitulation`'s inherited `cmap_1` (`[20, 32]`)
-   sub-slot 1, meeting nothing there: `e = 1.5 + 3 × 5 = 16.5`, so both
-   lines' segment labels lie at `m = max(16.5, k) = 16.5` (the row's one
-   `m`), each line reaching `16.5 + 2 + 10.4765625 = 28.9765625` above,
-   and both children bands start at `c0 = 28.9765625 + 4 = 32.9765625`.
-   Their row holds `recapitulation`'s segment lines `recapitulation_first`
-   and `recapitulation_second` (the segments of `exposition` have no line
-   and inherit nothing): the first inherits `cmap_1` over `[0, 6]`, sub-slot
-   1; the second's own `cmap_4` (`[6, 12]`) meets it only and shares
-   sub-slot 1, and its inherited `cmap_1` (`[6, 12]`) takes sub-slot 2 (it
-   inherits nothing from `recapitulation`, which holds no map): `e = 11.5`,
-   the segment labels at `m = max(11.5, k) = 11.5`, `3.5` beyond the `k =
-   8` they had with `cmap_4` alone (`e = 6.5`); each children band
-   `k + 11.5 + 2 + 10.4765625 = 31.9765625` wide (the inner half `k`, the
-   boundaries' reach; an empty one `exposition`'s, as wide as the other).
-   So `score`'s children row's outer half is `32.9765625 + 31.9765625 =
-   64.953125`, `5 + 3.5 = 8.5` more than
-   with each line's own maps alone, and the card and the line's distance
-   below its top grow by as much. Its line lies on `score`'s ancestor row in
-   its member's card, below the member's line, the ordinates of the
-   drawing with the hiding layer, whose place origin is the block's
-   corner: each member card's top (53.609375 and 255.8203125) plus `y_root
-   = 8 + Ea` plus 37.9765625 (its markers band below holds one label tier;
-   the ancestor row holds nothing, `7 + 7`). In `exposition`'s card its
-   band holds `cmap_2`, `cmap_3` and the inherited `cmap_1`, the three
-   sub-slots above, `Ea = 16.5 + 2 + 10.4765625 = 28.9765625`; in
-   `recapitulation`'s card its band holds the inherited `cmap_1` alone (`e
-   = 6.5`, its segment labels at `k = 8`) and its children's row is the one
-   above, from `20.4765625 + 4`, `Ea = 24.4765625 + 31.9765625 =
-   56.453125`; the cards are
-   89.953125 and 117.4296875 high, the first frame 5 higher, so `score`'s
-   line lies at `53.609375 + 8 + 28.9765625 + 37.9765625 = 128.5625` and
-   `255.8203125 + 8 + 56.453125 + 37.9765625 = 358.25`, the tops at
-   `128.5625 − 110.4296875 = 18.1328125` and `247.8203125`, and the
-   hiding layer's drawing is `497.5078125 + 5 + 3.5 = 506.0078125` high.
-   The block grows left to the second card, `Xl = −698.6901041666667 −
-   OL = −826.0802408854167` (`OL = x0 = 127.39013671875`, `OR = 40`), and
-   up to the first, `Yt = 18.1328125 − Pt = −10.671875` with `Pt =
-   28.8046875`, the first frame's top in the drawing with the hiding
-   layer: origin `(826.0802408854167, 10.671875)`, `W = (8 + (−24.0234375
-   − OL + 1243.3592936197915 + OL + OR + 2)) − Xl = 2095.416097005208`, `H
-   = 506.0078125 + 10.671875 = 516.6796875` (the hiding layer's height, its
-   bottom unchanged). Records: two cards, both addressed `{id: score,
-   part: [card]}`, 166.8828125 high, keyed `{item: group_1, member:
-   score}` at `(674.6666666666667, 28.8046875)`, `OL + OR` wider,
-   1410.7494303385415, and `{item: group_2, member: score}` at `(8,
-   258.4921875)`, `OL` wider (`score` ends with `recapitulation`),
-   1370.7494303385417, carrying `ancestor {group: group_1, member:
-   exposition}` and `{group: group_2, member: recapitulation}`.
-   `lineAxes` lists `score`'s line in each, keyed by its card, cut at the
-   seams: at `128.5625 + 10.671875 = 139.234375` from `8 + xs + OL` plus the origin,
-   `961.4703776041667`, to `+ 400 = 1361.4703776041667` (0 to 12) and
-   from `+ OR = 1401.4703776041667` to `2068.137044270833` (12 to 32);
-   at `358.25 + 10.671875 = 368.921875` from `167.41357421875` to the frame's left edge,
-   `834.0802408854167` (0 to 20), and from `+ OL = 961.4703776041667` to
-   `1361.4703776041667` (20 to 32); drawn lengths 12, 20, 20 and 12.
+11. **`bundle_shared_parent`: a shared root.** `score` holds members of
+   both of its groups, so the block is arranged side by side by default and
+   `score` is drawn once (section 8.8, Drawn once), its once card behind
+   `group_1` and none behind `group_2`: no root lies behind two frames,
+   and the drawing is the fixture `bundle__bundle_shared_parent`, its
+   geometry the arrangement's ("Arrangements").
 12. **The hover readers answer for a card's line.** `crossSection`,
    `crossedLines` and `wedgeAt` read an ancestor card's lines by their
    keys as any card's. In `group_parent_both` (point 2), at `x =
@@ -2299,12 +2215,18 @@ the chevrons of the ancestor line running on to the right, but in
      member's card lies where it lies there (ranges aside, since the card's
      gaps draw elements of their own), all moved by the difference of the
      two place origins.
-   - **Above** (`bundle_arranged_conflict`, the defaults, not arranged;
-     the title's `Pt = 28.8046875`). `score`'s two children `theme_a`
-     (0–16) and `theme_b` (8–24) overlap, so its card behind each frame
-     draws them in two children rows (section 6.4, Children), while each
-     frame holds one member of 16 quarters with its one ancestor row of
-     `score`: both cards draw the same rows and both frames are equally
+   - **Above** (built in the test: the bundle "Rising", `score` and
+     `parts`, 32 quarters each, `score` holding `theme_a` (0–16) and
+     `theme_b` (8–24), `parts` holding `part_a` (0–16) and `part_b`
+     (8–24), each child with an editor's named timestamps `origin` and
+     `length`, as `bundle_arranged_conflict`'s themes (groupstamps on the
+     members), "A" (`group_1`)
+     listing `theme_a` and "B" (`group_2`) `part_a`, so each root hangs one group and the block stays
+     unarranged; the title's `Pt = 28.8046875`). Each root's two children
+     overlap, so its card behind its frame draws them in two children rows
+     (section 6.4, Children), while each frame holds one member of 16
+     quarters with its one ancestor row: both cards draw the same rows and
+     both frames are equally
      high, so each card rises above its frame by the same `ρ > 0`. The
      card behind `group_1` rises `ρ` above its frame and the block grows
      upwards by it (`origin.y = ρ`, the first frame keeping its default
@@ -2313,7 +2235,8 @@ the chevrons of the ancestor line running on to the right, but in
      `group_2`'s frame exactly `ρ` lower than its card. `ρ` is each card's
      record top less its frame's (the cards' rows are the subject of
      "Elisions", not of this point).
-   - **Every fixture** drawn with the defaults: taking each item with the
+   - **Every fixture without a shared root** (one with a shared root is
+     arranged by default, "Arrangements") drawn with the defaults: taking each item with the
      ancestor cards behind it as one extent from its least top to its
      largest bottom (records, shadows not counted), each item after the
      first lies exactly the placement's spacing 8 below the largest bottom
@@ -2586,11 +2509,12 @@ are, with the layer `AUTO_ELISIONS` setting `auto` on every ancestor card
    baselines above, its first on line 1: no stack of these drawings meets
    a neighbour's (point 18 moves one to a later line). An ancestor card's
    elements are drawn in its own coordinates and moved, so its middles are
-   the moved ones: its gaps are covered by points 1, 3, 16 and 18. In `bundle_shared_parent` each of
-   `score`'s two ancestor cards derives one gap cutting `score`'s map
-   `cmap_1` and its line (133.734375 and 139.234375, 363.421875 and
-   368.921875, point 11): its one ellipsis lies at the middle of its card, not on a
-   row, its name `Score` below it.
+   the moved ones: its gaps are covered by points 1, 3, 16 and 18. In `bundle_shared_parent`, each of
+   its groups drawn alone (the other removed, so that `score` hangs one
+   group and its card stays behind that frame), `score`'s ancestor card
+   derives one gap cutting `score`'s map `cmap_1`, 5.5 above `score`'s
+   line, and the line: its one ellipsis lies at the middle of its card, not
+   on a row, its name `Score` below it.
 15. **The frame's room** ("Ancestor cards", The frame's room). In
    `group_elided_inside` (`r` and the gaps of point 1), the ancestor card
    of `piece` has a seam at each end of `excerpt`'s span, 8 and 16 on
@@ -2672,7 +2596,9 @@ are, with the layer `AUTO_ELISIONS` setting `auto` on every ancestor card
 ## Arrangements (`arrangement.test.ts`)
 
 Sections 1, 8.5, 8.6 (Arrangements) and 8.8 (Drawn once) are the oracle; the
-row, the roots and the anchors are core's (`rowOf`, proven in core's tests),
+row, its columns, the roots and the anchors are core's (`rowOf`, `stackOf`,
+proven in core's tests), the arrangement in effect too (`arrangementInEffect`:
+a block stating none in which a root is shared is side by side),
 so these tests prove what the layout places from them. The numbers are the
 worked example of section 8.8 and its figure's derivation in TimeToShare's
 drawings README, every one compared exactly, in binary64 as the
@@ -2687,18 +2613,49 @@ specification orders the operations.
    at 1 and 15 and the rows at 1, 18 and 28: `(1, 1)`, `(15, 1)`, `(1,
    18)`, `(15, 18)`, `(1, 28)`. A matrix of 0 or 1.5 columns is a
    `RangeError`. Nothing contents: no offsets.
-2. **Vertical in the item order**: `bundle_arranged_roots` with `{direction:
+2. **Vertical in columns**: `bundle_arranged_roots` with `{direction:
    vertical, order: [page, group_3, group_1, group_2]}` and a place stating
-   `group_1` at `x` 500, `y` 300: the items are recorded and written in that
-   order, `page` at the first item's default top `28.8046875` and every
-   item at `x = P = 8` in place coordinates (the block grows to the left for
-   the ancestor cards), the stated `x` and `y` kept in the place record's
-   `stated` and not used; the drawing states `{direction: vertical, row:
-   [page, group_3, group_1, group_2], roots: []}`, and the ancestor cards
-   are recorded in the item order, `group_3`'s first.
+   `group_1` at `x` 500, `y` 300 (kept in the record's `stated`, not used).
+   `page` hangs on nothing and stands alone, at its default place `(P,
+   28.8046875)`; the three groups hang on `score` and stand in one column
+   below it in the item order, Recapitulation, Exposition, Development, laid
+   out as a row of that column alone. The drawing states `{direction:
+   vertical, columns: [[page], [group_3, group_1, group_2]], roots: [score,
+   session]}`, and the once cards of `score` and `session` both lie behind
+   Recapitulation, the column's first group on each, `groups` `[group_3,
+   group_1, group_2]` and `[group_3, group_1]`.
+   - Abscissas: Recapitulation at 0 in the column; Exposition, the next in
+     the item order on a placed root, on `score`, the first in name order,
+     where Recapitulation's run (`x + s0 + 400 × (t − 32) / 16`, 25 a
+     quarter) puts its start 0, `−800`; Development where it puts 16,
+     `−400`. The column's row extent starts at Exposition. `session`'s
+     once card lies on Recapitulation's run of `take_b`, `XB(t) = x3 + s0 +
+     400 × (t − 100.0) / 30.0`; its stretch in the column starts at 0.0,
+     so its left edge is `XB(0.0) − OL − s0'` with `OL = s0 =
+     127.39013671875` and `s0' = 98.2529296875`: packed from `P`, Exposition
+     at 8 and Recapitulation at 808, it lies at `808 + (127.39013671875 +
+     400 × (−10/3)) − 127.39013671875 − 98.2529296875 =
+     −623.5862630208335`, left of `score`'s, so the column is packed again
+     from `P + (P + 623.5862630208335) = 639.5862630208335`: Exposition at
+     that `x1`, Development at `x1 + 400`, Recapitulation at `x1 + 800`,
+     and `session`'s card's left edge at exactly `P`.
+   - Ordinates: only Recapitulation's anchors are the column's, so
+     `session`'s line lies 132.7578125 below `score`'s (point 3, set by
+     Recapitulation) and no card is padded; in the column Recapitulation
+     (232.94140625 high, point 3) lies at 0, Exposition (unpadded,
+     `232.94140625 − 57.37890625 = 175.5625`) at `232.94140625 + 8 =
+     240.94140625`, Development at `240.94140625 + 175.5625 + 8 =
+     424.50390625`; the column's top is `0 − 77.18359375`, the highest of
+     its frames and once cards (−59.453125 and 83.78125), so it moves to
+     the spacing below `page`'s bottom, `28.8046875 + 49.37890625 + 8 =
+     86.18359375`: Recapitulation at 86.18359375, Exposition at 327.125,
+     Development at 510.6875, `score`'s line at `86.18359375 +
+     77.18359375 = 163.3671875` and `session`'s at 296.125; the block's
+     origin `(0, 0)`.
 3. **Horizontal, the worked example** (`bundle_arranged_roots` with
    `{direction: horizontal, order: [page, group_3, group_1, group_2]}`): the
-   drawing states the row `[page, group_1, group_2, group_3]` and the roots
+   drawing states the columns `[[page], [group_1], [group_2], [group_3]]`,
+   every item in one of its own (no stretches overlap), and the roots
    `[score, session]`; the items lie at `x` 8, 623.39013671875,
    1238.7802734375 and 1854.17041015625, `page` and the frames at `y`
    28.8046875 (the tops are −77.18359375 for the three frames, −59.453125
@@ -2751,12 +2708,24 @@ specification orders the operations.
    273.72265625) / 2`, and its label `Session` centred on the same `x`
    with its baseline at `231.74609375 + 2 + 2 + a(9) = 244.10009765625`,
    `a(9) = 1901 × 9 / 2048 = 8.35400390625`.
-5. **The fallback**: `bundle_arranged_conflict` asked `horizontal` is
-   refused: the drawing states `{direction: horizontal, row: [group_1,
-   group_2], roots: [], refused: {groups: [group_1, group_2], roots:
-   [score], reason: "\"Theme A\" and \"Theme B\" overlap on \"Score\"
-   (8–16 ♩)"}}` and draws every element and record as the bundle drawn
-   without an arrangement (the item order being the drawing order).
+5. **A column and the fallback.** `bundle_arranged_conflict` (section 8.8,
+   A column) is drawn alike with the arrangement `null` and `horizontal`
+   with an empty order, the whole drawing equal; it states `{direction:
+   horizontal, columns: [[group_1, group_2]], roots: [score]}`. Both frames
+   have one length, scale and `x0`, so Theme A's run is 25 a quarter and
+   Theme B lies exactly 200 right of Theme A (where that run puts 8), as
+   wide, and exactly the spacing 8 below its bottom; the one once card is
+   `score`'s behind Theme A, `groups` `[group_1, group_2]`; `score`'s one gap
+   is the end gap from `xr`, Theme B's right edge, to `xr + 32`. The
+   fallback, on a manifest built in the test: roots `R` and `S` (40
+   quarters) holding `r1` 0–10, `r2` 20–30, `s1` 20–30, `s2` 0–10, "G1"
+   listing `r1`, `s1` and "G2" `r2`, `s2`, so that the stretches order the
+   two columns in a cycle: drawn by default it states `{direction:
+   horizontal, columns: [[G1, G2]], roots: [R, S], refused: {groups: [G1,
+   G2], roots: [R, S], reason: "on \"R\" \"G1\" comes first, on \"S\"
+   \"G2\""}}`, and everything else of it equals the drawing with
+   `{direction: vertical, order: []}`, which states `{direction: vertical,
+   columns: [[G1, G2]], roots: [R, S]}`: one column, both roots drawn once.
 6. **Side by side with nothing to hang on** (section 8.8, Vertically, step
    3: every item that hangs on nothing has its top at the row's top `T0`,
    and everything moves so that the highest item lies where the first item
@@ -2764,8 +2733,9 @@ specification orders the operations.
    `horizontal` with the stored order `[score, pages]`, has no group top and
    no once card, so `T0` is 0, every item lies there and everything moves
    to the first item's default top, `28.8046875` (where `pages` lies drawn
-   without an arrangement). The drawing states the row `[score, pages, recording]`
-   (the stored order, then the item left out) and no roots; the three
+   without an arrangement). The drawing states the columns `[[score],
+   [pages], [recording]]` (the stored order, then the item left out) and no
+   roots; the three
    cards, each `509.3271484375` wide as without an arrangement, lie at `x`
    8, `8 + 509.3271484375 + 48 = 565.3271484375` and `1122.654296875`, the
    row gap `max(S, 48) = 48`; no ancestor card is recorded; the block is
@@ -2824,6 +2794,37 @@ specification orders the operations.
      left edge, 32 wide, and an end gap 70–100 starts at D 2's right
      edge. The gaps between the anchors (`track_1` 11–18 and 31–38,
      `track_2` 41–58) keep their rule.
+
+9. **Two columns by default: the shape of BWV 846** (built in the test:
+   the RWC manifest of BWV 846's timelines, names, lengths, offsets,
+   regions, groups and display orders, without its conversion maps,
+   statements and provenance, none of which moves an abscissa). The
+   recordings root (samples) holds RWC_C025A's recording (0, 5369311) with
+   its span of the aligned MIDI (0, 5320862) and RWC_C025B's (5369311,
+   5722522) with its span (0, 5663150); the aligned MIDI root (ticks) holds
+   the aligned MIDI files A (0, 69101) and B (69101, 53761). Each "recording
+   and aligned MIDI" group lists its span first, then its aligned MIDI file;
+   each "recording and its annotations" group its recording, then a structure
+   root. No arrangement is stated, and two roots are shared, so the block is
+   side by side in drawing order (name order: A's aligned, A's annotations,
+   B's aligned, B's annotations, then the original MIDI files' card). On
+   the recordings root A's two groups overlap (0–5320862 and 0–5369311), as
+   B's do, so the drawing states the columns `[[A aligned, A annotations],
+   [B aligned, B annotations], [original]]` and the roots `[recordings,
+   aligned]` (A aligned holds its span above its aligned MIDI file). Both
+   groups of a column start at its stretch's start, so they stand at one
+   `x`, the lower exactly the spacing below the upper; the columns lie at
+   182.18408203125, 882.25830078125 and the card at 1582.33251953125, each
+   the row gap 48 right of the previous one's right edge, the values the
+   drawing specification's derivation gives for the manifest itself (the
+   first frame's `s0` plus `400t/5320862` its recordings run, `x0 +
+   400(t − 5369311)/5663150` the second's); every item's top lies at the
+   first item's default top 28.8046875. Two once cards are recorded, the
+   recordings' and the aligned MIDI root's, both behind A aligned, with the
+   groups `[A aligned, A annotations, B aligned, B annotations]` and `[A
+   aligned, B aligned]`; each root's line lies at the ordinate of its
+   ancestor line in the first frame written, A aligned's, in its anchor's
+   card.
 
 ## Labels in tiers and leader lines (`labels.test.ts`)
 
@@ -4847,7 +4848,10 @@ lost). On `groups/group_child_member` (the group "Second half" of
 **Core's listing.** Over every manifest fixture, the block, frame and card
 records carry core's kind, address and holder (the holder's place key) in
 core's order, displayed or hidden, the ancestor cards included under the
-defaults (and with every frame and card hidden) and left out under
+defaults (of a shared root, which a block arranged by default draws once,
+only the card behind the group of the anchor of the first column hanging
+on it, core's `rowOf`; the others draw nothing and have no record) and, in a block arranged by default, in the arrangement's order
+(section 8.5), compared there as a set (and with every frame and card hidden) and left out under
 `HIDDEN_ANCESTOR_CARDS`, a hidden ancestor card having no record; each drawn band is recorded once per
 card that core lists as drawing it, with core's address and holder,
 except a timeline drawn twice (below), whose second set the card drawing it

@@ -18,6 +18,7 @@ import {
   sameAddress,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
+import { arrangementInEffect, isArrangementConflict, rowOf } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import { canonicalOrder, type Graphical, validate, withFileIds } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
@@ -88,6 +89,30 @@ const record = (
   band: { timeline, facet, level, elements, line },
 });
 
+/**
+ * Whether an ancestor card core lists draws nothing in the drawing of `manifest` under the defaults:
+ * where a root is shared the block is arranged side by side by default and the root drawn once,
+ * its card behind the group of the anchor of its first column (section 8.8, Drawn once), so that
+ * its ancestor cards behind every other group have no record.
+ */
+function undrawnOnce(manifest: Manifest): (ref: ContainerRef) => boolean {
+  const arrangement = arrangementInEffect(manifest, null);
+  if (arrangement === null) return () => false;
+  const found = rowOf(manifest, arrangement.order);
+  if (isArrangementConflict(found)) throw new Error(found.reason);
+  const drawnBehind = new Map<string, string>();
+  for (const column of found.columns) {
+    for (const anchor of column.anchors) {
+      if (!drawnBehind.has(anchor.root)) drawnBehind.set(anchor.root, anchor.group);
+    }
+  }
+  return (ref) => {
+    if (holdingOf(ref) !== "ancestor" || ref.key === null) return false;
+    const group = drawnBehind.get(ref.key.member ?? "");
+    return group !== undefined && group !== ref.key.item;
+  };
+}
+
 describe("the records and core's listing of the containers", () => {
   const hidden: Graphical = {
     rules: [
@@ -116,17 +141,24 @@ describe("the records and core's listing of the containers", () => {
       const unplaced = (ref: ContainerRef) =>
         ref.kind === "card" && holdingOf(ref) === "block" && virtual.has(ref.timeline ?? "");
       // The default layer shows every ancestor card; hiding the frames and cards leaves them.
-      const expected = [block, ...all].filter((ref) => ref.kind !== "band" && !unplaced(ref));
+      const expected = [block, ...all].filter(
+        (ref) => ref.kind !== "band" && !unplaced(ref) && !undrawnOnce(manifest)(ref),
+      );
+      // An arranged block records its items in its arrangement's order (section 8.5): there the
+      // records are compared as a set.
+      const ordered = arrangementInEffect(manifest, null) === null;
+      const inOrder = (list: readonly unknown[]) =>
+        ordered ? list : list.map((each) => JSON.stringify(each)).sort();
       for (const extra of [[], [hidden]]) {
         const records = drawn(manifest, extra).boxes.filter((record) => record.kind !== "band");
-        expect(records.map(identity), name).toEqual(expected.map(listed));
+        expect(inOrder(records.map(identity)), name).toEqual(inOrder(expected.map(listed)));
       }
       // A hidden ancestor card is not recorded.
       const records = drawn(manifest, [HIDDEN_ANCESTOR_CARDS]).boxes.filter(
         (record) => record.kind !== "band",
       );
-      expect(records.map(identity), name).toEqual(
-        expected.filter((ref) => holdingOf(ref) !== "ancestor").map(listed),
+      expect(inOrder(records.map(identity)), name).toEqual(
+        inOrder(expected.filter((ref) => holdingOf(ref) !== "ancestor").map(listed)),
       );
     }
   });

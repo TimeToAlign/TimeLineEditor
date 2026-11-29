@@ -25,9 +25,11 @@ import {
   TextMeasure,
   widthAs,
 } from "../src/index.ts";
+import { nth } from "../src/traversal.ts";
 import {
   AUTO_ELISIONS,
   at,
+  BLOCK,
   build,
   edit,
   fixturesDir,
@@ -38,6 +40,18 @@ import {
   ROOT_ARCS_ALONE,
   target,
 } from "./support.ts";
+
+/**
+ * The fixture `name` with every group but `group` removed, so that each root its frame hangs on
+ * hangs one group and stays behind it (section 8.8, Drawn once): the card behind one frame of a
+ * root several groups share, which a block arranged by default draws once instead.
+ */
+function onlyGroup(name: string, group: string): Manifest {
+  const others = loadFile(name)
+    .groups.map(({ id }) => id)
+    .filter((id) => id !== group);
+  return edit(name, { type: "remove", targets: others.map((id) => ({ block: BLOCK, id })) });
+}
 
 /** A fixture drawn at the default placement and view, under `extra` layers. */
 function drawn(name: string, extra: readonly Graphical[] = []): Drawing {
@@ -289,10 +303,10 @@ describe("derived elisions with their middles left out", () => {
 
 describe("derived elisions on a fraction axis", () => {
   it("leave out each movement's middle", () => {
-    const card = exposureOf(drawn("bundles/bundle_elided_layerit", AUTO), {
-      item: "group_3",
-      member: "clt_1",
-    });
+    const card = exposureOf(
+      drawnManifest(onlyGroup("bundles/bundle_elided_layerit", "group_3"), AUTO),
+      { item: "group_3", member: "clt_1" },
+    );
     expect(card.proportion).toBe(0.016991818753933293);
     expect(
       card.gaps.map((gap) => [gap.timeline, String(gap.start), String(gap.end), gap.drawn]),
@@ -620,13 +634,14 @@ describe("the ancestor-row distance", () => {
 });
 
 describe("the ancestor-row distance at a stated proportion", () => {
-  // The suite behind each excerpt at a telling proportion: one rule on its cards.
-  const drawing = drawn(
-    "bundles/bundle_elided_layerit",
-    onCards("clt_1", { "elision-mode": "proportional", "elision-proportion": 0.125 }),
-  );
+  // The suite behind each excerpt at a telling proportion: one rule on its cards, each group drawn
+  // alone so that the suite hangs it alone.
+  const rule = onCards("clt_1", { "elision-mode": "proportional", "elision-proportion": 0.125 });
+  const alone = (group: string) =>
+    drawnManifest(onlyGroup("bundles/bundle_elided_layerit", group), rule);
   // The groups in drawing order, by their titles: Clair de Lune, Menuet, Passepied, Prelude.
   const groups = ["group_3", "group_2", "group_4", "group_1"];
+  const drawings = groups.map(alone);
   // Each group's excerpt and the movement holding it.
   const members = [
     ["clt_8", "clt_4"],
@@ -636,8 +651,8 @@ describe("the ancestor-row distance at a stated proportion", () => {
   ] as const;
 
   it("derives every movement's gap, named, at r = 0.125", () => {
-    for (const group of groups) {
-      const card = exposureOf(drawing, { item: group, member: "clt_1" });
+    for (const [index, group] of groups.entries()) {
+      const card = exposureOf(nth(drawings, index), { item: group, member: "clt_1" });
       expect([card.drawn, card.proportion, card.automatic], group).toEqual([
         "proportional",
         0.125,
@@ -647,7 +662,9 @@ describe("the ancestor-row distance at a stated proportion", () => {
     // Each card derives one piece per movement outside its protected span, two of Menuet behind
     // `group_2`, whose excerpt lies at 120–132 inside it: a name label per gap.
     expect(
-      ["clt_2", "clt_3", "clt_4", "clt_5"].map((id) => labelTexts(drawing, derived(id))),
+      ["clt_2", "clt_3", "clt_4", "clt_5"].map((id) =>
+        drawings.flatMap((drawing) => labelTexts(drawing, derived(id))),
+      ),
     ).toEqual([
       Array(4).fill("Prelude"),
       Array(5).fill("Menuet"),
@@ -657,12 +674,13 @@ describe("the ancestor-row distance at a stated proportion", () => {
   });
 
   it("counts the derived labels in dr, so every ancestor row lies at its height on the card behind", () => {
-    const cards = drawing.elements.flatMap((element, index) =>
-      element.type === "ancestor_card" ? [index] : [],
-    );
-    expect(cards).toHaveLength(4);
     members.forEach(([member, movement], index) => {
-      const from = cards[index] ?? 0;
+      const drawing = nth(drawings, index);
+      const cards = drawing.elements.flatMap((element, at) =>
+        element.type === "ancestor_card" ? [at] : [],
+      );
+      expect(cards).toHaveLength(1);
+      const from = cards[0] ?? 0;
       const group = groups[index] ?? "";
       expect(lineIn(drawing, group, member, "ancestor", movement), member).toBe(
         lineOf(drawing, "child", at(movement), from).y,
@@ -673,6 +691,7 @@ describe("the ancestor-row distance at a stated proportion", () => {
     });
     // In `clt_6`'s card `clt_2`'s row lies `30.9765625 + 7` below `clt_6`'s line and `clt_1`'s
     // `dr = 7 + 26.9765625` beyond it; the card is `14.40234375 + 30.9765625 + 47.9765625 + 8` high.
+    const drawing = nth(drawings, 3);
     const prelude = drawing.boxes.find(
       (box) =>
         box.kind === "card" && JSON.stringify(box.key) === '{"item":"group_1","member":"clt_6"}',
@@ -836,28 +855,33 @@ describe("ellipses", () => {
   });
 
   it("is none on a crossing row but the gap's middle", () => {
-    const drawing = drawn("bundles/bundle_shared_parent", [...AUTO, ROOT_ARCS_ALONE]);
-    const gaps = drawing.elements.filter((element) => element.type === "elision");
-    // Each of `score`'s two ancestor cards derives one gap cutting `score`'s line and its map
-    // `cmap_1`; the gap keeps one ellipsis, at the middle of its card, and the name `Score` below.
-    expect(
-      gaps.map((gap) => (gap.type === "elision" ? crossingYs(drawing, gap.x1, gap.x2) : [])),
-    ).toEqual([
-      [139.234375 - 5.5, 139.234375],
-      [368.921875 - 5.5, 368.921875],
-    ]);
-    expect(
-      gaps.map((gap) =>
-        drawing.elements.flatMap((element) =>
-          gap.type === "elision" &&
-          element.type === "ellipsis" &&
-          element.x === (gap.x1 + gap.x2) / 2
-            ? [element.y === (gap.yt + gap.yb) / 2]
-            : [],
+    for (const group of ["group_1", "group_2"]) {
+      const drawing = drawnManifest(onlyGroup("bundles/bundle_shared_parent", group), [
+        ...AUTO,
+        ROOT_ARCS_ALONE,
+      ]);
+      const gaps = drawing.elements.filter((element) => element.type === "elision");
+      // `score`'s ancestor card behind the one frame derives one gap cutting `score`'s line and its
+      // map `cmap_1`, 5.5 above it; the gap keeps one ellipsis, at the middle of its card, and the
+      // name `Score` below.
+      const line = lineOf(drawing, "timeline", at("score"), cardAt(drawing, "score")).y;
+      expect(
+        gaps.map((gap) => (gap.type === "elision" ? crossingYs(drawing, gap.x1, gap.x2) : [])),
+        group,
+      ).toEqual([[line - 5.5, line]]);
+      expect(
+        gaps.map((gap) =>
+          drawing.elements.flatMap((element) =>
+            gap.type === "elision" &&
+            element.type === "ellipsis" &&
+            element.x === (gap.x1 + gap.x2) / 2
+              ? [element.y === (gap.yt + gap.yb) / 2]
+              : [],
+          ),
         ),
-      ),
-    ).toEqual([[true], [true]]);
-    expect(labelTexts(drawing, derived("score"))).toEqual(["Score", "Score"]);
+      ).toEqual([[true]]);
+      expect(labelTexts(drawing, derived("score"))).toEqual(["Score"]);
+    }
   });
 });
 
@@ -929,8 +953,11 @@ describe("the label stacks of neighbouring gaps", () => {
   });
 
   it("are tiered on LayerIt's ancestor cards", () => {
-    const shown = drawn("bundles/bundle_elided_layerit", AUTO);
-    expect(["group_1", "group_2", "group_3", "group_4"].map((g) => linesBehind(shown, g))).toEqual([
+    const shown = (group: string) =>
+      drawnManifest(onlyGroup("bundles/bundle_elided_layerit", group), AUTO);
+    expect(
+      ["group_1", "group_2", "group_3", "group_4"].map((g) => linesBehind(shown(g), g)),
+    ).toEqual([
       [
         ["Prelude", 1],
         ["Menuet", 1],
@@ -957,15 +984,15 @@ describe("the label stacks of neighbouring gaps", () => {
         ["Passepied", 1],
       ],
     ]);
-    const small = layerItAt({ width: 1024, height: 640 });
-    expect(linesBehind(small, "group_2")).toEqual([
+    const small = (group: string) => layerItAt({ width: 1024, height: 640 }, group);
+    expect(linesBehind(small("group_2"), "group_2")).toEqual([
       ["Prelude", 1],
       ["Menuet", 1],
       ["Menuet", 1],
       ["Clair de Lune", 2],
       ["Passepied", 1],
     ]);
-    expect(linesBehind(small, "group_4")).toEqual([
+    expect(linesBehind(small("group_4"), "group_4")).toEqual([
       ["Prelude", 1],
       ["Menuet", 2],
       ["Clair de Lune", 3],
@@ -998,8 +1025,9 @@ describe("the label stacks of neighbouring gaps", () => {
 });
 
 /** LayerIt drawn at the default placement for the view `view`. */
-function layerItAt(view: { width: number; height: number }): Drawing {
-  const manifest = loadFile("bundles/bundle_elided_layerit");
+function layerItAt(view: { width: number; height: number }, group?: string): Drawing {
+  const name = "bundles/bundle_elided_layerit";
+  const manifest = group === undefined ? loadFile(name) : onlyGroup(name, group);
   return draw(
     manifest,
     { ...DEFAULT_PLACEMENT, view },
