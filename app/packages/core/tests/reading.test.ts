@@ -2,7 +2,15 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LosslessManifest, Validator } from "@timetoalign/timetoshare";
-import { fileForm, JsonFloat, loads, validate, withBareIds } from "@timetoalign/timetoshare";
+import {
+  dumps,
+  fileForm,
+  isJsonObject,
+  JsonFloat,
+  loads,
+  validate,
+  withBareIds,
+} from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { preview } from "../src/commands/preview.ts";
@@ -17,7 +25,7 @@ import { createIdMinter } from "../src/workspace/ids.ts";
 import { createStore } from "../src/workspace/store.ts";
 import { createView } from "../src/workspace/view.ts";
 import { skeletonText } from "./skeleton.ts";
-import { A, allFixtures, fileFormText, fileText, rejections } from "./support.ts";
+import { A, allFixtures, fileFormText, fileText, fixtureText, rejections } from "./support.ts";
 
 /** The checks of the validators `createValidator` made, counted. */
 const validatorChecks = vi.fn();
@@ -337,3 +345,68 @@ describe("an import reads its text once and checks its manifest", () => {
     });
   });
 });
+
+describe("a manifest is no refusal", () => {
+  const bare = loads(fixtureText("bare.yaml"));
+  const held = loadManifest(fixtureText("bare.yaml"));
+  if (isLoadError(held) || !isJsonObject(bare)) throw new Error("bare.yaml is refused");
+
+  const cases = [[], ["x"]].flatMap((problems) =>
+    (["yaml", "json"] as const).map((serialization) => {
+      const value = { ...bare, problems };
+      return [
+        JSON.stringify(problems),
+        serialization,
+        problems,
+        dumps(value, { serialization }),
+      ] as const;
+    }),
+  );
+
+  it.each(cases)(
+    "reads bare.yaml with problems %s as %s as a manifest",
+    (_, __, problems, text) => {
+      const loaded = loadManifest(text);
+      const read = readManifestFile(text);
+      const given = readManifestFile(text, loads(text));
+      const normalized = normalizeManifest(withBareIds(loads(text)));
+      for (const result of [loaded, read, given, normalized])
+        expect(isLoadError(result)).toBe(false);
+      if (
+        isLoadError(loaded) ||
+        isLoadError(read) ||
+        isLoadError(given) ||
+        isLoadError(normalized)
+      ) {
+        throw new Error("refused");
+      }
+      expect(exactText(sortedTop(loaded))).toBe(exactText(sortedTop({ ...held, problems })));
+      for (const manifest of [read.manifest, given.manifest, normalized]) {
+        expect(exactText(sortedTop(manifest))).toBe(exactText(sortedTop(loaded)));
+      }
+      const store = createStore({ view: createView(), journal: [], sessions: {} });
+      const block = { id: A, manifest: loaded, x: 0, y: 0 };
+      expect(store.dispatch({ type: "add", into: {}, block })).toBeNull();
+      expect(exactText(Reflect.get(store.view.blocks[A]?.manifest ?? {}, "problems"))).toBe(
+        exactText(problems),
+      );
+    },
+  );
+
+  it("still takes a refusal for one", () => {
+    expect(isLoadError({ problems: [] })).toBe(true);
+    expect(isLoadError(loadManifest("{"))).toBe(true);
+    expect(isLoadError(loadManifest("timelines: 1"))).toBe(true);
+    expect(isLoadError({ problems: [], timelines: [] })).toBe(false);
+    expect(isLoadError({ problems: [], other: 1 })).toBe(false);
+    expect(isLoadError({ problems: 1 })).toBe(false);
+    expect(isLoadError([])).toBe(false);
+  });
+});
+
+/** A manifest's top-level members in sorted order, so that where a key was written does not show. */
+function sortedTop(manifest: object): object {
+  return Object.fromEntries(
+    Object.entries(manifest).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}

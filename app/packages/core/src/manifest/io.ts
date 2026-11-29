@@ -601,14 +601,19 @@ export const NEW_MANIFEST_FILE: FileForm = {
   serialization: "yaml",
 };
 
+/** A file's value as `loads` read it, held apart from a refusal whatever it holds. */
+interface ReadValue {
+  readonly value: unknown;
+}
+
 /**
  * The value of a manifest file's text in any of TimeToShare's
  * serializations (`loads`); a text that cannot be read is `invalid_json`
  * when it is read as JSON and `invalid_yaml` when it is read as YAML.
  */
-function readValue(text: string): unknown {
+function readValue(text: string): ReadValue | LoadError {
   try {
-    return loads(text);
+    return { value: loads(text) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const code = error instanceof YamlSyntaxError ? ErrorCode.invalidYaml : ErrorCode.invalidJson;
@@ -623,12 +628,12 @@ function readValue(text: string): unknown {
  * `normalizeManifest` reads one. A problem's path leads into the file.
  */
 export function loadManifest(text: string): Manifest | LoadError {
-  return manifestOf(readValue(text));
+  const read = readValue(text);
+  return "value" in read ? manifestOf(read.value) : read;
 }
 
-/** The manifest of a file's value (`readValue`), as `loadManifest` reads it. */
+/** The manifest of a file's value as `loads` read it, as `loadManifest` reads it. */
 function manifestOf(value: unknown): Manifest | LoadError {
-  if (isLoadError(value)) return value;
   const checked = fileChecked(value);
   return "code" in checked ? refuse(checked) : normalized(checked);
 }
@@ -648,9 +653,10 @@ export interface ReadManifestFile {
  * is then read here and refused as `loadManifest` refuses it.
  */
 export function readManifestFile(text: string, value?: unknown): ReadManifestFile | LoadError {
-  const read = value === undefined ? readValue(text) : value;
-  const manifest = manifestOf(read);
-  return isLoadError(manifest) ? manifest : { manifest, file: fileForm(text, read) };
+  const read = value === undefined ? readValue(text) : { value };
+  if (!("value" in read)) return read;
+  const manifest = manifestOf(read.value);
+  return isLoadError(manifest) ? manifest : { manifest, file: fileForm(text, read.value) };
 }
 
 /**

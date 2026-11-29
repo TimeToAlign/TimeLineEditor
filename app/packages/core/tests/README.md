@@ -521,6 +521,18 @@ number's kind: `-0`, a bigint, a `JsonFloat`):
    as read (`validate` 1) and once given its roots' default timestamps, a
    new manifest, which the preview and the `add` read once (the validator
    1).
+5. **A manifest is no refusal.** A manifest's unknown keys are kept, and a
+   refusal (`LoadError`) is an object holding `problems` alone, so no
+   manifest is read as one, whatever it holds. `bare.yaml` with a
+   top-level `problems` added, as `[]` and as `["x"]`, written as YAML and
+   as JSON: `loadManifest`, `readManifestFile` (with and without the value
+   `loads` read) and `normalizeManifest` of the value with bare IDs give a
+   manifest, not a refusal (`isLoadError` false), whose `problems` is the
+   one the file states and whose every other member is that of
+   `bare.yaml`'s manifest; the manifest is added to a block by a command
+   (`dispatch` gives `null`) and held with its `problems`. A refusal is
+   still one: `isLoadError` of `{ problems: [] }` and of a reading's
+   refusal is true, of an object holding `problems` and any other key false.
 
 ## The check after a command (`check.test.ts`, fast-check)
 

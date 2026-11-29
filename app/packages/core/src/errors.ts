@@ -112,13 +112,17 @@ export function isCommandError(value: unknown): value is CommandError {
   );
 }
 
-/** Whether a manifest or workspace load result is a refusal. */
+/**
+ * Whether a manifest or workspace load result is a refusal: an object
+ * holding a list of `problems` and nothing else. A manifest keeps its
+ * unknown keys, a top-level `problems` among them, but always holds its
+ * `timetoshare` and `timelines` too, so no manifest is taken for a refusal.
+ */
 export function isLoadError(value: unknown): value is LoadError {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "problems" in value &&
-    Array.isArray(value.problems)
+    keys.length === 1 && keys[0] === "problems" && Array.isArray(Reflect.get(value, "problems"))
   );
 }
 
