@@ -1009,7 +1009,10 @@ flush writes at once; a discard empties the slot, also after a write has
 started; each key has its own slot, which recovers the last text byte for
 byte. A failing IndexedDB rejects with `indexeddb_failed`, a failed timed
 write once at the next flush or to the error callback; no IndexedDB is
-`indexeddb_unavailable`. A snapshot with its file's handle recovers it
+`indexeddb_unavailable`. jsdom has no `requestIdleCallback`, so a due
+write is made a task after the delay (the arranger's idle fallback, a zero
+timeout); the cases of a failed timed write run that timeout before they
+flush, so that the write failing is the timed one. A snapshot with its file's handle recovers it
 (a value the browser could store: a plain `{kind: "file", name}` object in
 these tests); one whose handle IndexedDB cannot store (a `DataCloneError`:
 an object holding a function) is written without it and recovers
@@ -1065,8 +1068,9 @@ which only the autosave calls here) and IndexedDB `put`s.
   Held, 30 steps of 100 ms each with every idle callback run make 0
   snapshots; the release requests one idle callback, which writes it once;
   a release with nothing due requests none. A flush writes at once, held
-  or not. Without `requestIdleCallback` the write is made when the delay
-  passes, as the "Autosave" cases above assert.
+  or not. Without `requestIdleCallback` the write is made after the task in
+  which the delay passes (a zero timeout, the arranger's idle fallback), as
+  the "Autosave" cases above assert.
 - The editor (delay 1000 ms), its slot claimed and a first change written,
   then one change more: a press, 30 moves each followed by 100 ms and the
   idle callbacks (3 s, three times the delay), make 0 snapshots and 0

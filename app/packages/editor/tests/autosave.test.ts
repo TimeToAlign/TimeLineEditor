@@ -187,6 +187,8 @@ describe("failures", () => {
     const autosave = createAutosave({ key: "w", delayMs: 100 });
     autosave.schedule(snap("x"));
     vi.advanceTimersByTime(100);
+    // The idle fallback without `requestIdleCallback`: a zero timeout, after the delay's task.
+    vi.advanceTimersToNextTimer();
 
     expect(shape(await rejection(autosave.flush()))).toEqual(failed);
     await expect(autosave.flush()).resolves.toBeUndefined();
@@ -203,6 +205,8 @@ describe("failures", () => {
     });
     autosave.schedule(snap("x"));
     vi.advanceTimersByTime(100);
+    // The idle fallback without `requestIdleCallback`: a zero timeout, after the delay's task.
+    vi.advanceTimersToNextTimer();
 
     await expect(autosave.flush()).resolves.toBeUndefined();
     expect(told.map((error) => shape(error as AutosaveError))).toEqual([failed]);

@@ -13,6 +13,8 @@
  * it is released.
  */
 
+import { whenIdle } from "@timetoalign/tilie-arranger";
+
 /** One object store of its own database, and how its failures name a key. */
 interface Kept {
   readonly database: string;
@@ -78,7 +80,9 @@ export type Pending = Snapshot | (() => Snapshot);
 export interface Autosave {
   /**
    * Write `snapshot` once no further snapshot was scheduled for `delayMs`,
-   * at the next moment the page is idle (`whenIdle`) while not held.
+   * at the next moment the page is idle (the arranger's `whenIdle`: within
+   * two seconds; in a browser without `requestIdleCallback`, after the
+   * current task) while not held.
    */
   schedule(snapshot: Pending): void;
   /** Hold the scheduled write: one falling due waits until `release`. */
@@ -92,23 +96,6 @@ export interface Autosave {
    * the first failure since the previous flush that no caller waited for.
    */
   flush(): Promise<void>;
-}
-
-/** How long a due write waits for the page to be idle at most: `requestIdleCallback`'s timeout. */
-const IDLE_TIMEOUT_MS = 2000;
-
-/**
- * Run `work` once the page is idle, within `IDLE_TIMEOUT_MS`
- * (`requestIdleCallback`); in a browser without it, at once. Returns the
- * cancellation.
- */
-function whenIdle(work: () => void): () => void {
-  if (typeof globalThis.requestIdleCallback !== "function") {
-    work();
-    return () => {};
-  }
-  const handle = globalThis.requestIdleCallback(work, { timeout: IDLE_TIMEOUT_MS });
-  return () => globalThis.cancelIdleCallback(handle);
 }
 
 /**

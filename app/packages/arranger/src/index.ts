@@ -49,6 +49,7 @@ export {
   stretchText,
   subjectOf,
 } from "./gaps.ts";
+export { whenIdle } from "./idle.ts";
 export type { ShownValues } from "./items.ts";
 export { placeEdit, shownValues } from "./items.ts";
 export { isTextInput, within } from "./keys.ts";
