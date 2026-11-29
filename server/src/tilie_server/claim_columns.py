@@ -21,7 +21,7 @@ from timetoalign.alignment.filters import belief_context
 from timetoalign.core.provenance import actor_iri
 from timetoshare import BELIEFS, number_type_of, with_file_ids
 from timetoshare.tables import PROVENANCE_METADATA_KEY
-from timetoshare.validation.diagnostics import timelines_by_id
+from timetoshare.validation.diagnostics import axes_by_id
 
 from tilie_server.manifests import Refusal
 
@@ -38,18 +38,22 @@ def axis_timelines(
 ) -> tuple[list[dict[str, str]], np.ndarray, np.ndarray]:
     """The timelines the table names, sorted by ID, and each side's numbers.
 
+    A side names a timeline of the manifest, at any depth, or one of its
+    virtual timelines, as TimeToShare's checks read a side; a virtual
+    timeline's axis is its own entry's.
+
     Args:
         table: A MatchClaim table the checks accept against ``manifest``.
         manifest: The manifest, IDs bare.
 
     Returns:
         ``[{"id", "number_type"}]``, the number type of the manifest's
-        timeline (the checks hold every cell to it), and per row the index
-        of side A's and of side B's timeline in that list.
+        timeline or virtual timeline (the checks hold every cell to it), and
+        per row the index of side A's and of side B's timeline in that list.
     """
     sides = [table.column(f"timeline_{side}_id").combine_chunks() for side in "ab"]
     ids = sorted({value for side in sides for value in side.to_pylist()})
-    known = timelines_by_id(manifest)
+    known = axes_by_id(manifest)
     timelines = [{"id": i, "number_type": number_type_of(known[i])} for i in ids]
     value_set = pa.array(ids, pa.string())
     a, b = (

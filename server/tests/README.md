@@ -916,6 +916,50 @@ manifest's length and refused by the table route's own split.
 | the fixture against its manifest without `clt_2` | 422 with the table route's problems (`unknown_timeline`, row 14) |
 | without the bearer token | 401 |
 
+## A MatchClaim on a virtual timeline
+
+A side of a MatchClaim may name a virtual timeline of the manifest, read on
+its own axis: the unit and number type its `virtual_timelines` entry
+states (TimeToShare's table checks read a side so). What proves that the
+MatchClaim routes read such a side is a table no real timeline could
+stand in for: each of its two rows has one side on a virtual timeline, so
+a route that looked a side up among the real timelines alone would find
+neither row's timeline. The manifest is TimeToShare's fixture
+`groups/virtual_member.minimal.yaml` as it lies in the format's package:
+the real timelines `allegro` (quarters) and `recording` (seconds, `float`)
+and the virtual timelines `allegro_by_hand`, `allegro_default` and
+`allegro_single` of `allegro`, each `fraction`. The table is built in the
+test, both rows synchronous, certainty 1.0, without event names or
+provenance, each cell in the package form:
+
+| Row | MatchClaim | Side A: timeline, event, start | Side B: timeline, event, start |
+| --- | --- | --- | --- |
+| 0 | `claim_1` | `recording` `onset_1` 1.5 | `allegro_default` `note_1` 3/2 |
+| 1 | `claim_2` | `allegro_by_hand` `note_2` 7/2 | `recording` `onset_2` 2.25 |
+
+**The table route** answers 200, its header without `arrays` exactly
+`{"format": "tilie-match-claims", "version": 1, "rows": 2, "timelines":
+[allegro_by_hand fraction, allegro_default fraction, recording float],
+"actors": [], "beliefs": ["true", "false", "unlikely"]}`, the virtual
+timelines with the number type of their entries, and the arrays
+`claim_ids` `claim_1` and `claim_2` joined by a line feed, `a.timeline`
+2 0, `b.timeline` 1 2, `start_present` 1 1, `end_present` 0 0, `a.start`
+1.5 (over `0/0`) and 7/2, `b.start` 3/2 and 2.25, both end columns zeros,
+`belief_offsets` 0 0 0 and no belief.
+
+**The events route**, asked `["claim_2", "claim_1"]`, answers 200 the two
+rows above in that order, each of exactly its nine members: the virtual
+timeline's ID read back as the table states it.
+
+**The belief route**, `https://example.org/people/editor` `false` in
+`claim_1` on 2026-11-22, answers 200 a Parquet file whose columns are the
+posted table's, in its order, every column but `provenance` equal to the
+posted one row for row, `claim_1`'s provenance an entry holding `[editor
+false 2026-11-22]` alone, every other member null, and `claim_2`'s null.
+Posted back to the table route, it is accepted: `actors` `[editor]`,
+`belief_offsets` 0 1 1, `belief_actors` 0, `belief_words` 1, every other
+array as above.
+
 ## A package's shared MatchClaim table
 
 A package's manifests may share one MatchClaim table, each manifest's
