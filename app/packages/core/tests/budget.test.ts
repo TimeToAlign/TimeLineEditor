@@ -84,9 +84,11 @@ const SKELETON_IMPORT_MS = 4500;
 
 /**
  * The budgets of one command on the edition skeleton, in milliseconds: its settling, and the
- * schema check of a manifest one change apart from the one checked before.
+ * schema check of a manifest one change apart from the one checked before. A page's name set
+ * settles in about 26 ms (load average 6 on 12 cores), its completion and canonical order reading
+ * only the page and the timelines above it; the budget is two and a half times that.
  */
-const SKELETON_COMMAND_MS = { settle: 250, check: 15 } as const;
+const SKELETON_COMMAND_MS = { settle: 65, check: 15 } as const;
 
 /** The budget of 10^5 address keys, in milliseconds. */
 const ADDRESS_KEYS_MS = 120;

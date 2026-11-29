@@ -530,11 +530,15 @@ timelines. The check goes through one validator (TimeToShare's
 `createValidator`), which remembers by identity what it read of the
 manifests it accepted, and is held to what TimeToShare's whole check
 (`validate`) gives: the same acceptance, else the same error, its class,
-code, path and message. So that what a command did not change is the same
-object before and after it, `completeOrdered` gives every part of its
-result that equals the part of its input in that place back as that part
-(`shared`); the invariants (`checkOrdered`) and the prefixes the
-statements use are read once per timeline for the same reason.
+code, path and message. Before the check, each changed manifest is
+completed and put in canonical order (`completeOrdered`) through one
+completer (TimeToShare's `createCompleter`), which remembers by identity
+what every part it read became, so that what a command did not change is
+the same object before and after it and is neither copied nor ordered
+again; it is held to the whole-manifest functions it stands for,
+`canonicalOrder(complete(value))`. The invariants (`checkOrdered`) and the
+prefixes the statements use are read once per timeline for the same
+reason.
 
 1. **Every check, against the whole check.** The validator `createValidator`
    gives is wrapped, through a passthrough mock of the schema package, so
@@ -548,7 +552,14 @@ statements use are read once per timeline for the same reason.
    fixture of the schema package (10 sequences each) and from the edition
    skeleton (3 sequences), each command dispatched through the store,
    accepted or refused; no outcome differs, and more checks ran than
-   sequences (the mock counts them).
+   sequences (the mock counts them). The completer is wrapped the same
+   way: each value it completes is also given to TimeToShare's whole
+   `canonicalOrder(complete(value))`, the oracle, and the two outcomes
+   compared as one text in which every difference shows (each object's
+   keys in their order, each number's kind, `2.0` apart from `2`), or the
+   `TypeError`'s message; no outcome differs, and from every fixture some
+   value was completed (most generated commands are refused before they
+   settle).
 2. **A rejected manifest put in a block.** In a store holding block `A`
    with `bare.yaml`, every shared rejection case of the schema package is
    given as `set manifest` of `A` (its value with bare IDs where its IDs
@@ -560,18 +571,9 @@ statements use are read once per timeline for the same reason.
 3. **Parts read once.** After an accepted command on the edition skeleton
    (a page's name set), every root's children the command did not reach
    are the same objects as before (`toBe`), the ones on the path to the
-   page are new; `completeOrdered` of a manifest core holds is that
-   manifest (`toBe`); `shared` gives back, over 1,000 generated pairs of
-   JSON values (numbers of every kind, `JsonFloat`s, bigints, `-0`,
-   lists of objects with IDs, reordered and edited), a value with the
-   exact text of `next` (a text in which every difference shows: each
-   object's keys in their order, each number's kind, `2.0` apart from
-   `2`), and `previous` itself for two equal values; and of a list whose
-   items with IDs are reversed, a member changed beside it, each item is
-   its counterpart of the same ID, the unchanged member the earlier one,
-   the changed one new, `2.0` never given back for `2`, and the keys in
-   `next`'s order.
-
+   page are new, and so is the renamed page, whose other members are the
+   page's before (`toBe`); `completeOrdered` of a manifest core holds is
+   that manifest (`toBe`), for the skeleton and every fixture.
 
 A case reading a text several times is given 30 s (`READING_TIMEOUT`): the edition skeleton's
 case of item 3 took 8.2 s at a load average of 19 on 12 cores, beside the other test files.
@@ -7205,15 +7207,15 @@ manifest read once", item 4).
 
 A command settles the manifest it changed (section "The check after a command"), so a command
 on the edition skeleton is held to a budget: with the skeleton imported as the editor imports it,
-the `set` of one page's name, again and again, dispatched and settled within **250 ms**, and the
+the `set` of one page's name, again and again, dispatched and settled within **65 ms**, and the
 schema check alone of the manifest the store holds with one page renamed (every other part the
-held manifest's own) within **15 ms**. Measured 88 to 100 ms and 5.1 to 6.0 ms over three runs,
+held manifest's own) within **15 ms**. Measured 26 to 29 ms and 5.9 to 7.1 ms over three runs,
 each the shortest of 5 after a warm-up, at a load average of 6 on 12 cores; each budget is about
 2.5 times the shortest. Before the check remembered what it read, it read the whole manifest at
 every command (the whole check of the skeleton as core holds it, 291 ms, the shortest of 6 at
-the same load); most of the settling now is the complete form and
-canonical order of the whole manifest (`completeOrdered`), which copies it whole before `shared`
-gives the unchanged parts back.
+the same load); before the completion and canonical order remembered what they read, they
+copied and ordered the whole manifest at every command (88 to 100 ms of settling). Most of the
+settling now is resolving the command's target and the check.
 
 The MatchClaim table's anchor index (`matches-budget.test.ts`) is built
 when a table arrives and read on every hover: a generator writes 250,000

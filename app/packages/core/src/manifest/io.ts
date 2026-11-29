@@ -11,6 +11,7 @@
 
 import type {
   CompleteManifest,
+  Completer,
   Declaration,
   FileForm,
   Graphical,
@@ -28,6 +29,7 @@ import {
   complete,
   completeManifest,
   completeStyles,
+  createCompleter,
   createValidator,
   dumpsFile,
   FileIdError,
@@ -62,7 +64,6 @@ import type { EntryKind, EntryTypes } from "./files.ts";
 import { ENTRY_LISTS } from "./files.ts";
 import { checkOrdered } from "./invariants.ts";
 import { withSegmentsUnlocked } from "./locks.ts";
-import { shared } from "./shared.ts";
 import {
   withContextOf,
   withFullContext,
@@ -495,20 +496,29 @@ function known(manifest: Manifest): Manifest {
 }
 
 /**
+ * The one completer of the values core completes and orders (TimeToShare's
+ * `createCompleter`): every manifest a command leaves shares most of its
+ * parts with the one before it, and a part completed and ordered once is not
+ * read again. A value given to it is never changed afterwards, which the
+ * completer requires.
+ */
+const COMPLETER: Completer = createCompleter();
+
+/**
  * `value` in its complete form and canonical order, as a command's change
- * is checked, every part equal to the part of `value` in its place being
- * that part (`shared`): what a command did not change stays the object it
- * was. A value that cannot be ordered (an entry whose ordering member is
+ * is checked (`canonicalOrder(complete(value))`, by `COMPLETER`), every part
+ * equal to the part of `value` in its place being that part: what a command
+ * did not change stays the object it was, and is neither copied nor ordered
+ * again. A value that cannot be ordered (an entry whose ordering member is
  * missing or of the wrong type) is refused with the schema's problem of its
  * complete form.
  */
 export function completeOrdered<T>(value: T): T | Problem {
-  const full = complete(value);
   try {
-    return shared(canonicalOrder(full), value);
+    return COMPLETER.completeOrdered(value);
   } catch (error) {
     if (!(error instanceof TypeError)) throw error;
-    const checked = schemaChecked(full);
+    const checked = schemaChecked(complete(value));
     if ("code" in checked) return checked;
     throw error;
   }

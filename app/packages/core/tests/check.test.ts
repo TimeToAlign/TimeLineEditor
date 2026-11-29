@@ -1,11 +1,10 @@
-import type { LosslessManifest, Validator } from "@timetoalign/timetoshare";
+import type { Completer, LosslessManifest, Validator } from "@timetoalign/timetoshare";
 import { JsonFloat, keysOf, loads, withBareIds } from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isLoadError } from "../src/errors.ts";
 import { isJsonObject } from "../src/json.ts";
 import { completeOrdered, loadManifest } from "../src/manifest/io.ts";
-import { shared } from "../src/manifest/shared.ts";
 import type { Manifest, TimelineManifest } from "../src/manifest/types.ts";
 import { createIdMinter } from "../src/workspace/ids.ts";
 import type { Store } from "../src/workspace/store.ts";
@@ -31,6 +30,10 @@ type Outcome = string;
 /** The outcomes of one check that differed: the validator's, then `validate`'s. */
 const differences: [Outcome, Outcome][] = [];
 let checks = 0;
+
+/** The outcomes of one completion that differed: the completer's, then the oracle's. */
+const completions: [Outcome, Outcome][] = [];
+let completed = 0;
 
 vi.mock("@timetoalign/timetoshare", async (original) => {
   const actual = await original<typeof import("@timetoalign/timetoshare")>();
@@ -59,12 +62,34 @@ vi.mock("@timetoalign/timetoshare", async (original) => {
         withFileIds: (value) => validator.withFileIds(value),
       };
     },
+    createCompleter: (): Completer => {
+      const completer: Completer = actual.createCompleter();
+      const read = (complete: () => unknown): Outcome => {
+        try {
+          return exactText(complete());
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error;
+          return `TypeError: ${error.message}`;
+        }
+      };
+      return {
+        completeOrdered<T>(value: T): T {
+          completed += 1;
+          const remembered = read(() => completer.completeOrdered(value));
+          const whole = read(() => actual.canonicalOrder(actual.complete(value)));
+          if (remembered !== whole) completions.push([remembered, whole]);
+          return completer.completeOrdered(value);
+        },
+      };
+    },
   };
 });
 
 beforeEach(() => {
   differences.length = 0;
   checks = 0;
+  completions.length = 0;
+  completed = 0;
 });
 
 const BLOCKS = [A, B];
@@ -104,6 +129,8 @@ describe("every check, against the whole check", () => {
       runSequences(loadText(text, name), 10);
       expect(differences).toEqual([]);
       expect(checks).toBeGreaterThan(10);
+      expect(completions).toEqual([]);
+      expect(completed).toBeGreaterThan(0);
     },
   );
 
@@ -111,6 +138,8 @@ describe("every check, against the whole check", () => {
     runSequences(loadText(skeletonText(), "the skeleton"), 3);
     expect(differences).toEqual([]);
     expect(checks).toBeGreaterThan(3);
+    expect(completions).toEqual([]);
+    expect(completed).toBeGreaterThan(0);
   });
 });
 
@@ -148,6 +177,7 @@ describe("a rejected manifest put in a block", () => {
       const command = { type: "set", changes: [{ target: { block: A }, values: { manifest } }] };
       store.dispatch(command);
       expect(differences).toEqual([]);
+      expect(completions).toEqual([]);
     },
   );
 });
@@ -167,55 +197,6 @@ function exactText(value: unknown): string {
     return `{${members.join(",")}}`;
   }
   return `<${typeof value}>`;
-}
-
-/** A deep copy of a JSON value: new objects and lists, the same leaves, keys in their order. */
-function copied(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(copied);
-  if (isJsonObject(value))
-    return Object.fromEntries(keysOf(value).map((key) => [key, copied(value[key])]));
-  return value;
-}
-
-/** Leaves of every kind a manifest holds. */
-const leaf = fc.oneof(
-  fc.constant(null),
-  fc.boolean(),
-  fc.constantFrom("a", "b", "id"),
-  fc.constantFrom(0, -0, 1, 2, 0.5, Number.NaN),
-  fc.constantFrom(new JsonFloat(2), new JsonFloat(0), new JsonFloat(-0)),
-  fc.constantFrom(2n, 2n ** 60n),
-);
-
-/** JSON values with lists of objects holding IDs, as a manifest's lists hold elements. */
-const json = fc.letrec<{ value: unknown }>((tie) => ({
-  value: fc.oneof(
-    { depthSize: "small", withCrossShrink: true },
-    leaf,
-    fc.array(tie("value"), { maxLength: 3 }),
-    fc.array(fc.record({ id: fc.constantFrom("x", "y", "z"), value: tie("value") }), {
-      maxLength: 3,
-    }),
-    fc.dictionary(fc.constantFrom("id", "a", "b", "1"), tie("value"), { maxKeys: 3 }),
-  ),
-})).value;
-
-/** `value` edited at the steps `picks` name: a list reversed, a member replaced by `by`. */
-function edited(value: unknown, picks: readonly number[], by: unknown): unknown {
-  const [pick, ...rest] = picks;
-  if (pick === undefined) return by;
-  if (Array.isArray(value) && value.length > 0) {
-    const at = pick % value.length;
-    const items = value.map((item, index) => (index === at ? edited(item, rest, by) : item));
-    return pick % 3 === 0 ? items.reverse() : items;
-  }
-  if (isJsonObject(value)) {
-    const keys = keysOf(value);
-    const key = keys[pick % Math.max(keys.length, 1)];
-    if (key === undefined) return by;
-    return { ...value, [key]: edited(value[key], rest, by) };
-  }
-  return pick % 2 === 0 ? by : value;
 }
 
 describe("parts read once", () => {
@@ -241,8 +222,16 @@ describe("parts read once", () => {
       if (holds(part)) {
         expect(part).not.toBe(earlier);
         part.children.forEach((child, at) => {
-          if (child.id === page) expect(child).not.toBe(earlier?.children[at]);
-          else expect(child).toBe(earlier?.children[at]);
+          const was = earlier?.children[at];
+          if (child.id !== page) expect(child).toBe(was);
+          else {
+            expect(child).not.toBe(was);
+            expect(child.name).toBe("Renamed");
+            for (const key of keysOf(child)) {
+              if (key !== "name")
+                expect(child[key as keyof typeof child]).toBe(was?.[key as keyof typeof child]);
+            }
+          }
         });
       } else expect(part).toBe(earlier);
     });
@@ -258,50 +247,5 @@ describe("parts read once", () => {
       if (isLoadError(manifest)) throw new Error(`${fixture.name} is refused`);
       expect(completeOrdered(manifest)).toBe(manifest);
     }
-  });
-
-  it("gives back the counterpart of every equal part", () => {
-    fc.assert(
-      fc.property(
-        json,
-        fc.array(fc.nat({ max: 12 }), { maxLength: 4 }),
-        json,
-        (previous, picks, by) => {
-          const next = copied(edited(previous, picks, by));
-          const text = exactText(next);
-          const result = shared(copied(next), previous);
-          expect(exactText(result)).toBe(text);
-          if (text === exactText(previous)) expect(result).toBe(previous);
-        },
-      ),
-      { numRuns: 1000, seed: 20261129 },
-    );
-  });
-
-  it("finds a list's items by their IDs and keeps what did not change", () => {
-    const previous = {
-      list: [
-        { id: "x", value: [1, new JsonFloat(2)] },
-        { id: "y", value: [2n] },
-      ],
-      other: { a: 1 },
-      kept: { b: [true] },
-    };
-    const next = {
-      list: [
-        { id: "y", value: [2n] },
-        { id: "x", value: [1, new JsonFloat(2)] },
-      ],
-      other: { a: 2 },
-      kept: { b: [true] },
-    };
-    const result = shared(next, previous);
-    expect(result).not.toBe(previous);
-    expect(result.list[0]).toBe(previous.list[1]);
-    expect(result.list[1]).toBe(previous.list[0]);
-    expect(result.other).not.toBe(previous.other);
-    expect(result.kept).toBe(previous.kept);
-    expect(shared({ a: new JsonFloat(2) }, { a: 2 }).a).toBeInstanceOf(JsonFloat);
-    expect(keysOf(shared({ a: 1, b: 2 }, { b: 2, a: 1 }))).toEqual(["a", "b"]);
   });
 });
