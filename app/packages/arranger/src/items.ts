@@ -34,6 +34,7 @@ import {
   preview,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
+import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { CardBox, ItemBox } from "./boxes.ts";
@@ -284,10 +285,24 @@ export function itemMoveCommand(
 }
 
 /**
+ * Whether an edit of an item's place at `level` states the drawn position of
+ * every other item of `block` (`placeCommand`): where the level's items lie
+ * freely (`itemsFree`) and the block's are not arranged (core's
+ * `arrangementInEffect`, side by side by default where a root is shared). An
+ * arranged item takes no `x` and no `y` from its place, which keeps them for
+ * when the block is not arranged (section 8.6, Arrangements), so the
+ * positions the arrangement draws are never stated there.
+ */
+function othersStated(block: Block, level: Level): boolean {
+  return LEVELS[level].itemsFree && arrangementInEffect(block.manifest, block.arrangement) === null;
+}
+
+/**
  * The `set` storing a resize's places (`itemResizeValues`), made at
  * `level`, stating the drawn position of every other item that states none
- * where the level's items lie freely (`itemsFree`, `placeCommand`). `null`
- * when every value is the one its place states already.
+ * where the level's items lie freely and are not arranged (`othersStated`,
+ * `placeCommand`). `null` when every value is the one its place states
+ * already.
  */
 export function itemResizeCommand(
   view: View,
@@ -306,7 +321,7 @@ export function itemResizeCommand(
   });
   if (!changes) return null;
   const drawing = drawingOf(found, view.graphical, metrics, undefined, pane);
-  return placeCommand(found, drawing, places, LEVELS[level].itemsFree);
+  return placeCommand(found, drawing, places, othersStated(found, level));
 }
 
 /** A stretch's factor, the member of a place it sets: `length` along time, `spacing` or `margin` vertically. */
@@ -717,9 +732,9 @@ function refused(
  * are its group's), each place once, with the first element's value. A
  * `length`, `spacing` or `margin` writes what a Stretch to it writes (`Stretch`),
  * each element's stretch starting from what the ones before it wrote; and
- * where the level's items lie freely (`itemsFree`), the same `set` states
- * the drawn position of every other item that states none
- * (`placeCommand`). `null` when every element stores that value already.
+ * where the level's items lie freely and are not arranged (`othersStated`),
+ * the same `set` states the drawn position of every other item that states
+ * none (`placeCommand`). `null` when every element stores that value already.
  *
  * Refused (`CommandError`): a selection naming no block, frame or card
  * (`unknown_target` when nothing resolves, `wrong_target_kind` for an
@@ -824,5 +839,5 @@ export function placeEdit(
     return (place[property] ?? null) === given;
   });
   if (unchanged) return null;
-  return placeCommand(block, drawing, places, LEVELS[level].itemsFree);
+  return placeCommand(block, drawing, places, othersStated(block, level));
 }

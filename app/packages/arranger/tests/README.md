@@ -2100,12 +2100,25 @@ values: {cards: {performance: …}}}`, then `group_2`'s and
 `annotations`' positions; applied, the card's place lies in its frame's
 `cards` (`places.group_1` is exactly `{cards: {performance: …}}`) and the
 frame `group_1` states no place of its own. Values all stated already
-give no command.
+give no command. Where the block's items are arranged (core's
+`arrangementInEffect`: an arrangement stated, or none on a block with a
+shared root, side by side by default), no other item's position is
+stated at any level: an arranged item takes no `x` and no `y` from its
+place, which keeps them for when the block is not arranged (drawing.md
+section 8.6, Arrangements), so stating the positions the arrangement
+draws would overwrite them. With `vertical` stated on A, `group_2`'s
+Box row gives `group_2`'s place alone at both levels; on
+`bundle_shared_parent`, stating no arrangement, the box of
+`exposition`'s card to width 651.39013671875 on the arranger gives
+`{target: {block: A, id: "group_1"}, values: {cards: {exposition:
+{width: 651.39013671875}}}}` alone, not `group_2`'s and `page`'s drawn
+positions beside it.
 
 **`placeEdit`, the inspector's edit** of one property of the selected
 block, frames or cards, is that same command: a block's own member (scale
 2 on A; scale 1, or width null, no command); a frame's place with the
-others' positions in the bundle editor (`group_2` width 601); a held
+others' positions in the bundle editor (`group_2` width 601), its place
+alone with `vertical` stated; a held
 card's size on its own place through its group (`{target: {block: A, id:
 "group_1"}, values: {cards: {performance: {width}}}}`), whether the card
 `{block: A, id: "performance", part: ["card"]}`, its line `{block: A, id:

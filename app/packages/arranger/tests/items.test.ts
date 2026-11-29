@@ -404,6 +404,14 @@ function doubled(of: View): View {
 }
 
 /** The place changes of one place's values. */
+/** Block A of `view` with its items one under another: arranged, `vertical` stated. */
+const vertical = changed(view, {
+  type: "set",
+  changes: [
+    { target: { block: A }, values: { arrangement: { direction: "vertical", order: [] } } },
+  ],
+});
+
 function one(key: PlaceKey, place: PlaceValues): PlaceChanges {
   return placeChanges([[key, place]]);
 }
@@ -946,6 +954,23 @@ describe("itemResizeCommand", () => {
     expect(places.group_1).toStrictEqual({ cards: { performance: size } });
   });
 
+  it("states no other item's position where the block's items are arranged", () => {
+    const grown = { width: 601 };
+    for (const level of ["bundle", "arranger"] as const) {
+      expect(itemResizeCommand(vertical, A, one(FRAME_2, grown), level, metrics)?.changes).toEqual([
+        { target: at("group_2"), values: { place: grown } },
+      ]);
+    }
+    // A shared root: side by side by default, no arrangement stated.
+    const shared = viewOf({ id: A, fixture: "bundles/bundle_shared_parent" });
+    expect(blockIn(shared, A).arrangement).toBeUndefined();
+    const size = { width: 551.39013671875 + 100 };
+    const exposition: PlaceKey = { item: "group_1", member: "exposition" };
+    expect(
+      itemResizeCommand(shared, A, one(exposition, size), "arranger", metrics)?.changes,
+    ).toEqual([{ target: at("group_1"), values: { cards: { exposition: size } } }]);
+  });
+
   it("gives null when every value is stated already", () => {
     expect(itemResizeCommand(view, A, one(FRAME_2, { width: null }), "bundle", metrics)).toBe(null);
     expect(
@@ -989,6 +1014,9 @@ describe("placeEdit", () => {
       { target: at("annotations"), values: { place: DRAWN.annotations } },
     ]);
     expect(edit([at("group_2")], "width", null, BUNDLE_EDITOR)).toBeNull();
+    expect(changesOf(edit([at("group_2")], "width", 601, BUNDLE_EDITOR, vertical))).toEqual([
+      { target: at("group_2"), values: { place: { width: 601 } } },
+    ]);
   });
 
   it("sets a held card's size through its group, named by its card or by its line", () => {
