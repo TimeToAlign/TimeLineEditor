@@ -81,10 +81,16 @@ function mountOn(data: BlockNodeData) {
     svg,
     /**
      * Pass `next` in; the number of elements rendered again, the drawn
-     * elements whose attributes changed, as `<tag> <address key>`, and the
-     * attribute writes on them (one mutation record each).
+     * elements whose attributes changed, as `<tag> <address key>`, the
+     * attribute writes on them (one mutation record each) and the names of
+     * the attributes written, one per write, sorted.
      */
-    change(next: BlockNodeData): { renders: number; changed: string[]; writes: number } {
+    change(next: BlockNodeData): {
+      renders: number;
+      changed: string[];
+      writes: number;
+      attributes: string[];
+    } {
       renders.mockClear();
       const observer = new MutationObserver(() => {});
       observer.observe(svg, { attributes: true, subtree: true });
@@ -100,9 +106,15 @@ function mountOn(data: BlockNodeData) {
         renders: renders.mock.calls.length,
         changed: [...elements].map(named),
         writes: written.length,
+        attributes: written.map(({ attributeName }) => attributeName ?? "").toSorted(),
       };
     },
   };
+}
+
+/** `count` copies of `name`. */
+function repeat(name: string, count: number): string[] {
+  return Array.from({ length: count }, () => name);
 }
 
 /** A drawn element as `<tag> <key of the address it draws>`. */
@@ -152,7 +164,12 @@ describe("the block node's renders", () => {
       'text {"id":"jump_1","part":["symbol"]}',
     ]);
     // Each of the 10 takes one attribute: no element is both selected and affected.
-    expect(node.change(score)).toEqual({ renders: 0, changed: scored, writes: scored.length });
+    expect(node.change(score)).toEqual({
+      renders: 0,
+      changed: scored,
+      writes: scored.length,
+      attributes: [...repeat("data-affected", 7), ...repeat("data-selected", 3)],
+    });
 
     const performed = flaggedIn(performance);
     expect(performed).toEqual([
@@ -171,9 +188,19 @@ describe("the block node's renders", () => {
     const moved = node.change(performance);
     expect(moved.renders).toBe(0);
     expect(moved.writes).toBe(both.length);
+    // Unflagged: score's 7 affected and 3 selected; flagged: performance's 5 affected and 3 selected.
+    expect(moved.attributes).toEqual([
+      ...repeat("data-affected", 12),
+      ...repeat("data-selected", 6),
+    ]);
     expect(moved.changed.toSorted()).toEqual(both.toSorted());
 
-    expect(node.change(none)).toEqual({ renders: 0, changed: performed, writes: performed.length });
+    expect(node.change(none)).toEqual({
+      renders: 0,
+      changed: performed,
+      writes: performed.length,
+      attributes: [...repeat("data-affected", 5), ...repeat("data-selected", 3)],
+    });
   });
 
   it("renders nothing again for a change that keeps the drawing and every flag", () => {
@@ -182,10 +209,10 @@ describe("the block node's renders", () => {
     // The same selection projected again: new maps of the same members.
     const again = dataOf(selectedIn(idAddress("score")));
     expect(again.selectedElements).not.toBe(score.selectedElements);
-    expect(node.change(again)).toEqual({ renders: 0, changed: [], writes: 0 });
+    expect(node.change(again)).toEqual({ renders: 0, changed: [], writes: 0, attributes: [] });
     // A box's preview: a new block at another scale, the same drawing.
     const scaled = { ...again, block: { ...again.block, scale: 1.5 } };
-    expect(node.change(scaled)).toEqual({ renders: 0, changed: [], writes: 0 });
+    expect(node.change(scaled)).toEqual({ renders: 0, changed: [], writes: 0, attributes: [] });
     expect(node.svg.getAttribute("width")).toBe(String(again.drawing.width * 1.5));
   });
 
@@ -201,8 +228,15 @@ describe("the block node's renders", () => {
     const drawing = drawingOf(block, VIEW.graphical, metrics);
     expect([drawing.width, drawing.height]).toEqual([block.width, block.height]);
     const sized = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
-    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"], writes: 2 });
-    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"], writes: 2 });
+    // Its width and height, no flag written in place of either.
+    const resized = {
+      renders: 1,
+      changed: ["rect {}"],
+      writes: 2,
+      attributes: ["height", "width"],
+    };
+    expect(node.change(sized)).toEqual(resized);
+    expect(node.change(data)).toEqual(resized);
   });
 });
 

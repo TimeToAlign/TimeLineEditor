@@ -6470,11 +6470,14 @@ On `bundle_mixed` on the arranger (block A, 100 descriptors):
    of `timestamp_9` and `timestamp_10` and the symbol of `jump_1`
    (affected); its name, a part of the selected element, is neither. None
    renders again; exactly these 10 change, by 10 writes (no element is both
-   selected and affected). Moving the selection to `{id: "performance"}`
-   unflags those 10 and flags 8 (`cmap_3`, the line, start dot and
-   arrowhead of `performance`, the wedges and labels of `timestamp_7` and
-   `timestamp_8`): 18 change by 18 writes. Selecting nothing changes the 8
-   by 8 writes.
+   selected and affected): 3 of `data-selected` and 7 of `data-affected`.
+   Moving the selection to `{id: "performance"}` unflags those 10 and flags
+   8 (`cmap_3`, the line, start dot and arrowhead of `performance`, the
+   wedges and labels of `timestamp_7` and `timestamp_8`): 18 change by 18
+   writes, 6 of `data-selected` (3 removed, 3 written) and 12 of
+   `data-affected` (7 removed, 5 written). Selecting nothing changes the 8
+   by 8 writes, 3 of `data-selected` and 5 of `data-affected`. A change
+   keeping every flag (item 3) writes no attribute.
 3. **A change that keeps the drawing and every flag renders and writes
    nothing**: the same selection projected again (new maps of the same
    members), and a box's preview (a new block at scale 1.5, the same
@@ -6484,8 +6487,9 @@ On `bundle_mixed` on the arranger (block A, 100 descriptors):
    content's, draws every element but the block's own as the content's
    drawing does, the same objects (layout's `sizedDrawing`), so exactly one
    element renders again and changes, the block's `rect` (address `{}`), by
-   2 writes, its `width` and `height`, no flag written;
-   back to the content's drawing, the same one.
+   2 writes, the attributes written being exactly `height` and `width`
+   (the names of the records, sorted), so no flag is written in place of
+   either; back to the content's drawing, the same one.
 5. **An element mounted later takes the flags held**, as one the culling
    renders when the view moves to it: with `{id: "score"}` selected, the
    flags (`flagsOf`) of `score`'s line are "selected" and of `cmap_1`
