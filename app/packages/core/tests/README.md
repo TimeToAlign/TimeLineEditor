@@ -519,6 +519,9 @@ number's kind: `-0`, a bigint, a `JsonFloat`):
    roots' default timestamps, a new manifest, which the preview and the
    `add` read once.
 
+A case reading a text several times is given 30 s (`READING_TIMEOUT`): the edition skeleton's
+case of item 3 took 8.2 s at a load average of 19 on 12 cores, beside the other test files.
+
 ## IDs in a file and in memory (`ids.test.ts`)
 
 A manifest file writes every ID and every reference to one `#id`; core

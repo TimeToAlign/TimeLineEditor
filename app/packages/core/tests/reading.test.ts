@@ -122,6 +122,13 @@ const anyValue = fc.letrec((tie) => ({
   ),
 })).value;
 
+/**
+ * The timeout of a case reading a manifest text several times: the edition skeleton's took 8.2 s
+ * at a load average of 19 on 12 cores, beside the other test files (tests/README.md, "A manifest
+ * read once").
+ */
+const READING_TIMEOUT = 30_000;
+
 /** The manifest texts: every fixture and its twin, and the edition skeleton. */
 const texts: readonly (readonly [string, string])[] = [
   ...allFixtures.flatMap(({ name, text, twin }) => [
@@ -159,34 +166,46 @@ describe("toJson gives back what is in JSON form already", () => {
     );
   });
 
-  it.each(texts)("gives back the manifest read from %s itself", (name, text) => {
-    const manifest = loadManifest(text);
-    if (isLoadError(manifest)) throw new Error(`${name} is refused`);
-    expect(toJson(manifest, [])).toBe(manifest);
-  });
+  it.each(texts)(
+    "gives back the manifest read from %s itself",
+    { timeout: READING_TIMEOUT },
+    (name, text) => {
+      const manifest = loadManifest(text);
+      if (isLoadError(manifest)) throw new Error(`${name} is refused`);
+      expect(toJson(manifest, [])).toBe(manifest);
+    },
+  );
 });
 
 describe("a manifest is normalized once", () => {
-  it.each(texts)("reads the manifest of %s as itself, equal to reading it anew", (name, text) => {
-    const manifest = loadManifest(text);
-    if (isLoadError(manifest)) throw new Error(`${name} is refused`);
-    expect(normalizeManifest(manifest)).toBe(manifest);
-    // A copy of its top level is a value never read: it is read anew, to the same bytes.
-    const anew = normalizeManifest({ ...manifest });
-    if (isLoadError(anew)) throw new Error(`${name} is refused when read anew`);
-    expect(anew).not.toBe(manifest);
-    expect(exactText(anew)).toBe(exactText(manifest));
-  });
+  it.each(texts)(
+    "reads the manifest of %s as itself, equal to reading it anew",
+    { timeout: READING_TIMEOUT },
+    (name, text) => {
+      const manifest = loadManifest(text);
+      if (isLoadError(manifest)) throw new Error(`${name} is refused`);
+      expect(normalizeManifest(manifest)).toBe(manifest);
+      // A copy of its top level is a value never read: it is read anew, to the same bytes.
+      const anew = normalizeManifest({ ...manifest });
+      if (isLoadError(anew)) throw new Error(`${name} is refused when read anew`);
+      expect(anew).not.toBe(manifest);
+      expect(exactText(anew)).toBe(exactText(manifest));
+    },
+  );
 
-  it.each(texts)("reads a value of %s once, as itself again", (name, text) => {
-    const value = withBareIds(loads(text));
-    const first = normalizeManifest(value);
-    if (isLoadError(first)) throw new Error(`${name} is refused`);
-    expect(normalizeManifest(value)).toBe(first);
-    expect(normalizeManifest(first)).toBe(first);
-    const anew = normalizeManifest({ ...(value as object) });
-    expect(exactText(anew)).toBe(exactText(first));
-  });
+  it.each(texts)(
+    "reads a value of %s once, as itself again",
+    { timeout: READING_TIMEOUT },
+    (name, text) => {
+      const value = withBareIds(loads(text));
+      const first = normalizeManifest(value);
+      if (isLoadError(first)) throw new Error(`${name} is refused`);
+      expect(normalizeManifest(value)).toBe(first);
+      expect(normalizeManifest(first)).toBe(first);
+      const anew = normalizeManifest({ ...(value as object) });
+      expect(exactText(anew)).toBe(exactText(first));
+    },
+  );
 
   it.each(rejections.map((rejection) => [rejection.name, rejection] as const))(
     "refuses %s each time as it did",
@@ -217,16 +236,20 @@ describe("a manifest file is read once", () => {
     }),
   ];
 
-  it.each(cases)("reads %s as the manifest and the form read apart", (name, text) => {
-    const read = readManifestFile(text);
-    const manifest = loadManifest(text);
-    if (isLoadError(read) || isLoadError(manifest)) throw new Error(`${name} is refused`);
-    expect(exactText(read.manifest)).toBe(exactText(manifest));
-    expect(read.file).toEqual(fileForm(text));
-    const given = readManifestFile(text, loads(text));
-    if (isLoadError(given)) throw new Error(`${name} is refused with its value`);
-    expect(exactText(given)).toBe(exactText(read));
-  });
+  it.each(cases)(
+    "reads %s as the manifest and the form read apart",
+    { timeout: READING_TIMEOUT },
+    (name, text) => {
+      const read = readManifestFile(text);
+      const manifest = loadManifest(text);
+      if (isLoadError(read) || isLoadError(manifest)) throw new Error(`${name} is refused`);
+      expect(exactText(read.manifest)).toBe(exactText(manifest));
+      expect(read.file).toEqual(fileForm(text));
+      const given = readManifestFile(text, loads(text));
+      if (isLoadError(given)) throw new Error(`${name} is refused with its value`);
+      expect(exactText(given)).toBe(exactText(read));
+    },
+  );
 
   it.each(rejections.map((rejection) => [rejection.name, rejection] as const))(
     "reads the rejection case %s as the manifest and the form read apart",
