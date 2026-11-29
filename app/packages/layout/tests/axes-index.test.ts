@@ -129,8 +129,16 @@ const DRAWINGS = manifestNames().flatMap((name) =>
   ).map(([cards, layers]) => ({ name, cards, layers })),
 );
 
+/**
+ * The time drawing every fixture three times may take: about three times the worst measured, 3 s
+ * on a loaded machine and above vitest's default 5 s under heavier load.
+ */
+const FIXTURES_TIMEOUT = 20_000;
+
 describe("a drawing's lines read by key", () => {
-  it("cover every fixture three times, lines drawn in runs between gaps among them", () => {
+  it("cover every fixture three times, lines drawn in runs between gaps among them", {
+    timeout: FIXTURES_TIMEOUT,
+  }, () => {
     expect(DRAWINGS).toHaveLength(3 * manifestNames().length);
     const runs = DRAWINGS.flatMap(({ name, layers }) =>
       drawFixture(name, layers).axes.filter((axis) => axis.run !== undefined),

@@ -5271,7 +5271,9 @@ keeps those definitions as the oracle and proves the reads equal to them, value 
 - On every manifest fixture drawn three times (the defaults, which show the ancestor cards; the
   ancestor cards hidden; the ancestor cards elided in auto mode), 192 axes among them drawn as
   a later run between gaps, so that run keys are read too (a count of the fixtures' drawings,
-  not a derived geometry).
+  not a derived geometry). Drawing them takes about 3 s on a loaded machine and went past
+  vitest's default 5 s under heavier load, so that test's timeout is 20 s, about three times the
+  worst.
 - The list of lines for a hit test equals the definition's, entry for entry and in order.
 - For every key an axis has (an axis without an ID included, which no list holds) and for a
   key no line has, at the axis's start: each of the five reads equals the definition's.
