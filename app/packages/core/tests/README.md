@@ -5477,17 +5477,20 @@ written before, as a store's successive views do.
    in the workspace (beyond the 256 of `dumps`), a `RangeError` "a value
    nested deeper than 256 levels cannot be written", and a `NaN` in an
    entry, a `RangeError` with the oracle's message.
-4. **A workspace of the chorale book's size.** A block whose manifest has
-   the shape of the Anhalt chorale book (one root, 2 parts, 158 pages, 560
-   accolades, 4,238 measures, 242 regions on the root), and the `add` entry
-   holding the same manifest: its text equals the oracle's, before and after
-   a move of the block and a rename of the root. The writer validates
-   nothing, so the content is built as JSON of that shape, and the changes
-   are built as a store builds them: new objects for what changed, the same
-   objects for the rest.
+4. **A workspace holding a skeleton of 4,959 timelines.** A manifest of
+   one root, 2 parts, 158 pages, 560 accolades and 4,238 measures (each
+   child laid end to end within its parent) with 242 regions on the root,
+   read as any manifest is read and added to a store as block `A`: the text
+   of the store's workspace equals the oracle's, after the `add`, after a
+   `set` of the block's `x` and after a `set` of the root's name, each
+   change dispatched as a command. The manifest is read once for the file
+   (reading it takes nearly all the time), and each store adds a copy of
+   it, an object no workspace written before has held. Reading it and
+   writing the workspace takes about 7 s at a load average of 17, so these
+   cases have a timeout of 20 s.
 5. **What is written again** (TimeToShare's `dumps` counted through a
-   passthrough mock). Written the first time, that workspace calls `dumps`
-   exactly 1 + 1 + 1 times: the outline, the manifest, the entry. After a
+   passthrough mock). Written the first time, the store's workspace calls
+   `dumps` exactly 1 + 1 + 1 times: the outline, the manifest, the entry. After a
    `set` of the block's `x` (a new block holding the same manifest, one new
    entry) exactly 2: the outline and the new entry, so the manifest is not
    written again. After a rename of the root (a new manifest) exactly 3:

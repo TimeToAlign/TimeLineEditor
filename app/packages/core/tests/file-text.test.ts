@@ -7,13 +7,23 @@ import * as timetoshare from "@timetoalign/timetoshare";
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isLoadError } from "../src/errors.ts";
+import type { Manifest } from "../src/manifest/types.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import { createIdMinter } from "../src/workspace/ids.ts";
 import type { Workspace } from "../src/workspace/store.ts";
 import { createStore } from "../src/workspace/store.ts";
 import { createView, WORKSPACE_META } from "../src/workspace/view.ts";
 import { commandFor, sequenceArbitrary } from "./generate.ts";
-import { A, addBlock, allFixtures, B, loadText, testClock } from "./support.ts";
+import {
+  A,
+  addBlock,
+  allFixtures,
+  B,
+  fileText,
+  loadText,
+  manifestValue,
+  testClock,
+} from "./support.ts";
 
 vi.mock("@timetoalign/timetoshare", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@timetoalign/timetoshare")>();
@@ -253,12 +263,12 @@ describe("any JSON in every place", () => {
   });
 });
 
-/** A timeline of the chorale book's shape: `id`, the members every timeline states, and `children`. */
+/** A timeline of the skeleton: `id`, the members every timeline states, and `children`. */
 function timeline(id: string, offset: number, length: number, children: readonly object[]) {
   return {
     id,
     name: id,
-    unit: "measure",
+    unit: "ticks",
     number_type: "int",
     offset,
     length,
@@ -280,102 +290,135 @@ function spread(count: number, holders: number): number[] {
   );
 }
 
-/** The chorale book's shape: one root, 2 parts, 158 pages, 560 accolades, 4,238 measures, 242 regions. */
-function choraleBook() {
-  let measure = 0;
-  const accolades = spread(4238, 560).map((measures, at) => {
-    const start = measure;
-    const children = Array.from({ length: measures }, (_, index) =>
-      timeline(`m${start + index}`, index, 1, []),
-    );
-    measure += measures;
-    return timeline(`a${at}`, start, measures, children);
+/** `children` laid end to end from 0: each one's offset in its parent is the sum of the lengths before it. */
+function laid<T extends { readonly length: number }>(children: readonly T[]): T[] {
+  let offset = 0;
+  return children.map((child) => {
+    const placed = { ...child, offset };
+    offset += child.length;
+    return placed;
   });
-  let accolade = 0;
-  const pages = spread(560, 158).map((count, at) => {
-    const children = accolades.slice(accolade, accolade + count);
-    accolade += count;
-    return timeline(`p${at}`, at, Math.max(count, 1), children);
-  });
-  const parts = [pages.slice(0, 12), pages.slice(12)].map((held, at) =>
-    timeline(`part${at}`, 0, held.length, held),
+}
+
+/** A timeline holding `children` laid end to end, as long as they are together. */
+function parent(id: string, children: readonly ReturnType<typeof timeline>[]) {
+  const held = laid(children);
+  return timeline(
+    id,
+    0,
+    held.reduce((sum, child) => sum + child.length, 0),
+    held,
   );
+}
+
+/**
+ * A manifest holding a skeleton of 4,959 timelines: one root, 2 parts, 158 pages, 560 accolades
+ * and 4,238 measures, each child laid within its parent, and 242 regions on the root.
+ */
+function skeleton(): Manifest {
+  let made = 0;
+  const accolades = spread(4238, 560).map((measures) =>
+    parent(
+      `a${made++}`,
+      Array.from({ length: measures }, () => timeline(`m${made++}`, 0, 1, [])),
+    ),
+  );
+  let held = 0;
+  const pages = spread(560, 158).map((count) => {
+    const these = accolades.slice(held, held + count);
+    held += count;
+    return parent(`p${made++}`, these);
+  });
+  const parts = [parent("part_1", pages.slice(0, 12)), parent("part_2", pages.slice(12))];
   const root = {
-    ...timeline("book", 0, 4238, parts),
+    ...parent("skeleton", parts),
     regions: Array.from({ length: 242 }, (_, at) => ({
-      id: `region_${at}`,
-      name: `Chorale ${at}`,
-      start: [at * 35, 2],
-      end: [at * 35 + 35, 2],
+      id: `region_${at + 1}`,
+      name: `Region ${at + 1}`,
+      meta: {},
+      start: at * 17,
+      end: at * 17 + 17,
     })),
   };
-  return { timetoshare: "0.2.0", id: "book", name: "Anhalt", meta: {}, timelines: [root] };
-}
-
-/** A workspace of one block holding `manifest` and the `add` entry that added it. */
-function bookWorkspace() {
-  const manifest = choraleBook();
-  const block = { id: A, manifest, x: 0, y: 0, index: "a0", parent: null, places: {} };
-  const entry = {
-    command: { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 }, ids: [] },
-    author: "Jo",
-    time: "2026-11-29T00:00:00.000Z",
-  };
-  const view = { ...createView(), blocks: { [A]: block } };
-  const workspace = { view, journal: [entry], sessions: {} } as unknown as Workspace;
-  /** The workspace after a `set` of `values` on the block, the entry journaled. */
-  const set = (
-    after: Workspace,
-    values: object,
-    manifestOf = (held: object) => held,
-  ): Workspace => {
-    const held = after.view.blocks[A] as unknown as typeof block;
-    return {
-      view: {
-        ...after.view,
-        blocks: { [A]: { ...held, ...values, manifest: manifestOf(held.manifest) } },
+  const bare = manifestValue("bare.yaml");
+  return loadText(
+    fileText({
+      ...bare,
+      name: "Skeleton",
+      graphical: {
+        elisions: [],
+        matchstamps: [],
+        order: {},
+        rules: [],
+        styles: {},
+        timestamps: [],
       },
-      journal: [
-        ...after.journal,
-        {
-          command: { type: "set", changes: [{ target: { block: A }, values }] },
-          author: "Jo",
-          time: "2026-11-29T00:00:01.000Z",
-        },
-      ],
-      sessions: {},
-    } as unknown as Workspace;
-  };
-  return { manifest, workspace, set };
+      timelines: [root],
+    }),
+    "the skeleton",
+  );
 }
 
-describe("a workspace of the chorale book's size", () => {
-  it("writes as the oracle writes, moved and with its root renamed", () => {
-    const { workspace, set } = bookWorkspace();
-    writesAsTheOracle(workspace);
-    const moved = set(workspace, { x: 10 });
-    writesAsTheOracle(moved);
-    const renamed = set(moved, {}, (manifest) => ({
-      ...manifest,
-      timelines: [{ ...(manifest as ReturnType<typeof choraleBook>).timelines[0], name: "Book" }],
-    }));
-    writesAsTheOracle(renamed);
+/** The skeleton, read once for the file. */
+let read: Manifest | undefined;
+
+/**
+ * A store holding the skeleton in block `A`, and the commands that move the block and rename the
+ * root. Each store holds a copy of the manifest read once, an object no workspace written before
+ * has held, so no text of it is kept.
+ */
+function skeletonStore() {
+  read ??= skeleton();
+  const store = createStore(
+    { view: createView(), journal: [], sessions: {} },
+    { clock: testClock(), minter: createIdMinter({ seed: 20261129n }) },
+  );
+  const added = store.dispatch({
+    type: "add",
+    into: {},
+    block: { id: A, manifest: { ...read }, x: 0, y: 0 },
+  });
+  expect(added).toBeNull();
+  const move = { type: "set", changes: [{ target: { block: A }, values: { x: 10 } }] };
+  const rename = {
+    type: "set",
+    changes: [{ target: { block: A, id: "skeleton" }, values: { name: "Book" } }],
+  };
+  return { store, move, rename };
+}
+
+/**
+ * The time reading the skeleton and writing its workspace may take: about three times the 7 s
+ * measured at a load average of 17 (reading it takes nearly all of it).
+ */
+const SKELETON_TIMEOUT = 20_000;
+
+describe("a workspace holding a skeleton of 4,959 timelines", () => {
+  it("writes as the oracle writes, moved and with its root renamed", {
+    timeout: SKELETON_TIMEOUT,
+  }, () => {
+    const { store, move, rename } = skeletonStore();
+    writesAsTheOracle(store.snapshot());
+    expect(store.dispatch(move)).toBeNull();
+    writesAsTheOracle(store.snapshot());
+    expect(store.dispatch(rename)).toBeNull();
+    writesAsTheOracle(store.snapshot());
   });
 
-  it("writes again only the manifests and entries a change made", () => {
-    const { workspace, set } = bookWorkspace();
+  it("writes again only the manifests and entries a change made", {
+    timeout: SKELETON_TIMEOUT,
+  }, () => {
+    const { store, move, rename } = skeletonStore();
     const calls = (written: Workspace) => {
       dumps.mockClear();
       writeWorkspace(written);
       return dumps.mock.calls.length;
     };
-    expect(calls(workspace)).toBe(3);
-    const moved = set(workspace, { x: 10 });
-    expect(calls(moved)).toBe(2);
-    const renamed = set(moved, {}, (manifest) => ({
-      ...manifest,
-      timelines: [{ ...(manifest as ReturnType<typeof choraleBook>).timelines[0], name: "Book" }],
-    }));
+    expect(calls(store.snapshot())).toBe(3);
+    expect(store.dispatch(move)).toBeNull();
+    expect(calls(store.snapshot())).toBe(2);
+    expect(store.dispatch(rename)).toBeNull();
+    const renamed = store.snapshot();
     expect(calls(renamed)).toBe(3);
     expect(calls(renamed)).toBe(1);
   });
