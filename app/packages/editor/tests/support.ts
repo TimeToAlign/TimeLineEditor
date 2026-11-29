@@ -2,7 +2,7 @@
 /**
  * Fixtures and file stubs for the editor's tests: manifests from the
  * installed `@timetoalign/timetoshare`, workspaces and stores built of
- * them, the Full view of a store, the test hook of a mounted page, the open dialog read and
+ * them, a workspace rule of elision mode, the test hook of a mounted page, the open dialog read and
  * answered, the fallback file input answered with a chosen file, downloads
  * recorded instead of performed, the autosaves of mounted editors waited
  * for between tests, and the open editor of a level.
@@ -191,16 +191,6 @@ export function storeOf(...manifests: readonly (string | Manifest)[]): Store {
   return createStore(workspace, { minter: createIdMinter({ seed: STORE_SEED }) });
 }
 
-/**
- * The rule hiding every elision (the drawing specification's section 8.9,
- * Elided and full), which the defaults draw on an ancestor card: the Full
- * view, every ancestor card drawn whole.
- */
-export const FULL_CARDS = {
-  select: { element: "elision" },
-  set: { display: "none" },
-} as const;
-
 /** `store` with `rule` appended to its workspace's rules by one `set` of its `graphical`. */
 function withWorkspaceRule(store: Store, rule: Rule): Store {
   const { graphical } = store.view;
@@ -211,15 +201,6 @@ function withWorkspaceRule(store: Store, rule: Rule): Store {
   });
   if (refused !== null) throw new Error(`${refused.code} at ${JSON.stringify(refused.path)}`);
   return store;
-}
-
-/**
- * `store` with `FULL_CARDS` appended to its workspace's rules: for a test
- * of an ancestor card whose subject is not the elision, so that its values,
- * derived on whole cards, stand.
- */
-export function withFullCards(store: Store): Store {
-  return withWorkspaceRule(store, FULL_CARDS);
 }
 
 /**

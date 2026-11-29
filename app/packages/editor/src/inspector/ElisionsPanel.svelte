@@ -12,10 +12,10 @@
  * Proportional, grouped, the proportion (Automatic, or a number), the rows
  * by depth (Automatic, or the depths chosen) and what every derived
  * elision shows; under Custom the stored elisions the card draws, a click
- * selecting one, `[×]` deleting it, Add elision and Remove all. A root
- * drawn once behind a row of groups side by side offers no mode (its card
- * reads none): one line saying it is drawn once and its elisions are not
- * drawn while the bundle is arranged side by side, the gaps between two of
+ * selecting one, `[×]` deleting it, Add elision and Remove all. A shared
+ * root, drawn once behind the groups that hang on it, offers no mode (its
+ * card reads none): one line saying it is drawn once and its elisions are
+ * not drawn while two or more groups share it, the gaps between two of
  * its groups, read-only, and every stored elision of it, kept and not
  * drawn, each with a note saying so, Add elision and Remove all. The **group's** block
  * wherever the selection lies in a group's frame, or in its editor: a

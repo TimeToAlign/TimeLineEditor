@@ -1101,7 +1101,7 @@ describe("the Elisions tab", () => {
   });
 });
 
-describe("a root drawn once behind a row side by side", () => {
+describe("a shared root drawn once", () => {
   /** The row the fixture is arranged in: `page`, then the groups by their stretches. */
   const ARRANGEMENT = {
     direction: "horizontal",
@@ -1226,16 +1226,17 @@ describe("a root drawn once behind a row side by side", () => {
 
   it("keeps a stored elision between two anchors, listed as not drawn", () => {
     const store = dispatched(SESSION_ELISION);
-    const free = rootOf(store, { id: "take_b" });
-    expect(free?.mode).toBe("custom");
-    expect(
-      free?.custom?.rows.map((row) => [row.name, row.timeline, row.stretch, row.note]),
-    ).toEqual([["—", "Session", "50″–1′20″", null]]);
+    const kept = [["—", "Session", "50″–1′20″", "not drawn while groups share it"]];
+    const byDefault = rootOf(store, { id: "take_b" });
+    expect([
+      byDefault?.mode,
+      byDefault?.custom?.rows.map((row) => [row.name, row.timeline, row.stretch, row.note]),
+    ]).toEqual(["once", kept]);
     const arranged = arrangedRoot(store, { id: "take_b" });
     expect(arranged?.mode).toBe("once");
     expect(
       arranged?.custom?.rows.map((row) => [row.name, row.timeline, row.stretch, row.note]),
-    ).toEqual([["—", "Session", "50″–1′20″", "not drawn while arranged side by side"]]);
+    ).toEqual(kept);
     expect(arranged?.custom?.rows[0]?.remove).toEqual({
       type: "remove",
       targets: [at("session_gap")],
@@ -1275,7 +1276,7 @@ describe("a root drawn once behind a row side by side", () => {
       );
       expect(section?.querySelectorAll('input[type="radio"]').length).toBe(0);
       expect(section?.querySelector(".once")?.textContent).toBe(
-        "Drawn once behind the row: its elisions are not drawn while the bundle is arranged side by side.",
+        "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.",
       );
       const gaps = [...(section?.querySelectorAll('[data-testid="arranged-gaps"] li') ?? [])];
       expect(gaps.map((gap) => gap.textContent)).toEqual([
@@ -1283,7 +1284,7 @@ describe("a root drawn once behind a row side by side", () => {
       ]);
       expect(section?.querySelector(".count")?.textContent).toBe("1 elision");
       expect(section?.querySelector(".rows .note")?.textContent).toBe(
-        "not drawn while arranged side by side",
+        "not drawn while groups share it",
       );
     } finally {
       unmount(app);
@@ -1291,24 +1292,24 @@ describe("a root drawn once behind a row side by side", () => {
     }
   });
 
-  it("shows no proportion side by side, though the free cards derive theirs", () => {
+  it("shows no proportion, by default as arranged, the once card deriving none", () => {
     const store = dispatched({
       type: "add",
       into: at("development"),
       elision: { start: [4, 1], end: [12, 1] },
     });
-    const free = drawn(store).elisions.flatMap((exposure) =>
+    const byDefault = drawn(store).elisions.flatMap((exposure) =>
       exposure.kind === "ancestor_card" && exposure.key.member === "score"
-        ? [[exposure.key.item, exposure.proportion]]
+        ? [[exposure.key.item, exposure.drawn, exposure.proportion]]
         : [],
     );
-    expect(free).toEqual([
-      ["group_2", 0.29],
-      ["group_1", 0.5],
-      ["group_3", 0.3262963256835937],
-    ]);
-    const root = arrangedRoot(store, { id: "recapitulation" });
-    expect([root?.mode, root?.proportional]).toEqual(["once", null]);
+    expect(byDefault).toEqual([["group_1", "once", 1]]);
+    for (const root of [
+      rootOf(store, { id: "recapitulation" }),
+      arrangedRoot(store, { id: "recapitulation" }),
+    ]) {
+      expect([root?.mode, root?.proportional]).toEqual(["once", null]);
+    }
   });
 });
 

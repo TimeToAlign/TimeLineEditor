@@ -42,7 +42,6 @@ import {
   openDialog,
   pickFile,
   slotsRead,
-  withFullCards,
   workspaceOf,
 } from "./support.ts";
 
@@ -552,72 +551,47 @@ describe("a pin made on the canvas", () => {
 
   it("keeps the rows of the line it was read on in the Timestamp tab", async () => {
     start();
-    hook().load(workspaceOf("bundles/bundle_shared_parent"));
-    // The Full view: the subject is the line read, not the elision of `score`'s cards.
-    withFullCards(hook().store());
+    hook().load(workspaceOf("bundles/bundle_arranged_conflict"));
     flushSync();
     hook().setViewport({ x: 0, y: 0, zoom: 1 });
     document
       .querySelector('[data-testid="coordinates"]')
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     flushSync();
-    // `score` 9 on the line of its card behind `group_2`'s frame, left of that frame, the
-    // second of its places: its ancestor line in `exposition`'s card is the first.
+    // `score` 8 on its ancestor line in `theme_b`'s card, whose frame stands under `theme_a`'s in
+    // one column: the second of its places, the first being its ancestor line in `theme_a`'s.
     const { view } = hook().store();
     const block = view.blocks[A];
     if (block === undefined) throw new Error("no block A");
     const drawing = drawingOf(block, view.graphical, fontMetrics);
-    const line = [...lineAxes(drawing).values()].find(
-      (axis) => axis.timeline === "score" && axis.ancestor?.group === "group_2",
-    );
-    if (line === undefined) throw new Error("no line of score in group_2's ancestor card");
+    const line = lineAxes(drawing).get('["group_2","theme_b"]{"id":"score"}');
+    if (line === undefined) throw new Error("no line of score in theme_b's card");
     const at = {
       clientX:
-        block.x + (abscissaOf(line, Rational.fromParts(9n, 1n)) - drawing.origin.x) * block.scale,
+        block.x + (abscissaOf(line, Rational.fromParts(8n, 1n)) - drawing.origin.x) * block.scale,
       clientY: block.y + (line.y - drawing.origin.y) * block.scale,
     };
     pointer("pointerdown", at);
     pointer("pointerup", at);
     const read = [
-      [
-        "Exposition",
-        [
-          // `score`'s map, which `exposition` (offset 0) inherits: 9 + 0 quarters × 480.
-          ["cmap_1", "4320"],
-          ["cmap_2", "4320"],
-          ["coordinate", "9"],
-        ],
-      ],
-      [
-        "Second theme",
-        [
-          ["cmap_3", "1.5"],
-          ["coordinate", "3"],
-        ],
-      ],
-      [
-        "Score",
-        [
-          ["cmap_1", "4320"],
-          ["coordinate", "9"],
-        ],
-      ],
+      ["Theme B", [["coordinate", "0"]]],
+      ["Score", [["coordinate", "8"]]],
     ];
     await vi.waitFor(() => expect(coordinates()).toEqual(read));
     // Named, the timestamp is read anew from the view: on the line the pin was read on, which
-    // the canvas handed over with it. Read at its first place, an ancestor line, which draws no
-    // map, Score would list its coordinate alone.
+    // the canvas handed over with it. Read at its first place, the line in `theme_a`'s card, it
+    // would list Theme A at 8.
     const name = document.querySelector<HTMLInputElement>(
       '[data-testid="timestamp-name"] input[type="text"]',
     );
     if (name === null) throw new Error("no name field");
-    name.value = "Nine";
+    name.value = "Eight";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
     key(name, { key: "Enter" });
     const named = hook()
       .store()
-      .view.blocks[A]?.manifest.graphical?.timestamps?.find((item) => item.name === "Nine");
+      .view.blocks[A]?.manifest.graphical?.timestamps?.find((item) => item.name === "Eight");
     expect([named?.timeline, coordinates()]).toEqual(["score", read]);
   });
 });

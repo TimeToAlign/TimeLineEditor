@@ -14,15 +14,15 @@
  * drawing tried with a command applied, and no rule stated reads as the
  * cascade's initial value. Every action is one command, so one journal
  * entry. A selected stored elision is edited by its start, its end and what
- * it shows; its gap's width is set on the canvas, by its handles. A root
- * drawn once behind a row of groups side by side (section 8.8, Drawn
- * once) is read through the one ancestor card the drawing
+ * it shows; its gap's width is set on the canvas, by its handles. A shared
+ * root, drawn once behind the groups that hang on it in every arrangement
+ * (section 8.8, Drawn once), is read through the one ancestor card the drawing
  * records for it, whose `ancestor.groups` lists every group it lies behind.
  * That card reads no elision property but `elision-display`, so it offers
  * no mode: the gaps the arrangement cuts between two of its groups are
  * listed read-only, never edited (a seam leaves out nothing and is no gap,
  * so none is listed), and every stored card elision of the root is listed
- * as kept and not drawn while the row is side by side.
+ * as kept and not drawn while two or more groups share the root.
  * The tab shows each of the three as a block of its kind (a timeline's, a
  * group's, an elision's), collapsed to one line that says its essentials
  * (`blocksOf`), open without a click where it holds the selected elision,
@@ -103,8 +103,8 @@ import { toggledDisplay } from "./stamps/commands.ts";
 export type RootMode = "full" | "proportional" | "custom";
 
 /**
- * What a root's block reads its card to draw: a mode, or `once` for a root
- * drawn once behind a row of groups side by side, whose card reads no mode
+ * What a root's block reads its card to draw: a mode, or `once` for a shared
+ * root drawn once behind the groups that hang on it, whose card reads no mode
  * (drawing.md section 8.8, Drawn once).
  */
 export type RootDrawn = RootMode | "once";
@@ -117,9 +117,9 @@ export const MODE_WORDS: { readonly [mode in RootDrawn]: string } = {
   once: "Drawn once",
 };
 
-/** The line a root's block shows for a card drawn once behind a row, in place of the modes. */
+/** The line a root's block shows for a card drawn once, in place of the modes. */
 export const ONCE_LINE =
-  "Drawn once behind the row: its elisions are not drawn while the bundle is arranged side by side.";
+  "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.";
 
 /** What a timeline's block summarises where its ancestor cards are hidden. */
 export const HIDDEN_WORD = "Hidden";
@@ -147,8 +147,8 @@ export const DEFAULT_WORDS: readonly { readonly word: ElisionWord; readonly labe
 /** The hint of a default elision's form. */
 export const DEFAULT_HINT = "Choose Custom to edit";
 
-/** The note of a stored card elision of a root drawn once behind a row, which its card does not draw (section 8.8). */
-export const NOT_DRAWN_ARRANGED = "not drawn while arranged side by side";
+/** The note of a stored card elision of a root drawn once, which its card does not draw (section 8.8). */
+export const NOT_DRAWN_ONCE = "not drawn while groups share it";
 
 /**
  * The note of a group elision the frame does not draw although it draws its
@@ -177,14 +177,14 @@ export interface ElisionRow {
   readonly timeline: string;
   /** Its elided coordinates on that timeline's axis, `start–end` with the unit; pieces joined. */
   readonly stretch: string;
-  /** Why the card or frame does not draw it (`NOT_DRAWN_ARRANGED`, `NOT_DRAWN_FRAME`); `null` where it is drawn. */
+  /** Why the card or frame does not draw it (`NOT_DRAWN_ONCE`, `NOT_DRAWN_FRAME`); `null` where it is drawn. */
   readonly note: string | null;
   /** Its `[×]`: one `remove`. */
   readonly remove: RemoveCommand;
 }
 
 /**
- * A gap a root drawn once behind a row cuts between two groups hanging on it
+ * A gap a root drawn once cuts between two columns hanging on it
  * (section 8.8, Drawn once): read-only, no card elision.
  */
 export interface ArrangedGap {
@@ -219,7 +219,7 @@ export interface RootElisions {
   readonly address: Address;
   readonly manifest: Manifest;
   /**
-   * The mode its cards draw by, `once` for a card drawn once behind a row; `null` where its
+   * The mode its cards draw by, `once` for a card drawn once; `null` where its
    * ancestor cards are hidden, which read none.
    */
   readonly mode: RootDrawn | null;
@@ -244,7 +244,7 @@ export interface RootElisions {
   } | null;
   /**
    * What Custom shows, the stored card elisions the card draws; for a card
-   * drawn once behind a row, every stored card elision of the root, each
+   * drawn once, every stored card elision of the root, each
    * kept and not drawn (`note`); `null` in any other mode.
    */
   readonly custom: {
@@ -480,8 +480,8 @@ function groupsBehind(box: DrawnBox | null): readonly string[] {
 
 /**
  * The ancestor card of `root` the drawing records behind the frame of
- * `group`: the one whose `ancestor.groups` lists it (a root drawn once behind
- * a row lies behind every group hanging on it, under the first one's key);
+ * `group`: the one whose `ancestor.groups` lists it (a root drawn once lies
+ * behind every group hanging on it, under its first column's key);
  * `undefined` where none is recorded (hidden).
  */
 function drawnCardOf(drawing: Drawing, root: string, group: string): DrawnBox | undefined {
@@ -501,10 +501,10 @@ interface RootOf {
   readonly key: PlaceKey;
   /**
    * The stretch of `R`'s axis its anchor covers: the member the ancestor card
-   * is aligned to, from its start to its end; for a card drawn once behind a
-   * row, the ancestor card behind the row's first group (section 8.8), that
-   * group's anchor, where an elision added is drawn once the row is no longer
-   * side by side; `null` for an ungrouped card.
+   * is aligned to, from its start to its end; for a card drawn once, the
+   * ancestor card behind the group of the anchor of the row's first column
+   * hanging on it (section 8.8), that anchor, where an elision added is drawn
+   * once the root is no longer shared; `null` for an ungrouped card.
    */
   readonly protected: { readonly from: Real; readonly to: Real } | null;
   /** The groups the card lies behind, left to right (`ancestor.groups`); none for an ungrouped card. */
@@ -849,7 +849,7 @@ function groupName(manifest: Manifest, id: string): string {
 }
 
 /**
- * The gaps the arrangement cuts in a root's card drawn once behind a row
+ * The gaps the arrangement cuts in a root's card drawn once
  * (exposure origin `arrangement`; a seam is none), left to right, each named
  * by the two groups whose anchors' stretches it separates on the root's
  * axis: the group whose anchor ends last at or before the gap's start, and
@@ -944,7 +944,7 @@ export function rootElisionsOf(
             exposure.gaps.filter((gap) => gap.origin === "stored"),
           )
         : mode === "once"
-          ? storedRows(block, elisionsUnder(manifest, root), NOT_DRAWN_ARRANGED)
+          ? storedRows(block, elisionsUnder(manifest, root), NOT_DRAWN_ONCE)
           : null;
   const custom =
     rows === null

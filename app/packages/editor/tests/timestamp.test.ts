@@ -48,14 +48,7 @@ import { heldPinOf, timelineRows, timestampText } from "../src/inspector/timesta
 import { measureMapsOf } from "../src/measureMaps.ts";
 import { transientContext } from "../src/transient.ts";
 import { addStylesOf, fadingsOf } from "./dom.ts";
-import {
-  conversionMapOf,
-  noMatchClaims,
-  posting,
-  providing,
-  storeOf,
-  withFullCards,
-} from "./support.ts";
+import { conversionMapOf, noMatchClaims, posting, providing, storeOf } from "./support.ts";
 
 const q = (n: number, d = 1) => Rational.fromParts(BigInt(n), BigInt(d));
 
@@ -790,68 +783,49 @@ describe("a pin read on a line", () => {
   }
 
   it("names a timestamp read on that line, and shows a selected one at its first place", () => {
-    // `score` 9 has two places: its ancestor line in `exposition`'s card (first) and the line of
-    // its card behind `group_2`'s frame, whose line draws `score`'s map `cmap_1`; an ancestor
-    // line draws no map, so read there Score lists its coordinate alone. The pin's ordinate of
-    // `exposition` tells the places apart too. The cards are drawn whole (the Full view), the
-    // subject being the line read, not the elision.
-    const store = withFullCards(storeOf("bundles/bundle_shared_parent"));
+    // `score` 8 has two places: its ancestor line in `theme_a`'s card (first) and its ancestor
+    // line in `theme_b`'s card, whose frame stands under `theme_a`'s in one column. Each line
+    // crosses its own card: read on the second, the pin lists Theme B at 0 beside Score; read on
+    // the first, Theme A at 8. The pin's member, read at its own line, tells the places apart too.
+    const store = storeOf("bundles/bundle_arranged_conflict");
     const inspector = drawer(store, true);
-    /** The lines of block A as layout lays them out now. */
-    const axes = () => {
+    /** The ordinate of the line keyed `key` of block A as layout lays it out now. */
+    const lineY = (key: string) => {
       const block = store.view.blocks[A];
       if (block === undefined) throw new Error("no block A");
-      return [...lineAxes(drawingOf(block, store.view.graphical, fontMetrics))];
+      const axis = lineAxes(drawingOf(block, store.view.graphical, fontMetrics)).get(key);
+      if (axis === undefined) throw new Error(`no line ${key}`);
+      return axis.y;
     };
-    /** The ordinate of the one line of `timeline` in the ancestor card behind `group`, or in no ancestor card. */
-    const lineY = (timeline: string, group: string | null) => {
-      const found = axes().filter(
-        ([, axis]) => axis.timeline === timeline && (axis.ancestor?.group ?? null) === group,
-      );
-      if (found.length !== 1) throw new Error(`${found.length} lines of ${timeline}`);
-      return found[0]?.[1].y;
-    };
-    const line = axes().find(
-      ([, axis]) => axis.timeline === "score" && axis.ancestor?.group === "group_2",
-    )?.[0];
-    if (line === undefined) throw new Error("no line of score in group_2's ancestor card");
-    /** The ordinate at which the shown pin reads `exposition`. */
-    const expositionAt = () =>
-      inspector.shownPin()?.spec.members.find((m) => m.timeline === "exposition")?.ordinate;
-    inspector.pinTimestamp(readOn(store, "score", q(9), line, false, null), line);
-    // `exposition` (offset 0) inherits `score`'s `cmap_1`: 9 + 0 quarters × 480; its own `cmap_2`
-    // lies nearer its line (one key, LinearMap: its own map's sub-slot first).
-    const exposition = [
-      "Exposition",
-      [row("cmap_1", "4320", "ticks"), row("cmap_2", "4320", "ticks"), row("coordinate", "9", "♩")],
+    const FIRST = '["group_1","theme_a"]{"id":"score"}';
+    const SECOND = '["group_2","theme_b"]{"id":"score"}';
+    /** The member of the shown pin, with the ordinate it is read at. */
+    const memberAt = () => inspector.shownPin()?.spec.members.map((m) => [m.timeline, m.ordinate]);
+    /** `timeline`, a member of `group`, with the ordinate of its own line in its card now. */
+    const own = (group: string, timeline: string) => [
+      [timeline, lineY(`["${group}","${timeline}"]{"id":"${timeline}"}`)],
     ];
-    const second = ["Second theme", [row("cmap_3", "1.5", "s"), row("coordinate", "3", "♩")]];
-    const onCard = [
-      exposition,
-      second,
-      ["Score", [row("cmap_1", "4320", "ticks"), row("coordinate", "9", "♩")]],
-    ];
-    // Read on the second place: `exposition` at its row in the ancestor card behind `group_2`.
-    const behind = lineY("exposition", "group_2");
-    const first = lineY("exposition", null);
-    expect(behind === first).toBe(false);
-    expect([groups(), expositionAt()]).toEqual([onCard, behind]);
-    type(nameField(), "Nine");
+    inspector.pinTimestamp(readOn(store, "score", q(8), SECOND, false, null), SECOND);
+    const score = ["Score", [row("coordinate", "8", "♩")]];
+    const onSecond = [["Theme B", [row("coordinate", "0", "♩")]], score];
+    expect(lineY(SECOND) === lineY(FIRST)).toBe(false);
+    expect([groups(), memberAt()]).toEqual([onSecond, own("group_2", "theme_b")]);
+    type(nameField(), "Eight");
     press(nameField(), "Enter");
     const id = inspector.shownPin()?.named?.id;
-    // Naming it moves `group_2`'s frame down: its card's row of `exposition` lies lower.
-    const named = lineY("exposition", "group_2");
-    expect((named ?? 0) > (behind ?? 0)).toBe(true);
-    expect([id === undefined, groups(), expositionAt()]).toEqual([false, onCard, named]);
+    expect([id === undefined, groups(), memberAt()]).toEqual([
+      false,
+      onSecond,
+      own("group_2", "theme_b"),
+    ]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    expect([groups(), expositionAt()]).toEqual([onCard, named]);
+    expect([groups(), memberAt()]).toEqual([onSecond, own("group_2", "theme_b")]);
     inspector.selected([{ block: A }]);
     inspector.selected([{ block: A, id: id ?? "" }]);
-    // Selected afresh: read at its first place, `score`'s ancestor line in `exposition`'s card,
-    // which draws no map, `exposition` at its own line in its card.
-    expect([groups(), expositionAt()]).toEqual([
-      [exposition, second, ["Score", [row("coordinate", "9", "♩")]]],
-      lineY("exposition", null),
+    // Selected afresh: read at its first place, `score`'s ancestor line in `theme_a`'s card.
+    expect([groups(), memberAt()]).toEqual([
+      [["Theme A", [row("coordinate", "8", "♩")]], score],
+      own("group_1", "theme_a"),
     ]);
   });
 

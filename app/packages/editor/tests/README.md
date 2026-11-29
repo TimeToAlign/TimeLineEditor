@@ -3107,11 +3107,16 @@ never a width.
   "Second"`, From "1", To "31", both fields disabled, the hint "Choose
   Custom to edit", no Show or Delete.
 
-**Side by side** (drawing.md §8.8, Drawn once). A fourth fixture,
-`bundles/bundle_arranged_roots`, drawn in `B` by layout with the placement
-`arrangement: {direction: horizontal, order: [page, group_3, group_1,
-group_2]}` (the pure readings are given that drawing, drawn by the test
-itself, and the selection resolved as the canvas does): the row
+**Drawn once** (drawing.md §8.6 and §8.8, Drawn once). A fourth fixture,
+`bundles/bundle_arranged_roots`, in `B`: two or more groups hang on
+`score` and on `session`, so the block, stating no arrangement, is
+arranged side by side in drawing order, and every shared root is drawn
+once in every arrangement; the readings are proven on the block's own
+drawing (`drawingOf`, arranged by default) and on layout's drawing with
+the placement `arrangement: {direction: horizontal, order: [page,
+group_3, group_1, group_2]}` (the pure readings are given that drawing,
+drawn by the test itself, and the selection resolved as the canvas
+does): the row
 `page`, `group_1` "Exposition", `group_2` "Development", `group_3`
 "Recapitulation"; `score` (48 ♩, the anchors `exposition`
 0–16, `development` 16–32, `recapitulation` 32–48) and `session` (130.0
@@ -3140,8 +3145,8 @@ elisions on a card behind one frame). What proves the reading:
   layout exposes it, "33″–44″". They are not card elisions: the count and
   the rows hold none of them; the default elision `{id: score, part:
   [elision]}`, which is their address, has no form (only a gap of origin
-  `default` has), and with no mode offered nothing stores them. In the free
-  drawing the block lists none.
+  `default` has), and with no mode offered nothing stores them. In the
+  block's own drawing `score`'s block lists none either (the same seams).
 - **A gap is named by its stretch.** `score` made 56 ♩ long and
   `recapitulation` moved to 40 (one `set`): the anchors now lie 0–16,
   16–32 and 40–56, so the axis has a seam at 16 and one gap, between
@@ -3152,40 +3157,31 @@ elisions on a card behind one frame). What proves the reading:
   "Exposition" and "Development", the pair across the seam.
 - **Stored elisions, kept and not drawn.** `session` given a card
   elision 50.0–80.0 (one `add`), which lies between `take_a` and `take_b`:
-  the free drawing (Custom, by the workspace's `auto` and the stored
-  elision) draws it and lists it plainly; side by side the once card draws
-  no card elision, yet it is kept: the block lists every stored card
-  elision of the root, this one "—" Session "50″–1′20″" with the note "not
-  drawn while arranged side by side", counts it, and its `[×]` and Remove
-  all remove it. Add stays offered: the once card is the ancestor card
+  the once card draws no card elision, yet it is kept: in the block's own
+  drawing as in the arranged one the block reads `once` and lists every
+  stored card elision of the root, this one "—" Session "50″–1′20″" with
+  the note "not drawn while groups share it", counts it, and its `[×]` and
+  Remove all remove it. Add stays offered: the once card is the ancestor card
   behind the row's first group, `group_1`, whose anchor `take_a` covers
   0.0–30.0, so Add is one `add` into `session` of the middle third of
   30.0–130.0, 190/3 to 290/3 written as `session`'s float, `{start:
   63.333333333333336, end: 96.66666666666667}` (an elision drawn there once
-  the row is no longer side by side). Mounted (the tab, the block's
+  `session` is no longer shared). Mounted (the tab, the block's
   `arrangement` stated by one `set` so that the arranger's drawing is the
-  side-by-side one): the summary reads "Drawn once, 1 elision", no mode
-  radio is rendered, the line "Drawn once behind the row: its elisions are
-  not drawn while the bundle is arranged side by side." stands in their
+  one in that order): the summary reads "Drawn once, 1 elision", no mode
+  radio is rendered, the line "Drawn once behind the groups that share it:
+  its elisions are not drawn while two or more groups share it." stands in their
   place, "Gaps between groups" holds the one item `between "Exposition"
   and "Recapitulation" 33″–44″`, the count reads "1 elision", and the row
   carries the note.
-- **No proportion side by side.** With a group elision on `development`
-  4–12 the free drawing exposes, in the groups' name order (Development,
-  Exposition, Recapitulation), the proportions 0.29 (behind `group_2`),
-  0.5 (`group_1`) and 0.3262963256835937 (`group_3`) for `score`. Behind
-  `group_3` (`recapitulation` 32–48, so `EL` 32, `ER` 0, `λ` 16, `uL`
-  2) section 8.9's (b) binds: the frame is `Fw = 567.39013671875` wide,
-  `c = Fw / 2`, and `score` laid out alone has `σ = K + N' + G' = 8 +
-  156.06787109375 + 8 = 172.06787109375` (its three movements in one row
-  of one band order, section 6.4, its row name cut to
-  `Exposition, Development, …`), so
-  `dl = c + σ = 455.762939453125` and `r = (716.8 − dl) / (400 × 2)`,
-  below (a)'s `λ / E = 0.5` (the card reaches `σ` left of the frame's
-  edge, its seam putting what lies left of `recapitulation` outside the
-  frame); side by side the once
-  card derives none of them: its block reads `once` and shows no
-  Proportional settings at all.
+- **No proportion where drawn once.** With a group elision on
+  `development` 4–12, the block's own drawing exposes ONE ancestor card of
+  `score`, under `group_1`'s key, drawn `once` with the proportion 1
+  (layout's exposure: 1 where a card derives none; drawing.md §8.8: a once
+  card derives no elision); its block, read on that drawing and on the
+  arranged one, reads `once` and shows no Proportional settings at all.
+  What would be wrong: a free ancestor card of `score` behind any one
+  group, or a proportion offered for a card that derives nothing.
 
 **Virtual timelines** (drawing.md section 8.10, Elisions of a virtual
 timeline). A virtual timeline lies in no tree: it is the root of its own
@@ -3605,15 +3601,20 @@ real store (`storeOf`), its editors opened through the store.
    `hidden` in one more entry. The area is absent for anything else but
    the workspace (the table above).
 2. **Bundle** (the bundle editor of `bundles/bundle_arranged_conflict`, its
-   items' stretches overlapping, and the same block selected with no editor
-   open, which shows the same areas and the same refusal): the title line, the area "Arrangement"
-   holding the toolbar "Arrange the items" of Free, Vertical and Horizontal,
-   Horizontal disabled with the reason `Horizontal: "Theme A" and "Theme B"
-   overlap on "Score" (8–16 ♩)` (core's), then the Export section and the area "Manifest file"
+   two groups' stretches overlapping on `score`, and the same block
+   selected with no editor open, which shows the same areas): the title
+   line, the area "Arrangement" holding the toolbar "Arrange the items"
+   with the arrangement in effect (drawing.md §8.6): two groups hang on
+   `score`, so the block, stating none, is arranged side by side, the two
+   groups standing in one column, never refused; the toolbar holds
+   Vertical and Horizontal, Horizontal pressed, no Free (where a root is
+   shared, no arrangement draws side by side), no button disabled and no
+   refusal line (the menu is the arranger's), then the Export section and the area "Manifest file"
    with Include styling and Minimal, both checked: a block no file wrote is
    written minimal with its styling. Vertical pressed adds one entry to the
    editor's session and gives the block `{direction: "vertical", order:
-   [group_1, group_2]}` (its items in drawing order); unticking Minimal
+   [group_1, group_2]}` (its items in drawing order), Vertical then
+   pressed and Horizontal not; unticking Minimal
    gives the block's manifest file `{minimal: false, styling: true,
    serialization: "yaml"}` and leaves the session and the journal as they
    were (settings are never journalled, so no undo touches them); a
@@ -3961,57 +3962,36 @@ still `ordinal`. What would be wrong: the heading or the word kept as
    timestamp named from it, while that line is a place of its position;
    a timestamp selected otherwise is read at its first place (a
    selection names addresses, never the line a wedge was pressed on). In
-   `bundles/bundle_shared_parent` with nothing open, in the Full view
-   (`support.ts` `withFullCards`, the workspace rule `{"select":
-   {"element": "elision"}, "set": {"display": "none"}}`: the defaults
-   elide `score`'s ancestor cards, and the subject here is the line read,
-   not the elision, so the cards are drawn whole and the values derived on
-   them stand), a pin of `score` at
-   9 read on the line of `score`'s card behind `group_2`'s frame, left of
-   that frame (the second of its places; the first is `score`'s ancestor
-   line in `exposition`'s card, which the arranger's README lists in "A
-   reading belongs to the line it was read on") shows Exposition
-   [`cmap_1` `4320` ticks, `cmap_2` `4320` ticks, `9` ♩], Second theme
-   [`cmap_3` `1.5` s, `3` ♩], Score [`cmap_1` `4320` ticks, `9` ♩], the
-   card's line drawing `score`'s map `cmap_1` (scalar 480: 9 quarters are
-   4320 ticks) and `exposition`'s line its own `cmap_2` and the `cmap_1`
-   it inherits (drawing.md section 6.4, Conversion maps: `exposition` at
-   offset 0, so read at 9 + 0 quarters; both unnamed LinearMaps, one key,
-   its own map in the sub-slot nearest the line; `exposition_second`, a
-   segment of the segment line `exposition`, inherits nothing, its
-   segment line drawing the maps); naming it "Nine" shows the same
-   groups, and selecting it again while shown keeps them; selected afresh
-   (the block first, then it) it is read on the ancestor line, which
-   draws no map (drawing.md section 8.3, Bands: its timeline's maps lie
-   on the member's lines, which inherit them), so its part lists its
-   coordinate alone, as the flag does: Score [`9` ♩] after the same two
-   groups. The tab mirrors the drawing: every line lists the maps its own
-   line draws, inherited ones included, even where another line in the
-   same card draws the same map. The pin's ordinates tell the places
-   apart as well: `exposition` at its row in `group_2`'s ancestor card
-   while the timestamp is read on the second place, and once named at
-   that row again, lower (naming it moves `group_2`'s frame down), at its
-   own line in its card once it is read on the first; each ordinate is
-   that line's `y` in layout's `lineAxes` of the drawing at that moment
-   (the one line of `exposition` behind `group_2`, the one in no ancestor
-   card), the geometry being layout's, and the two places' ordinates
-   differ. What would be wrong: the tab of the named timestamp built from
-   the first place's line while the flag showed the second's rows, an
-   ancestor line's part listing maps it does not draw, or a child's group
-   without the maps it inherits. (With the ancestor rows below the member
-   a raised card covers every ancestor line of the member's card, so no
-   ancestor line is a second place beside a raised card any more.)
+   `bundles/bundle_arranged_conflict` with nothing open (two groups hang
+   on `score`, so the block is arranged side by side by default, and
+   their stretches overlap, so `group_2`'s frame stands under `group_1`'s
+   in one column, drawing.md §8.8, Columns), `score` 8 has two places:
+   its ancestor line in `theme_a`'s card (the first) and its ancestor line
+   in `theme_b`'s card (the second, `theme_b` starting at 8). Each line
+   crosses its own card: a pin of `score` at 8 read on the second shows
+   Theme B [`0` ♩], Score [`8` ♩], its member `theme_b` read at the `y`
+   of `theme_b`'s line in layout's `lineAxes` of the drawing at that
+   moment; naming it "Eight" shows the same groups and member, and
+   selecting it again while shown keeps them; selected afresh (the block
+   first, then it) it is read at its first place: Theme A [`8` ♩], Score
+   [`8` ♩], its member `theme_a` at its own line's `y`. The two lines'
+   ordinates differ. What would be wrong: the tab of the named timestamp
+   built from the first place's line while the flag showed the second's
+   rows. (A shared root is drawn once and its once card lies behind the
+   frames, so no line of it is a second place beside the anchors'
+   ancestor lines; with the ancestor rows below the member a raised card
+   covers every ancestor line of the member's card, so no ancestor line
+   is a second place beside a raised card either.)
    **The editor hands the line over** (`shell.test.ts`, the whole page
-   with its canvas): in the same workspace, in the Full view as above
-   (one `set` of the workspace's rules after loading), the viewport at (0, 0) and
-   zoom 1 and Show coordinates on, a press released on `score` 9 on that
-   card's line (its abscissa and ordinate from layout's `lineAxes` and
-   `abscissaOf` on the drawing, moved by the drawing's origin to the
-   canvas) shows Exposition [`cmap_1` `4320`, `cmap_2` `4320`, `9`], Second theme
-   [`cmap_3` `1.5`, `3`], Score [`cmap_1` `4320`, `9`]; naming it "Nine"
-   stores a timestamp on `score` and shows the same groups. What would be
-   wrong: the canvas's line lost between the canvas and the drawer (the
-   named timestamp read at its first place: Score without `cmap_1`).
+   with its canvas): in the same workspace, the viewport at (0, 0) and
+   zoom 1 and Show coordinates on, a press released on `score` 8 on its
+   ancestor line in `theme_b`'s card (its abscissa and ordinate from
+   layout's `lineAxes` and `abscissaOf` on the drawing, moved by the
+   drawing's origin to the canvas) shows Theme B [`0`], Score [`8`];
+   naming it "Eight" stores a timestamp on `score` and shows the same
+   groups. What would be wrong: the canvas's line lost between the canvas
+   and the drawer (the named timestamp read at its first place: Theme A
+   [`8`]).
    **A held unnamed pin is read again when an editor raises or lowers a
    card**, as a fresh reading at its mark reads it under the root raised
    then: by the group exactly where naming it would store a groupstamp

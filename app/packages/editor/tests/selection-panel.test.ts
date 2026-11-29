@@ -337,14 +337,13 @@ describe("the Bundle tab", () => {
     expect(document.querySelector('[role="toolbar"]')?.getAttribute("aria-label")).toBe(
       "Arrange the items",
     );
+    // Two groups hang on `score`, so the block, stating no arrangement, is arranged side by side,
+    // the overlapping groups in one column: no Free, nothing refused.
     expect(choices()).toEqual([
-      ["Free", "true", false],
       ["Vertical", "false", false],
-      ["Horizontal", "false", true],
+      ["Horizontal", "true", false],
     ]);
-    expect(text("arrange-refused")).toBe(
-      'Horizontal: "Theme A" and "Theme B" overlap on "Score" (8–16 ♩)',
-    );
+    expect(text("arrange-refused")).toBe(undefined);
     expect([
       checkbox("manifest-file-styling").checked,
       checkbox("manifest-file-minimal").checked,
@@ -357,7 +356,10 @@ describe("the Bundle tab", () => {
       { direction: "vertical", order: ["group_1", "group_2"] },
       entries + 1,
     ]);
-    expect(choices()[1]).toEqual(["Vertical", "true", false]);
+    expect(choices()).toEqual([
+      ["Vertical", "true", false],
+      ["Horizontal", "false", false],
+    ]);
 
     checkbox("manifest-file-minimal").click();
     flushSync();
@@ -398,11 +400,10 @@ describe("a selected block", () => {
       ["selection-title", "selection-arrangement", "export", "selection-manifest-file"],
       "Arrange the items",
       [
-        ["Free", "true", false],
         ["Vertical", "false", false],
-        ["Horizontal", "false", true],
+        ["Horizontal", "true", false],
       ],
-      'Horizontal: "Theme A" and "Theme B" overlap on "Score" (8–16 ♩)',
+      undefined,
     ]);
   });
 });
