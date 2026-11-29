@@ -201,8 +201,8 @@ describe("the block node's renders", () => {
     const drawing = drawingOf(block, VIEW.graphical, metrics);
     expect([drawing.width, drawing.height]).toEqual([block.width, block.height]);
     const sized = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
-    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"], writes: 0 });
-    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"], writes: 0 });
+    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"], writes: 2 });
+    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"], writes: 2 });
   });
 });
 

@@ -6465,8 +6465,8 @@ On `bundle_mixed` on the arranger (block A, 100 descriptors):
    Box resize's preview, a `width` 50 and a `height` 30 above the
    content's, draws every element but the block's own as the content's
    drawing does, the same objects (layout's `sizedDrawing`), so exactly one
-   element renders again and changes, the block's `rect` (address `{}`),
-   with no flag written;
+   element renders again and changes, the block's `rect` (address `{}`), by
+   2 writes, its `width` and `height`, no flag written;
    back to the content's drawing, the same one.
 5. **An element mounted later takes the flags held**, as one the culling
    renders when the view moves to it: with `{id: "score"}` selected, the
