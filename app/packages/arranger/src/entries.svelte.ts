@@ -5,8 +5,9 @@
  * selection, a hover, a box's preview) hands the node the same entries and
  * its loops do nothing. What the moment adds to an element (selected,
  * affected, outside the edited element, hidden under a reordered card's
- * copy) is held per element key (`EntryFlags`), so a change re-renders the
- * elements whose flags it changes and no other. A reorder's slide measures
+ * copy) is held per element key (`EntryFlags`) and written onto the
+ * elements whose flags a change changes, so no element renders again. A
+ * reorder's slide measures
  * the elements only while a reorder slides (`Slides`).
  */
 
@@ -16,6 +17,7 @@ import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import type { AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
 import { attributeText } from "@timetoalign/tilie-writers";
 import type { AnimationConfig } from "svelte/animate";
+import type { Attachment } from "svelte/attachments";
 import type { Role } from "./boxes.ts";
 import { roleOf, shapeBox, showsSelection } from "./boxes.ts";
 import { SOURCE_ATTRIBUTE } from "./gesture.ts";
@@ -278,75 +280,134 @@ export function flagsOf(entries: readonly Entry[], source: FlagSource): Uint8Arr
   return flags;
 }
 
-/** One element's flags, a reactive value of its own. */
-class FlagCell {
-  bits = $state(0);
-}
-
 /**
- * The flags of the elements a block node draws, one reactive cell per
- * element key: reading an element's flags (`of`) tracks that element's cell
- * alone, and holding new flags (`hold`) writes only the cells whose flags
- * differ, each once, so a change of the selection re-renders exactly the
- * elements it marks or unmarks. Which keys have a cell is no state: a cell is
- * made where it is first read or held.
+ * The flags of the elements a block node draws, by element key, written
+ * onto the elements themselves (`writeFlags`): each element's attachment
+ * (`writer`) registers it while it is mounted and writes the flags held for
+ * its key, and holding new flags (`hold`) writes the flags that differ onto
+ * the registered elements, each attribute once. A change of the selection
+ * that marks or unmarks thousands of elements (a part's measures, affected
+ * by its removal) so costs one write per attribute it changes: no element
+ * is rendered again, and no reactive value per element is set, scheduled
+ * and run. A registered element always carries the flags held for its key.
  */
 export class EntryFlags {
-  readonly #cells = new Map<string, FlagCell>();
+  /** The element drawn for each key, while it is mounted. */
+  readonly #elements = new Map<string, Element>();
+  readonly #writers = new Map<string, Attachment<Element>>();
+  /** The entries and the flags held last (`flagsOf`, by entry index), and each entry's index by key. */
   #held: readonly Entry[] = [];
+  #heldFlags: Uint8Array = new Uint8Array(0);
+  #indexOf: ReadonlyMap<string, number> = new Map();
 
-  #cellOf(key: string): FlagCell {
-    let cell = this.#cells.get(key);
-    if (cell === undefined) {
-      cell = new FlagCell();
-      this.#cells.set(key, cell);
-    }
-    return cell;
-  }
-
-  /** The flags of the element keyed `key`. */
+  /** The flags held for the element keyed `key` (`writtenFlags`); none for a key not held. */
   of(key: string): number {
-    return this.#cellOf(key).bits;
+    const index = this.#indexOf.get(key);
+    const entry = index === undefined ? undefined : this.#held[index];
+    return entry === undefined ? 0 : writtenFlags(entry, this.#heldFlags[entry.index] ?? 0);
   }
 
-  /** Hold `flags` (`flagsOf`) for `entries`, the cells of keys no longer drawn dropped. */
+  /**
+   * The attachment of the element keyed `key`: it registers the element
+   * while it is mounted and writes the flags held for the key onto it. One
+   * function per key, so that a redraw finds the same attachment; it reads
+   * no reactive value, so it runs once per element mounted.
+   */
+  writer(key: string): Attachment<Element> {
+    let found = this.#writers.get(key);
+    if (found === undefined) {
+      found = (element) => {
+        this.#elements.set(key, element);
+        writeFlags(element, 0, this.of(key));
+        return () => {
+          if (this.#elements.get(key) === element) this.#elements.delete(key);
+        };
+      };
+      this.#writers.set(key, found);
+    }
+    return found;
+  }
+
+  /**
+   * Hold `flags` (`flagsOf`) for `entries` and write the flags that differ
+   * from those held onto the registered elements; the attachments of keys
+   * no longer drawn are dropped. For the entries held last, only the
+   * indices whose flags differ are visited.
+   */
   hold(entries: readonly Entry[], flags: Uint8Array): void {
+    if (entries === this.#held) {
+      const before = this.#heldFlags;
+      this.#heldFlags = flags;
+      for (let index = 0; index < flags.length; index += 1) {
+        const was = before[index] ?? 0;
+        const now = flags[index] ?? 0;
+        const entry = entries[index];
+        if (was === now || entry === undefined) continue;
+        this.#write(entry.key, writtenFlags(entry, was), writtenFlags(entry, now));
+      }
+      return;
+    }
+    const indexOf = new Map(entries.map((entry) => [entry.key, entry.index]));
     for (const entry of entries) {
-      const cell = this.#cellOf(entry.key);
-      const bits = flags[entry.index] ?? 0;
-      if (cell.bits !== bits) cell.bits = bits;
+      this.#write(entry.key, this.of(entry.key), writtenFlags(entry, flags[entry.index] ?? 0));
     }
-    if (entries === this.#held) return;
+    for (const key of [...this.#writers.keys()]) {
+      if (!indexOf.has(key)) this.#writers.delete(key);
+    }
     this.#held = entries;
-    const drawnKeys = new Set(entries.map((entry) => entry.key));
-    for (const key of [...this.#cells.keys()]) {
-      if (!drawnKeys.has(key)) this.#cells.delete(key);
-    }
+    this.#heldFlags = flags;
+    this.#indexOf = indexOf;
+  }
+
+  /** Write the flags `after` onto the element keyed `key`, where it is mounted, carrying `before`. */
+  #write(key: string, before: number, after: number): void {
+    if (before === after) return;
+    const element = this.#elements.get(key);
+    if (element !== undefined) writeFlags(element, before, after);
   }
 }
 
+/** The flags of `entry` its element writes: `bits` without the selection of a box. */
+function writtenFlags(entry: Entry, bits: number): number {
+  return isBoxShape(entry.role) ? bits & ~SELECTED : bits;
+}
+
 /**
- * What an element of the drawing writes, in this order: its own attributes,
- * those of its motion (`moved`), `visibility` while it is hidden under a
- * reordered card's copy, its flags as `data-selected` (a box shows its
- * selection by a mark instead), `data-affected` and `data-outside`,
- * `pointer-events` where it lets the pointer `through`, and the index of
- * its source (`SOURCE_ATTRIBUTE`).
+ * Write the flags `after` (`writtenFlags`) onto `element`, which carries
+ * `before`: `visibility` while it is hidden under a reordered card's copy,
+ * `data-selected`, `data-affected` and `data-outside`, each set or removed
+ * only where its flag differs.
+ */
+function writeFlags(element: Element, before: number, after: number): void {
+  const changed = before ^ after;
+  if ((changed & HIDDEN) !== 0) writeFlag(element, "visibility", "hidden", after & HIDDEN);
+  if ((changed & SELECTED) !== 0) writeFlag(element, "data-selected", "", after & SELECTED);
+  if ((changed & AFFECTED) !== 0) writeFlag(element, "data-affected", "", after & AFFECTED);
+  if ((changed & OUTSIDE) !== 0) writeFlag(element, "data-outside", "", after & OUTSIDE);
+}
+
+/** Set attribute `name` of `element` to `value` where `on` is not 0, else remove it. */
+function writeFlag(element: Element, name: string, value: string, on: number): void {
+  if (on !== 0) element.setAttribute(name, value);
+  else element.removeAttribute(name);
+}
+
+/**
+ * What an element of the drawing renders as attributes, in this order: its
+ * own attributes, those of its motion (`moved`), `pointer-events` where it
+ * lets the pointer `through`, and the index of its source
+ * (`SOURCE_ATTRIBUTE`). Its flags are no attributes it renders: its
+ * attachment writes them (`EntryFlags.writer`).
  */
 export function elementAttributes(
   entry: Entry,
   own: Readonly<Record<string, string>>,
   moved: Readonly<Record<string, string>>,
-  flags: number,
   through: boolean,
 ): Record<string, string | undefined> {
   return {
     ...own,
     ...moved,
-    visibility: (flags & HIDDEN) !== 0 ? "hidden" : undefined,
-    "data-selected": (flags & SELECTED) !== 0 && !isBoxShape(entry.role) ? "" : undefined,
-    "data-affected": (flags & AFFECTED) !== 0 ? "" : undefined,
-    "data-outside": (flags & OUTSIDE) !== 0 ? "" : undefined,
     "pointer-events": through ? "none" : undefined,
     [SOURCE_ATTRIBUTE]: String(entry.index),
   };

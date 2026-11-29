@@ -501,9 +501,13 @@ const flagged = $derived(
 );
 
 /**
- * The flags per element key, each element reading its own (`EntryFlags`):
- * held before the drawing is rendered, so a change of the selection
- * re-renders only the elements whose flags it changes.
+ * The flags per element key (`EntryFlags`): held before the drawing is
+ * rendered and written onto the elements whose flags change, each element
+ * registered by its attachment (`EntryFlags.writer`), so a change of the
+ * selection renders no element's attributes again. Held from a pre-effect,
+ * not read per element through `{@const}`: that would read the whole
+ * `flagged` array in every element's render, and so render every element
+ * again at each change.
  */
 const flags = new EntryFlags();
 $effect.pre(() => {
@@ -857,7 +861,8 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
     {#each backdrop as entry (entry.key)}
       <svelte:element
         this={entry.descriptor.tag}
-        {...elementAttributes(entry, attributesOf(entry), {}, flags.of(entry.key), false)}
+        {...elementAttributes(entry, attributesOf(entry), {}, false)}
+        {@attach flags.writer(entry.key)}
         {@attach gestureOf(entry.box)}>{entry.descriptor.text}</svelte:element
       >
     {/each}
@@ -888,9 +893,9 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
           entry,
           attributesOf(entry),
           placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry)),
-          flags.of(entry.key),
           passes(entry.owner) || placed !== null,
         )}
+        {@attach flags.writer(entry.key)}
         {@attach gestureOf(entry.box)}>{entry.descriptor.text}</svelte:element
       >
     {/each}
@@ -961,9 +966,9 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
               entry,
               attributesOf(entry),
               unfoldAttributes(entry, unfold, t),
-              flags.of(entry.key),
               passes(entry.owner),
-            )}>{entry.descriptor.text}</svelte:element
+            )}
+            {@attach flags.writer(entry.key)}>{entry.descriptor.text}</svelte:element
           >
         {/each}
       </g>

@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /**
  * What the block node renders again at a change (README, "The block node's
- * renders"): every element of the drawing writes its attributes through one
+ * renders"): every element of the drawing renders its attributes through one
  * call of `elementAttributes`, counted here through a passthrough mock, so
- * the calls after a change are exactly the elements rendered again. A
- * change of the selection renders exactly the elements whose flags it
- * changes; a change that keeps the drawing and the flags (a box's preview, a
- * selection projected again with the same members) renders none, and a
- * block sized around its content renders its own rectangle alone.
+ * the calls after a change are exactly the elements rendered again; its
+ * flags are written onto it apart from them. A change of the selection
+ * renders no element again and writes exactly the flag attributes it
+ * changes, on exactly the elements whose flags it changes; a change that
+ * keeps the drawing and the flags (a box's preview, a selection projected
+ * again with the same members) renders and writes nothing, and a block
+ * sized around its content renders its own rectangle alone.
  */
 
 import type { ElementAddress, View } from "@timetoalign/tilie-core";
@@ -16,7 +18,14 @@ import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { descriptorsOf, drawingOf } from "../src/drawing.ts";
-import { elementAttributes } from "../src/entries.svelte.ts";
+import {
+  AFFECTED,
+  EntryFlags,
+  elementAttributes,
+  entriesOf,
+  flagsOf,
+  SELECTED,
+} from "../src/entries.svelte.ts";
 import { sourceAt } from "../src/gesture.ts";
 import type { BlockNodeData } from "../src/node.ts";
 import { project } from "../src/project.ts";
@@ -71,10 +80,11 @@ function mountOn(data: BlockNodeData) {
   return {
     svg,
     /**
-     * Pass `next` in; the number of elements rendered again, and the drawn
-     * elements whose attributes changed, as `<tag> <address key>`.
+     * Pass `next` in; the number of elements rendered again, the drawn
+     * elements whose attributes changed, as `<tag> <address key>`, and the
+     * attribute writes on them (one mutation record each).
      */
-    change(next: BlockNodeData): { renders: number; changed: string[] } {
+    change(next: BlockNodeData): { renders: number; changed: string[]; writes: number } {
       renders.mockClear();
       const observer = new MutationObserver(() => {});
       observer.observe(svg, { attributes: true, subtree: true });
@@ -82,12 +92,15 @@ function mountOn(data: BlockNodeData) {
       flushSync();
       const records = observer.takeRecords();
       observer.disconnect();
-      const elements = new Set(
-        records.flatMap(({ target }) =>
-          target instanceof Element && target !== svg && sourceAt(target) !== null ? [target] : [],
-        ),
+      const written = records.filter(
+        ({ target }) => target instanceof Element && target !== svg && sourceAt(target) !== null,
       );
-      return { renders: renders.mock.calls.length, changed: [...elements].map(named) };
+      const elements = new Set(written.map(({ target }) => target as Element));
+      return {
+        renders: renders.mock.calls.length,
+        changed: [...elements].map(named),
+        writes: written.length,
+      };
     },
   };
 }
@@ -116,7 +129,7 @@ describe("the block node's renders", () => {
     expect(renders.mock.calls.length).toBe(100);
   });
 
-  it("renders again exactly the elements a change of the selection flags or unflags", () => {
+  it("renders no element again and writes exactly the flags a change of the selection changes", () => {
     const none = dataOf(NOTHING_SELECTED);
     const score = dataOf(selectedIn(idAddress("score")));
     const performance = dataOf(selectedIn(idAddress("performance")));
@@ -138,7 +151,8 @@ describe("the block node's renders", () => {
       'text {"id":"timestamp_10","part":["coordinate"]}',
       'text {"id":"jump_1","part":["symbol"]}',
     ]);
-    expect(node.change(score)).toEqual({ renders: scored.length, changed: scored });
+    // Each of the 10 takes one attribute: no element is both selected and affected.
+    expect(node.change(score)).toEqual({ renders: 0, changed: scored, writes: scored.length });
 
     const performed = flaggedIn(performance);
     expect(performed).toEqual([
@@ -155,10 +169,11 @@ describe("the block node's renders", () => {
     const both = [...scored, ...performed];
     expect(new Set(both).size).toBe(18);
     const moved = node.change(performance);
-    expect(moved.renders).toBe(both.length);
+    expect(moved.renders).toBe(0);
+    expect(moved.writes).toBe(both.length);
     expect(moved.changed.toSorted()).toEqual(both.toSorted());
 
-    expect(node.change(none)).toEqual({ renders: performed.length, changed: performed });
+    expect(node.change(none)).toEqual({ renders: 0, changed: performed, writes: performed.length });
   });
 
   it("renders nothing again for a change that keeps the drawing and every flag", () => {
@@ -167,10 +182,10 @@ describe("the block node's renders", () => {
     // The same selection projected again: new maps of the same members.
     const again = dataOf(selectedIn(idAddress("score")));
     expect(again.selectedElements).not.toBe(score.selectedElements);
-    expect(node.change(again)).toEqual({ renders: 0, changed: [] });
+    expect(node.change(again)).toEqual({ renders: 0, changed: [], writes: 0 });
     // A box's preview: a new block at another scale, the same drawing.
     const scaled = { ...again, block: { ...again.block, scale: 1.5 } };
-    expect(node.change(scaled)).toEqual({ renders: 0, changed: [] });
+    expect(node.change(scaled)).toEqual({ renders: 0, changed: [], writes: 0 });
     expect(node.svg.getAttribute("width")).toBe(String(again.drawing.width * 1.5));
   });
 
@@ -186,7 +201,65 @@ describe("the block node's renders", () => {
     const drawing = drawingOf(block, VIEW.graphical, metrics);
     expect([drawing.width, drawing.height]).toEqual([block.width, block.height]);
     const sized = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
-    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"] });
-    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"] });
+    expect(node.change(sized)).toEqual({ renders: 1, changed: ["rect {}"], writes: 0 });
+    expect(node.change(data)).toEqual({ renders: 1, changed: ["rect {}"], writes: 0 });
+  });
+});
+
+describe("the flags of elements mounted, unmounted and mounted again", () => {
+  /** The flag attributes of `element`, as `name=value`. */
+  const flagAttributes = (element: Element): string[] =>
+    ["visibility", "data-selected", "data-affected", "data-outside"].flatMap((name) => {
+      const value = element.getAttribute(name);
+      return value === null ? [] : [`${name}=${value}`];
+    });
+
+  it("writes the flags held onto an element when it mounts, and none onto one unmounted", () => {
+    const data = dataOf(selectedIn(idAddress("score")));
+    const entries = entriesOf(data.block.manifest, data.drawing, data.descriptors);
+    const flags = flagsOf(entries, {
+      selected: data.selectedElements,
+      affected: data.affectedElements,
+      inside: null,
+      hidden: new Set(),
+    });
+    const line = entries.find(
+      (entry) =>
+        entry.descriptor.tag === "line" && entry.addressKey === addressKey(idAddress("score")),
+    );
+    const map = entries.find((entry) => entry.addressKey === addressKey(idAddress("cmap_1")));
+    if (line === undefined || map === undefined)
+      throw new Error("score's line or cmap_1 is not drawn");
+    expect([flags[line.index], flags[map.index]]).toEqual([SELECTED, AFFECTED]);
+
+    const held = new EntryFlags();
+    held.hold(entries, flags);
+    // Mounted after the flags are held: its attachment writes them.
+    const first = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const detach = held.writer(line.key)(first);
+    expect(flagAttributes(first)).toEqual(["data-selected="]);
+    // The same function for the same key, so a redraw keeps the attachment.
+    expect(held.writer(line.key)).toBe(held.writer(line.key));
+
+    // Unmounted, it is no longer written; mounted again as another element, that one is.
+    if (typeof detach !== "function") throw new Error("the attachment returned no teardown");
+    detach();
+    held.hold(entries, new Uint8Array(entries.length));
+    expect(flagAttributes(first)).toEqual(["data-selected="]);
+    const second = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    held.writer(line.key)(second);
+    expect(flagAttributes(second)).toEqual([]);
+    held.hold(entries, flags);
+    expect(flagAttributes(second)).toEqual(["data-selected="]);
+
+    // A box's selection is its mark's, never an attribute of its rectangle.
+    const box = entries.find((entry) => entry.box !== undefined);
+    if (box === undefined) throw new Error("no box is drawn");
+    const boxed = new Uint8Array(entries.length);
+    boxed[box.index] = SELECTED | AFFECTED;
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    held.writer(box.key)(rect);
+    held.hold(entries, boxed);
+    expect([held.of(box.key), flagAttributes(rect)]).toEqual([AFFECTED, ["data-affected="]]);
   });
 });
