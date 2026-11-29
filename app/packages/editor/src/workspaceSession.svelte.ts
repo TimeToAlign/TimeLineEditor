@@ -160,10 +160,15 @@ interface Placing {
   readonly visible: Visible;
 }
 
-/** What a scan or an import read of a file: its text and the digest of its bytes. */
+/**
+ * What a scan or an import read of a file: its text, the digest of its
+ * bytes and, where the scan read the text's value (`parsed`, for the
+ * manifest's name), that value, so the import reads the text no second time.
+ */
 interface Scanned {
   readonly text: string;
   readonly digest: string;
+  readonly value?: unknown;
 }
 
 /** A file to import (`#importTexts`): where it lies, what messages call it, whether its block is hidden, and what was read of it. */
@@ -939,13 +944,14 @@ export class WorkspaceSession {
       for (const path of outside) {
         const bytes = await source.read(path);
         if (bytes === null) continue;
+        let value: unknown;
         if (named.length === 0) {
           if (bytes.size > LARGEST_SNIFFED) continue;
-          const value = parsed(await bytes.text());
+          value = parsed(await bytes.text());
           if (!isJsonObject(value) || !("timetoshare" in value) || !("timelines" in value))
             continue;
         }
-        loose.push(await this.#candidate(source, path, bytes));
+        loose.push(await this.#candidate(source, path, bytes, value));
       }
     }
     for (const file of files) loose.push(await this.#candidate(null, file.name, file));
@@ -990,18 +996,28 @@ export class WorkspaceSession {
     return { source, path, name: statedName(value), manifests };
   }
 
-  /** The candidate of the file `path` of `source` (a file given alone without one), whose bytes are `bytes`. */
-  async #candidate(source: FolderSource | null, path: string, bytes: Blob): Promise<Candidate> {
+  /**
+   * The candidate of the file `path` of `source` (a file given alone without
+   * one), whose bytes are `bytes`; `read` the value of their text where it
+   * was read already, which is then not read again.
+   */
+  async #candidate(
+    source: FolderSource | null,
+    path: string,
+    bytes: Blob,
+    read?: unknown,
+  ): Promise<Candidate> {
     const text = await bytes.text();
     const digest = await sha256Of(bytes);
-    const label = statedName(parsed(text)) ?? baseName(path);
+    const value = read === undefined ? parsed(text) : read;
+    const label = statedName(value) ?? baseName(path);
     const candidate: Candidate = {
       source,
       path,
       label,
       openAs: this.#holder(source, path, digest),
     };
-    this.#scanned.set(candidate, { text, digest });
+    this.#scanned.set(candidate, { text, digest, value });
     return candidate;
   }
 
@@ -1285,7 +1301,7 @@ export class WorkspaceSession {
         left.held.push({ label: file.label, block: held });
         continue;
       }
-      const read = readManifestFile(file.text);
+      const read = readManifestFile(file.text, file.value);
       if (isLoadError(read)) left.unreadable.push({ label: file.label, problems: read.problems });
       else readable.push({ ...file, read });
     }

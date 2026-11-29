@@ -696,6 +696,17 @@ test builds. Digests are computed in the test by Node's
      once each, the selection the 2,000 blocks. The time of `scan` and of
      `importChosen` is printed, never compared: a budget belongs in the
      budgets run.
+13. **Each file read once** (`import-once.test.ts`, TimeToShare's `loads`
+   and `validate` counted through a passthrough mock): Import manifest…
+   (`scan([], [file])`, `importChosen` with it checked) reads the text of
+   the file once, for the candidate's label, and the import reads the
+   manifest from that value, never from the text again: one `loads` in
+   all. The manifest is checked once where it states its `graphical`
+   object (`bare`'s text): one `validate`; where it states none (core's
+   edition skeleton, as a `.tts.json` file) twice, as the file holds it and
+   once given its roots' default timestamps (the preview placing the block
+   and the `add` read that one manifest once). One block is added either
+   way.
 
 ## Folders on the page (`folders.test.ts`)
 
