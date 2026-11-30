@@ -710,6 +710,28 @@ test builds. Digests are computed in the test by Node's
    and the `add` read that one manifest once). One block is added either
    way. The skeleton's case is given 30 s: it took 12.0 s at a load
    average of 19 on 12 cores, beside the other test files.
+14. **A folder without `package.yaml`** (the format needs none: a
+   manifest alone with the files beside it is a package of one manifest,
+   its root the manifest's folder). The folder `loose` is the fixture
+   `shared` without `package.yaml`, every table in `tables/` (its
+   `registry.parquet` moved to `tables/registry.parquet`), Bach moved to
+   `manifests/bach.tts.yaml` with its resources naming
+   `../tables/MatchClaim/` and `../tables/registry.parquet`, Handel left at
+   `handel.tts.yaml` naming `tables/MatchClaim/` and
+   `tables/registry.parquet` (the fixture's text, those two URLs changed in
+   the test). `scan([loose], [])` offers no package and no problem, and
+   both manifests loose, found by their file names in any subfolder, by
+   code point of their paths: `handel.tts.yaml` "Handel", then
+   `manifests/bach.tts.yaml` "Bach", each `openAs` `null`. Both imported:
+   two shown blocks, their manifest files naming the folder `loose` and
+   those paths. Over a server, Show matches (`loadNamedTables`) reads each
+   block's table through its own manifest's URL, relative to its own file:
+   both reach `tables/MatchClaim/`, so the server is sent the folder
+   table's one file `part_a.parquet` (the fixture's bytes) for each block,
+   and the session posts "Loaded the MatchClaims of tables/MatchClaim/."
+   for Handel and "Loaded the MatchClaims of ../tables/MatchClaim/." for
+   Bach (a folder table is called by the URL its manifest names), in the
+   order of the blocks; nothing is asked.
 
 ## Folders on the page (`folders.test.ts`)
 

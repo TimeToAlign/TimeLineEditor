@@ -638,7 +638,7 @@ and shows the "offline" mark: the token belongs to the tab it was handed
 to.
 
 **`folders.spec.ts`** (Chromium, Firefox, WebKit) proves Open folder…, the import dialog,
-hidden blocks and the drop of a zip. The test writes the folder `Three`
+hidden blocks, the drop of a zip and a folder of manifests without a package. The test writes the folder `Three`
 into its output folder: `package.yaml` named "Three manifests" (no
 tables) listing `a.tts.yaml` (`bare`'s text), `b.tts.yaml`
 (`flow/virtual_cards`, "Virtual cards") and `c.tts.yaml`
@@ -662,8 +662,19 @@ the journal's length and three blocks. The package zipped in the test
 dispatched as a `DataTransfer` holding `Three.zip`: `dragenter` shows
 the drop target "Drop folders, zip files, manifests or a workspace file
 to open them.", `drop` removes it and opens the same dialog, every row
-already open; Cancel leaves the journal as it was. State is read through
-the hook, the canvas's nodes by their `data-id`, never pixels.
+already open; Cancel leaves the journal as it was. A folder needs no
+`package.yaml`: the test writes the folder `Loose` holding
+`manifests/a.tts.yaml` (`bare`), `manifests/b.tts.yaml` ("Virtual cards")
+and `pieces/c.tts.yaml` (the Op. 106 name), no `package.yaml`. Open
+folder… opens "Import manifests" with no package group and one group
+"Loose", the note "Unchecked manifests are not imported." and the rows
+`a.tts.yaml`, "Virtual cards" and the Op. 106 name, every one checked:
+the manifests are found by their file names (`.tts.yaml`) in any
+subfolder. Import gives three shown blocks, each recording the folder
+`Loose` and its path there (`manifests/a.tts.yaml`,
+`manifests/b.tts.yaml`, `pieces/c.tts.yaml`); the same folder zipped and
+dropped offers the three rows already open. State is read through the
+hook, the canvas's nodes by their `data-id`, never pixels.
 
 **`export.spec.ts`** (Chromium, Firefox; skipped in WebKit, which hands a
 route no body of a request posted as a Blob, so the posted request reads

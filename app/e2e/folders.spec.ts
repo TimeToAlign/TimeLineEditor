@@ -4,7 +4,9 @@
  * blocks, that one hidden, which the Arranger tab shows unchecked and
  * draws once checked; the same folder again offers every manifest as
  * already open and imports nothing; the same package dropped as a zip
- * shows the same dialog. Derivation in `README.md` ("folders.spec.ts").
+ * shows the same dialog. A folder of manifests in subfolders without a
+ * `package.yaml` offers and imports every one. Derivation in `README.md`
+ * ("folders.spec.ts").
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -44,24 +46,56 @@ const FILES: Readonly<Record<string, string>> = {
   "c.tts.yaml": manifestFixture("statements/op106_work"),
 };
 
+/** Three manifests in subfolders of the folder `Loose`, with no `package.yaml`, by path. */
+const LOOSE: Readonly<Record<string, string>> = {
+  "manifests/a.tts.yaml": manifestFixture("bare"),
+  "manifests/b.tts.yaml": manifestFixture("flow/virtual_cards"),
+  "pieces/c.tts.yaml": manifestFixture("statements/op106_work"),
+};
+
 const OP106 = "Beethoven, Piano Sonata No. 29, Op. 106";
 
-/** Write the package into the folder `Three` below `root`; the folder's path. */
-function writePackage(root: string): string {
-  const folder = path.join(root, "Three");
-  mkdirSync(folder, { recursive: true });
-  for (const [name, text] of Object.entries(FILES)) writeFileSync(path.join(folder, name), text);
+/** Write `files` into the folder `name` below `root`; the folder's path. */
+function writeFolder(
+  root: string,
+  name = "Three",
+  files: Readonly<Record<string, string>> = FILES,
+): string {
+  const folder = path.join(root, name);
+  for (const [at, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(folder, at)), { recursive: true });
+    writeFileSync(path.join(folder, at), text);
+  }
   return folder;
 }
 
-/** The package zipped as GitHub zips a folder: every entry below `Three/`. */
-function zipped(): Uint8Array {
+/** `files` zipped as GitHub zips the folder `name`: every entry below `name/`. */
+function zipped(name = "Three", files: Readonly<Record<string, string>> = FILES): Uint8Array {
   const encoder = new TextEncoder();
   return zipSync(
     Object.fromEntries(
-      Object.entries(FILES).map(([name, text]) => [`Three/${name}`, encoder.encode(text)]),
+      Object.entries(files).map(([at, text]) => [`${name}/${at}`, encoder.encode(text)]),
     ),
   );
+}
+
+/** Drop the zip `bytes` named `file` on the editor and wait for the drop target to go. */
+async function dropZip(page: Page, bytes: Uint8Array, file: string): Promise<void> {
+  const transfer = await page.evaluateHandle(
+    ([data, name]) => {
+      const dropped = new DataTransfer();
+      dropped.items.add(new File([new Uint8Array(data)], name, { type: "application/zip" }));
+      return dropped;
+    },
+    [[...bytes], file] as const,
+  );
+  const editor = page.locator(".editor");
+  await editor.dispatchEvent("dragenter", { dataTransfer: transfer });
+  await expect(page.getByTestId("drop-target")).toHaveText(
+    "Drop folders, zip files, manifests or a workspace file to open them.",
+  );
+  await editor.dispatchEvent("drop", { dataTransfer: transfer });
+  await expect(page.getByTestId("drop-target")).toHaveCount(0);
 }
 
 /** The import dialog. */
@@ -99,15 +133,15 @@ async function blockNamed(page: Page, name: string): Promise<string> {
   return id;
 }
 
-/** The dialog's rows of the package, as the screen reader names them. */
-function rows(page: Page) {
-  return importDialog(page).getByRole("list", { name: "Three manifests" }).getByRole("listitem");
+/** The dialog's rows of the list `name` (a package's title, a folder's name), as the screen reader names them. */
+function rows(page: Page, name = "Three manifests") {
+  return importDialog(page).getByRole("list", { name }).getByRole("listitem");
 }
 
 test("a package's unchecked manifest is imported hidden, shown from the Arranger tab, and never twice", async ({
   page,
 }, testInfo) => {
-  const folder = writePackage(testInfo.outputPath("folders"));
+  const folder = writeFolder(testInfo.outputPath("folders"));
   await page.goto("/");
   await page.waitForFunction(() => window.__tilie !== undefined);
 
@@ -167,19 +201,7 @@ test("a package's unchecked manifest is imported hidden, shown from the Arranger
   expect([await journalLength(page), (await blocksShown(page)).length]).toEqual([journal, 3]);
 
   // The same package dropped as a zip: the same dialog.
-  const bytes = [...zipped()];
-  const transfer = await page.evaluateHandle((data) => {
-    const dropped = new DataTransfer();
-    dropped.items.add(new File([new Uint8Array(data)], "Three.zip", { type: "application/zip" }));
-    return dropped;
-  }, bytes);
-  const editor = page.locator(".editor");
-  await editor.dispatchEvent("dragenter", { dataTransfer: transfer });
-  await expect(page.getByTestId("drop-target")).toHaveText(
-    "Drop folders, zip files, manifests or a workspace file to open them.",
-  );
-  await editor.dispatchEvent("drop", { dataTransfer: transfer });
-  await expect(page.getByTestId("drop-target")).toHaveCount(0);
+  await dropZip(page, zipped(), "Three.zip");
   await expect(dialog).toBeVisible();
   await expect(rows(page)).toHaveText([
     "a.tts.yaml already open",
@@ -188,4 +210,56 @@ test("a package's unchecked manifest is imported hidden, shown from the Arranger
   ]);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(await journalLength(page)).toBe(journal);
+});
+
+test("a folder without a package.yaml offers and imports every manifest in its subfolders", async ({
+  page,
+}, testInfo) => {
+  const folder = writeFolder(testInfo.outputPath("folders"), "Loose", LOOSE);
+  await page.goto("/");
+  await page.waitForFunction(() => window.__tilie !== undefined);
+
+  await openFolder(page, folder);
+  const dialog = importDialog(page);
+  await expect(dialog.getByRole("group")).toHaveCount(1);
+  await expect(dialog.getByRole("group", { name: "Loose" })).toBeVisible();
+  await expect(dialog.getByText("Unchecked manifests are not imported.")).toBeVisible();
+  await expect(rows(page, "Loose")).toHaveText(["a.tts.yaml", "Virtual cards", OP106]);
+  for (const name of ["a.tts.yaml", "Virtual cards", OP106])
+    await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => blocksShown(page)).toHaveLength(3);
+  const ids = await page.evaluate(() => Object.keys(window.__tilie.store().view.blocks));
+  expect(await blocksShown(page)).toEqual([
+    [ids[0], false],
+    ["Virtual cards", false],
+    [OP106, false],
+  ]);
+  expect(
+    await page.evaluate(() => {
+      const { blocks, settings } = window.__tilie.store().view;
+      return Object.values(blocks)
+        .sort((left, right) => (left.index < right.index ? -1 : 1))
+        .map((block) => {
+          const file = settings.manifests[block.id];
+          return [file?.folder, file?.path];
+        });
+    }),
+  ).toEqual([
+    ["Loose", "manifests/a.tts.yaml"],
+    ["Loose", "manifests/b.tts.yaml"],
+    ["Loose", "pieces/c.tts.yaml"],
+  ]);
+
+  // The same folder zipped and dropped: every manifest already open.
+  await dropZip(page, zipped("Loose", LOOSE), "Loose.zip");
+  await expect(dialog).toBeVisible();
+  await expect(rows(page, "Loose")).toHaveText([
+    "a.tts.yaml already open",
+    "Virtual cards already open",
+    `${OP106} already open`,
+  ]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
 });

@@ -799,3 +799,80 @@ describe("many manifests at once", () => {
     expect([selections, focused()]).toEqual([[], 0]);
   });
 });
+
+/**
+ * The fixture `shared` as a folder `loose` without `package.yaml`, every table in `tables/`:
+ * Bach moved to `manifests/`, each manifest's table URLs naming the tables from its own file.
+ */
+async function looseFolder(): Promise<FolderSource> {
+  const shared = sharedFolder();
+  const held: Record<string, Blob> = {};
+  for (const at of await shared.files()) {
+    const bytes = await shared.read(at);
+    if (bytes === null) throw new Error(`shared holds no ${at}`);
+    if (at === "package.yaml") continue;
+    if (at === "registry.parquet") held["tables/registry.parquet"] = bytes;
+    else if (at === "handel.tts.yaml")
+      held[at] = new Blob([
+        (await bytes.text()).replace("url: registry.parquet", "url: tables/registry.parquet"),
+      ]);
+    else if (at === "bach.tts.yaml")
+      held["manifests/bach.tts.yaml"] = new Blob([
+        (await bytes.text())
+          .replace("url: tables/MatchClaim/", "url: ../tables/MatchClaim/")
+          .replace("url: registry.parquet", "url: ../tables/registry.parquet"),
+      ]);
+    else held[at] = bytes;
+  }
+  return heldFolder("loose", held);
+}
+
+describe("a folder without package.yaml", () => {
+  it("offers every manifest in any subfolder, each reading its tables from its own file", async () => {
+    const posted: Posted = [];
+    const files: (readonly Blob[])[] = [];
+    const questions: TableRequest[] = [];
+    const session = sessionOf(posted, {
+      server: { files, table: matchTable() },
+      ask: async (request) => {
+        questions.push(request);
+        return null;
+      },
+    });
+    const choice = await session.scan([await looseFolder()], []);
+    expect([choice.packages, choice.problems]).toEqual([[], []]);
+    expect(choice.loose.map(shown)).toEqual([
+      ["loose", "handel.tts.yaml", "Handel", null],
+      ["loose", "manifests/bach.tts.yaml", "Bach", null],
+    ]);
+    const blocks = await importing(session, choice, ["handel.tts.yaml", "manifests/bach.tts.yaml"]);
+    const { view } = session.store;
+    expect(
+      blocks.map((block) => {
+        const { folder, path: at } = view.settings.manifests[block] ?? {};
+        return [view.blocks[block]?.manifest.name, view.blocks[block]?.hidden, folder, at];
+      }),
+    ).toEqual([
+      ["Handel", undefined, "loose", "handel.tts.yaml"],
+      ["Bach", undefined, "loose", "manifests/bach.tts.yaml"],
+    ]);
+    expect(posted).toEqual([]);
+
+    await session.loadNamedTables();
+    const part = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
+    expect(
+      await Promise.all(
+        files.map((sent) =>
+          Promise.all(sent.map(async (file) => Buffer.from(await file.arrayBuffer()))),
+        ),
+      ),
+    ).toEqual([[part], [part]]);
+    expect([questions, posted]).toEqual([
+      [],
+      [
+        ["info", "Loaded the MatchClaims of tables/MatchClaim/."],
+        ["info", "Loaded the MatchClaims of ../tables/MatchClaim/."],
+      ],
+    ]);
+  });
+});
