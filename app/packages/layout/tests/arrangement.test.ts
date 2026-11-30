@@ -805,8 +805,6 @@ describe("stacks and connected structures", () => {
     if (found === undefined) throw new Error(`no item ${id}`);
     return found;
   };
-  const geometry = (drawing: Drawing) =>
-    itemBoxes(drawing).map((box) => [box.key?.item, box.x, box.y, box.width, box.height]);
 
   const TRACK_TIMELINES = [
     track("T", [["E", 10, 20]]),
