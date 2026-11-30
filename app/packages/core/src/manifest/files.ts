@@ -16,6 +16,7 @@ import type {
   Group,
   Manifest,
   Region,
+  Stack,
   TimelineManifest,
   VirtualTimeline,
 } from "./types.ts";
@@ -322,6 +323,11 @@ export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
   return sequenceOf(manifest).stacks;
 }
 
+/** Whether `ids` form a stack (`Stack`): two IDs or more. */
+export function isStack(ids: string[]): ids is Stack {
+  return ids.length >= 2;
+}
+
 /**
  * `manifest` with every ID that is no item of the bundle (`bundleItems`)
  * taken out of its stated item order and out of its stacks
@@ -343,7 +349,7 @@ export function withItemsOnlyListed(manifest: Manifest): Manifest {
   const stacks = graphical.stacks ?? [];
   const keptStacksOf = stacks
     .map((stack) => stack.filter((item) => items.has(item)))
-    .filter((stack) => stack.length >= 2);
+    .filter(isStack);
   const stacksChanged =
     keptStacksOf.length !== stacks.length ||
     keptStacksOf.some((stack, index) => stack.length !== stacks[index]?.length);

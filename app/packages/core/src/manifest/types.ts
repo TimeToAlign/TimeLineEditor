@@ -147,6 +147,12 @@ export type TimestampDisplay = NamedTimestamp["display"][number];
 export type Elision = ReadonlyView<CompleteElision>;
 
 /**
+ * A stack of a bundle's items: the IDs of two or more of them, top to bottom,
+ * an entry of the schema's `graphical.stacks` (core's `stacksOf`).
+ */
+export type Stack = NonNullable<Graphical["stacks"]>[number];
+
+/**
  * A manifest's styling, its display and band orders, its named timestamps,
  * its named MatchStamps and its elisions, owned by the manifest, never by a
  * canvas. The numbers of its declarations are plain doubles: the schema
@@ -155,8 +161,6 @@ export type Elision = ReadonlyView<CompleteElision>;
  * are own-axis values and stay as read.
  */
 export type ManifestGraphical = Omit<Graphical, "timestamps" | "matchstamps" | "elisions"> & {
-  /** The stacks of the bundle's items: lists of item IDs, top to bottom (core's `stacksOf`). */
-  stacks?: readonly (readonly string[])[];
   timestamps?: readonly NamedTimestamp[];
   matchstamps?: readonly NamedMatchStamp[];
   elisions?: readonly Elision[];

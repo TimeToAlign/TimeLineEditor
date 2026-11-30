@@ -49,12 +49,13 @@ import { cardStamps } from "./elements.ts";
 import {
   bundleItems,
   compareByName,
+  isStack,
   memberDrawings,
   stacksOf,
   withStacksGathered,
 } from "./files.ts";
 import { displayOrder } from "./order.ts";
-import type { Group, Manifest, TimelineManifest } from "./types.ts";
+import type { Group, Manifest, Stack, TimelineManifest } from "./types.ts";
 
 /** A group's anchor on a root: the member, and its stretch on the root's own axis. */
 export interface Anchor {
@@ -155,12 +156,12 @@ function listedFirst(items: readonly string[], order: readonly string[]): readon
 export function readStacks(
   manifest: Manifest,
   value: unknown,
-): readonly (readonly string[])[] | { readonly reason: string } {
+): Stack[] | { readonly reason: string } {
   const refused = (reason: string) => ({ reason });
   if (!Array.isArray(value)) return refused("stacks are a list of lists of item IDs");
   const items = new Set(bundleItems(manifest));
   const taken = new Set<string>();
-  const stacks: string[][] = [];
+  const stacks: Stack[] = [];
   const stated: readonly unknown[] = value;
   for (const stack of stated) {
     if (!Array.isArray(stack)) return refused("a stack is a list of item IDs");
@@ -174,6 +175,7 @@ export function readStacks(
       taken.add(id);
       read.push(id);
     }
+    if (!isStack(read)) return refused("a stack holds at least two items");
     stacks.push(read);
   }
   return stacks;

@@ -26,7 +26,7 @@
  */
 
 import type { Rule } from "@timetoalign/timetoshare";
-import { ENTRY_KINDS, entriesOf } from "./files.ts";
+import { ENTRY_KINDS, entriesOf, isStack } from "./files.ts";
 import { withoutReferencesTo } from "./statements.ts";
 import type { Manifest, ManifestGraphical, TimelineManifest } from "./types.ts";
 
@@ -244,7 +244,7 @@ export function withoutElements(manifest: Manifest, elements: Iterable<string>):
   if (graphical.stacks !== undefined) {
     changed.stacks = graphical.stacks
       .map((stack) => stack.filter((id) => !removed.has(id)))
-      .filter((stack) => stack.length >= 2);
+      .filter(isStack);
   }
   if (graphical.timestamps !== undefined) {
     changed.timestamps = withoutRemoved(graphical.timestamps, removed);

@@ -59,7 +59,7 @@ import type { JsonObject, PathSegment } from "../json.ts";
 import { isJsonObject, withValueAt } from "../json.ts";
 import type { Part, PartItem } from "./address.ts";
 import type { EntryKind, EntryTypes } from "./files.ts";
-import { ENTRY_LISTS } from "./files.ts";
+import { ENTRY_LISTS, isStack } from "./files.ts";
 import { checkOrdered } from "./invariants.ts";
 import { withSegmentsUnlocked } from "./locks.ts";
 import {
@@ -70,7 +70,7 @@ import {
 } from "./statements.ts";
 import type { Located } from "./tree.ts";
 import { findTimeline } from "./tree.ts";
-import type { Manifest, MeasureMap } from "./types.ts";
+import type { Manifest, MeasureMap, Stack } from "./types.ts";
 
 /**
  * The problem a schema refusal is reported as, at the path the validators
@@ -351,6 +351,15 @@ export function plainSelector(select: Lossless<Selector>): Selector {
 export type Styling = Omit<Graphical, "timestamps" | "matchstamps" | "elisions">;
 
 /**
+ * `ids` as the stack it is: the schema refuses a stack of fewer than two IDs
+ * (its `minItems`), which the lossless reading's type does not carry.
+ */
+function checkedStack(ids: string[]): Stack {
+  if (!isStack(ids)) throw new Error("the schema refuses a stack of fewer than two items");
+  return ids;
+}
+
+/**
  * The styling of a graphical block read losslessly, its declarations as the
  * drawing reads them: every declaration's numbers doubles
  * (`plainDeclaration`), in the named styles and in the rules; the
@@ -359,9 +368,10 @@ export type Styling = Omit<Graphical, "timestamps" | "matchstamps" | "elisions">
  * and the named MatchStamps are left to the caller.
  */
 export function plainGraphical(graphical: Lossless<Styling>): Styling | Problem {
-  const { styles, rules, ...rest } = graphical;
+  const { styles, rules, stacks, ...rest } = graphical;
   const kept: typeof rest = graphical;
   const result: { -readonly [P in keyof Styling]: Styling[P] } = { ...kept };
+  if (stacks !== undefined) result.stacks = stacks.map(checkedStack);
   if (styles !== undefined) {
     const plain: { [name: string]: Declaration } = {};
     for (const [name, declaration] of Object.entries(styles)) {

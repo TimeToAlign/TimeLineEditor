@@ -14,7 +14,7 @@ import {
 } from "../src/manifest/arrangement.ts";
 import { manifestElements } from "../src/manifest/elements.ts";
 import { memberDrawings } from "../src/manifest/files.ts";
-import type { Manifest } from "../src/manifest/types.ts";
+import type { Manifest, Stack } from "../src/manifest/types.ts";
 import { matchClaimColumns } from "../src/matches/columns.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Address } from "../src/workspace/address.ts";
@@ -863,7 +863,7 @@ describe("the manifest's item order", () => {
 });
 
 /** `manifest` with the stacks `stacks` in `graphical.stacks`, set on the manifest as read. */
-function withStacks(manifest: Manifest, stacks: readonly (readonly string[])[]): Manifest {
+function withStacks(manifest: Manifest, stacks: Stack[]): Manifest {
   return { ...manifest, graphical: { ...manifest.graphical, stacks } };
 }
 
@@ -1063,7 +1063,7 @@ describe("the manifest's item order under the commands", () => {
 
 describe("the stacks under the commands", () => {
   // `U1` stops being an item in each command: a member of a group, a child, or gone.
-  const stacksAfter = (stacks: readonly (readonly string[])[], command: object) =>
+  const stacksAfter = (stacks: Stack[], command: object) =>
     block(
       changed(
         viewWith(
