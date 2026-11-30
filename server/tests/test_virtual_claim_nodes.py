@@ -1,4 +1,4 @@
-"""MatchClaims with a side on a virtual timeline; the expected values are
+"""MatchClaims with a node on a virtual timeline; the expected values are
 derived in ``README.md`` ("A MatchClaim on a virtual timeline") from a table
 written out by hand."""
 
@@ -72,22 +72,40 @@ def cell(
     return dict(**members, unit=unit, number_type=number_type)
 
 
+def node(timeline: str, event: str, start: dict[str, Any]) -> dict[str, Any]:
+    """A node with its start, no name, no end and no parse."""
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": None,
+        "start": start,
+        "end": None,
+        "parse_id": None,
+    }
+
+
+def fraction(numerator: int, denominator: int) -> dict:
+    """A ``fraction`` cell in quarters, as the events route answers it."""
+    return cell("quarters", "fraction", numerator, denominator)
+
+
+def seconds(value: float) -> dict:
+    """A ``float`` cell in seconds, as the events route answers it."""
+    return cell("seconds", "float", value)
+
+
 def row(
     claim_id: str,
     a: tuple[str, str, dict[str, Any]],
     b: tuple[str, str, dict[str, Any]],
 ) -> dict[str, Any]:
-    """A synchronous MatchClaim of two events with one start anchor."""
+    """A synchronous MatchClaim of two nodes, each with its start."""
     stated: dict[str, Any] = dict.fromkeys(MATCH_CLAIM_SCHEMA.names)
     stated.update(
         id=claim_id,
         is_synchronous=True,
         certainty=1.0,
-        timeline_a_id=a[0],
-        event_a_id=a[1],
-        timeline_b_id=b[0],
-        event_b_id=b[1],
-        start_anchor={"coordinate_a": a[2], "coordinate_b": b[2]},
+        nodes=[node(*a), node(*b)],
     )
     return stated
 
@@ -96,13 +114,13 @@ def table() -> pa.Table:
     rows = [
         row(
             "claim_1",
-            ("recording", "onset_1", cell("seconds", "float", 1.5)),
-            ("allegro_default", "note_1", cell("quarters", "fraction", 3, 2)),
+            ("recording", "onset_1", seconds(1.5)),
+            ("allegro_default", "note_1", fraction(3, 2)),
         ),
         row(
             "claim_2",
-            ("allegro_by_hand", "note_2", cell("quarters", "fraction", 7, 2)),
-            ("recording", "onset_2", cell("seconds", "float", 2.25)),
+            ("allegro_by_hand", "note_2", fraction(7, 2)),
+            ("recording", "onset_2", seconds(2.25)),
         ),
     ]
     return pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
@@ -178,12 +196,13 @@ HEADER = {
     ],
     "actors": [],
     "beliefs": ["true", "false", "unlikely"],
+    "not_shown": [],
 }
 
 EXPECTED: dict[str, Any] = {
     "claim_ids": "claim_1\nclaim_2",
-    "a.timeline": [2, 0],
-    "b.timeline": [1, 2],
+    "a.timeline": [1, 0],
+    "b.timeline": [2, 2],
     "start_present": [1, 1],
     "end_present": [0, 0],
     "belief_offsets": [0, 0, 0],
@@ -192,8 +211,8 @@ EXPECTED: dict[str, Any] = {
 }
 
 VALUES = {
-    "a.start": [(1.5, 0, 0), (3.5, 7, 2)],
-    "b.start": [(1.5, 3, 2), (2.25, 0, 0)],
+    "a.start": [(1.5, 3, 2), (3.5, 7, 2)],
+    "b.start": [(1.5, 0, 0), (2.25, 0, 0)],
     "a.end": [NONE, NONE],
     "b.end": [NONE, NONE],
 }
@@ -218,7 +237,7 @@ def test_the_table_route_answers_a_virtual_timeline_on_its_own_axis(
     assert_answers(post(server, COLUMNS, table_body(table())), HEADER, EXPECTED)
 
 
-def test_the_events_route_reads_a_virtual_side_back(server: TestClient) -> None:
+def test_the_events_route_reads_a_virtual_node_back(server: TestClient) -> None:
     asked = {"claims": ["claim_2", "claim_1"]}
     response = post(server, EVENTS, with_parameters(asked, table()))
     assert response.status_code == 200, response.text
@@ -226,23 +245,19 @@ def test_the_events_route_reads_a_virtual_side_back(server: TestClient) -> None:
         "claims": [
             {
                 "id": "claim_2",
-                "timeline_a_id": "allegro_by_hand",
-                "event_a_id": "note_2",
-                "event_a_name": None,
-                "timeline_b_id": "recording",
-                "event_b_id": "onset_2",
-                "event_b_name": None,
+                "nodes": [
+                    node("allegro_by_hand", "note_2", fraction(7, 2)),
+                    node("recording", "onset_2", seconds(2.25)),
+                ],
                 "certainty": 1.0,
                 "is_synchronous": True,
             },
             {
                 "id": "claim_1",
-                "timeline_a_id": "recording",
-                "event_a_id": "onset_1",
-                "event_a_name": None,
-                "timeline_b_id": "allegro_default",
-                "event_b_id": "note_1",
-                "event_b_name": None,
+                "nodes": [
+                    node("recording", "onset_1", seconds(1.5)),
+                    node("allegro_default", "note_1", fraction(3, 2)),
+                ],
                 "certainty": 1.0,
                 "is_synchronous": True,
             },
@@ -250,7 +265,7 @@ def test_the_events_route_reads_a_virtual_side_back(server: TestClient) -> None:
     }
 
 
-def test_a_belief_on_a_virtual_side_round_trips(server: TestClient) -> None:
+def test_a_belief_on_a_virtual_node_round_trips(server: TestClient) -> None:
     stated = {"claim": "claim_1", "actor": EDITOR, "belief": "false", "date": DAY}
     response = post(server, BELIEF, with_parameters(stated, table()))
     assert response.status_code == 200, response.text
