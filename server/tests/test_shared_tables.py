@@ -412,19 +412,14 @@ def reaching_out() -> bytes:
     return with_rows(("claim_6", nodes, True))
 
 
-PROBLEM = {"code": "unknown_timeline", "column": ["nodes", 1, "timeline_id"]}
-
-
-def test_timetoshare_refuses_the_rows_its_reader_keeps_for_bach(
+def test_timetoshare_reads_for_bach_without_the_claim_reaching_out(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "part_a.parquet").write_bytes(reaching_out())
     bach = loads(manifest("bach").decode())
     kept = tables.read_table(tmp_path, timelines=["clt_1", "dpt_1"], type="MatchClaim")
-    found = tables.match_claim_problems(kept, bach)
-    assert [
-        {"code": p.code, "row": p.row, "column": list(p.column)} for p in found
-    ] == [{**PROBLEM, "row": 3}]
+    assert kept.column("id").to_pylist() == ["claim_1", "claim_2", "claim_5"]
+    assert tables.match_claim_problems(kept, bach) == []
 
 
 def test_a_matchclaim_belonging_to_no_manifest_is_passed_over(

@@ -1010,7 +1010,7 @@ resource is a manifest alone and reads every row, so a row of a timeline
 it does not hold is refused, as it was before tables were shared
 (TimeToShare's README, "Packages"). A MatchClaim with one timeline listed
 and the other not belongs to no manifest holding the other and is passed
-over (TimeToShare's own reader keeps it, and its checks refuse it). A
+over, as TimeToShare's own reader leaves it out. A
 problem's `row` is the row's index
 in the table posted, so it names the row in the file the user holds.
 
@@ -1108,10 +1108,9 @@ timelines, so it is no MatchClaim of Bach's and is passed over; the table
 route answers Bach's answer above against `bach.tts.yaml` and Handel's
 against `handel.tts.yaml`, and the events route asked `["claim_6"]`
 against Bach answers 422 at `["claims", 0]` with the passed-over message
-above. TimeToShare's own reader still keeps the row for Bach's resource,
-and its `match_claim_problems` refuses it: the one problem
-`unknown_timeline` at row 3 of the four rows kept, column `["nodes", 1,
-"timeline_id"]`.
+above. TimeToShare's own reader, `read_table` with Bach's timelines, leaves
+the row out likewise: it keeps `claim_1`, `claim_2` and `claim_5`, and its
+`match_claim_problems` finds nothing in them.
 
 **MatchClaims of more than two nodes, or on one timeline.** The fixture's
 file with two more rows, copying `claim_1`'s other cells: `claim_7`,
