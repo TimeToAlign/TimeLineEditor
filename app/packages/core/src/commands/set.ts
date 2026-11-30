@@ -17,7 +17,7 @@ import { assertNever, ErrorCode, isCommandError, isLoadError, problem } from "..
 import type { Json, JsonObject, PathSegment } from "../json.ts";
 import { compareCodePoints, isJsonObject } from "../json.ts";
 import { addressKey } from "../manifest/address.ts";
-import { isArrangementConflict, rowOf } from "../manifest/arrangement.ts";
+import { isArrangementConflict, readStacks, rowOf } from "../manifest/arrangement.ts";
 import type { CardPlace, ContainerRef, ItemPlace } from "../manifest/containers.ts";
 import {
   containersOf,
@@ -421,6 +421,27 @@ const BLOCK_SET: Setters<BlockTarget> = {
     const { arrangement: _dropped, ...rest } = block;
     return withBlock(view, arrangement === null ? rest : { ...rest, arrangement });
   },
+  /**
+   * The stacks of the block's manifest (`graphical.stacks`): lists of the IDs
+   * of its items, top to bottom, at least two each, every item in at most one
+   * (`readStacks`); `[]` states none, `null` deletes the member.
+   */
+  stacks: (view, target, value, path, changes) => {
+    const { block } = target;
+    const { manifest } = block;
+    const stacks = value === null ? null : readStacks(manifest, value);
+    if (stacks !== null && "reason" in stacks) {
+      return problem(ErrorCode.invalidValue, stacks.reason, path);
+    }
+    const was = manifest.graphical?.stacks ?? null;
+    if (sameJson(was, stacks)) return view;
+    recordValue(changes, path, block.id, true, was, stacks);
+    const { stacks: _dropped, ...rest } = manifest.graphical ?? {};
+    return withBlock(view, {
+      ...block,
+      manifest: { ...manifest, graphical: stacks === null ? rest : { ...rest, stacks } },
+    });
+  },
   /** Whether the block is hidden (`readBoolean`); `false` deletes the member, so only `true` is stored. */
   hidden: (view, target, value, path, changes) => {
     const hidden = readBoolean(value, path);
@@ -443,8 +464,8 @@ const BLOCK_SET: Setters<BlockTarget> = {
   },
 };
 
-/** The properties of a block target that are its manifest's: its name, its statements and their provenance. */
-const MANIFEST_PROPERTIES: readonly string[] = ["name", "statements", "provenance"];
+/** The properties of a block target that are its manifest's: its name, its statements and their provenance, its stacks. */
+const MANIFEST_PROPERTIES: readonly string[] = ["name", "statements", "provenance", "stacks"];
 
 /**
  * The names of a block's own members a `set` may give, in the order a new

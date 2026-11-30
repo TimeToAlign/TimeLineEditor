@@ -9,10 +9,13 @@ import {
   itemOrder,
   rowOf,
   stackOf,
+  stacksFromMatchClaims,
+  structuresOf,
 } from "../src/manifest/arrangement.ts";
 import { manifestElements } from "../src/manifest/elements.ts";
 import { memberDrawings } from "../src/manifest/files.ts";
 import type { Manifest } from "../src/manifest/types.ts";
+import { matchClaimColumns } from "../src/matches/columns.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Address } from "../src/workspace/address.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
@@ -855,6 +858,154 @@ describe("the manifest's item order", () => {
         ["G2", "S", "s1"],
         ["G1", "R", "r1"],
       ]);
+    });
+  });
+});
+
+/** `manifest` with the stacks `stacks` in `graphical.stacks`, set on the manifest as read. */
+function withStacks(manifest: Manifest, stacks: readonly (readonly string[])[]): Manifest {
+  return { ...manifest, graphical: { ...manifest.graphical, stacks } };
+}
+
+/** The items of each row's columns. */
+const columnsIn = (rows: readonly Row[]) =>
+  rows.map((each) => each.columns.map((column) => column.items));
+
+/** A track `T` holding its excerpt `E`, `A [E]` hanging on it, `B`, `C`, `D` each holding a root of its own. */
+const TRACK_SHAPE = {
+  roots: { T: [["E", 10, 20]] },
+  groups: { A: ["E"], B: ["b"], C: ["c"], D: ["d"] },
+} as const;
+const TRACK = built(TRACK_SHAPE);
+
+describe("stacks and connected structures", () => {
+  const STACKED = withStacks(TRACK, [["A", "B", "C"]]);
+
+  it("draws a stack's items consecutively at its earliest item's place, in one column", () => {
+    expect(itemOrder(STACKED, [])).toEqual(["A", "B", "C", "D"]);
+    expect(
+      itemOrder(withStacks(built({ ...TRACK_SHAPE, items: ["B", "D"] }), [["A", "B", "C"]]), []),
+    ).toEqual(["A", "B", "C", "D"]);
+    expect(itemOrder(STACKED, ["D", "B"])).toEqual(["D", "A", "B", "C"]);
+    expect(stackOf(STACKED, []).map((each) => each.row)).toEqual([["A", "B", "C"], ["D"]]);
+    expect(hasSharedRoot(STACKED)).toBe(false);
+    expect(arrangementInEffect(STACKED, null)).toEqual({ direction: "horizontal", order: [] });
+    expect(arrangementInEffect(TRACK, null)).toBeNull();
+    const { rows, refused: conflict } = structuresOf(STACKED);
+    expect(conflict).toBeUndefined();
+    expect(columnsIn(rows)).toEqual([[["A", "B", "C"]], [["D"]]]);
+    expect(rows.map((each) => each.roots)).toEqual([[], []]);
+  });
+
+  it("arranges unconnected tracks one under another, each on its own", () => {
+    const tracks = withStacks(
+      built({
+        roots: { R1: [["r1", 0, 20]], R2: [["r2", 0, 20]] },
+        groups: { G1: ["r1"], G2: ["r2"], H1: ["h1"], H2: ["h2"] },
+      }),
+      [
+        ["G1", "H1"],
+        ["G2", "H2"],
+      ],
+    );
+    expect(columnsIn(structuresOf(tracks).rows)).toEqual([[["G1", "H1"]], [["G2", "H2"]]]);
+    const shared = built({
+      roots: {
+        S1: [
+          ["s1a", 0, 20],
+          ["s1b", 10, 20],
+        ],
+        S2: [
+          ["s2a", 0, 20],
+          ["s2b", 10, 20],
+        ],
+      },
+      groups: { P1: ["s1a"], Q1: ["s1b"], P2: ["s2a"], Q2: ["s2b"] },
+    });
+    const { rows } = structuresOf(shared);
+    expect(columnsIn(rows)).toEqual([[["P1", "Q1"]], [["P2", "Q2"]]]);
+    expect(rows.map((each) => each.roots)).toEqual([["S1"], ["S2"]]);
+    const stated = columned(shared, []);
+    expect(stated.row).toEqual(["P1", "Q1", "P2", "Q2"]);
+    expect(stated.columns.map((column) => column.items)).toEqual([
+      ["P1", "Q1"],
+      ["P2", "Q2"],
+    ]);
+  });
+
+  it("stands a stack's loose item under its hanging item, side by side along a shared root", () => {
+    const manifest = withStacks(
+      built({
+        roots: {
+          S: [
+            ["a1", 0, 10],
+            ["a2", 20, 10],
+          ],
+        },
+        groups: { A1: ["a1"], A2: ["a2"], X: ["x"] },
+      }),
+      [["A1", "X"]],
+    );
+    const { rows } = structuresOf(manifest);
+    expect(columnsIn(rows)).toEqual([[["A1", "X"], ["A2"]]]);
+    expect(rows.map((each) => each.row)).toEqual([["A1", "X", "A2"]]);
+  });
+});
+
+describe("stacks from MatchClaims", () => {
+  const timelines = ["E", "b", "c", "d", "T"].map((id) => ({
+    id,
+    numberType: "fraction" as const,
+  }));
+  const claims = (...pairs: (readonly [number, number])[]) =>
+    matchClaimColumns(
+      timelines,
+      pairs.map((pair, index) => ({ id: `claim_${index}`, timelines: pair })),
+    );
+
+  it("stacks the items claim-linked, the hanging ones first", () => {
+    expect(stacksFromMatchClaims(TRACK, claims([0, 1], [0, 2]))).toEqual([["A", "B", "C"]]);
+    expect(stacksFromMatchClaims(TRACK, claims([1, 2]))).toEqual([["B", "C"]]);
+    expect(stacksFromMatchClaims(TRACK, claims())).toEqual([]);
+    expect(stacksFromMatchClaims(TRACK, claims([4, 1]))).toEqual([]);
+  });
+
+  const STACKS_AT = [key({ block: A }), "stacks"];
+
+  it("records stacks by a set, journaled and undone", () => {
+    const store = storeOf(viewWith(TRACK));
+    const before = store.journal.length;
+    expect(store.dispatch(setBlock({ stacks: [["A", "B", "C"]] }))).toBeNull();
+    expect(block(store.view).manifest.graphical?.stacks).toEqual([["A", "B", "C"]]);
+    expect(store.journal.length).toBe(before + 1);
+    store.undo();
+    expect(Object.hasOwn(block(store.view).manifest.graphical ?? {}, "stacks")).toBe(false);
+  });
+
+  it("refuses stacks that are none", () => {
+    const view = viewWith(TRACK);
+    const of = (stacks: unknown) => refused(apply(view, setBlock({ stacks })));
+    expect(of([["A"]])).toEqual({
+      code: "invalid_value",
+      path: STACKS_AT,
+      message: "a stack holds at least two items",
+    });
+    expect(
+      of([
+        ["A", "B"],
+        ["B", "C"],
+      ]),
+    ).toEqual({ code: "invalid_value", path: STACKS_AT, message: "'B' lies in two stacks" });
+    expect(of([["A", "nope"]])).toEqual({
+      code: "invalid_value",
+      path: STACKS_AT,
+      message: "'nope' is no item of the bundle",
+    });
+    const set = changed(view, setBlock({ stacks: [["A", "B"]] }));
+    expect(refused(apply(set, setBlock({ stacks: [["A", "B"]] })))).toEqual({
+      code: "invalid_value",
+      path: STACKS_AT,
+      message: "the command changes nothing",
     });
   });
 });

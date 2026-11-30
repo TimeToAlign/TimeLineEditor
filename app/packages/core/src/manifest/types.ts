@@ -155,6 +155,8 @@ export type Elision = ReadonlyView<CompleteElision>;
  * are own-axis values and stay as read.
  */
 export type ManifestGraphical = Omit<Graphical, "timestamps" | "matchstamps" | "elisions"> & {
+  /** The stacks of the bundle's items: lists of item IDs, top to bottom (core's `stacksOf`). */
+  stacks?: readonly (readonly string[])[];
   timestamps?: readonly NamedTimestamp[];
   matchstamps?: readonly NamedMatchStamp[];
   elisions?: readonly Elision[];

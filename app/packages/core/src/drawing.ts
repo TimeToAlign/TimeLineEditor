@@ -25,6 +25,9 @@ export {
   itemOrder,
   rowOf,
   stackOf,
+  stacksFromMatchClaims,
+  stacksOf,
+  statesStacks,
   structuresOf,
 } from "./manifest/arrangement.ts";
 export type {

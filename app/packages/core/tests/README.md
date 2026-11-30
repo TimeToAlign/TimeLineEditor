@@ -3892,10 +3892,25 @@ where things lie on the canvas is layout's. What proves each part:
   the order in the same result, the other entries kept in their order:
   without that, the reading validator would refuse the result with
   `item_order`; each command is proven once, its resulting entry exact.
+- **Stacks and connected structures** (`graphical.stacks`): a stack's
+  items are drawn consecutively at the place of its earliest item, in its
+  order, and stand in one column; a block arranged by default arranges each
+  connected structure (items linked by a shared root or a stack) on its own
+  and the structures one under another. Proven by `itemOrder`, `stackOf`
+  and `structuresOf` on built manifests whose stacks are set on the manifest
+  as read (as the item order is: the reading validator's admission of the
+  key is TimeToShare's to prove), every order and column written out in
+  full; a manifest without stacks keeps the orders and rows proven above.
+- **Stacks from MatchClaims** are proven by `stacksFromMatchClaims` on built
+  manifests and MatchClaim columns built from values (`matchClaimColumns`):
+  the exact stacks for claims linking a hanging group with two roots of
+  their own, for claims linking those two roots alone, and for none. The
+  `set` of a block's `stacks` is proven by the manifest it leaves, its
+  refusals (code, path, message) and its undo through the store.
 - **The arrangement in effect** is proven by `arrangementInEffect` and
   `hasSharedRoot` on built manifests: the stated arrangement as stated,
-  else side by side with an empty order exactly where a root is shared,
-  else none.
+  else side by side with an empty order exactly where a root is shared or a
+  stack is stated, else none.
 - **The commands** are proven by the block or workspace a `set` leaves
   (the exact `arrangement` member, or its absence), the exact code, path
   and message of a refusal, and the journal of the store (one entry per
@@ -4181,6 +4196,45 @@ text does (`5–10 ♩`).
     each leave the entry `[G, U2]` (`U1` is a member or a child, no item;
     the new group `H` is an item the entry does not list), and the result
     is accepted.
+
+29. **Stacks and connected structures.** (a) The shape of a track with
+    its excerpt: root `T` holding the child `E` (offset 10, length 20);
+    group `A [E]`, groups `B [b]` and `C [c]` holding roots of their own,
+    and `D [d]` beside them; stacks `[[A, B, C]]`. `itemOrder` of `[]` is
+    `[A, B, C, D]`, and with the item order `[B, D]` it is `[B, A, C, D]`
+    gathered at `B`'s place in the stack's order, so `[A, B, C, D]` again
+    (the stack lies where its earliest item `B` stood, first). `stackOf`
+    gives the columns `[A, B, C]` and `[D]`; no root is shared, so the
+    arrangement in effect is the default (a stack is stated) and
+    `structuresOf` gives two rows, `[A, B, C]` (one column, one anchor:
+    `A` on `T`, the others none, since `T` is no shared root) and `[D]`.
+    A stored order `[D, B]` gives `[D, A, B, C]`: the stack stays
+    consecutive. (b) Two unconnected tracks: roots `R1 [r1]`, `R2 [r2]`,
+    groups `G1 [r1]`, `G2 [r2]` each hanging on its track, `H1 [h1]` and
+    `H2 [h2]` holding roots of their own, stacks `[[G1, H1], [G2, H2]]`:
+    `structuresOf` gives two rows, `[G1, H1]` and `[G2, H2]`. And the case
+    the rule changes without any stack: two shared roots `S1` (groups
+    `P1 [s1a]`, `Q1 [s1b]`) and `S2` (`P2 [s2a]`, `Q2 [s2b]`), each pair
+    overlapping on its root, stand as two rows `[[P1, Q1]]` and `[[P2,
+    Q2]]` one under another, where `rowOf` of `[]` (a stated side by side)
+    still gives the one row `[P1, Q1, P2, Q2]` in two columns. (c) A shared
+    root `S` with `A1 [a1 (0, 10)]` and `A2 [a2 (20, 10)]` hanging on it,
+    `X [x]` holding a root of its own, stacks `[[A1, X]]`: one structure,
+    the row's columns `[A1, X]` and `[A2]` (X directly under A1 in A1's
+    column, side by side with A2 along `S`), the row `[A1, X, A2]`.
+
+30. **Stacks from MatchClaims** (shape (a) of 29 without stacks; the
+    MatchClaim columns name the timelines `E`, `b`, `c`, `d` by number):
+    claims `E ↔ b` and `E ↔ c` give `[[A, B, C]]` (`A` hangs on `T`, so
+    first); a claim `b ↔ c` alone gives `[[B, C]]`; no claim gives `[]`; a
+    claim on `T` (drawn in no item, an ancestor card) and `b` gives `[]`.
+    The `set` of `{stacks: [[A, B, C]]}` on the block writes
+    `graphical.stacks` exactly so, journaled once and undone to a manifest
+    without the key; `[[A]]` is refused `invalid_value` "a stack holds at
+    least two items", `[[A, B], [B, C]]` "'B' lies in two stacks", `[[A,
+    nope]]` "'nope' is no item of the bundle", each at the path `[block, "stacks"]`;
+    setting the stacks stored again is refused "the command changes
+    nothing".
 
 ## Named MatchStamps (`matchstamps.test.ts`)
 

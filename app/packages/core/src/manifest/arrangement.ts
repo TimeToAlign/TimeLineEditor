@@ -41,6 +41,7 @@
  * the structures one under another in the drawing order of their first items.
  */
 
+import type { MatchClaimColumns } from "../matches/columns.ts";
 import type { Real } from "../number/real.ts";
 import { compareReal } from "../number/real.ts";
 import type { ItemArrangement } from "../workspace/blocks.ts";
@@ -154,7 +155,7 @@ export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
   const items = new Set(bundleItems(manifest));
   const taken = new Set<string>();
   const stacks: string[][] = [];
-  for (const stated of statedStacks(manifest)) {
+  for (const stated of manifest.graphical?.stacks ?? []) {
     const stack = [...new Set(stated)].filter((id) => items.has(id) && !taken.has(id));
     if (stack.length < 2) continue;
     for (const id of stack) taken.add(id);
@@ -164,22 +165,41 @@ export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
   return stacks;
 }
 
-/** The stacks `graphical.stacks` states, as read: lists of strings; any other value states none. */
-function statedStacks(manifest: Manifest): readonly (readonly string[])[] {
-  const graphical: object = manifest.graphical ?? {};
-  if (!("stacks" in graphical) || !Array.isArray(graphical.stacks)) return [];
-  const stated: readonly unknown[] = graphical.stacks;
-  return stated.flatMap((stack): (readonly string[])[] => {
-    if (!Array.isArray(stack)) return [];
+/**
+ * `value` read as the stacks of `manifest` (`graphical.stacks`), else why it
+ * is none: a list of lists of strings, each list at least two IDs of the
+ * bundle's items, every item in at most one.
+ */
+export function readStacks(
+  manifest: Manifest,
+  value: unknown,
+): readonly (readonly string[])[] | { readonly reason: string } {
+  const refused = (reason: string) => ({ reason });
+  if (!Array.isArray(value)) return refused("stacks are a list of lists of item IDs");
+  const items = new Set(bundleItems(manifest));
+  const taken = new Set<string>();
+  const stacks: string[][] = [];
+  const stated: readonly unknown[] = value;
+  for (const stack of stated) {
+    if (!Array.isArray(stack)) return refused("a stack is a list of item IDs");
     const ids: readonly unknown[] = stack;
-    return [ids.filter((id): id is string => typeof id === "string")];
-  });
+    if (ids.length < 2) return refused("a stack holds at least two items");
+    const read: string[] = [];
+    for (const id of ids) {
+      if (typeof id !== "string") return refused("a stack is a list of item IDs");
+      if (!items.has(id)) return refused(`'${id}' is no item of the bundle`);
+      if (taken.has(id)) return refused(`'${id}' lies in two stacks`);
+      taken.add(id);
+      read.push(id);
+    }
+    stacks.push(read);
+  }
+  return stacks;
 }
 
 /** Whether the manifest's graphics state stacks at all (`graphical.stacks` present, `[]` included). */
 export function statesStacks(manifest: Manifest): boolean {
-  const graphical: object = manifest.graphical ?? {};
-  return "stacks" in graphical;
+  return manifest.graphical?.stacks !== undefined;
 }
 
 /**
@@ -795,4 +815,74 @@ function sharedAnchors(manifest: Manifest): readonly Anchor[] {
   const shared = all.filter((anchor) => (groupsOn.get(anchor.root)?.size ?? 0) > 1);
   foundShared.set(manifest, shared);
   return shared;
+}
+
+/**
+ * The stacks a bundle's MatchClaims give, for a manifest that states none
+ * (`graphical.stacks` absent): two items are **claim-linked** when one
+ * MatchClaim has nodes on timelines drawn in both, a timeline drawn in an
+ * item being the item's root or a member of its group, or any timeline below
+ * either. Each connected component of claim-linked items holding two or more
+ * items is one stack: its items that hang on a root first, then the others,
+ * each part in drawing order (`itemOrder` of `[]`); the stacks in the drawing
+ * order of their first items. A timeline drawn in no item links nothing.
+ */
+export function stacksFromMatchClaims(
+  manifest: Manifest,
+  claims: MatchClaimColumns,
+): readonly (readonly string[])[] {
+  const items = itemOrder(manifest, []);
+  const rank = new Map(items.map((id, index) => [id, index]));
+  const timelines = new Map<string, TimelineManifest>();
+  const visit = (timeline: TimelineManifest) => {
+    timelines.set(timeline.id, timeline);
+    for (const child of timeline.children) visit(child);
+  };
+  for (const root of manifest.timelines) visit(root);
+  // Each timeline's items: those it is drawn in.
+  const itemsOn = new Map<string, Set<string>>();
+  const drawnIn = (id: string, item: string) => {
+    const known = itemsOn.get(id) ?? new Set<string>();
+    known.add(item);
+    itemsOn.set(id, known);
+    for (const child of timelines.get(id)?.children ?? []) drawnIn(child.id, item);
+  };
+  const groups = new Map(manifest.groups.map((group) => [group.id, group]));
+  for (const item of items) {
+    const group = groups.get(item);
+    for (const id of group === undefined ? [item] : group.members) drawnIn(id, item);
+  }
+  const head = new Map(items.map((id) => [id, id]));
+  const find = (id: string): string => {
+    const up = present(head.get(id), `item '${id}'`);
+    return up === id ? id : find(up);
+  };
+  const join = (left: string, right: string) => {
+    const a = find(left);
+    const b = find(right);
+    if (a === b) return;
+    if ((rank.get(a) ?? 0) < (rank.get(b) ?? 0)) head.set(b, a);
+    else head.set(a, b);
+  };
+  const timelineIds = claims.timelines.map((timeline) => timeline.id);
+  for (let row = 0; row < claims.rows; row++) {
+    const touched = [claims.a.timeline[row], claims.b.timeline[row]].flatMap((number) => [
+      ...(itemsOn.get(timelineIds[number ?? -1] ?? "") ?? []),
+    ]);
+    for (const item of touched.slice(1)) join(nth(touched, 0), item);
+  }
+  const hanging = new Set(anchorsOf(manifest).map((anchor) => anchor.group));
+  const components = new Map<string, string[]>();
+  for (const id of items) {
+    const key = find(id);
+    const known = components.get(key) ?? [];
+    known.push(id);
+    components.set(key, known);
+  }
+  return [...components.values()]
+    .filter((component) => component.length > 1)
+    .map((component) => [
+      ...component.filter((id) => hanging.has(id)),
+      ...component.filter((id) => !hanging.has(id)),
+    ]);
 }
