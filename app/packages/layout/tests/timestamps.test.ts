@@ -597,6 +597,8 @@ describe("the marks at any position", () => {
     "elision-depths": "auto",
     "elision-display": "ellipsis name",
     "label-display": "name label",
+    "tick-length": 4,
+    "tick-side": "above",
   };
 
   it("agree exactly with the named timestamps drawn", () => {
