@@ -4,8 +4,9 @@
  * their row extents, and every shared root, one that two or more groups hang
  * on, drawn once behind the row on a line, several roots side by side on one
  * line where their extents leave room, each group standing where its anchor's
- * stretch lies on its roots. A root that one group hangs on keeps its
- * ancestor card behind that group's frame, as in a block not arranged. The
+ * stretch lies on its roots. Every other ancestor card than the once card a
+ * column's anchor lies on is kept behind its group's frame, as in a block not
+ * arranged, so that no group stands apart from a root it hangs on. The
  * row, the shared roots and the anchors are core's (`rowOf`); this module
  * places them.
  */
@@ -76,7 +77,7 @@ export interface RowLayout {
   /**
    * The ancestor cards in the order they are written (section 8.5): the once cards of the shared
    * roots, row by row, each row's line by line from the top and on each line from the left, then
-   * the ancestor cards of the roots one group hangs on, frame by frame in the item order.
+   * the kept ancestor cards (section 8.8, Drawn once), frame by frame in the item order.
    */
   readonly ancestors: readonly LaidAncestorCard[];
   /** The shared roots row by row, each row's line by line from the top and on each line from the left (section 1). */
@@ -128,7 +129,7 @@ interface OnceCard {
   readonly drawn: boolean;
 }
 
-/** How far a frame's displayed ancestor cards of roots one group hangs on reach beyond it. */
+/** How far a frame's displayed kept ancestor cards reach beyond it. */
 interface Overhang {
   readonly left: number;
   readonly right: number;
@@ -142,7 +143,7 @@ interface Overhang {
  * each further group so that its stretch starts where the run of the first
  * group placed on a shared root they share puts it; a column's row extent
  * runs from the least to the largest edge of its items' (their drawn widths
- * and the ancestor cards of roots one group hangs on that lie beyond them),
+ * and the kept ancestor cards that lie beyond them),
  * the columns of a row packed from `P` the row gap `max(S, 48)` apart, the one
  * column of a stacked row from `P`, an item of a stacked row hanging on no
  * shared root at its default `x`. The once card of each shared root lies
@@ -181,11 +182,21 @@ export function rowLayout(
   const indexAt = (id: string) => known(indexOf, id);
   const drawnItems = (column: Column) => column.items.filter((id) => indexOf.has(id));
 
-  // A root that one group hangs on keeps its ancestor card behind that group's frame, laid out as
-  // in a block not arranged; its abscissas widen the frame's row extent.
+  // Every group hanging on a root keeps its ancestor card of it behind its frame, laid out as in a
+  // block not arranged, except a column's anchor on a shared root, which lies on the once card;
+  // its abscissas widen the frame's row extent.
+  const onLine = new Set(
+    rows.flatMap((row) =>
+      row.columns.flatMap((column) =>
+        column.anchors.map((anchor) => placeKeyText({ item: anchor.group, member: anchor.root })),
+      ),
+    ),
+  );
   const elided = elidedRoots(context, block, frameBoxes(before.laid), s0);
   const ownRoot = (at: Behind) =>
-    shared.has(at.ancestor.root.timeline.id) ? undefined : elided(at);
+    shared.has(at.ancestor.root.timeline.id) && onLine.has(placeKeyText(at.key))
+      ? undefined
+      : elided(at);
   const ownCards = (laid: LaidOut) =>
     ancestorCards(context, block, laid.items, laid.drawings, laid.horizontal, measure, ownRoot);
   const overhangs = overhangsOf(before, ownCards(before));
@@ -343,7 +354,7 @@ export function rowLayout(
 
   // The once card of each shared root is the ancestor card behind the group of the anchor of the
   // first column of the row hanging on it; it aligns its frame's rows on its own rows (section 8.3),
-  // every label stack it draws counted, and an ancestor card of a root one group hangs on aligns
+  // every label stack it draws counted, and a kept ancestor card aligns
   // its frame's as in a block not arranged.
   const onceRows = new Map(
     onces
@@ -384,8 +395,8 @@ export function rowLayout(
 
   // The items of a column one under another (section 8.8, Vertically): `hG`, the top of each in
   // its column, the first at 0, each further one the block's spacing below the largest bottom edge
-  // of the items above it and of their ancestor cards of roots one group hangs on, lower where its
-  // own such cards rise above it, and lower by the gap `grown` grows above it.
+  // of the items above it and of their kept cards, lower where its own kept cards rise above it,
+  // and lower by the gap `grown` grows above it.
   const stackedIn = (
     laid: LaidOut,
     own: readonly LaidAncestorCard[],
@@ -510,7 +521,7 @@ export function rowLayout(
   // ordinate in it, each of its items that top plus its own; a once card at its line less its
   // reach above it; every column hanging on no shared root at the highest of them, the row's top,
   // or 0 where there is none. Then everything moves so that the highest frame, card, once card or
-  // ancestor card of a root one group hangs on lies at `top`; stacked, each row the block's spacing
+  // kept ancestor card lies at `top`; stacked, each row the block's spacing
   // below the largest bottom edge of everything above it, an item hanging on no shared root at its
   // default `y`.
   const ys = new Map<string, number>();
@@ -576,7 +587,7 @@ export function rowLayout(
     (item): Item => ({ ...item, x: known(xs, item.key.item), y: known(ys, item.key.item) }),
   );
   const result = laidOut(context, final, measure);
-  // The ancestor cards of roots one group hangs on move with their frames.
+  // The kept ancestor cards move with their frames.
   const ownPlaced = own.map((card): LaidAncestorCard => {
     const item = final.find((each) => each.key.item === card.group);
     if (item === undefined) return card;
@@ -627,7 +638,7 @@ function runOf(at: Behind, s0: number, xG: number): (t: Real) => number {
 }
 
 /**
- * How far the displayed ancestor cards `cards` of roots one group hangs on reach beyond the frames
+ * How far the displayed kept ancestor cards `cards` reach beyond the frames
  * of `laid`, by item index, after the item's scale, shadows not counted: `left` past its left
  * edge, `right` past its right edge, 0 where none does.
  */

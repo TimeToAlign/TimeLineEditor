@@ -129,16 +129,40 @@ describe("vertical, in columns", () => {
     ).toEqual([
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
       ["session", "group_3", ["group_3", "group_1"]],
+      // Exposition and Development stand below the column's anchor: each keeps its own card of
+      // every root it hangs on behind its frame, at its own offset.
+      ["score", "group_1", ["group_1"]],
+      ["session", "group_1", ["group_1"]],
+      ["score", "group_2", ["group_2"]],
     ]);
     expect(Math.min(...cards.map((box) => box.x))).toBe(8);
+    // A kept card of `score` lies as far below its frame's top as the once card below
+    // Recapitulation's, and starts where the once card starts: its frame stands where its stretch
+    // lies on the once card.
+    const items = itemBoxes(drawing);
+    const top = (id: string) => items.find((box) => box.key?.item === id)?.y ?? Number.NaN;
+    const scoreCards = cards.filter((box) => box.key?.member === "score");
+    expect(new Set(scoreCards.map((box) => box.x))).toEqual(new Set([467.5183919270835]));
+    expect(
+      scoreCards.map((box, index) => box.y - top(["group_3", "group_1", "group_2"][index] ?? "")),
+    ).toEqual([17.73046875, 17.73046875, 17.73046875]);
+    // The ancestor lines of `session` in the frames, Recapitulation's then Exposition's.
+    const sessionAncestors = drawing.elements.flatMap((element) =>
+      element.type === "ancestor" && element.address.id === "session" ? [element.y] : [],
+    );
     const lines = drawing.elements.flatMap((element) =>
       element.type === "timeline" && element.address.part === undefined
         ? [[element.address.id, element.y]]
         : [],
     );
+    // The once cards' lines, then each kept card's, on the ancestor line of its root in its anchor's
+    // card: Exposition's and Development's tops less Recapitulation's below `score`'s line.
     expect(lines.filter(([id]) => id === "score" || id === "session")).toEqual([
       ["score", 163.3671875],
       ["session", 296.125],
+      ["score", 163.3671875 + (327.125 - 86.18359375)],
+      ["session", nth(sessionAncestors, 1)],
+      ["score", 163.3671875 + (510.6875 - 86.18359375)],
     ]);
   });
 });
@@ -253,14 +277,21 @@ describe("a column (section 8.8, Columns)", () => {
     const [a, b] = itemBoxes(byDefault) as [DrawnBox, DrawnBox];
     expect([a.key?.item, b.key?.item]).toEqual(["group_1", "group_2"]);
     expect(b.x).toBe(a.x + 200);
-    expect(b.y).toBe(a.y + a.height + 8);
     expect(b.width).toBe(a.width);
-    const [card] = byDefault.boxes.filter((box) => box.ancestor !== undefined);
+    const [card, kept] = byDefault.boxes.filter((box) => box.ancestor !== undefined);
     expect(card?.ancestor).toEqual({
       group: "group_1",
       member: "theme_a",
       groups: ["group_1", "group_2"],
     });
+    // Theme B stands below the column's anchor and keeps its own card of `score` behind its frame,
+    // aligned to `theme_b`; that card rises above Theme B's frame, so Theme B lies lower than the
+    // spacing below Theme A: the card's top lies the spacing below Theme A's bottom.
+    expect(kept?.ancestor).toEqual({ group: "group_2", member: "theme_b", groups: ["group_2"] });
+    expect(kept?.y).toBe(a.y + a.height + 8);
+    // Both cards are `score` laid out alike behind frames of one length, scale and `x0`: each rises
+    // as far above its frame.
+    expect(b.y - (kept?.y ?? Number.NaN)).toBe(a.y - (card?.y ?? Number.NaN));
     // `score`'s line runs on Theme A's run to `xr`, Theme B's right edge, and an end gap leaves
     // out 24 to 32 from `xr` to `xr + 32`.
     const xr = b.x + b.width;
@@ -712,10 +743,24 @@ describe("two columns side by side by default, an unconnected item under them: t
     const [c1, c2, original] = [itemOf("midi_a_group"), itemOf("midi_b_group"), itemOf("original")];
     // The original MIDI files hang on no root the groups share: a structure of their own, under
     // the recordings' at `P`, the block's spacing below the lowest bottom edge above them.
-    expect([c1.x, c2.x, original.x]).toEqual([182.18408203125, 882.25830078125, 8]);
+    expect([c1.x, original.x]).toEqual([182.18408203125, 8]);
     expect(itemOf("notes_a").x).toBe(c1.x);
     expect(itemOf("notes_b").x).toBe(c2.x);
-    expect(c2.x).toBe(c1.x + c1.width + 48);
+    // Each recording's annotations stand below the column's anchor on `recordings` and keep their
+    // own card of it behind their frame; that card reaches beyond the frames, so the second
+    // column's row extent, starting at the left edge of its annotations' card, starts the row gap
+    // right of where the first's ends, at the right edge of its annotations' card (shadows not
+    // counted).
+    const kept = (group: string) => {
+      const found = drawing.boxes.find(
+        (box) => box.ancestor?.group === group && box.key?.member === "recordings",
+      );
+      if (found === undefined) throw new Error(`no card behind ${group}`);
+      return found;
+    };
+    expect(kept("notes_b").x).toBe(kept("notes_a").x + kept("notes_a").width + 48);
+    expect(kept("notes_a").x).toBe(8);
+    expect(c2.x).toBe(1875.0665188433818);
     for (const [upper, lower] of [
       ["midi_a_group", "notes_a"],
       ["midi_b_group", "notes_b"],
@@ -743,6 +788,8 @@ describe("two columns side by side by default, an unconnected item under them: t
         "aligned",
         { group: "midi_a_group", member: "aligned_a", groups: ["midi_a_group", "midi_b_group"] },
       ],
+      ["recordings", { group: "notes_a", member: "recording_a", groups: ["notes_a"] }],
+      ["recordings", { group: "notes_b", member: "recording_b", groups: ["notes_b"] }],
     ]);
     // Each root's line lies on its ancestor line in the first frame written, Aligned A's, in the
     // card of its anchor there.
@@ -760,7 +807,7 @@ describe("two columns side by side by default, an unconnected item under them: t
       expect(ancestor !== undefined && "y" in ancestor && ancestor.y).toBe(y);
     }
     // Each once card's left edge `xG − s0'` (README): the recordings' at exactly `P`.
-    expect(cards.map((box) => box.x)).toEqual([8, 9.482421875]);
+    expect(cards.slice(0, 2).map((box) => box.x)).toEqual([8, 9.482421875]);
   });
 });
 
@@ -939,5 +986,105 @@ describe("stacks and connected structures", () => {
     expect([a1.y, x.y, a2.y]).toEqual([8, 92.20703125, 8]);
     expect(x.y).toBe(a1.y + a1.height + 8);
     expect(a2.x).toBe(a1.x + a1.width + 48);
+  });
+});
+
+describe("every group over its track, every stack in its group's column", () => {
+  // `T` holds three excerpts, two of them close in time (`e1` 0–10, `e2` 4–14) and one later (`e3`
+  // 60–70), each the one member of a group; each such group stacked with a group of its own root.
+  const manifest = () =>
+    withStacks(
+      builtManifest(
+        [
+          track("T", [
+            ["e1", 0, 10],
+            ["e2", 4, 10],
+            ["e3", 60, 10],
+          ]),
+          quarters("sa", 50),
+          quarters("sb", 50),
+          quarters("sc", 50),
+        ],
+        { A: ["e1"], B: ["e2"], C: ["e3"], SA: ["sa"], SB: ["sb"], SC: ["sc"] },
+      ),
+      [
+        ["A", "SA"],
+        ["B", "SB"],
+        ["C", "SC"],
+      ],
+    );
+  const boxOf = (drawing: Drawing, id: string) => {
+    const found = itemBoxes(drawing).find((box) => box.key?.item === id);
+    if (found === undefined) throw new Error(`no item ${id}`);
+    return found;
+  };
+  const cardsOf = (drawing: Drawing) =>
+    drawing.boxes.filter((box) => box.ancestor !== undefined && box.key?.member === "T");
+  const byDefault = drawnManifest(manifest());
+
+  it("null: B, below its column's anchor, keeps its card of T; each stack at its group's x", () => {
+    expect(byDefault.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [
+        ["A", "SA", "B", "SB"],
+        ["C", "SC"],
+      ],
+      roots: ["T"],
+    });
+    const [once, kept, ...rest] = cardsOf(byDefault);
+    expect(rest).toEqual([]);
+    expect(once?.ancestor).toEqual({ group: "A", member: "e1", groups: ["A", "B", "C"] });
+    expect(kept?.ancestor).toEqual({ group: "B", member: "e2", groups: ["B"] });
+    const [a, sa, b, sb, c, sc] = ["A", "SA", "B", "SB", "C", "SC"].map((id) =>
+      boxOf(byDefault, id),
+    ) as [DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox];
+    // A's run places 40 a quarter: B where it puts 4; B's card puts `T`'s start where the once card does.
+    expect(b.x).toBe(a.x + 40 * 4);
+    expect(kept?.x).toBe(once?.x);
+    expect([sa.x, sb.x, sc.x]).toEqual([a.x, b.x, c.x]);
+    expect(sa.y).toBe(a.y + a.height + 8);
+    // Each card of `T` lies within its frame's height, as far below its frame's top as the once card
+    // below A's: B lies the spacing below SA.
+    expect(b.y).toBe(sa.y + sa.height + 8);
+    expect((kept?.y ?? Number.NaN) - b.y).toBe((once?.y ?? Number.NaN) - a.y);
+    expect(sb.y).toBe(b.y + b.height + 8);
+    expect(sc.y).toBe(c.y + c.height + 8);
+  });
+
+  it("horizontal: the same drawing as null", () => {
+    expect(
+      drawnManifest(manifest(), { arrangement: { direction: "horizontal", order: [] } }),
+    ).toEqual(byDefault);
+  });
+
+  it("vertical: one column, B and C each over their own card of T, each stack under its group", () => {
+    const drawing = drawnManifest(manifest(), {
+      arrangement: { direction: "vertical", order: [] },
+    });
+    expect(drawing.arrangement).toEqual({
+      direction: "vertical",
+      columns: [["A", "SA", "B", "SB", "C", "SC"]],
+      roots: ["T"],
+    });
+    const cards = cardsOf(drawing);
+    expect(cards.map((box) => box.ancestor)).toEqual([
+      { group: "A", member: "e1", groups: ["A", "B", "C"] },
+      { group: "B", member: "e2", groups: ["B"] },
+      { group: "C", member: "e3", groups: ["C"] },
+    ]);
+    expect(new Set(cards.map((box) => box.x)).size).toBe(1);
+    const [a, sa, b, sb, c, sc] = ["A", "SA", "B", "SB", "C", "SC"].map((id) =>
+      boxOf(drawing, id),
+    ) as [DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox];
+    expect([b.x, c.x]).toEqual([a.x + 40 * 4, a.x + 40 * 60]);
+    expect([sa.x, sb.x, sc.x]).toEqual([a.x, b.x, c.x]);
+    const [once, keptB, keptC] = cards as [DrawnBox, DrawnBox, DrawnBox];
+    expect(sa.y).toBe(a.y + a.height + 8);
+    expect(b.y).toBe(sa.y + sa.height + 8);
+    expect(keptB.y - b.y).toBe(once.y - a.y);
+    expect(sb.y).toBe(b.y + b.height + 8);
+    expect(c.y).toBe(sb.y + sb.height + 8);
+    expect(keptC.y - c.y).toBe(once.y - a.y);
+    expect(sc.y).toBe(c.y + c.height + 8);
   });
 });

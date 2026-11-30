@@ -64,7 +64,7 @@ const plain = (name: string, extra: Graphical[] = []) =>
  * `group_parents_mixed`; none for every fixture not listed.
  */
 const ANCESTOR_CARDS: Readonly<Record<string, number>> = {
-  "bundles/bundle_arranged_conflict": 1,
+  "bundles/bundle_arranged_conflict": 2,
   "bundles/bundle_arranged_roots": 2,
   "bundles/bundle_elided_layerit": 1,
   "bundles/bundle_elisions_stored": 2,

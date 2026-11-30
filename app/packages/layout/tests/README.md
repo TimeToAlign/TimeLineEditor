@@ -2623,7 +2623,13 @@ specification orders the operations.
    vertical, columns: [[page], [group_3, group_1, group_2]], roots: [score,
    session]}`, and the once cards of `score` and `session` both lie behind
    Recapitulation, the column's first group on each, `groups` `[group_3,
-   group_1, group_2]` and `[group_3, group_1]`.
+   group_1, group_2]` and `[group_3, group_1]`; then the kept cards of the
+   groups below that anchor, Exposition's of `score` and of `session` and
+   Development's of `score`, each at its frame's offset (`score`'s kept
+   cards start where its once card starts, 17.73046875 below their frames'
+   tops as the once card below Recapitulation's; their lines on the
+   ancestor lines of their anchors' cards). They lie within their frames'
+   heights, so no ordinate below moves.
    - Abscissas: Recapitulation at 0 in the column; Exposition, the next in
      the item order on a placed root, on `score`, the first in name order,
      where Recapitulation's run (`x + s0 + 400 × (t − 32) / 16`, 25 a
@@ -2714,8 +2720,11 @@ specification orders the operations.
    horizontal, columns: [[group_1, group_2]], roots: [score]}`. Both frames
    have one length, scale and `x0`, so Theme A's run is 25 a quarter and
    Theme B lies exactly 200 right of Theme A (where that run puts 8), as
-   wide, and exactly the spacing 8 below its bottom; the one once card is
-   `score`'s behind Theme A, `groups` `[group_1, group_2]`; `score`'s one gap
+   wide; the once card is `score`'s behind Theme A, `groups` `[group_1,
+   group_2]`, and Theme B, below the column's anchor, keeps its own card of
+   `score` (groups `[group_2]`), which rises above its frame as far as the
+   once card above Theme A's and lies the spacing 8 below Theme A's bottom
+   (until the kept card, Theme B lay that spacing below Theme A itself); `score`'s one gap
    is the end gap from `xr`, Theme B's right edge, to `xr + 32`. The
    fallback, on a manifest built in the test: roots `R` and `S` (40
    quarters) holding `r1` 0–10, `r2` 20–30, `s1` 20–30, `s2` 0–10, "G1"
@@ -2849,9 +2858,15 @@ specification orders the operations.
      again from `P + δx = 8 + 174.18408203125 = 182.18408203125`, the
      first column's `x` (the recordings' card at exactly `P`, the aligned
      MIDI root's at `182.18408203125 − 172.70166015625 = 9.482421875`);
-     the next column lies the row gap 48 right of the first one's right
-     edge, the frames 652.07421875 wide: `182.18408203125 + 652.07421875
-     + 48 = 882.25830078125`. Both groups of a column start at its
+     the annotations below each column's anchor keep their own card of the
+     recordings behind their frame (A's from `P`, 1269.5716210564212 wide,
+     running right of A's frames to the recordings' end), so the next
+     column's row extent, which starts at the left edge of B annotations'
+     card, starts the row gap 48 right of where A annotations' card ends,
+     at `8 + 1269.5716210564212 + 48 = 1325.5716210564212`, and B's frames
+     stand at 1875.0665188433818, where that card puts B's offset
+     (until the kept cards the next column lay the row gap right of the
+     first one's frames, at 882.25830078125). Both groups of a column start at its
      stretch's start, so they stand at one `x`. The card of the original
      MIDI files, a row of its own hanging on no shared root, lies at `P` =
      8.
@@ -2881,7 +2896,8 @@ specification orders the operations.
    Two once cards are recorded, the
    recordings' and the aligned MIDI root's, both behind A aligned, with the
    groups `[A aligned, A annotations, B aligned, B annotations]` and `[A
-   aligned, B aligned]`; each root's line lies at the ordinate of its
+   aligned, B aligned]`, then the kept cards of the recordings behind A
+   annotations and B annotations; each root's line lies at the ordinate of its
    ancestor line in the first frame written, A aligned's, in its anchor's
    card. The manifest of BWV 846 itself draws its lower frames, and so its
    lines, lower: its conversion maps add bands to the cards, which this
@@ -2919,6 +2935,36 @@ specification orders the operations.
       root `S`; X at A1's `x` 58.4716796875 and at `8 + 76.20703125 + 8 =
       92.20703125`, A2 the row gap 48 right of A1's right edge
       (`58.4716796875 + 501.7392578125 + 48 = 608.2109375`) at the top 8.
+
+11. **Every group over its track, every stack in its group's column**
+    (section 8.8, Drawn once, Columns, Horizontally first), on a manifest
+    built in the test in the shape of a recording holding theme excerpts:
+    `T` (100 quarters) holds `e1` 0–10, `e2` 4–14 (overlapping `e1`, the
+    frames of two excerpts close in time) and `e3` 60–70; "A", "B", "C"
+    each hold one excerpt, "SA", "SB", "SC" a root of their own of 50; stacks
+    `[[A, SA], [B, SB], [C, SC]]`. Every frame is 400 long, so a run of
+    `T` places 40 a quarter. What proves it, for the arrangement `null`,
+    `horizontal` (the same drawing) and `vertical`:
+    - `null`: the columns `[[A, SA, B, SB], [C, SC]]` (A and B overlap on
+      `T`), the root `[T]`; the ancestor cards recorded are `T`'s once card
+      behind A (groups A, B, C), then B's kept card of `T` (groups B): B
+      stands below its column's anchor and is never without its track; B
+      at `A.x + 40 × 4`, where A's run puts 4; B's kept card starts where
+      the once card starts (both put `T`'s start at A's left edge: the
+      seam `OL = x0` left of A's span, and `40 × 4 + x0` left of B's);
+      SA at A's `x`, SB at B's, SC at C's; SA the spacing 8 below A, B the
+      spacing below SA, SB the spacing below B, SC below C; each card of
+      `T` lies within its frame's height (a frame of one excerpt holds the
+      row of its root, as in point 10), as far below its frame's top as
+      the once card below A's.
+    - `horizontal` with an empty order: the whole drawing equals `null`'s.
+    - `vertical`: one column `[[A, SA, B, SB, C, SC]]`, the root `[T]`; the
+      cards recorded: the once card behind A, B's and C's kept cards, all
+      three starting at one `x`; C at `A.x + 40 × 60`, SC at C's `x`; each
+      item's top the spacing below the item above as in `null`, C below SB,
+      C's kept card as far below C's top as the once card below A's.
+    Before this rule the stack's lower items stood at the column's `x` 0,
+    piled at the start of the track, and B and C had no card of `T`.
 
 ## Labels in tiers and leader lines (`labels.test.ts`)
 

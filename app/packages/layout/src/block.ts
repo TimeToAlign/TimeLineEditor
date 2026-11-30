@@ -64,8 +64,8 @@ import type { Context, Holder } from "./traversal.ts";
  * An arranged block (sections 8.6 and 8.8), one arranged by default
  * included (a block stating none in which a root is shared is side by side),
  * takes its items in the arrangement's item order, in columns, every root
- * that two or more groups hang on drawn once, a root that one group hangs on
- * behind that group's frame: side by side, in the row core's `rowOf` gives;
+ * that two or more groups hang on drawn once behind each column's anchor on
+ * it, and every other ancestor card kept behind its group's frame: side by side, in the row core's `rowOf` gives;
  * one under another, and where `rowOf` refuses the row, column under column.
  * The drawing states the arrangement, its columns and its shared roots.
  *
