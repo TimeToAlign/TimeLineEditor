@@ -213,6 +213,23 @@ export function bundleItems(manifest: Manifest): readonly string[] {
 }
 
 /**
+ * `manifest` with every ID its stated item order lists that is no item of
+ * the bundle (`bundleItems`) taken out of that order, the others kept in
+ * their order: what a change that groups or nests an item leaves behind,
+ * since the schema refuses a listed non-item (`item_order`). `manifest`
+ * itself where the order lists items only.
+ */
+export function withItemsOnlyListed(manifest: Manifest): Manifest {
+  const stated = statedItemOrder(manifest);
+  const { id, graphical } = manifest;
+  if (id === undefined || graphical?.order === undefined) return manifest;
+  const items = new Set(bundleItems(manifest));
+  const kept = stated.filter((item) => items.has(item));
+  if (kept.length === stated.length) return manifest;
+  return { ...manifest, graphical: { ...graphical, order: { ...graphical.order, [id]: kept } } };
+}
+
+/**
  * The virtual timelines of `manifest` that no group names, in item order
  * (`inItemOrder`, section 8.1): each the item of a block-held card, which
  * the block draws where its `places` holds its ID (section 8.10).

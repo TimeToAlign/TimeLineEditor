@@ -11,6 +11,7 @@ import { ErrorCode, isCommandError, problem } from "../errors.ts";
 import type { PathSegment } from "../json.ts";
 import { namedTimestamps, orderedChildren } from "../manifest/elements.ts";
 import { elisionsOn } from "../manifest/elisions.ts";
+import { withItemsOnlyListed } from "../manifest/files.ts";
 import { childEnd, childReach, lengthOf, readOnAxis } from "../manifest/invariants.ts";
 import { withPlaceLocks } from "../manifest/locks.ts";
 import { bandOrderOf } from "../manifest/order.ts";
@@ -272,7 +273,9 @@ function readParent(
  * ancestors are members of one group. A child that
  * becomes a root leaves its offset behind (a root's offset means another
  * thing); the moved timeline keeps its band order and its card's stated size,
- * and `settle` fits the block's places to the new drawing.
+ * the manifest's stated item order loses every ID that is no longer an item
+ * of the bundle (`withItemsOnlyListed`), and `settle` fits the block's
+ * places to the new drawing.
  */
 export function moveTimeline(
   view: View,
@@ -345,7 +348,7 @@ export function moveTimeline(
     if (isCommandError(placed)) return placed;
     moved = replaceTimeline(without, host, placed);
   }
-  const kept = withBandOrderKept(moved, timeline.id, order);
+  const kept = withItemsOnlyListed(withBandOrderKept(moved, timeline.id, order));
   record(changes, path, block.id, true);
   return withBlock(view, { ...block, manifest: kept });
 }
@@ -377,8 +380,9 @@ function withGroup(manifest: Manifest, group: Group, next: Group): Manifest {
  * nothing. A timeline may be a member of several groups, but no member of a
  * group holds or lies inside another (`nested_member`). A display order a
  * group states lists the member it gains last and loses the one that
- * leaves. The lock its new place decides is applied (a segment line that
- * becomes a member is locked). A child timeline joining a group is given
+ * leaves; the manifest's stated item order loses every ID that is no longer
+ * an item of the bundle (`withItemsOnlyListed`). The lock its new place
+ * decides is applied (a segment line that becomes a member is locked). A child timeline joining a group is given
  * its `origin` and `length` as groupstamps (`withDefaultTimestamps`), so
  * that their lines mark its start and end across the frame; only on
  * joining, so one deleted later stays deleted. A virtual timeline joins and
@@ -431,6 +435,7 @@ export function setGroups(
     next = withGroup(next, group, { ...group, members });
   }
   if (next === manifest) return view;
+  next = withItemsOnlyListed(next);
   if (at !== null) {
     const members = new Set(next.groups.flatMap((group) => group.members));
     const locked = withPlaceLocks(at.timeline, at.parent?.timeline, (member) =>

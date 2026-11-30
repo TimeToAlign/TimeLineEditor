@@ -877,6 +877,31 @@ function refused(result: unknown): { code: string; path: readonly unknown[]; mes
   return { code: result.code, path: result.path, message: result.message };
 }
 
+describe("the manifest's item order under the commands", () => {
+  // `U1` stops being an item in each command: a member of a group, or a child.
+  const view = () =>
+    viewWith(built({ groups: { G: ["p1"] }, ungrouped: ["U1", "U2"], items: ["U1", "G", "U2"] }));
+  const itemsAfter = (command: object): readonly string[] | undefined =>
+    block(changed(view(), command)).manifest.graphical?.order?.arranged;
+  const setU1 = (values: object) => ({
+    type: "set",
+    changes: [{ target: { block: A, id: "U1" }, values }],
+  });
+
+  it("takes a timeline that joins a group out of it", () => {
+    expect(itemsAfter(setU1({ groups: ["G"] }))).toEqual(["G", "U2"]);
+  });
+
+  it("takes the member of an added group out of it", () => {
+    const command = { type: "add", into: { block: A }, group: { id: "H", members: ["U1"] } };
+    expect(itemsAfter(command)).toEqual(["G", "U2"]);
+  });
+
+  it("takes a root that becomes a child out of it", () => {
+    expect(itemsAfter(setU1({ parent: { timeline: "U2", offset: [0, 1] } }))).toEqual(["G", "U2"]);
+  });
+});
+
 const BLOCK_KEY = key({ block: A });
 const HORIZONTAL = { direction: "horizontal", order: ["G1", "G2", "G3"] };
 
