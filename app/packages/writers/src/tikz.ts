@@ -206,11 +206,11 @@ export function writeTikz(placed: readonly Placed[], options_: TikzOptions = {})
   for (const { item, descriptors } of scopes) {
     const y = sheet.height - item.pageY - item.drawing.height * item.scale;
     const scale = item.scale === 1 ? "" : `,scale=${formatNumber(item.scale)},transform shape`;
-    lines.push(
-      `\\begin{scope}[shift={(${formatNumber(item.pageX)},${formatNumber(y)})}${scale}]`,
-      ...descriptors.map((descriptor) => command(descriptor, item.drawing.height)),
-      "\\end{scope}",
-    );
+    lines.push(`\\begin{scope}[shift={(${formatNumber(item.pageX)},${formatNumber(y)})}${scale}]`);
+    // One push per element: a spread passes every element as an argument, which overflows the
+    // call stack on a large drawing.
+    for (const descriptor of descriptors) lines.push(command(descriptor, item.drawing.height));
+    lines.push("\\end{scope}");
   }
   lines.push("\\end{tikzpicture}");
   const body = standalone

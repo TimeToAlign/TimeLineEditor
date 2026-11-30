@@ -52,4 +52,19 @@ describe("the page", () => {
   it("refuses an empty page", () => {
     expect(() => page([])).toThrow(RangeError);
   });
+
+  it("writes a drawing of 200,000 elements without exhausting the call stack", () => {
+    const n = 200_000;
+    const element = box.elements[0];
+    if (element === undefined) throw new Error("the block has no element");
+    const large = { ...box, elements: Array.from({ length: n }, () => element) };
+    const svg = writeSvg([{ drawing: large, x: 0, y: 0, scale: 1 }]).split("\n");
+    const open = svg.findIndex((line) => line.startsWith("<g transform="));
+    const close = svg.indexOf("</g>", open);
+    expect(close - open - 1).toBe(n);
+    const tikz = writeTikz([{ drawing: large, x: 0, y: 0, scale: 1 }]).split("\n");
+    const begin = tikz.findIndex((line) => line.startsWith("\\begin{scope}[shift="));
+    const end = tikz.indexOf("\\end{scope}", begin);
+    expect(end - begin - 1).toBe(n);
+  });
 });

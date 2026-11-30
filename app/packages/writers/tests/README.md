@@ -89,6 +89,12 @@ below) and a block `W = 100.25`, `H = 50` with only its background.
   1.5 + 32 = 107`; `scale(1.5)` and `,scale=1.5,transform shape`, the scope
   at `(16, 107 − 16 − 75 = 16)`.
 - An empty list is refused with a `RangeError`.
+- A drawing of 200,000 elements (the block's background repeated) writes
+  in both profiles without exhausting the call stack: the SVG has exactly
+  one line per element between its group's opening and closing lines, and
+  the TikZ scope as many commands. (A writer that passed every element to
+  one `push` as an argument overflowed the stack on a skeleton of
+  thousands of measures under hundreds of groups.)
 
 ## The cut and embedded fonts (`cut.test.ts`)
 

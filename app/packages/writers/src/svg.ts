@@ -87,9 +87,11 @@ export function writeSvg(placed: readonly Placed[], options: SvgOptions = {}): s
     const scale = item.scale === 1 ? "" : ` scale(${formatNumber(item.scale)})`;
     lines.push(
       `<g transform="translate(${formatNumber(item.pageX)} ${formatNumber(item.pageY)})${scale}">`,
-      ...toDescriptors(item.drawing).map(descriptorSvg),
-      "</g>",
     );
+    // One push per element: a spread passes every element as an argument, which overflows the
+    // call stack on a large drawing.
+    for (const descriptor of toDescriptors(item.drawing)) lines.push(descriptorSvg(descriptor));
+    lines.push("</g>");
   }
   if (clip !== null) lines.push("</g>");
   lines.push("</svg>");
