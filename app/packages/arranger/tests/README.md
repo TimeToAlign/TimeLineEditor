@@ -6299,7 +6299,7 @@ screen position chosen for the case or a value derived above.
    and a move over `b2`'s zone marks the card of `form` and `b2`'s
    boundary. The zones are no drawing: the element tree compared with
    `figure.svg` leaves them out as it leaves out the marks and the halos. A redraw with a restyled boundary keeps every drawn element
-   and both marks; moving onto the card at (52.294921875, 62.953125), in
+   and both marks; moving onto the card at (52.294921875, 68.953125), in
    `form`'s markers band, removes the boundary's mark, adds the band's
    hover mark (`{id: "form", facet: "markers"}`, a band being highlighted
    in every view) and changes no drawn element, which a mutation observer

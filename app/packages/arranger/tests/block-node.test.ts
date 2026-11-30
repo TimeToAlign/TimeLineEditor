@@ -375,7 +375,7 @@ describe("the hover marks", () => {
       ["stroke", "stroke-width", "pointer-events"].map((name) => zone.getAttribute(name)),
     ).toEqual(["transparent", "5", "stroke"]);
     expect(writesAddress(zone)).toBe(false);
-    move(zone, 227.294921875, 30);
+    move(zone, 227.294921875, 32.9765625);
     expect(hovered(svg)).toEqual([
       tagged("rect", cardAddress("form")),
       tagged("line", part("b2", "start")),
@@ -396,7 +396,7 @@ describe("the hover marks", () => {
     const line = boundary();
     if (line === undefined) throw new Error("no boundary of b2");
 
-    move(line, 227.294921875, 30.4765625);
+    move(line, 227.294921875, 32.9765625);
     expect(hovered(svg)).toEqual(FORM_AND_BOUNDARY);
     // The boundary's mark copies its line, the address left out.
     const mark = Array.from(svg.querySelectorAll("line.tilie-mark")).find(
@@ -432,7 +432,7 @@ describe("the hover marks", () => {
     // the band's and touches nothing else.
     const changes = new MutationObserver(() => {});
     changes.observe(svg, { subtree: true, childList: true, attributes: true });
-    move(svg, 52.294921875, 62.953125);
+    move(svg, 52.294921875, 68.953125);
     const records = changes.takeRecords();
     const layer = marksLayer(svg);
     changes.disconnect();
@@ -461,7 +461,7 @@ describe("the hover marks", () => {
     expect(matrix).toHaveBeenCalledTimes(1);
     expect(hovered(svg)).toEqual([]);
 
-    move(line, 227.294921875, 30.4765625);
+    move(line, 227.294921875, 32.9765625);
     expect(hovered(svg)).toEqual(FORM_AND_BOUNDARY);
     svg.dispatchEvent(new PointerEvent("pointerleave"));
     flushSync();

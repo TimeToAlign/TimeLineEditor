@@ -147,10 +147,10 @@ describe("boxes in a manifest of one root", () => {
   });
 
   it.each([
-    ["the root's line", 52.294921875, 62.953125],
-    ["the middle of a nested segment's boundary tick", 227.294921875, 30.4765625],
+    ["the root's line", 52.294921875, 68.953125],
+    ["the middle of a nested segment's boundary tick", 227.294921875, 32.9765625],
     ["the card's top left corner", 8, 8],
-    ["the card's bottom right corner", 469.573974609375, 97.9296875],
+    ["the card's bottom right corner", 469.573974609375, 103.9296875],
   ])("finds the card of form under %s", (_, x, y) => {
     expect(hitOf(A, drawing, null, { x, y }).within?.key).toEqual(cardKey("form"));
     expect(boxAt(drawing, { x, y })).toBe(keyedBox(drawing, cardKey("form")));
@@ -191,7 +191,7 @@ describe("boxes in a manifest of one root", () => {
   });
 
   it("highlights the card and the boundary under the pointer", () => {
-    const point = { x: 227.294921875, y: 30.4765625 };
+    const point = { x: 227.294921875, y: 32.9765625 };
     const at = hitOf(A, drawing, sourceOf(drawing, part("b2", "start"), "boundary"), point);
     expect(hoverOf(at, null)).toEqual({
       box: placeKeyText(cardKey("form")),
