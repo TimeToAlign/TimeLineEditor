@@ -2622,16 +2622,24 @@ specification orders the operations.
    `{direction: vertical, columns: [[page], [group_3, group_1, group_2]],
    roots: [score]}`: `session` is in seconds, the common unit, so it is
    drawn at the one scale, once, as one card behind both frames hanging on
-   it. The cards recorded: `score`'s once card of Recapitulation (`groups`
-   `[group_3, group_1, group_2]`), `session`'s one card, laid out behind
-   Recapitulation, `groups` `[group_3, group_1]`, its box reaching from
-   Recapitulation's top to Exposition's bottom at least, then `score`
-   behind Exposition and `score` behind Development, each `groups` its
-   own group.
+   it; `score`, which three groups hang on, is drawn once too, laid out
+   alone at `L` = 400 as a root no group hangs on. The cards recorded, and
+   no other: `score`'s one card, laid out behind Recapitulation, `groups`
+   `[group_3, group_1, group_2]`, its box reaching from Recapitulation's
+   top to Development's bottom at least; `session`'s one card, laid out
+   behind Recapitulation, `groups` `[group_3, group_1]`, its box reaching
+   from Recapitulation's top to Exposition's bottom at least. No frame
+   keeps a card of its own of either root.
    - The block grows to the left for a card of `score`: `page` lies at `P`
      in place coordinates (`8 + origin.x`), and the leftmost card or item
-     at the block's `P`, 8; Development, which hangs on no root of seconds,
-     at `P` too.
+     at the block's `P`, 8.
+   - `score` on its one card: its line starts at `X0`, the start of
+     `session`'s line, as every root drawn once one under another does.
+     Development hangs on no root of seconds, so `score` places it: its
+     `development` (16 of `score`'s 48 quarters in) starts at `X0 + 400 ×
+     (16 / 48)`, compared exactly. Recapitulation and Exposition hang on
+     `session` too, which places them first (a root of the common unit
+     before a root of another unit), so they stand at their takes.
    - One scale: the frames cover 0.0–30.0 and 100.0–130.0 of `session`, 60
      seconds, so one second is 400 / 60 long: the one line of `session`
      runs from `X0` to `X0 + 400 × (130 / 60)`; `take_a`'s line starts at
@@ -5517,8 +5525,9 @@ another and touch without overlapping; each unit is drawn in the default arrange
 
 - **One card.** The drawing records exactly one ancestor card whose address is the root's
   (`{id: skeleton, part: [card]}`), and that card lies behind all 400 groups: the groups it
-  records as drawn behind are `group_1` to `group_400`, in that order (the arrangement's order is
-  the drawing order here). In `vertical` the card spans the column: its top lies at or above the
+  records as drawn behind are `group_1` to `group_400`, each once, in the drawing's item order as
+  the arrangement states its columns (by ID in `vertical`, whose order is empty: `group_1`,
+  `group_10`, `group_100`, …). In `vertical` the card spans the column: its top lies at or above the
   first frame's top, its bottom at or below the last frame's bottom.
 - **Each group at its offset.** The `k`-th group's anchor, its child of the root, starts on the
   root's card exactly where its own line starts in its frame. In `vertical` with `seconds` the
@@ -5530,9 +5539,11 @@ another and touch without overlapping; each unit is drawn in the default arrange
   holds it (from its start, up to and without its end), `abscissaOf` of that line: a run starts
   at its anchor's start, so the abscissa is that run's start.
 
-The default arrangement already draws the root once; the two `vertical` drawings do not (today
-one card per group: a once card and 399 kept cards for `ordinals`, 400 cards behind their own
-frames for `seconds`). Each drawing takes 4 to 7 s on that code (measured), so each test's
+The default arrangement draws the root once in runs; `vertical` draws it once whole, laid out
+alone at `L` in `ordinals` (a root of another unit than the common one that two or more groups
+hang on) and at the one scale in `seconds`, each group standing at its anchor's offset on it.
+Before that rule the `vertical` drawings repeated it (a once card and 399 kept cards for
+`ordinals`, 400 cards behind their own frames for `seconds`). Each drawing takes 4 to 7 s on that code (measured), so each test's
 timeout is 120 s.
 
 ## Budgets (`budget.test.ts`)

@@ -7,8 +7,9 @@
  * stretch lies on its roots. Every other ancestor card than the once card a
  * column's anchor lies on is kept behind its group's frame, as in a block not
  * arranged, so that no group stands apart from a root it hangs on. One under
- * another, a root of the common unit at the one scale is drawn once: its first
- * group's card, grown to lie behind every group hanging on it. The row, the
+ * another, every root two or more groups hang on, and every root of the common
+ * unit at the one scale, is drawn once: its first group's card, grown to lie
+ * behind every group hanging on it and the items of their stacks. The row, the
  * shared roots and the anchors are core's (`rowOf`); this module places them.
  */
 
@@ -277,8 +278,32 @@ export function rowLayout(
   const ats = new Map(
     behind(context, block, placed, s0).map((at) => [placeKeyText(at.key), at] as const),
   );
-  const atShared = (at: Behind) => scaled !== undefined && common(at);
-  // The roots of the common unit at the one scale, each drawn once behind every group hanging on it.
+  // The groups hanging on each root, for the roots of another unit than the common one.
+  const hangingOn = new Map<string, Set<string>>();
+  for (const at of ats.values()) {
+    const id = at.ancestor.root.timeline.id;
+    hangingOn.set(id, (hangingOn.get(id) ?? new Set()).add(at.key.item));
+  }
+  // One under another, a root of another unit that two or more groups hang on is drawn once too,
+  // laid out alone at the block's length `L`, as a root no group hangs on (section 8.8, Drawn once).
+  const sharedElse = (at: Behind) => {
+    if (!arrangedVertically || common(at)) return false;
+    const lambdaR = add(at.te, negate(at.ts));
+    return (
+      (hangingOn.get(at.ancestor.root.timeline.id)?.size ?? 0) > 1 &&
+      compareReal(lambdaR, zero(lambdaR)) > 0
+    );
+  };
+  const atShared = (at: Behind) => (scaled !== undefined && common(at)) || sharedElse(at);
+  /** The length in place coordinates of a stretch `t` of the root of `at` drawn once. */
+  const alongOf =
+    (at: Behind) =>
+    (t: Real): number => {
+      if (common(at)) return scaled === undefined ? 0 : scaled.along(t);
+      return placement.length * proportion(t, add(at.te, negate(at.ts)));
+    };
+  // The roots drawn once one under another: those of the common unit at the one scale, and those of
+  // another unit that two or more groups hang on, each drawn once behind every group hanging on it.
   const commonRoots = new Set(
     [...ats.values()].filter(atShared).map((at) => at.ancestor.root.timeline.id),
   );
@@ -294,6 +319,9 @@ export function rowLayout(
     if (!groups.includes(at.key.item)) groups.push(at.key.item);
     groupsOfRoot.set(id, groups);
   }
+  const elseRoots = new Set(
+    [...ats.values()].filter(sharedElse).map((at) => at.ancestor.root.timeline.id),
+  );
   const isHead = (at: Behind) => headOf.get(at.ancestor.root.timeline.id)?.key.item === at.key.item;
   const headAt = (at: Behind) => known(headOf, at.ancestor.root.timeline.id);
   // Where each root of the common unit is cut, the same behind every frame: by the mode of its
@@ -310,13 +338,14 @@ export function rowLayout(
     const kept = cards.map(protectedSpan);
     const stored = storedCuts(first.scope, kept);
     const mode = drawnMode(head.style, stored.length > 0);
+    // A root of another unit is cut only where its stored elisions cut it, as a root alone.
     const made = cutsAlong(
       first.scope,
-      kept,
+      common(head) ? kept : [],
       mode,
       mode === "custom" ? stored : [],
       head.item.scale,
-      (t) => (scaled === undefined ? 0 : scaled.along(t)),
+      alongOf(head),
       head.style["elision-mode"] === "auto",
     );
     cutsFound.set(id, made);
@@ -333,7 +362,7 @@ export function rowLayout(
     if (found !== undefined) return found;
     const scale = at.item.scale;
     const lambdaR = add(at.te, negate(at.ts));
-    const LA = (scaled === undefined ? 0 : scaled.along(lambdaR)) / scale;
+    const LA = alongOf(at)(lambdaR) / scale;
     const first = alone(context, block, { ...at, LA });
     const cuts = cutsOf(at, first);
     const scope = first.scope;
@@ -375,7 +404,12 @@ export function rowLayout(
   const stacks = stacksOf(manifest);
   const uniform = commonRoots.size > 0;
   if (uniform) {
-    const anchors = firstAnchors([...ats.values()].filter(atShared), rows);
+    // A root of the common unit places its groups before a root of another unit drawn once does.
+    const drawnOnce = [...ats.values()].filter(atShared);
+    const anchors = firstAnchors(drawnOnce.filter(common), rows);
+    for (const [id, at] of firstAnchors(drawnOnce.filter(sharedElse), rows)) {
+      if (!anchors.has(id)) anchors.set(id, at);
+    }
     for (const item of placed) {
       const at = anchors.get(item.key.item);
       if (at !== undefined)
@@ -836,8 +870,9 @@ export function rowLayout(
     const place = { x: item.x, y: item.y, scale: item.scale };
     return { ...card, place, exposure: { ...card.exposure, place } };
   });
-  // A root of the common unit drawn once: its first group's card spans every group hanging on it,
-  // from as far above the highest frame and below the lowest one as it reaches past its own frame.
+  // A root drawn once one under another: its first group's card spans every group hanging on it
+  // and every item of their stacks, which stand in their column, from as far above the highest of
+  // them and below the lowest one as it reaches past its own frame.
   const frameOf = new Map(final.map((item) => [item.key.item, item] as const));
   const spanned = ownPlaced.map((card): LaidAncestorCard => {
     const root = card.ref.key?.member;
@@ -846,7 +881,14 @@ export function rowLayout(
     const head = headOf.get(root);
     if (groups === undefined || head === undefined || head.key.item !== card.group) return card;
     if (groups.length < 2) return card;
-    const frames = groups.flatMap((id) => {
+    // Its groups in the item order, as a once card lists them.
+    const ordered = [...groups].sort(
+      (left, right) => (indexOf.get(left) ?? Infinity) - (indexOf.get(right) ?? Infinity),
+    );
+    const spannedIds = new Set(
+      groups.flatMap((id) => stacks.find((stack) => stack.includes(id)) ?? [id]),
+    );
+    const frames = [...spannedIds].flatMap((id) => {
       const item = frameOf.get(id);
       return item === undefined ? [] : [item];
     });
@@ -866,7 +908,7 @@ export function rowLayout(
     const shadow = card.bottoms.length === 0 ? 0 : nth(card.bottoms, 0) - (card.y + card.height);
     return {
       ...card,
-      groups,
+      groups: ordered,
       elements: card.elements.map((element, index) =>
         index === 0 && element.type === "ancestor_card" ? { ...element, y, height } : element,
       ),
@@ -897,7 +939,12 @@ export function rowLayout(
       ),
       ...spanned,
     ],
-    roots: written.map(({ root }) => root),
+    // The shared roots drawn in runs, then those of another unit than the common one drawn once one
+    // under another, in the rows' order.
+    roots: [
+      ...written.map(({ root }) => root),
+      ...rows.flatMap((row) => row.roots).filter((root) => elseRoots.has(root)),
+    ],
   };
 }
 

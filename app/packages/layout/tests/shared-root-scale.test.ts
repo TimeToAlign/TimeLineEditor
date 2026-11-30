@@ -125,7 +125,9 @@ describe.each(["ordinals", "seconds"] as const)("400 groups on one root in %s", 
     it("draws the root's ancestor card once, behind all 400 groups", { timeout: TIMEOUT }, () => {
       const drawing = drawn(unit, arrangement);
       expect(rootCards(drawing)).toHaveLength(1);
-      expect(onceCard(drawing).ancestor?.groups).toEqual(GROUPS);
+      const order = (drawing.arrangement?.columns ?? []).flat();
+      expect([...order].sort()).toEqual([...GROUPS].sort());
+      expect(onceCard(drawing).ancestor?.groups).toEqual(order);
     });
     it("stands every group's anchor over its start on the root's card", {
       timeout: TIMEOUT,

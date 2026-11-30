@@ -157,9 +157,8 @@ describe("vertical, in columns", () => {
     ).toEqual([
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
       ["session", "group_3", ["group_3", "group_1"]],
-      ["score", "group_1", ["group_1"]],
-      ["score", "group_2", ["group_2"]],
     ]);
+    spansItsGroups(drawing, "score");
     spansItsGroups(drawing, "session");
   });
   it("draws session and the takes at one scale, 400 / 60 a second, from one start", () => {
@@ -179,10 +178,10 @@ describe("vertical, in columns", () => {
       );
       expect(line?.xEnd).toBe((line?.xStart ?? Number.NaN) + 200);
     }
-    // Development hangs on no root of seconds: at `P`.
-    expect(itemBoxes(drawing).find((box) => box.key?.item === "group_2")?.x).toBe(
-      8 + drawing.origin.x,
-    );
+    // Development hangs on no root of seconds but on `score`, drawn once at `L` from `X0`: its
+    // development, 16 quarters into the 48 of `score`, starts where it lies on that card.
+    expect(lineOf("score", "group_3").xStart).toBe(X0);
+    expect(memberStart("development")).toBe(X0 + 400 * (16 / 48));
   });
   it("lays the one card of session behind both its frames, on the first one's line of it", () => {
     const cardLines = new Set(
