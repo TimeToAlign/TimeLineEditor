@@ -141,8 +141,6 @@ interface Uniform {
   readonly zero: Real;
   /** The start `s0'` of its root's line in that layout. */
   readonly s0: number;
-  /** What a kept card at that scale draws: its root alone, without any elision. */
-  readonly root: ElidedRoot;
 }
 
 /** The elisions of a card drawn at its block's shared scale: none, every mode drawing it whole. */
@@ -266,21 +264,44 @@ export function rowLayout(
       first,
       zero,
       s0: columnsOf([aloneItem({ at: { ...at, LA } }, first)]).s0,
-      root: {
-        first,
-        elisions: noElisions(at),
-        layout: first,
-        placed: { xs, LA, top: -(spacing / scale) - first.height },
-      },
     };
     uniformFound.set(key, made);
+    return made;
+  };
+  /**
+   * The top, in its frame's item coordinates, of the card `at` at the shared scale: a group's such
+   * cards stand one under another above its frame in the order of its ancestor cards, the lowest
+   * the block's spacing above the frame's top and each the spacing above the next.
+   */
+  const topAbove = (at: Behind): number => {
+    const own = [...ats.values()].filter((each) => each.key.item === at.key.item && atShared(each));
+    const index = own.findIndex((each) => placeKeyText(each.key) === placeKeyText(at.key));
+    const gap = spacing / at.item.scale;
+    let top = 0;
+    for (const each of own.slice(index).reverse()) top = top - gap - uniformOf(each).first.height;
+    return top;
+  };
+  const uniformRoots = new Map<string, ElidedRoot>();
+  /** What a kept card at the shared scale draws: its root alone, without any elision, above its frame. */
+  const uniformRoot = (at: Behind): ElidedRoot => {
+    const key = placeKeyText(at.key);
+    const found = uniformRoots.get(key);
+    if (found !== undefined) return found;
+    const { at: placedAt, first } = uniformOf(at);
+    const made: ElidedRoot = {
+      first,
+      elisions: noElisions(at),
+      layout: first,
+      placed: { xs: placedAt.xs, LA: placedAt.LA, top: topAbove(at) },
+    };
+    uniformRoots.set(key, made);
     return made;
   };
   const ownRoot = (at: Behind): ElidedRoot | undefined => {
     if (shared.has(at.ancestor.root.timeline.id) && onLine.has(placeKeyText(at.key))) {
       return undefined;
     }
-    return atShared(at) ? uniformOf(at).root : elided(at);
+    return atShared(at) ? uniformRoot(at) : elided(at);
   };
   const ownCards = (laid: LaidOut) =>
     ancestorCards(context, block, laid.items, laid.drawings, laid.horizontal, measure, ownRoot);
@@ -510,18 +531,17 @@ export function rowLayout(
   const first = aligned.size === 0 ? before : laidOut(context, items, measure);
 
   // The ordinate `yM` of each column's anchors in their cards.
-  // At the shared scale the root's line lies above its anchor's frame, its once card's bottom the
-  // block's spacing above the frame's top.
+  // At the shared scale the root's line lies above its anchor's frame, its once card where the
+  // group's cards stand one under another above it (`topAbove`).
   const yM = new Map<Anchored, number>();
   for (const card of onces.flat()) {
     for (const { anchored } of card.anchors) {
       const line = anchorLine(first.drawings, anchored);
       if (line === undefined) continue;
-      const sG = anchored.at.item.scale;
       yM.set(
         anchored,
         atShared(anchored.at) && card.yR !== null
-          ? -(spacing / sG) - (card.scale / sG) * (card.height - card.yR)
+          ? topAbove(anchored.at) + (card.scale / anchored.at.item.scale) * card.yR
           : line,
       );
     }
