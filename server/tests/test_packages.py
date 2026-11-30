@@ -58,6 +58,17 @@ links = pytest.mark.skipif(
 
 PART_NAME = re.compile(r"part_[0-9a-z]{13}\.parquet")
 
+REGISTRY = "tables/registry.parquet"
+"""Where a composed package holds its registry, beside its other tables."""
+
+
+def composed_text(text: bytes) -> bytes:
+    """``text``, a canonical manifest naming the fixture's registry at the
+    root, as a composed package writes it: its Registry resource naming the
+    composed registry."""
+    return text.replace(b"url: registry.parquet\n", f"url: {REGISTRY}\n".encode())
+
+
 Manifest = tuple[str, bytes, int | None, str | None]
 """A manifest of a request: its file name, its text, its source and its path."""
 
@@ -359,19 +370,14 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         client, body([("bach.tts.yaml", text, 0, "bach.tts.yaml")], [shared_files()])
     )
     names = archive.namelist()
-    assert names[:4] == [
-        "package.yaml",
-        "bach.tts.yaml",
-        PARSE_SOURCE,
-        "registry.parquet",
-    ]
-    assert names[4].startswith("tables/MatchClaim/")
-    assert PART_NAME.fullmatch(names[4].removeprefix("tables/MatchClaim/"))
-    assert names[5].startswith("tables/ScoreNote/")
-    assert PART_NAME.fullmatch(names[5].removeprefix("tables/ScoreNote/"))
-    assert names[6:] == ["tables/parses.parquet"]
+    assert names[:3] == ["package.yaml", "bach.tts.yaml", PARSE_SOURCE]
+    assert names[3].startswith("tables/MatchClaim/")
+    assert PART_NAME.fullmatch(names[3].removeprefix("tables/MatchClaim/"))
+    assert names[4].startswith("tables/ScoreNote/")
+    assert PART_NAME.fullmatch(names[4].removeprefix("tables/ScoreNote/"))
+    assert names[5:] == ["tables/parses.parquet", REGISTRY]
     assert archive.read(PARSE_SOURCE) == fixture(PARSE_SOURCE)
-    assert archive.read("bach.tts.yaml") == text
+    assert archive.read("bach.tts.yaml") == composed_text(text)
     assert archive.read("package.yaml").decode() == (
         "manifests:\n"
         "  -\n"
@@ -381,7 +387,7 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         "  -\n"
         "    media_type: application/vnd.apache.parquet\n"
         "    type: Registry\n"
-        "    url: registry.parquet\n"
+        "    url: tables/registry.parquet\n"
         "  -\n"
         "    media_type: application/vnd.apache.parquet\n"
         "    type: Parse\n"
@@ -411,9 +417,7 @@ def test_one_manifest_of_a_package_is_composed_from_its_rows(
         *[(f"note_{n}", "tables/ScoreNote/") for n in (1, 2, 3, 4)],
         *[(f"projection_{n}", None) for n in (1, 2, 7, 9)],
     ]
-    assert keyed(rows(folder / "registry.parquet")) == {
-        key: source[key] for key in kept
-    }
+    assert keyed(rows(folder / REGISTRY)) == {key: source[key] for key in kept}
     by_id = {row["id"]: row for row in rows(SHARED / "tables/MatchClaim/")}
     assert {row["id"]: row for row in rows(folder / "tables/MatchClaim/")} == {
         claim: by_id[claim] for claim in ("claim_1", "claim_2", "claim_5")
@@ -439,7 +443,7 @@ def test_two_sources_are_merged_into_one_table_of_each_type(
         client, body(manifests, [shared_files(), shared_files()], name="Two sources")
     )
     folder = unpacked(archive, tmp_path / "out")
-    registry = rows(folder / "registry.parquet")
+    registry = rows(folder / REGISTRY)
     assert len(registry) == 33
     assert keyed(registry) == keyed(rows(SHARED / "registry.parquet"))
     for table, count in (
@@ -475,8 +479,8 @@ def test_a_package_failing_the_check_is_refused_with_its_problems(
     assert detail["path"] == []
     first = detail["problems"][0]
     assert set(first) == {"code", "file", "row", "column", "message"}
-    assert (first["code"], first["file"]) == ("duplicate_id", "registry.parquet")
-    assert detail["message"] == f"registry.parquet: {first['message']}"
+    assert (first["code"], first["file"]) == ("duplicate_id", REGISTRY)
+    assert detail["message"] == f"{REGISTRY}: {first['message']}"
 
 
 # ------------------------------------------------------------- carried files
@@ -552,7 +556,8 @@ def test_a_parses_source_file_stated_absent_is_left_out_of_a_composed_package(
     archive = exported(client, content)
     names = archive.namelist()
     assert PARSE_SOURCE not in names
-    assert names[:3] == ["package.yaml", "bach.tts.yaml", "registry.parquet"]
+    assert names[:2] == ["package.yaml", "bach.tts.yaml"]
+    assert names[-1] == REGISTRY
     folder = unpacked(archive, tmp_path / "out")
     written = {row["id"]: row for row in rows(folder / "tables/parses.parquet")}
     assert written["parse_1"]["source"] == PARSE_SOURCE
@@ -743,8 +748,9 @@ def test_a_recording_of_a_moved_manifest_keeps_its_path_and_is_named_anew(
     manifests = both() if whole else alone()
     manifests[0] = ("bach.tts.yaml", text, 0, "pieces/bach.tts.yaml")
     archive = exported(client, body(manifests, [in_pieces("bach.tts.yaml")]))
-    assert archive.read("bach.tts.yaml") == with_recording(
-        fixture("bach.tts.yaml"), "pieces/take.flac"
+    expected = with_recording(fixture("bach.tts.yaml"), "pieces/take.flac")
+    assert archive.read("bach.tts.yaml") == (
+        expected if whole else composed_text(expected)
     )
     assert archive.read("pieces/take.flac") == TAKE
 
@@ -761,7 +767,9 @@ def test_a_rewritten_manifest_stays_in_the_serialization_of_its_text(
     written = archive.read("bach.tts.json").decode()
     assert serialization_of(written) == "jcs"
     assert loads(written) == loads(
-        with_recording(fixture("bach.tts.yaml"), "pieces/take.flac").decode()
+        composed_text(
+            with_recording(fixture("bach.tts.yaml"), "pieces/take.flac")
+        ).decode()
     )
 
 
@@ -1246,7 +1254,7 @@ def test_the_registry_writers_error_names_no_server_folder(
         response,
         [],
         "the registry cannot be written: [Errno 28] No space left on device: "
-        "'registry.parquet'",
+        f"'{REGISTRY}'",
     )
 
 

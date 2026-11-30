@@ -15,7 +15,7 @@ names by its index::
     {"name": "Bach" | null,
      "manifests": [{"file": "bach.tts.yaml", "text": 1, "source": 0,
                     "path": "bach.tts.yaml" | null}],
-     "sources": [{"files": {"package.yaml": 2, "registry.parquet": 3},
+     "sources": [{"files": {"package.yaml": 2, "tables/registry.parquet": 3},
                   "absent": ["bach/alignment.csv"]}]}
 
 ``text`` is the part holding the editor's current manifest text; ``source``
@@ -40,7 +40,8 @@ What the answer holds:
 3. Anything else is composed: one local table of each type, the rows of
    the exported manifests' timelines, each read once from its source, the
    tables laid out as timetoalign's ``Package`` lays out a package
-   (``registry.parquet``, ``tables/parses.parquet``, ``tables/<Type>/``),
+   (``tables/registry.parquet``, ``tables/parses.parquet``,
+   ``tables/<Type>/``),
    the registry's non-event rows built from the manifests.
 
 Both carry the package's other local files byte for byte: every file no
@@ -107,8 +108,8 @@ PACKAGE_FILE = "package.yaml"
 MANIFEST_SUFFIXES = (".tts.yaml", ".tts.yml", ".tts.json")
 """The endings of a manifest's file name."""
 
-REGISTRY_URL = "registry.parquet"
 TABLES_FOLDER = "tables"
+REGISTRY_URL = f"{TABLES_FOLDER}/registry.parquet"
 PARSES_URL = f"{TABLES_FOLDER}/parses.parquet"
 MATCH_CLAIM_URL = f"{TABLES_FOLDER}/MatchClaim/"
 """Where a composed package holds its tables, as timetoalign's ``Package``
@@ -1067,6 +1068,7 @@ def registry_file(tables: Any, rows: Any) -> bytes:
     with tempfile.TemporaryDirectory(prefix="tilie-registry-") as folder:
         path = placed(Path(folder), REGISTRY_URL)
         try:
+            path.parent.mkdir(parents=True, exist_ok=True)
             tables.write_registry(rows, path)
         except (pyarrow.ArrowException, OSError, ValueError) as error:
             reason = without_folder(str(error), Path(folder))
