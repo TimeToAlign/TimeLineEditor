@@ -252,7 +252,7 @@ that fail the test when called.
 **A table of several files** is bounded as a whole: its rows and its
 sizes are summed over its files, the footers first, then every file's
 batches in one count. The fixture split in two files by rows, `F[0:9]` and
-`F[9:18]` (as in "MatchClaims", "A folder"), each file's facts read by
+`F[9:20]` (as in "MatchClaims", "A folder"), each file's facts read by
 pyarrow in the test:
 
 | Bounds | Answer |
@@ -666,7 +666,7 @@ part behind its length as a little-endian 32-bit integer;
 decision 0029 and every row's beliefs as aligned little-endian arrays
 behind a JSON header (decision 0030). What proves the route is the table
 read off by hand: the TimeToShare fixture `tables/0.2.0`
-(`timetoshare.tables.fixture_path`, never copied) has fifteen MatchClaims,
+(`timetoshare.tables.fixture_path`, never copied) has twenty MatchClaims,
 few enough to write every array out from its rows, so the expected arrays
 are the fixture's coordinates in the encoding of decision 0029, written in
 the test, never the route's output. The tests decode the answer with
@@ -678,25 +678,43 @@ rounded up to eight (the first 0), in the order of decision 0030's table,
 and every byte between the header and an array or between two arrays is
 zero.
 
+**Two sides, and the claims not shown.** A MatchClaim holds a list of
+nodes; the columns are two-sided (decision 0029, amended 2026-11-30). A
+MatchClaim of exactly two nodes on two distinct timelines, each of whose
+anchors (start, end) both nodes state or neither does, is a row: side A
+is the node whose timeline ID sorts first by code point, side B the other,
+whatever the table's order, and an anchor is present where the MatchClaim
+is synchronous and both nodes state it. Every other MatchClaim is no row
+and stands in the header's `not_shown`, in the table's order, as `{"id",
+"reason"}`, the reason one of `"<n> nodes"`, `"two nodes on one
+timeline"`, `"a start on one node only"`, `"an end on one node only"`
+(checked in that order). Nothing is dropped silently: every MatchClaim of
+the manifest is a row or listed.
+
 **The fixture.** Posted with its `tables.tts.yaml` as it is (canonical YAML,
 `#` IDs), the answer is 200 `application/octet-stream`, and its header,
 without `arrays`, is exactly `{"format": "tilie-match-claims", "version":
 1, "rows": 18, "timelines": [clt_1 fraction, clt_2 fraction, cpt_1 float,
 dpt_1 int], "actors": ["https://orcid.org/0000-0001-5109-3700",
 "https://orcid.org/0000-0002-1825-0097"], "beliefs": ["true", "false",
-"unlikely"]}` (`clt_2` is a child of `clt_1`, found at its depth; the
-number types are the units' defaults the manifest leaves unstated). The
-arrays, row by row (`claim_1` to `claim_18`):
+"unlikely"], "not_shown": [{"id": "claim_19", "reason": "3 nodes"},
+{"id": "claim_20", "reason": "two nodes on one timeline"}]}` (`clt_2` is a
+child of `clt_1`, found at its depth; the number types are the units'
+defaults the manifest leaves unstated; `claim_19` joins `cpt_1`, `clt_1`
+and `dpt_1`, `claim_20` two notes of `clt_1`). The arrays, row by row
+(`claim_1` to `claim_18`); rows 3, 5, 10, 15 and 17 (`claim_4`, `claim_6`,
+`claim_11`, `claim_16`, `claim_18`) state the node of the later timeline
+ID first, so their sides are the table's nodes swapped:
 
 | Array | Values |
 | --- | --- |
 | `claim_ids` | `claim_1` … `claim_18` joined by a line feed |
-| `a.timeline` | 0 0 0 3 0 3 0 0 0 0 3 0 0 0 1 2 0 3 |
-| `b.timeline` | 3 3 3 0 3 2 2 2 2 2 2 3 3 2 3 0 2 0 |
+| `a.timeline` | 0 0 0 0 0 2 0 0 0 0 2 0 0 0 1 0 0 0 |
+| `b.timeline` | 3 3 3 3 3 3 2 2 2 2 3 3 3 2 3 2 2 3 |
 | `start_present` | 1 everywhere but rows 11 and 17 (`claim_12` and `claim_18`, NOMATCHes) and 13 (`claim_14`, conceptual) |
 | `end_present` | 1 in rows 1 (`claim_2`) and 8 (`claim_9`), the interval claims |
-| `a.start` | 0/1, 1, 3, 132300, 4, 176400, 5, 5, 6, 15/2, 441000, –, 10, –, 1, 1.0, 45/4, – |
-| `b.start` | 0, 44100, 132300, 3, 176400, 4.0, 5.0, 5.25, 6.0, 7.5, 10.0, –, 441000, –, 396900, 1, 11.25, – |
+| `a.start` | 0/1, 1, 3, 3, 4, 4.0, 5, 5, 6, 15/2, 10.0, –, 10, –, 1, 1, 45/4, – |
+| `b.start` | 0, 44100, 132300, 132300, 176400, 176400, 5.0, 5.25, 6.0, 7.5, 441000, –, 441000, –, 396900, 1.0, 11.25, – |
 | `a.end` | row 1: 2; row 8: 8 |
 | `b.end` | row 1: 88200; row 8: 8.0 |
 | `belief_offsets` | 0 1 1 1 1 1 2 2 2 2 2 3 3 5 6 6 6 6 6 |
@@ -718,8 +736,9 @@ anchor are zero.
 | the fixture's table with its `provenance` column all null, the file's metadata holding that key | the fixture's header but `actors` `[]`, and every array of its answer but the beliefs: `belief_offsets` 0 nineteen times, no `belief_actors` and no `belief_words`: no row states a belief |
 | the fixture's table with A in `claim_1`'s belief written compactly, `orcid:0000-0002-1825-0097`, against the fixture's manifest, whose `@context` declares `orcid` as `https://orcid.org/`, a prefix no statement uses (timetoalign compares actors under every prefix a manifest declares) | the fixture's bytes: actors are answered as timetoalign compares them, expanded under the manifest's `@context`, so the compact and the full spelling are one actor, A |
 | the same table against the fixture's manifest with `orcid` left out of its `@context` | `actors` `[B, A, "orcid:0000-0002-1825-0097"]` and `belief_actors` `2 1 1 1 0 0`: a prefix the context does not declare expands to nothing, and the actor is compared as written |
+| a table built in the test on the timelines `clt` (quarters), `cpt` (seconds) and `dpt` (samples) with seven MatchClaims: `shown`, synchronous, `dpt` 7 then `clt` 1; `three`, not synchronous, on all three (no start on `dpt`); `one_timeline`, two nodes on `clt`; `one_start`, a start on its `clt` node alone; `no_starts` and `both_starts`, not synchronous, `cpt` then `clt`, without starts and with both; `one_end`, both starts and an end on `cpt` alone | `rows` 3, `claim_ids` `shown`, `no_starts`, `both_starts`; `a.timeline` 0 0 0 and `b.timeline` 2 1 1 (side A the node on `clt`, which sorts first); `start_present` 1 0 0 (a MatchClaim that is not synchronous has no anchor, whatever its nodes state), `end_present` 0 0 0; `a.start` 1, –, – and `b.start` 7, –, –; `not_shown` `three` "3 nodes", `one_timeline` "two nodes on one timeline", `one_start` "a start on one node only", `one_end` "an end on one node only" |
 | a table built in the test on a samples, a quarters and a seconds timeline: 2^53 + 1 samples, the unreduced `[2, 4]` quarters, `[2^62 + 1, 3]` quarters and −0.0 seconds, each cell in the package form (its number once, in the member its number type names) | numerator 9007199254740993 with position 2^53 (the double nearest it, ties to even); the stated `[2, 4]` read by value and answered reduced as `1/2` with 0.5; the pair unchanged with Python's `float` of the fraction, the correctly rounded quotient; 0.0 with its sign bit clear |
-| the fixture against its manifest without the child `clt_2` | 422 at path `[]` with the one problem `unknown_timeline` at row 14, column `["timeline_a_id"]`, whose message is the answer's and quotes `'clt_2'`: TimeToShare's check, every problem, as its own `match_claim_problems` lists them |
+| the fixture against its manifest without the child `clt_2` | 422 at path `[]` with the one problem `unknown_timeline` at row 14, column `["nodes", 0, "timeline_id"]`, whose message is the answer's and quotes `'clt_2'`: TimeToShare's check, every problem, as its own `match_claim_problems` lists them |
 | the fixture's table without its `certainty` column | 422, the one problem `schema_violation` at row `null`, column `["certainty"]`, whose message is the answer's and quotes `'certainty'` |
 | two bytes | 422 `{"detail": {"path": [], "message": "the body does not start with the manifest's length"}}` |
 | a prefix stating 100 bytes before 10 | 422 message `the body states a manifest of 100 bytes and holds 10` |
@@ -744,15 +763,15 @@ Parquet file of the fixture's schema:
 
 | Files posted | Answer |
 | --- | --- |
-| `F[0:9]`, `F[9:18]` | the fixture's bytes: two files holding the fixture's rows in order are the fixture's table |
-| `F[0:1]`, `F[1:2]`, … `F[9:10]`, `F[10:18]` (eleven files) | the fixture's bytes: the eleventh file's rows come last, after the tenth's, as posted |
-| `F[9:18]`, `F[0:9]` | the bytes the route answers for the one file of those rows in that order: `claim_10` … `claim_18`, then `claim_1` … `claim_9` |
-| `F[0:9]` with its `provenance` column all null and the file's metadata holding the key `timetoshare:provenance` with `{"method": "imported", "date": "2026-11-20", "beliefs": [B false]}`, then `F[9:18]` | every array of the fixture's answer but the beliefs; `actors` the fixture's `[B, A]`; `belief_offsets` 0 eleven times then 1 1 3 4 4 4 4 4, `belief_actors` 1 1 0 0, `belief_words` 0 1 0 0: the first file's nine rows state no belief, whatever its metadata holds, the second file's rows keep theirs (`claim_11` A true, `claim_13` A false and B true, `claim_14` B true) |
-| `F[0:9]`, then `F[9:18]` with the same key in its metadata | the fixture's bytes: a file's metadata states no provenance beside its rows' |
-| `F[0:9]`, then `F[9:18]` without its `certainty` column | 200; the events route answers `claim_1`'s certainty 1.0 and `claim_11`'s `null`, every other member as for the one file: a column a file lacks reads as null |
-| `F[0:9]`, then `F[9:18]` with `certainty` as strings (`"1.0"`) | 422 at path `[]` with the one problem `column_type_mismatch` at row `null`, column `["certainty"]`, the answer's message, quoting `'certainty'`, `'0.parquet'` and `'1.parquet'`: the files are named by their index |
+| `F[0:9]`, `F[9:20]` | the fixture's bytes: two files holding the fixture's rows in order are the fixture's table |
+| `F[0:1]`, `F[1:2]`, … `F[9:10]`, `F[10:20]` (eleven files) | the fixture's bytes: the eleventh file's rows come last, after the tenth's, as posted |
+| `F[9:20]`, `F[0:9]` | the bytes the route answers for the one file of those rows in that order: `claim_10` … `claim_18`, then `claim_1` … `claim_9` |
+| `F[0:9]` with its `provenance` column all null and the file's metadata holding the key `timetoshare:provenance` with `{"method": "imported", "date": "2026-11-20", "beliefs": [B false]}`, then `F[9:20]` | every array of the fixture's answer but the beliefs; `actors` the fixture's `[B, A]`; `belief_offsets` 0 eleven times then 1 1 3 4 4 4 4 4, `belief_actors` 1 1 0 0, `belief_words` 0 1 0 0: the first file's nine rows state no belief, whatever its metadata holds, the second file's rows keep theirs (`claim_11` A true, `claim_13` A false and B true, `claim_14` B true) |
+| `F[0:9]`, then `F[9:20]` with the same key in its metadata | the fixture's bytes: a file's metadata states no provenance beside its rows' |
+| `F[0:9]`, then `F[9:20]` without its `certainty` column | 200; the events route answers `claim_1`'s certainty 1.0 and `claim_11`'s `null`, every other member as for the one file: a column a file lacks reads as null |
+| `F[0:9]`, then `F[9:20]` with `certainty` as strings (`"1.0"`) | 422 at path `[]` with the one problem `column_type_mismatch` at row `null`, column `["certainty"]`, the answer's message, quoting `'certainty'`, `'0.parquet'` and `'1.parquet'`: the files are named by their index |
 
-The same split `F[0:9]`, `F[9:18]` answers the events of `claim_1`,
+The same split `F[0:9]`, `F[9:20]` answers the events of `claim_1`,
 `claim_11`, `claim_12` and the provenance of `claim_6`, `claim_15`,
 `claim_1` exactly as the one file does; A's belief `false` in `claim_6` on
 2026-11-22 answers one Parquet file, whose table equals the one-file
@@ -880,14 +899,14 @@ accepted.
 ## MatchClaim events
 
 `POST /api/match-claims/events` answers, for the MatchClaims it is asked
-for, the events on their two sides (`decisions/0032-match-claim-events.md`).
+for, the events on their nodes (`decisions/0032-match-claim-events.md`).
 Its body is the parameters' length and the parameters (`{"claims": […]}`)
 as the provenance routes take them, then the body of `POST
 /api/match-claims` unchanged; nothing lies between the two. The oracle is
 again TimeToShare's table fixture and its MatchClaim table, whose rows are
 written out by hand in the test, never read off an answer:
 
-| MatchClaim | Side A: timeline, event, name | Side B: timeline, event, name | Synchronous |
+| MatchClaim | First node: timeline, event, name | Second node: timeline, event, name | Synchronous |
 | --- | --- | --- | --- |
 | `claim_1` | `clt_1` `note_1` `C4` | `dpt_1` `projection_1` – | yes |
 | `claim_4` | `dpt_1` `projection_4` – | `clt_1` `note_4` `G4` | yes |
@@ -899,9 +918,13 @@ written out by hand in the test, never read off an answer:
 | `claim_18` | `dpt_1` `inserted_1` – | `clt_1` `NOMATCH_SENTINEL` – | no |
 
 Every certainty is 1.0. Each answered MatchClaim has exactly the members
-`{"id", "timeline_a_id", "event_a_id", "event_a_name", "timeline_b_id",
-"event_b_id", "event_b_name", "certainty", "is_synchronous"}`, a null cell
-`null`. An event ID is never null: a side naming no event holds the
+`{"id", "nodes", "certainty", "is_synchronous"}`, its nodes in the table's
+order, each node exactly `{"timeline_id", "event_id", "event_name",
+"start", "end", "parse_id"}`, a coordinate in the package form, a null cell
+`null`. `claim_19` answers its three nodes (`cpt_1` `onset_6` 12.0, `clt_1`
+`note_15` `D6` 12, `dpt_1` CHUNK 529200), `claim_20` its two nodes on
+`clt_1` (`note_18` `E6` 13, `note_19` `E6` 15), as the table holds them,
+although the table route lists both as not shown. An event ID is never null: a side naming no event holds the
 table's reserved string, answered as written, `NOMATCH_SENTINEL` on a
 MatchClaim that is not synchronous (`claim_12`, and `claim_18`, stated from
 `inserted_1`, a Projection of no event the package holds) and `CHUNK_SENTINEL` on a
@@ -916,7 +939,7 @@ manifest's length and refused by the table route's own split.
 
 | Request | Answer |
 | --- | --- |
-| `claims` `["claim_1", "claim_4", "claim_7", "claim_11", "claim_12", "claim_15"]` | 200, the six rows above in that order, each of exactly the nine members |
+| `claims` `["claim_1", "claim_4", "claim_7", "claim_11", "claim_12", "claim_15"]` | 200, the six rows above in that order, each of exactly the four members |
 | `claims` `["claim_16", "claim_11", "claim_12", "claim_18"]` | 200, those four rows above in that order: a CHUNK on side A beside an event, a CHUNK on both sides (side A named), a NOMATCH beside an event, a NOMATCH beside a Projection without a source |
 | `claims` `[]` | 200 `{"claims": []}` |
 | `claims` `["claim_1", "claim_99"]` | 422 `{"detail": {"path": ["claims", 1], "message": "the MatchClaim table has no MatchClaim 'claim_99'"}}` |
@@ -928,12 +951,12 @@ manifest's length and refused by the table route's own split.
 
 ## A MatchClaim on a virtual timeline
 
-A side of a MatchClaim may name a virtual timeline of the manifest, read on
+A node of a MatchClaim may name a virtual timeline of the manifest, read on
 its own axis: the unit and number type its `virtual_timelines` entry
-states (TimeToShare's table checks read a side so). What proves that the
+states (TimeToShare's table checks read a node so). What proves that the
 MatchClaim routes read such a side is a table no real timeline could
-stand in for: each of its two rows has one side on a virtual timeline, so
-a route that looked a side up among the real timelines alone would find
+stand in for: each of its two rows has one node on a virtual timeline, so
+a route that looked a node up among the real timelines alone would find
 neither row's timeline. The manifest is TimeToShare's fixture
 `groups/virtual_member.minimal.yaml` as it lies in the format's package:
 the real timelines `allegro` (quarters) and `recording` (seconds, `float`)
@@ -942,7 +965,7 @@ and the virtual timelines `allegro_by_hand`, `allegro_default` and
 test, both rows synchronous, certainty 1.0, without event names or
 provenance, each cell in the package form:
 
-| Row | MatchClaim | Side A: timeline, event, start | Side B: timeline, event, start |
+| Row | MatchClaim | First node: timeline, event, start | Second node: timeline, event, start |
 | --- | --- | --- | --- |
 | 0 | `claim_1` | `recording` `onset_1` 1.5 | `allegro_default` `note_1` 3/2 |
 | 1 | `claim_2` | `allegro_by_hand` `note_2` 7/2 | `recording` `onset_2` 2.25 |
@@ -950,16 +973,19 @@ provenance, each cell in the package form:
 **The table route** answers 200, its header without `arrays` exactly
 `{"format": "tilie-match-claims", "version": 1, "rows": 2, "timelines":
 [allegro_by_hand fraction, allegro_default fraction, recording float],
-"actors": [], "beliefs": ["true", "false", "unlikely"]}`, the virtual
-timelines with the number type of their entries, and the arrays
-`claim_ids` `claim_1` and `claim_2` joined by a line feed, `a.timeline`
-2 0, `b.timeline` 1 2, `start_present` 1 1, `end_present` 0 0, `a.start`
-1.5 (over `0/0`) and 7/2, `b.start` 3/2 and 2.25, both end columns zeros,
+"actors": [], "beliefs": ["true", "false", "unlikely"], "not_shown":
+[]}`, the virtual timelines with the number type of their entries, and the
+arrays `claim_ids` `claim_1` and `claim_2` joined by a line feed,
+`a.timeline` 1 0, `b.timeline` 2 2 (side A the node whose timeline ID
+sorts first, so `claim_1`'s nodes are swapped), `start_present` 1 1,
+`end_present` 0 0, `a.start` 3/2 and 7/2, `b.start` 1.5 (over `0/0`) and
+2.25, both end columns zeros,
 `belief_offsets` 0 0 0 and no belief.
 
 **The events route**, asked `["claim_2", "claim_1"]`, answers 200 the two
-rows above in that order, each of exactly its nine members: the virtual
-timeline's ID read back as the table states it.
+rows above in that order, each its nodes in the table's order, each node
+of exactly its six members: the virtual timeline's ID read back as the
+table states it.
 
 **The belief route**, `https://example.org/people/editor` `false` in
 `claim_1` on 2026-11-22, answers 200 a Parquet file whose columns are the
@@ -973,17 +999,20 @@ array as above.
 ## A package's shared MatchClaim table
 
 A package's manifests may share one MatchClaim table, each manifest's
-`MatchClaim` resource listing the timelines whose rows it reads; a reader
-of the manifest keeps the MatchClaims either of whose timelines the
-resource lists and passes over the others (TimeToShare's README,
-"Resources"; `timetoshare.tables.read_table` with `timelines`). The four
-MatchClaim routes read a posted table so: before the checks, they keep the
-rows either of whose timelines the manifest's first `MatchClaim` resource
-lists, the one whose table the editor loads. A manifest naming no such
+`MatchClaim` resource listing the timelines whose rows it reads. A
+MatchClaim belongs to every manifest holding at least two of its distinct
+timelines, one whose nodes all lie on one timeline to the manifest holding
+it (TimeToShare's README, "Packages"). The four MatchClaim routes read a
+posted table so: before the checks, they keep the MatchClaims at least two
+of whose timelines the manifest's first `MatchClaim` resource lists (the
+one whose table the editor loads), or the one timeline all their nodes lie
+on, and pass over the others. A manifest naming no such
 resource is a manifest alone and reads every row, so a row of a timeline
 it does not hold is refused, as it was before tables were shared
 (TimeToShare's README, "Packages"). A MatchClaim with one timeline listed
-and the other not is kept, so the checks still refuse it. A problem's `row` is the row's index
+and the other not belongs to no manifest holding the other and is passed
+over (TimeToShare's own reader keeps it, and its checks refuse it). A
+problem's `row` is the row's index
 in the table posted, so it names the row in the file the user holds.
 
 The oracle is TimeToShare's package fixture `packages/0.2.0/shared`
@@ -999,7 +1028,7 @@ other member null. Its five rows, written
 out by hand in the test, never read off an answer; every one synchronous,
 certainty 1.0, without event names:
 
-| Row | MatchClaim | Side A: timeline, event, start | Side B: timeline, event, start | End |
+| Row | MatchClaim | First node: timeline, event, start | Second node: timeline, event, start | End |
 | --- | --- | --- | --- | --- |
 | 0 | `claim_1` | `clt_1` `note_1` 0/1 | `dpt_1` `projection_1` 0 | – |
 | 1 | `claim_2` | `clt_1` `note_2` 1/1 | `dpt_1` `projection_2` 44100 | – |
@@ -1014,9 +1043,11 @@ folder table: its one file.
 **The table route.** Against `bach.tts.yaml` the answer's header, without
 `arrays`, is exactly `{"format": "tilie-match-claims", "version": 1,
 "rows": 3, "timelines": [clt_1 fraction, dpt_1 int], "actors": [],
-"beliefs": ["true", "false", "unlikely"]}` and its arrays `claim_ids`
-`claim_1`, `claim_2`, `claim_5`; `a.timeline` 0 0 1; `b.timeline` 1 1 0;
-`a.start` 0/1, 1/1, 132300; `b.start` 0, 44100, 3/1; `start_present` 1 1
+"beliefs": ["true", "false", "unlikely"], "not_shown": []}` and its
+arrays `claim_ids` `claim_1`, `claim_2`, `claim_5`; `a.timeline` 0 0 0;
+`b.timeline` 1 1 1 (side A on `clt_1`, which sorts first, so `claim_5`'s
+nodes are swapped); `a.start` 0/1, 1/1, 3/1; `b.start` 0, 44100, 132300;
+`start_present` 1 1
 1; `end_present` 0 0 0, the ends zero; `belief_offsets` 0 0 0 0, no
 `belief_actors` and no `belief_words` (S states no belief). Against
 `handel.tts.yaml`: `rows` 2, `timelines` `[clt_2 fraction, dpt_2 int]`,
@@ -1027,12 +1058,13 @@ folder table: its one file.
 answer's `rows`, so it counts the manifest's MatchClaims alone.
 
 **The events route.** Against Bach, `claims` `["claim_1", "claim_2",
-"claim_5"]` answers rows 0, 1 and 4 above, each of exactly the route's
-nine members, `event_*_name` `null`; against Handel, `["claim_3",
+"claim_5"]` answers rows 0, 1 and 4 above, the nodes in the table's
+order, each node of exactly its six members, `event_name` and `parse_id`
+`null`; against Handel, `["claim_3",
 "claim_4"]` answers rows 2 and 3. Against Bach, `["claim_3"]` answers 422
 `{"detail": {"path": ["claims", 0], "message": "the MatchClaim 'claim_3'
-is no MatchClaim of the manifest: its MatchClaim resource lists neither of
-its timelines"}}`: a row passed over is no row of the table the manifest
+is no MatchClaim of the manifest: its MatchClaim resource lists neither
+two of its timelines nor the one all its nodes lie on"}}`: a row passed over is no row of the table the manifest
 reads, and the refusal says so, apart from an ID the table lacks:
 `["claim_99"]` answers 422 at `["claims", 0]` with `the MatchClaim table
 has no MatchClaim 'claim_99'`.
@@ -1043,8 +1075,8 @@ has no MatchClaim 'claim_99'`.
 "https://example.org/aligner"}`, the absent members left out); against
 Handel, `["claim_3", "claim_4"]` likewise; against Bach, `["claim_4"]`
 answers 422 at `["claims", 0]` with `the MatchClaim 'claim_4' is no
-MatchClaim of the manifest: its MatchClaim resource lists neither of its
-timelines`, and `["claim_99"]` with `the MatchClaim table has no
+MatchClaim of the manifest: its MatchClaim resource lists neither two of
+its timelines nor the one all its nodes lie on`, and `["claim_99"]` with `the MatchClaim table has no
 MatchClaim 'claim_99'`.
 
 **The belief route** writes the whole table: the rows it passed over
@@ -1066,27 +1098,41 @@ file; with `bach.tts.yaml`, it is the Bach answer above but `actors` `[A]`,
 
 Against Bach, A's `true` in
 `claim_3` answers 422 at `["claim"]`, `the MatchClaim 'claim_3' is no
-MatchClaim of the manifest: its MatchClaim resource lists neither of its
-timelines`; in `claim_99`, `the MatchClaim table has no MatchClaim
+MatchClaim of the manifest: its MatchClaim resource lists neither two of
+its timelines nor the one all its nodes lie on`; in `claim_99`, `the MatchClaim table has no MatchClaim
 'claim_99'`.
 
-**A MatchClaim reaching outside the manifest.** The fixture's file with a
-sixth row, `claim_6`, from `clt_1` 0/1 to `dpt_9` 0 (a timeline no manifest
-of the package holds), posted with `bach.tts.yaml`: the table route answers
-422 at path `[]` with the one problem `unknown_timeline` at row 5, column
-`["timeline_b_id"]`, whose message is the answer's and quotes `'dpt_9'`,
-as TimeToShare's `match_claim_problems` refuses the rows `read_table`
-keeps for Bach's resource (the same problem, there at row 3 of the four
-rows kept); the events, provenance and belief routes answer the same
-refusal. Posted with `handel.tts.yaml`, the row is passed over with Bach's
-and the table route answers Handel's answer above.
+**A MatchClaim belonging to no manifest.** The fixture's file with a sixth
+row, `claim_6`, synchronous, from `clt_1` 0/1 to `dpt_9` 0 (a timeline no
+manifest of the package holds): Bach's resource lists one of its two
+timelines, so it is no MatchClaim of Bach's and is passed over; the table
+route answers Bach's answer above against `bach.tts.yaml` and Handel's
+against `handel.tts.yaml`, and the events route asked `["claim_6"]`
+against Bach answers 422 at `["claims", 0]` with the passed-over message
+above. TimeToShare's own reader still keeps the row for Bach's resource,
+and its `match_claim_problems` refuses it: the one problem
+`unknown_timeline` at row 3 of the four rows kept, column `["nodes", 1,
+"timeline_id"]`.
+
+**MatchClaims of more than two nodes, or on one timeline.** The fixture's
+file with two more rows, copying `claim_1`'s other cells: `claim_7`,
+synchronous, on `clt_1` (`note_1` 0/1), `dpt_1` (`projection_1` 0) and
+`clt_2` (`note_5` 0/1), and `claim_8`, not synchronous, two nodes on
+`clt_1` (`note_1` 0/1, `note_2` 1/1). Bach's resource lists two of
+`claim_7`'s timelines and the one of `claim_8`, so both are Bach's: the
+table route answers Bach's arrays above, its header with `not_shown`
+`[{"id": "claim_7", "reason": "3 nodes"}, {"id": "claim_8", "reason": "two
+nodes on one timeline"}]`. Handel's lists one of `claim_7`'s timelines and
+not `claim_8`'s: both are passed over and the table route answers
+Handel's answer above.
 
 **A manifest naming no MatchClaim resource.** `bach.tts.yaml` with its
 `resources` left out (posted as JSON), with the fixture's file: every
 route answers 422 at path `[]`, message `the manifest has no timeline
 'clt_2'`, and exactly the four problems `unknown_timeline` at row 2
-column `["timeline_a_id"]`, row 2 `["timeline_b_id"]`, row 3
-`["timeline_a_id"]` and row 3 `["timeline_b_id"]`, their messages `the
+column `["nodes", 0, "timeline_id"]`, row 2 `["nodes", 1, "timeline_id"]`,
+row 3 `["nodes", 0, "timeline_id"]` and row 3 `["nodes", 1,
+"timeline_id"]`, their messages `the
 manifest has no timeline 'clt_2'`, `… 'dpt_2'`, `… 'clt_2'`, `…
 'dpt_2'`: Handel's rows are refused, never passed over, as TimeToShare's
 `match_claim_problems` refuses them for the whole table.
