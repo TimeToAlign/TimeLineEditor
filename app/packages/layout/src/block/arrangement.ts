@@ -11,7 +11,13 @@
  */
 
 import { cardAddress, idAddress, placeKeyText, type Real } from "@timetoalign/tilie-core";
-import { type Anchor, type Column, compareByName, type Row } from "@timetoalign/tilie-core/drawing";
+import {
+  type Anchor,
+  type Column,
+  compareByName,
+  type Row,
+  stacksOf,
+} from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { NumberType } from "@timetoalign/timetoshare";
 import { packed } from "../arrangement.ts";
@@ -209,6 +215,7 @@ export function rowLayout(
   // group hangs on, on the first such root in name order, its stretch starting where the run of
   // the first group placed on that root puts its start.
   const inColumn = new Map<string, number>();
+  const stacks = stacksOf(manifest);
   for (const row of rows) {
     for (const column of row.columns) {
       const items = drawnItems(column);
@@ -241,7 +248,15 @@ export function rowLayout(
             : runOf(refAt, s0, known(inColumn, ref))(own.start) - runOf(ownAt, s0, 0)(own.start),
         );
       }
-      for (const id of items) if (!inColumn.has(id)) put(id, 0);
+      // An item placed by no anchor stands at the x of its stack's first item so placed (the column's
+      // first item counted), directly above or below it; any other at 0.
+      const byAnchor = new Set(placedOrder);
+      for (const id of items) {
+        if (inColumn.has(id)) continue;
+        const stack = stacks.find((each) => each.includes(id)) ?? [];
+        const by = stack.find((each) => byAnchor.has(each));
+        put(id, by === undefined ? 0 : known(inColumn, by));
+      }
     }
   }
 
