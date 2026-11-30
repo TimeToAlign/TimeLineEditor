@@ -6,9 +6,10 @@
  * line where their extents leave room, each group standing where its anchor's
  * stretch lies on its roots. Every other ancestor card than the once card a
  * column's anchor lies on is kept behind its group's frame, as in a block not
- * arranged, so that no group stands apart from a root it hangs on. The
- * row, the shared roots and the anchors are core's (`rowOf`); this module
- * places them.
+ * arranged, so that no group stands apart from a root it hangs on. One under
+ * another, a root of the common unit at the one scale is drawn once: its first
+ * group's card, grown to lie behind every group hanging on it. The row, the
+ * shared roots and the anchors are core's (`rowOf`); this module places them.
  */
 
 import { cardAddress, idAddress, placeKeyText, type Real } from "@timetoalign/tilie-core";
@@ -277,10 +278,24 @@ export function rowLayout(
     behind(context, block, placed, s0).map((at) => [placeKeyText(at.key), at] as const),
   );
   const atShared = (at: Behind) => scaled !== undefined && common(at);
-  // A shared root of the common unit is drawn behind each group hanging on it, not once.
+  // The roots of the common unit at the one scale, each drawn once behind every group hanging on it.
   const commonRoots = new Set(
     [...ats.values()].filter(atShared).map((at) => at.ancestor.root.timeline.id),
   );
+  // Each root of the common unit is drawn once, as the card of its first group in the item order,
+  // lying behind every group hanging on it (section 8.8, Drawn once); its groups in item order.
+  const headOf = new Map<string, Behind>();
+  const groupsOfRoot = new Map<string, string[]>();
+  for (const at of ats.values()) {
+    if (!atShared(at)) continue;
+    const id = at.ancestor.root.timeline.id;
+    if (!headOf.has(id)) headOf.set(id, at);
+    const groups = groupsOfRoot.get(id) ?? [];
+    if (!groups.includes(at.key.item)) groups.push(at.key.item);
+    groupsOfRoot.set(id, groups);
+  }
+  const isHead = (at: Behind) => headOf.get(at.ancestor.root.timeline.id)?.key.item === at.key.item;
+  const headAt = (at: Behind) => known(headOf, at.ancestor.root.timeline.id);
   // Where each root of the common unit is cut, the same behind every frame: by the mode of its
   // first card in the item order, since one root drawn behind several frames is cut in one place.
   const cutsFound = new Map<string, Cuts>();
@@ -364,7 +379,7 @@ export function rowLayout(
     for (const item of placed) {
       const at = anchors.get(item.key.item);
       if (at !== undefined)
-        uniformX.set(item.key.item, uniformOf(at).X(at.below) - item.scale * s0);
+        uniformX.set(item.key.item, uniformOf(headAt(at)).X(at.below) - item.scale * s0);
     }
     // An item of a stack placed by no root stands at the x of the first of its stack's items that is.
     for (const item of placed) {
@@ -403,7 +418,7 @@ export function rowLayout(
     return made;
   };
   const ownRoot = (at: Behind): ElidedRoot | undefined => {
-    if (atShared(at)) return uniformRoot(at);
+    if (atShared(at)) return isHead(at) ? uniformRoot(at) : undefined;
     if (shared.has(at.ancestor.root.timeline.id) && onLine.has(placeKeyText(at.key))) {
       return undefined;
     }
@@ -438,7 +453,7 @@ export function rowLayout(
     ? 0
     : Math.max(
         P,
-        ...[...ats.values()].filter(atShared).map((at) => P + at.item.scale * uniformOf(at).s0),
+        ...[...headOf.values()].map((at) => P + at.item.scale * uniformOf(at).s0),
         ...[...uniformX].map(([id, x]) => {
           const index = indexAt(id);
           return P - (x + nth(placed, index).scale * nth(frames, index).x);
@@ -821,6 +836,45 @@ export function rowLayout(
     const place = { x: item.x, y: item.y, scale: item.scale };
     return { ...card, place, exposure: { ...card.exposure, place } };
   });
+  // A root of the common unit drawn once: its first group's card spans every group hanging on it,
+  // from as far above the highest frame and below the lowest one as it reaches past its own frame.
+  const frameOf = new Map(final.map((item) => [item.key.item, item] as const));
+  const spanned = ownPlaced.map((card): LaidAncestorCard => {
+    const root = card.ref.key?.member;
+    if (root === undefined) return card;
+    const groups = groupsOfRoot.get(root);
+    const head = headOf.get(root);
+    if (groups === undefined || head === undefined || head.key.item !== card.group) return card;
+    if (groups.length < 2) return card;
+    const frames = groups.flatMap((id) => {
+      const item = frameOf.get(id);
+      return item === undefined ? [] : [item];
+    });
+    const own = known(frameOf, card.group);
+    const { scale } = card.place;
+    const cardTop = card.place.y + scale * card.y;
+    const cardBottom = cardTop + scale * card.height;
+    const above = Math.max(0, own.y - cardTop);
+    const below = Math.max(0, cardBottom - (own.y + own.scale * own.height));
+    const top = Math.min(cardTop, ...frames.map((item) => item.y - above));
+    const bottom = Math.max(
+      cardBottom,
+      ...frames.map((item) => item.y + item.scale * item.height + below),
+    );
+    const y = (top - card.place.y) / scale;
+    const height = (bottom - top) / scale;
+    const shadow = card.bottoms.length === 0 ? 0 : nth(card.bottoms, 0) - (card.y + card.height);
+    return {
+      ...card,
+      groups,
+      elements: card.elements.map((element, index) =>
+        index === 0 && element.type === "ancestor_card" ? { ...element, y, height } : element,
+      ),
+      y,
+      height,
+      bottoms: [y + height + shadow],
+    };
+  });
   // The once cards row by row, each row's line by line from the top and on each line from the left.
   const written = laidRows.flatMap(({ once, lines }) => {
     const cardOf = new Map(
@@ -841,7 +895,7 @@ export function rowLayout(
           ? laidOnce(context, card, known(onceTops, card), groupsOn(known(rowOfRoot, root), root))
           : [],
       ),
-      ...ownPlaced,
+      ...spanned,
     ],
     roots: written.map(({ root }) => root),
   };

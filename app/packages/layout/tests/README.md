@@ -2621,24 +2621,26 @@ specification orders the operations.
    order, Recapitulation, Exposition, Development. The drawing states
    `{direction: vertical, columns: [[page], [group_3, group_1, group_2]],
    roots: [score]}`: `session` is in seconds, the common unit, so it is
-   drawn behind each frame hanging on it and not once. The cards recorded:
-   `score`'s once card of Recapitulation (`groups` `[group_3, group_1,
-   group_2]`), `session` behind Recapitulation, `score` and `session`
-   behind Exposition, `score` behind Development, each of the last four
-   `groups` its own group.
+   drawn at the one scale, once, as one card behind both frames hanging on
+   it. The cards recorded: `score`'s once card of Recapitulation (`groups`
+   `[group_3, group_1, group_2]`), `session`'s one card, laid out behind
+   Recapitulation, `groups` `[group_3, group_1]`, its box reaching from
+   Recapitulation's top to Exposition's bottom at least, then `score`
+   behind Exposition and `score` behind Development, each `groups` its
+   own group.
    - The block grows to the left for a card of `score`: `page` lies at `P`
      in place coordinates (`8 + origin.x`), and the leftmost card or item
      at the block's `P`, 8; Development, which hangs on no root of seconds,
      at `P` too.
    - One scale: the frames cover 0.0–30.0 and 100.0–130.0 of `session`, 60
-     seconds, so one second is 400 / 60 long: both lines of `session` run
-     from one `X0` to `X0 + 400 × (130 / 60)`; `take_a`'s line starts at
+     seconds, so one second is 400 / 60 long: the one line of `session`
+     runs from `X0` to `X0 + 400 × (130 / 60)`; `take_a`'s line starts at
      `X0`, `take_b`'s at `X0 + 400 × (100 / 60)`, each 200 long (30
      seconds); compared exactly.
-   - Overlay: the set of ordinates of `session`'s card lines equals the set
-     of ordinates of the faded `ancestor` lines of `session` in the frames,
-     two of them: each card lies behind its frame, on the frame's line of
-     it.
+   - Overlay: each of the two frames keeps its faded `ancestor` line of
+     `session`; the one card's line lies on the first (highest) of them,
+     the card laid out behind its first frame as before and then grown to
+     span the second.
 2a. **One scale for the roots** (section 8.8, One scale), on a manifest
    built in the test: four roots of seconds, A (100) holding `a1` 0–10 and
    `a2` 40–50, B (25) `b1` 2–7, C (80) `c1` 10–20 and `c2` 50–60, D (60)
@@ -2651,14 +2653,16 @@ specification orders the operations.
    - The scale: A, C and D have 20 seconds covered by their frames, B 5,
      so 400 / 20 = 20 canvas units a second, for the roots and the frames
      alike.
-   - `custom`: every root whole, one card behind each of its groups (two
-     for A, C and D, one for B), each line from one `X0` to `X0 + 20 × λ`
+   - `custom`: every root whole, one card for each root, behind both its
+     groups for A, C and D (`groups` of two, the card's box reaching from
+     the first frame's top to the second's bottom at least), behind its one
+     group for B, each line from one `X0` to `X0 + 20 × λ`
      (2000, 500, 1600, 1200 long); every excerpt's line in its frame from
      `X0 + 20 × offset` to that plus `20 × length`; the least left edge of
      the cards and frames is `P`, 8.
-   - Overlay, in both drawings: for each root the set of its card lines'
-     ordinates equals the set of ordinates of its faded `ancestor` lines in
-     the frames, one per group.
+   - Overlay, in both drawings: every frame keeps its faded `ancestor`
+     line of its root, one per group; each root's one card line lies on
+     the first (highest) of them.
    - `auto`: every free stretch is cut whole, since at 20 a second the 8
      canvas units after a span's end hold no further whole unit, each gap
      32 wide, so the card lines are drawn in pieces from `X0`: A `[0, 200]`
@@ -2988,16 +2992,18 @@ specification orders the operations.
       the once card below A's.
     - `horizontal` with an empty order: the whole drawing equals `null`'s.
     - `vertical`, `T` and its excerpts in seconds: one column `[[A, SA, B,
-      SB, C, SC]]`, no root drawn once; the cards recorded: `T` behind A, B
-      and C, each its own group's; every card line of `T` starts at one
-      `x`, and their ordinates are those of the faded lines of `T` in the
-      frames; the frames cover 0–14 and 60–70, 24 seconds, so `e1`, `e2`
-      and `e3` start at `X0 + 400 × (0 / 24)`, `(4 / 24)`, `(60 / 24)`;
-      SA, SB, SC at their groups' `x`, each the spacing 8 below the lower
-      of its group's bottom and its card's, and B (or its card, whichever
-      is higher) 8 below SA, C 8 below SB.
+      SB, C, SC]]`, no root drawn once in a row; the one card recorded:
+      `T` laid out behind A, `groups` `[A, B, C]`, its box reaching from
+      A's top to C's bottom at least; its one line lies on A's faded line
+      of `T`, each of the three frames keeping its own; the frames cover
+      0–14 and 60–70, 24 seconds, so `e1`, `e2` and `e3` start at `X0 +
+      400 × (0 / 24)`, `(4 / 24)`, `(60 / 24)`; SA, SB, SC at their
+      groups' `x`, each the spacing 8 below its group's bottom (A's card
+      reaches no lower than A while it is laid out behind A), and B 8
+      below SA, C 8 below SB.
     Before this rule the stack's lower items stood at the column's `x` 0,
-    piled at the start of the track, and B and C had no card of `T`.
+    piled at the start of the track; until the shared root was drawn
+    once, B and C each kept a card of `T` of their own.
 
 ## Labels in tiers and leader lines (`labels.test.ts`)
 

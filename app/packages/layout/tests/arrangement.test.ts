@@ -49,6 +49,25 @@ const arranged = (direction: ItemArrangement["direction"]) => ({
 const itemBoxes = (drawing: Drawing): DrawnBox[] =>
   drawing.boxes.filter((box) => box.item !== undefined);
 
+/**
+ * The one card of the root `id` drawn behind its groups: where two or more hang on it, its box
+ * contains every frame of the groups it names, from the highest one's top to the lowest one's
+ * bottom; one group's card lies behind its frame as it would without an arrangement.
+ */
+const spansItsGroups = (drawing: Drawing, id: string): DrawnBox => {
+  const cards = drawing.boxes.filter((box) => box.ancestor !== undefined && box.key?.member === id);
+  expect(cards).toHaveLength(1);
+  const card = nth(cards, 0);
+  const groups = card.ancestor?.groups ?? [];
+  for (const group of groups.length < 2 ? [] : groups) {
+    const frame = drawing.boxes.find((box) => box.item !== undefined && box.key?.item === group);
+    if (frame === undefined) throw new Error(`no frame ${group}`);
+    expect(card.y).toBeLessThanOrEqual(frame.y);
+    expect(card.y + card.height).toBeGreaterThanOrEqual(frame.y + frame.height);
+  }
+  return card;
+};
+
 describe("packing", () => {
   const sizes = [
     { width: 10, height: 5 },
@@ -126,7 +145,7 @@ describe("vertical, in columns", () => {
     expect(items[2]?.item?.stated).toEqual({ x: 500, y: 300 });
     expect(drawing.origin.y).toBe(0);
   });
-  it("states the columns and draws score once, session behind each frame hanging on it", () => {
+  it("states the columns and draws score once, session once behind the frames hanging on it", () => {
     expect(drawing.arrangement).toEqual({
       direction: "vertical",
       columns: [["page"], ["group_3", "group_1", "group_2"]],
@@ -137,21 +156,20 @@ describe("vertical, in columns", () => {
       cards.map((box) => [box.key?.member, box.ancestor?.group, box.ancestor?.groups]),
     ).toEqual([
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
-      ["session", "group_3", ["group_3"]],
+      ["session", "group_3", ["group_3", "group_1"]],
       ["score", "group_1", ["group_1"]],
-      ["session", "group_1", ["group_1"]],
       ["score", "group_2", ["group_2"]],
     ]);
+    spansItsGroups(drawing, "session");
   });
   it("draws session and the takes at one scale, 400 / 60 a second, from one start", () => {
     // `session` is the one root of seconds; its frames cover 0.0–30.0 and 100.0–130.0, 60 seconds.
+    // Its one card, behind Recapitulation and Exposition, draws it whole from `X0`.
     const X0 = lineOf("session", "group_3").xStart;
-    for (const group of ["group_3", "group_1"]) {
-      expect([lineOf("session", group).xStart, lineOf("session", group).xEnd]).toEqual([
-        X0,
-        X0 + 400 * (130 / 60),
-      ]);
-    }
+    expect([lineOf("session", "group_3").xStart, lineOf("session", "group_3").xEnd]).toEqual([
+      X0,
+      X0 + 400 * (130 / 60),
+    ]);
     // Each group where its first anchor on `session`, its take, starts: its take 200 long.
     expect(memberStart("take_a")).toBe(X0);
     expect(memberStart("take_b")).toBe(X0 + 400 * (100 / 60));
@@ -166,7 +184,7 @@ describe("vertical, in columns", () => {
       8 + drawing.origin.x,
     );
   });
-  it("lays each card of session behind its frame, on the frame's ancestor line of session", () => {
+  it("lays the one card of session behind both its frames, on the first one's line of it", () => {
     const cardLines = new Set(
       drawing.axes
         .filter((each) => each.address.id === "session" && each.ancestor !== undefined)
@@ -177,8 +195,9 @@ describe("vertical, in columns", () => {
         .filter((each) => each.type === "ancestor" && each.address.id === "session")
         .map((each) => ("y" in each ? each.y : Number.NaN)),
     );
-    expect(cardLines).toEqual(ancestorLines);
-    expect(cardLines.size).toBe(2);
+    // Each frame keeps its faded line of `session`; the one card lies on the first frame's.
+    expect(ancestorLines.size).toBe(2);
+    expect(cardLines).toEqual(new Set([Math.min(...ancestorLines)]));
   });
 });
 
@@ -230,8 +249,8 @@ describe("vertical, one scale for the roots", () => {
     const lengths = { A: 100, B: 25, C: 80, D: 60 };
     for (const [id, length] of Object.entries(lengths)) {
       const lines = linesOf(whole, id);
-      // A, C and D: one card behind each of their two groups; B: its one group's card.
-      expect(lines).toHaveLength(id === "B" ? 1 : 2);
+      // Every root one card, behind both groups of A, C and D, behind B's one group.
+      expect(lines).toHaveLength(1);
       for (const line of lines) expect([line.xStart, line.xEnd]).toEqual([X0, X0 + 20 * length]);
     }
     // `X0` is the least start at which no card and no frame lies left of `P`.
@@ -247,18 +266,19 @@ describe("vertical, one scale for the roots", () => {
       expect([line.xStart, line.xEnd]).toEqual([X0 + 20 * offset, X0 + 20 * offset + 20 * length]);
     }
   });
-  it("lays every card behind its frame, on the frame's ancestor line of its root", () => {
+  it("lays every root's one card behind all its frames, on the first one's line of it", () => {
     for (const drawing of [whole, cut]) {
       for (const id of ["A", "B", "C", "D"]) {
-        // One card behind each frame, its line at the ordinate of the frame's faded line of it.
+        // One card behind every frame of the root, its line at the first frame's faded line of it.
         const cardLines = new Set(linesOf(drawing, id).map((each) => each.line));
         const ancestorLines = new Set(
           drawing.elements
             .filter((each) => each.type === "ancestor" && each.address.id === id)
             .map((each) => ("y" in each ? each.y : Number.NaN)),
         );
-        expect(cardLines).toEqual(ancestorLines);
-        expect(cardLines.size).toBe(id === "B" ? 1 : 2);
+        expect(ancestorLines.size).toBe(id === "B" ? 1 : 2);
+        expect(cardLines).toEqual(new Set([Math.min(...ancestorLines)]));
+        expect(spansItsGroups(drawing, id).ancestor?.groups).toHaveLength(id === "B" ? 1 : 2);
       }
     }
   });
@@ -288,7 +308,7 @@ describe("vertical, one scale for the roots", () => {
     for (const [id, expected] of Object.entries(pieces)) {
       const lines = linesOf(cut, id);
       const groups = [...new Set(lines.map((each) => each.ancestor?.group))];
-      expect(groups).toHaveLength(id === "B" ? 1 : 2);
+      expect(groups).toHaveLength(1);
       for (const group of groups) {
         expect(
           lines
@@ -351,7 +371,7 @@ describe("vertical, one scale for the roots", () => {
     const auto = drawnManifest(withElisions(tracks("auto"), stored), vertical);
     for (const drawing of [custom, auto]) {
       const X0 = nth(linesOf(drawing, "A"), 0).xStart;
-      for (const group of ["GA1", "GA2"]) {
+      for (const group of ["GA1"]) {
         expect(
           piecesOf(drawing, "A")
             .filter(([each]) => each === group)
@@ -1307,7 +1327,7 @@ describe("every group over its track, every stack in its group's column", () => 
     ).toEqual(byDefault);
   });
 
-  it("vertical, T in seconds: one column, A, B and C each over their own card of T at one scale", () => {
+  it("vertical, T in seconds: one column, A, B and C over one card of T at one scale", () => {
     const drawing = drawnManifest(manifest("seconds"), {
       arrangement: { direction: "vertical", order: [] },
     });
@@ -1318,20 +1338,18 @@ describe("every group over its track, every stack in its group's column", () => 
     });
     const cards = cardsOf(drawing);
     expect(cards.map((box) => box.ancestor)).toEqual([
-      { group: "A", member: "e1", groups: ["A"] },
-      { group: "B", member: "e2", groups: ["B"] },
-      { group: "C", member: "e3", groups: ["C"] },
+      { group: "A", member: "e1", groups: ["A", "B", "C"] },
     ]);
-    // Every card of `T` starts its line at one `X0` and lies on its frame's ancestor line of `T`.
+    const [card] = cards as [DrawnBox];
+    expect(spansItsGroups(drawing, "T")).toEqual(card);
+    // The one card of `T` draws its line once, on A's ancestor line of `T`; every frame keeps its own.
     const lines = drawing.axes.filter((each) => each.address.id === "T" && each.ancestor);
-    expect(new Set(lines.map((each) => each.xStart)).size).toBe(1);
-    expect(new Set(lines.map((each) => each.line))).toEqual(
-      new Set(
-        drawing.elements
-          .filter((each) => each.type === "ancestor" && each.address.id === "T")
-          .map((each) => ("y" in each ? each.y : Number.NaN)),
-      ),
-    );
+    expect(lines).toHaveLength(1);
+    const ancestorLines = drawing.elements
+      .filter((each) => each.type === "ancestor" && each.address.id === "T")
+      .map((each) => ("y" in each ? each.y : Number.NaN));
+    expect(ancestorLines).toHaveLength(3);
+    expect(nth(lines, 0).line).toBe(Math.min(...ancestorLines));
     const [a, sa, b, sb, c, sc] = ["A", "SA", "B", "SB", "C", "SC"].map((id) =>
       boxOf(drawing, id),
     ) as [DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox];
@@ -1345,14 +1363,12 @@ describe("every group over its track, every stack in its group's column", () => 
       X0 + 400 * (60 / 24),
     ]);
     expect([sa.x, sb.x, sc.x]).toEqual([a.x, b.x, c.x]);
-    // Each stacked item the spacing below its group and the card behind it.
-    const [cardA, cardB, cardC] = cards as [DrawnBox, DrawnBox, DrawnBox];
-    const below = (frame: DrawnBox, card: DrawnBox) =>
-      Math.max(frame.y + frame.height, card.y + card.height) + 8;
-    expect(sa.y).toBe(below(a, cardA));
-    expect(sb.y).toBe(below(b, cardB));
-    expect(sc.y).toBe(below(c, cardC));
-    expect(Math.min(b.y, cardB.y)).toBe(sa.y + sa.height + 8);
-    expect(Math.min(c.y, cardC.y)).toBe(sb.y + sb.height + 8);
+    // Each stacked item the spacing below its group, each group the spacing below the item above:
+    // B and C carry no card of their own; A's card is laid out behind A before it spans the rest.
+    expect(sa.y).toBe(a.y + a.height + 8);
+    expect(sb.y).toBe(b.y + b.height + 8);
+    expect(sc.y).toBe(c.y + c.height + 8);
+    expect(b.y).toBe(sa.y + sa.height + 8);
+    expect(c.y).toBe(sb.y + sb.height + 8);
   });
 });

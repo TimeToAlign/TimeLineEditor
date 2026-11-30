@@ -2511,15 +2511,17 @@ group hanging on its root, `{item: group_1, member: score}` and `{item:
 group_1, member: session}`; Vertical draws `score` once (the three groups
 stand in one column, laid out as a row of that column alone), keyed
 `{item: group_2, member: score}` ("Development" first), and `session`,
-in seconds, at one scale behind each frame hanging on it, never once. `blockMotion` from Vertical to Horizontal:
+in seconds, once at one scale, one card behind both frames hanging on it,
+keyed by the first of them, `{item: group_1, member: session}`. `blockMotion` from Vertical to Horizontal:
 the item motions come first, so a member card of a moving frame takes the
 frame's motion. One under another, the groups below the column's anchor
-keep their own cards of the roots they hang on (Exposition's of `score`,
-Recapitulation's of `score` and `session`). From Vertical to Horizontal
+keep their own cards of the roots they hang on in quarters (Exposition's
+and Recapitulation's of `score`). From Vertical to Horizontal
 `{item: group_2, member: score}`, the once card, leaves, fading (opacity
 1 at 0, ½ at ½, nothing at 1 as it is gone) where it was, and
-Recapitulation's two kept cards leave fading too, travelling with their
-frame; `{item: group_1, member: score}`, Exposition's kept card one under
+Recapitulation's kept card of `score` leaves fading too, travelling with
+its frame; `session`'s card is drawn under `{item: group_1, member:
+session}` in both and moves; `{item: group_1, member: score}`, Exposition's kept card one under
 another and the once card side by side, is drawn in both and moves
 (opacity 1 at 0): a once card lies behind several frames and unfolds out
 of no member card; back from Horizontal to Vertical nothing leaves and

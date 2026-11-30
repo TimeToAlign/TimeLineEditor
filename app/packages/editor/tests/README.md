@@ -1802,14 +1802,16 @@ at the length 400 and scale 1:
    geometry."
 5. A root behind several frames. In `bundles/bundle_arranged_roots`
    `session` hangs under `group_1` and `group_3`. One under another it is
-   drawn behind each of them, two drawings under one address, each
-   981.9196 wide and 63.3789 high at scale 1; side by side once behind
-   both, 1873.4233 wide and 83.9531 high. Its card shows `Scale 1`,
+   drawn once, one card behind both frames (its `groups` `[group_1,
+   group_3]`), 981.9196 wide at scale 1 and as high as the two frames
+   it spans, 416.5 (the layout's tests prove the span); side by side once
+   behind both, 1873.4233 wide and 83.9531 high. Its card shows `Scale 1`,
    `Spacing 4`, `Margin 0`, `Container width 981.92`, `Container height
-   63.38`, `Drawn behind 2` one under another, and the same with `1873.42`
+   416.5`, `Drawn behind 2` one under another, and the same with `1873.42`
    and `83.95` side by side. After stating `group_3`'s place `{scale: 1.5}`
-   one under another, the first drawing's rows stand (`group_1`'s scale 1)
-   and "Drawn behind" reads `2, each at its own scale`. None for
+   one under another, the one card's rows stand at `group_1`'s scale 1,
+   its height grown with the larger frame it spans to 532.97, and "Drawn
+   behind" reads `2`. None for
    `session`'s card with `score`'s card or with `group_1` selected too.
 
 **A selected region** (`regionRows`, `inspector-bands.test.ts`). A region

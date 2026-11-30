@@ -80,16 +80,20 @@ describe("blockMotion between one under another and side by side", () => {
     expect(holder?.key).toBe(placeKeyText({ item: "group_2" }));
   });
 
-  it("draws the shared roots once, keyed by the first column hanging on each, session not one under another", () => {
+  it("draws the shared roots once, keyed by the first column or frame hanging on each", () => {
     const onceKeys = (drawing: Drawing) =>
       drawing.boxes
         .filter((box) => (box.ancestor?.groups.length ?? 0) > 1 && box.key !== null)
         .map((box) => placeKeyText(box.key ?? { item: "" }))
         .sort();
-    // One under another `session`, in seconds, lies at one scale behind each frame hanging on it.
-    expect(onceKeys(VERTICAL.drawing)).toEqual([
-      placeKeyText({ item: "group_2", member: "score" }),
-    ]);
+    // One under another `session`, in seconds, lies at one scale, once, behind both frames hanging
+    // on it, keyed by the first of them.
+    expect(onceKeys(VERTICAL.drawing)).toEqual(
+      [
+        placeKeyText({ item: "group_1", member: "session" }),
+        placeKeyText({ item: "group_2", member: "score" }),
+      ].sort(),
+    );
     expect(onceKeys(HORIZONTAL.drawing)).toEqual(
       [
         placeKeyText({ item: "group_1", member: "score" }),
@@ -100,12 +104,12 @@ describe("blockMotion between one under another and side by side", () => {
 
   it("fades out the cards under keys side by side no longer draws", () => {
     const motion = blockMotion(VERTICAL, HORIZONTAL, measure);
-    // One under another, Development's once card of `score` and Recapitulation's kept cards of
-    // `score` and `session` (it stands below the column's anchor on both); side by side none.
+    // One under another, Development's once card of `score` and Recapitulation's kept card of
+    // `score` (it stands below the column's anchor); side by side none. `session`'s one card lies
+    // under Exposition's key in both.
     expect(motion.leaving.map((card) => card.key)).toEqual([
       placeKeyText({ item: "group_2", member: "score" }),
       placeKeyText({ item: "group_3", member: "score" }),
-      placeKeyText({ item: "group_3", member: "session" }),
     ]);
     const origin = {
       dx: HORIZONTAL.drawing.origin.x - VERTICAL.drawing.origin.x,

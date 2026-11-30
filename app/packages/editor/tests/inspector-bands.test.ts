@@ -843,13 +843,13 @@ describe("ancestorCardRows", () => {
       ["Drawn behind", behind],
     ];
 
-    it("shows one set of rows for the drawings behind each frame, one under another", () => {
+    it("shows the rows of its one card behind both frames, one under another", () => {
       const store = arrangedStore("vertical");
       const drawings = stored(store.view, A).drawing.boxes.filter(
         (box) => box.ancestor !== undefined && box.address.id === "session",
       );
-      expect(drawings.map((box) => box.ancestor?.group)).toEqual(["group_1", "group_3"]);
-      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "63.38", "2"));
+      expect(drawings.map((box) => box.ancestor?.groups)).toEqual([["group_1", "group_3"]]);
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "416.5", "2"));
     });
 
     it("shows the rows of the card drawn once behind both, side by side", () => {
@@ -857,16 +857,14 @@ describe("ancestorCardRows", () => {
       expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("1873.42", "83.95", "2"));
     });
 
-    it("shows the first drawing's rows and says the frames' scales differ", () => {
+    it("shows its one card's rows at its first frame's scale when the frames' scales differ", () => {
       const store = arrangedStore("vertical");
       const refusal = store.dispatch({
         type: "set",
         changes: [{ target: at(A, { id: "group_3" }), values: { place: { scale: 1.5 } } }],
       });
       expect(refusal).toBe(null);
-      expect(ancestorRows(store, [card("session")])).toEqual(
-        rowsOf("981.92", "63.38", "2, each at its own scale"),
-      );
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "532.97", "2"));
     });
 
     it("is none for a selection naming another root or a frame too", () => {
