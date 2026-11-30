@@ -379,8 +379,25 @@ export function rowLayout(
       entry: stored === undefined ? scope.rootEntry : stored.entry,
     }));
     const axis = gaps.length === 0 ? undefined : placedAxis(scope, gaps, [], local);
+    // Behind two or more groups the card stands for all of them: the row of their members is named
+    // by the root, never by the first group's member (section 8.8, Drawn once).
+    const id = at.ancestor.root.timeline.id;
+    const groupMembers = new Set(
+      (groupsOfRoot.get(id)?.length ?? 0) > 1
+        ? [...ats.values()]
+            .filter((each) => atShared(each) && each.ancestor.root.timeline.id === id)
+            .map((each) => each.ancestor.member.timeline.id)
+        : [],
+    );
     const layout =
-      axis === undefined ? first : layoutScope(withAxis(scope, axis), at.key, undefined);
+      axis === undefined && groupMembers.size === 0
+        ? first
+        : layoutScope(
+            axis === undefined ? scope : withAxis(scope, axis),
+            at.key,
+            undefined,
+            groupMembers,
+          );
     const made: Uniform = {
       at: { ...at, LA },
       first,

@@ -155,11 +155,15 @@ export function layoutMember(
  * apart as the ordinates `aligned` of their timelines' lines in the root's
  * drawing alone (section 8.3), and the heights; the ordinates, from the
  * root's line down, once `drawAt` gives the member drawing's start and top.
+ * The top row holding a line of `byRoot` is named by the root instead, and
+ * the other such rows not at all: a root drawn once behind several groups
+ * names none of their members (section 8.8, Drawn once).
  */
 export function layoutScope(
   scope: Scope,
   card: PlaceKey,
   aligned: ReadonlyMap<string, number> | undefined,
+  byRoot: ReadonlySet<string> = new Set(),
 ): MemberLayout {
   const { rootEntry } = scope;
 
@@ -174,10 +178,11 @@ export function layoutScope(
   // the top down is known once their ordinates are. A line that is not displayed hides its name,
   // so the root's row draws none where the root's line is hidden.
   const ancestorTexts = ancestorNames(ancestors).map((item) => rowName(scope, [item]));
-  const rowTexts = rowsBelow(rootRow).map((row) => ({
-    row,
-    text: rowName(scope, lineNames(row.lines.filter((line) => line.drawn))),
-  }));
+  const rowTexts = rowsBelow(rootRow).map((row) => {
+    const named = row.lines.some((line) => byRoot.has(line.manifest.id));
+    const lines = named ? [rootEntry] : row.lines.filter((line) => line.drawn);
+    return { row, named, text: rowName(scope, lineNames(lines)) };
+  });
   const drawnNames = [...ancestorTexts, ...rowTexts.map((item) => item.text)].filter(
     (text): text is RowName => text !== undefined,
   );
@@ -218,8 +223,10 @@ export function layoutScope(
             ],
       ),
       ...rowTexts
-        .map((item) => ({ text: item.text, y: known(ordinate, item.row) }))
+        .map((item) => ({ ...item, y: known(ordinate, item.row) }))
         .sort((left, right) => left.y - right.y)
+        // Of the rows named by the root, only the top one draws it.
+        .filter((item, index, all) => !item.named || all.findIndex((each) => each.named) === index)
         .flatMap((item) =>
           item.text === undefined ? [] : [nameElement(scope, item.text, n, item.y)],
         ),

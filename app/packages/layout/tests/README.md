@@ -5541,6 +5541,16 @@ another and touch without overlapping; each unit is drawn in the default arrange
   The axis of a once card), and the expected x is the abscissa of `a` on the run whose stretch
   holds it (from its start, up to and without its end), `abscissaOf` of that line: a run starts
   at its anchor's start, so the abscissa is that run's start.
+- **Named by its root.** A card drawn once behind two or more groups stands for all of them, so
+  its name column names no group's member. On the segment-line root the members are segments of
+  the root's own line and its row is named by the root anyway, so the case is drawn on the same
+  manifest with a plain root (`sharedRoot(3, 3, "ordinals", false)`, `vertical`, the default
+  layer): there the root's children, the groups' members, lie on a row of their own, which a
+  root alone names `measure_1, measure_2, m…` (the first group's member first). On the once card
+  that row is named by the root: the card's name elements, in its record's range of elements,
+  are exactly two, the members' row's and the root's own row's, each with the text `skeleton`
+  and the root's address, and none names `measure_1`. A card behind one group keeps its
+  member's name (the kept cards of section 8.8, owned by the arrangement tests).
 
 The default arrangement draws the root once in runs; `vertical` draws it once whole, laid out
 alone at `L` in `ordinals` (a root of another unit than the common one that two or more groups

@@ -155,3 +155,25 @@ describe.each(["ordinals", "seconds"] as const)("400 groups on one root in %s", 
     expect(card.y <= top && card.y + card.height >= bottom).toBe(true);
   });
 });
+
+describe("a plain root shared by three groups, arranged vertical", () => {
+  it("names its once card by the root, never by the first group's member", () => {
+    const drawing = draw(
+      sharedRoot(3, 3, "ordinals", false),
+      PLACEMENTS.vertical,
+      [DEFAULT_LAYER],
+      metrics,
+    );
+    const { range } = onceCard(drawing);
+    const names = drawing.elements
+      .slice(range.start, range.end)
+      .flatMap((element) =>
+        element.type === "name" ? [{ id: element.address.id, text: element.text }] : [],
+      );
+    expect(names).toEqual([
+      { id: SHARED_ROOT, text: SHARED_ROOT },
+      { id: SHARED_ROOT, text: SHARED_ROOT },
+    ]);
+    expect(names.some((name) => name.text.includes(childId(0)))).toBe(false);
+  });
+});

@@ -45,16 +45,25 @@ const timeline = (id: string, unit: SharedRootUnit, length: number, extra: objec
  * One segment-line root `skeleton` in `unit` holding `measures` children, each `CHILD_LENGTH`
  * long and following one another from 0; and `n` groups, the `k`-th (`group_{k+1}`, named
  * "Piece k+1") holding the child `anchorOf(k, n, measures)` of that root and a root of its own,
- * `own_{k+1}`, `CHILD_LENGTH` long in the same unit, in that display order. Written to a file and
- * read back, so it passes the schema and the reading validator.
+ * `own_{k+1}`, `CHILD_LENGTH` long in the same unit, in that display order. With `segmentLine`
+ * false the root is a plain line, so its children are drawn on a row of their own below it.
+ * Written to a file and read back, so it passes the schema and the reading validator.
  */
-export function sharedRoot(n: number, measures: number, unit: SharedRootUnit): Manifest {
+export function sharedRoot(
+  n: number,
+  measures: number,
+  unit: SharedRootUnit,
+  segmentLine = true,
+): Manifest {
   if (n > measures) throw new Error(`${n} groups on ${measures} children`);
   const step = CHILD_LENGTH[unit];
   const children = Array.from({ length: measures }, (_, m) =>
     timeline(childId(m), unit, step, { offset: [m * step, 1] }),
   );
-  const root = timeline(SHARED_ROOT, unit, measures * step, { is_segment_line: true, children });
+  const root = timeline(SHARED_ROOT, unit, measures * step, {
+    is_segment_line: segmentLine,
+    children,
+  });
   const owns = Array.from({ length: n }, (_, k) => timeline(ownId(k), unit, step));
   const groups = Array.from({ length: n }, (_, k) => ({
     id: groupId(k),
