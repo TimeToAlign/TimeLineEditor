@@ -59,6 +59,8 @@ export const FORK_ANGLE = 35;
 export const FORK_LARGEST_ANGLE = 70;
 /** The fork text offset, from a branch's tip to the start of its text. */
 export const FORK_TEXT_OFFSET = 3;
+/** The boundary half-height `k`. */
+export const BOUNDARY = 8;
 /** The standard gap of an elision: the drawn width of a gap without a `width` (section 2). */
 export const STANDARD_GAP = 32;
 /** The radius of each of an ellipsis' three dots. */
