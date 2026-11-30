@@ -6,6 +6,7 @@ import { manifestElements, timelineAncestry } from "@timetoalign/tilie-core/draw
 import { parseJson, schema } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import {
+  BOUNDARY,
   BRACE,
   CARD_SPACING,
   ELLIPSIS_GAP,
@@ -148,6 +149,7 @@ describe("the constants", () => {
       "fork row height `Hf`",
       `(h(zf) / 2 + ${FORK_BRANCH} × sM) + h(zf) / 2, \`zf\` the largest font size of the drawn forks, \`N\` the most branches a drawn fork has and \`sM\` the \`sk\` of the last branch of a fork of \`N\` branches (section 6.4, Forks); 0 when none is drawn`,
     ],
+    ["boundary half-height `k`, of a segment's start and of a chunk's alike", `${BOUNDARY}`],
     [
       "gap line of a FlowMap's gap (section 6.6): stroke colour, stroke width, dash pattern",
       `\`${GAP_LINE_STROKE}\`, \`w\` and the \`stroke-dasharray\` of its line, \`w\` the stroke width of its line`,
