@@ -5,8 +5,10 @@
  * `R`, or `R`'s card as an ungrouped root, a placed virtual timeline's card
  * included, the virtual timeline its own root, section 8.10); the block of
  * the group `G` whose
- * frame the selection lies in, or whose editor is open; and the form of one
- * selected elision. A root's mode, the one control of its cards, and its
+ * frame the selection lies in, or whose editor is open; the form of one
+ * selected elision; and, the block itself selected, the block's switch of
+ * automatic elisions on every ancestor card it draws, one rule of its
+ * manifest that a root's own rule outranks. A root's mode, the one control of its cards, and its
  * settings are one rule on its card address; whether a frame draws its
  * group's elisions one rule on its address; what they resolve to, the
  * proportion, the depths and every gap are read from the exposure the
@@ -99,6 +101,7 @@ import { ELISION_DISPLAY } from "@timetoalign/timetoshare";
 import type { Result } from "./problems.ts";
 import { InspectorCode, refused } from "./problems.ts";
 import { toggledDisplay } from "./stamps/commands.ts";
+import { editorName } from "./words.ts";
 
 // --- Words ----------------------------------------------------------------------------------------
 
@@ -1064,6 +1067,83 @@ export function rootElisionsOf(
   };
 }
 
+/** The label of the block's switch of automatic elisions on its ancestor cards. */
+export const BLOCK_AUTOMATIC_LABEL = "Automatic elisions on the faded tracks";
+
+/** What the block's switch says it does, beside it. */
+export const BLOCK_AUTOMATIC_HINT =
+  "Unticked, every faded track is drawn at true scale (Custom) and no derived gap is stored; a track's own Automatic outranks this switch.";
+
+/** The selector of the block's rule of every ancestor card (drawing.md section 8.9, Modes). */
+const ANCESTOR_CARDS: Selector = { element: "ancestor_card" };
+
+/**
+ * The block's switch of automatic elisions on every ancestor card it draws:
+ * one rule of the block's manifest, `{element: ancestor_card}`, whose
+ * `elision-mode` a root's own rule outranks (drawing.md section 2.5).
+ */
+export interface BlockElisions {
+  readonly block: string;
+  /** The block's name as its editor goes by it (`editorName`). */
+  readonly title: string;
+  /** Ticked where the cards that only the block's rule reaches read `auto`; its click states the other mode. */
+  readonly automatic: Toggle;
+}
+
+/**
+ * The block's switch, offered where the one subject is the block itself and
+ * its drawing records an ancestor card that reads a mode (neither hidden nor
+ * drawn once). Ticked where every such card under no root rule of its own
+ * stating `elision-mode` (in the workspace or the manifest) reads `auto` as
+ * layout cascades it; where every card is under one, as the manifest's rule
+ * `{element: ancestor_card}` states. Its click states `custom` or `auto` on
+ * that rule, one `style`, and stores no derived gap: unticked, every card
+ * the rule reaches draws at true scale.
+ */
+export function blockElisionsOf(
+  view: View,
+  block: Block,
+  subjects: readonly Subject[],
+  drawing: Drawing,
+): BlockElisions | null {
+  const [only, ...others] = subjects;
+  if (only === undefined || others.length > 0 || only.resolved.kind !== "block") return null;
+  const cards = drawing.elisions.filter(
+    (exposure) => exposure.kind === "ancestor_card" && exposure.drawn !== "once",
+  );
+  if (cards.length === 0) return null;
+  const { manifest } = block;
+  const workspace = declarationsOf(view.graphical);
+  const ownRule = (root: string): boolean => {
+    const select = rootSelector(root);
+    const key = canonicalText(select);
+    return (
+      ownDeclaration(manifest, select)["elision-mode"] !== undefined ||
+      workspace.some(
+        (rule) => canonicalText(rule.select) === key && rule.set["elision-mode"] !== undefined,
+      )
+    );
+  };
+  const reached = cards.filter((exposure) => {
+    const root = exposure.key.member;
+    return root === undefined || !ownRule(root);
+  });
+  const checked =
+    reached.length > 0
+      ? reached.every((exposure) => exposure.mode === "auto")
+      : ownDeclaration(manifest, ANCESTOR_CARDS)["elision-mode"] === "auto";
+  return {
+    block: block.id,
+    title: editorName(view, { block: block.id }),
+    automatic: {
+      checked,
+      command: styleCommand(block.id, ANCESTOR_CARDS, {
+        "elision-mode": checked ? "custom" : "auto",
+      }),
+    },
+  };
+}
+
 /** The `style` of the root's rule with `set`. */
 function rootStyle(section: RootElisions, set: StyleCommand["set"]): StyleCommand {
   return styleCommand(section.block, rootSelector(section.root), set);
@@ -1358,11 +1438,12 @@ export function deleteCommand(form: ElisionForm): RemoveCommand | null {
 
 // --- The tab's blocks -----------------------------------------------------------------------------
 
-/** What a block of the Elisions tab configures: a timeline (the root's block), a group, one elision. */
-export type BlockKind = "timeline" | "group" | "elision";
+/** What a block of the Elisions tab configures: the selected block's ancestor cards, a timeline (the root's block), a group, one elision. */
+export type BlockKind = "block" | "timeline" | "group" | "elision";
 
 /** The kind word heading each block, which tells a timeline's block from a group's. */
 export const KIND_WORDS: { readonly [kind in BlockKind]: string } = {
+  block: "Block",
   timeline: "Timeline",
   group: "Group",
   elision: "Elision",
@@ -1479,5 +1560,23 @@ export function blocksOf(
             keeps: inGroup ? groupOwn : inRoot ? rootOwn : addressKey(form.address),
             opened: true,
           },
+  };
+}
+
+/**
+ * The block of the block's switch as the tab shows it: open without a click,
+ * the one block the tab holds where the block itself is selected; its
+ * summary names the mode the switch states.
+ */
+export function blockTileOf(section: BlockElisions | null): ElisionBlock | null {
+  if (section === null) return null;
+  const own = addressKey({ block: section.block });
+  return {
+    kind: "block",
+    title: section.title,
+    summary: section.automatic.checked ? "Automatic" : MODE_WORDS.custom,
+    key: own,
+    keeps: own,
+    opened: true,
   };
 }

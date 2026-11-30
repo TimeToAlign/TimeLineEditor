@@ -3163,7 +3163,8 @@ the group's block closed, `theme` selected shows `Group Elisions in group
 collapsed, never touched.
 
 **Nothing to configure.** With nothing to configure (nothing selected
-outside an editor, or the block alone selected) the tab shows only
+outside an editor in `bundle_elisions_stored`, or the block alone
+selected where it draws no ancestor card, `bare`) the tab shows only
 "Select one timeline, card or group frame to edit its elisions.", which is
 also true of a selection lying in several roots or blocks.
 
@@ -3250,6 +3251,43 @@ Proportional, the three gaps still read "derived", and the timeline's block
 shows the message. A drawn-once card has no switch: its line says the
 arrangement cuts its line between the groups, and its cuts are listed,
 never stored (see Drawn once).
+
+**The block's switch** (drawing.md §8.9, Modes; §2.5, the cascade).
+With the block itself the one selection, the tab holds the **block's
+block** (kind word "Block", the block's name as its editor goes by it,
+"Anonymous bundle" for `group_elided_inside`, open without a click)
+wherever the drawing records an ancestor card that reads a mode (not
+hidden, not drawn once): one checkbox "Automatic elisions on the faded
+tracks", ticked where every such card without its own root rule stating
+`elision-mode` reads `auto` from the cascade (layout's exposure `mode`),
+else read from the manifest's own rule `{element: ancestor_card}`. Its
+click is one `style` of that rule in block `B`, `{elision-mode: custom}`
+unticking, `{elision-mode: auto}` ticking, so the manifest holds that one
+rule however often it is clicked, and it stores nothing: unlike a root's
+Automatic, no derived gap becomes a stored elision, so the unticked
+variant is the true scale, which is what proves the two variants apart.
+The oracle of what each card draws is layout's exposure of `piece`'s
+ancestor card, never the editor's reading. On `group_elided_inside`
+opened under the workspace rule `auto`: ticked, summary `Automatic`;
+unticking adds one journal entry, the command `{type: style, select:
+{element: ancestor_card}, set: {elision-mode: custom}, blocks: [B]}`,
+the manifest's `graphical.rules` hold exactly one rule of that select,
+`piece`'s exposure reads mode `custom`, drawn `custom`, no gap, and the
+box reads unticked, summary `Custom`; ticking adds one entry
+`{elision-mode: auto}`, still one rule of that select, `piece` reads
+mode `auto`, drawn `proportional`, three derived gaps; undo gives
+unticked and `custom` back, redo ticked and `auto`. Opened without the
+workspace rule (the initial `custom`), the box reads unticked, and
+ticking adds the one rule `{elision-mode: auto}`, after which `piece`
+derives its three gaps. A root's own rule outranks the block's (an
+address outranks an element, §2.5): after unticking the block's switch,
+`piece`'s own Automatic reads unticked, its click sends its one
+`{elision-mode: auto}` on `{id: piece, part: [card]}` (nothing to store
+under Custom with nothing stored) and `piece` reads `auto` with three
+derived gaps while the block's rule still states `custom`; the block's
+box, every card now under its own rule, reads the block's rule, unticked.
+A block drawing no ancestor card (`bare`), selected, keeps the hint below;
+a selection of anything but the block itself shows no block's block.
 
 **Switch** (drawing.md §8.9, Modes; each one command, one entry,
 mounted). On `piece` (inside): Full sends `{type: style, select:

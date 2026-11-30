@@ -1,8 +1,13 @@
 <script lang="ts">
 /**
- * The Elisions tab (`elisions.ts`), up to three blocks, each a tile whose
- * heading is a disclosure button: the kind (Timeline, Group, Elision), the
- * title and one line of essentials, the rest shown on a click. The
+ * The Elisions tab (`elisions.ts`), up to four blocks, each a tile whose
+ * heading is a disclosure button: the kind (Block, Timeline, Group,
+ * Elision), the title and one line of essentials, the rest shown on a
+ * click. The **block's** block, where the block itself is selected and
+ * draws an ancestor card that reads a mode: one checkbox stating `auto` or
+ * `custom` on the block's rule of every ancestor card, with a hint saying
+ * that unticked the faded tracks draw at true scale and nothing is stored,
+ * and that a track's own Automatic outranks it. The
  * **timeline's** block, wherever the selection lies wholly under one root
  * whose drawing carries elisions: its title naming the root; for an
  * ancestor card a checkbox drawing the root behind its groups; the mode
@@ -56,7 +61,11 @@ import type {
   Toggle,
 } from "./elisions.ts";
 import {
+  BLOCK_AUTOMATIC_HINT,
+  BLOCK_AUTOMATIC_LABEL,
+  blockElisionsOf,
   blocksOf,
+  blockTileOf,
   DEFAULT_HINT,
   DEFAULT_WORDS,
   defaultsDisplayCommand,
@@ -141,6 +150,11 @@ const form = $derived(
   elided === null ? null : elisionFormOf(elided.block, subjects, elided.drawing),
 );
 const blocks = $derived(blocksOf(root, group, form));
+const whole = $derived(
+  elided === null ? null : blockElisionsOf(view, elided.block, subjects, elided.drawing),
+);
+const wholeTile = $derived(blockTileOf(whole));
+const wholeKey = $derived(whole === null ? "" : `block ${whole.block}`);
 /** The keys the refusals of the three parts are kept under. */
 const rootKey = $derived(root === null ? "" : `root ${root.root}`);
 const groupKey = $derived(group === null ? "" : `group ${group.group}`);
@@ -161,13 +175,15 @@ function problemOf(key: string): string | null {
  */
 function keepOpen(key: string): void {
   const acted =
-    key === rootKey
-      ? blocks.root
-      : key === groupKey
-        ? blocks.group
-        : key === formKey
-          ? blocks.form
-          : null;
+    key === wholeKey
+      ? wholeTile
+      : key === rootKey
+        ? blocks.root
+        : key === groupKey
+          ? blocks.group
+          : key === formKey
+            ? blocks.form
+            : null;
   if (acted !== null) drafts.open(acted.keeps, true);
 }
 
@@ -510,6 +526,14 @@ function toggled(
   {/if}
 {/snippet}
 
+{#snippet wholeBody()}
+  {#if whole !== null}
+    {@render checkbox(whole.automatic, "block-elision-automatic", BLOCK_AUTOMATIC_LABEL, wholeKey)}
+    <p class="hint">{BLOCK_AUTOMATIC_HINT}</p>
+    {@render problem(wholeKey)}
+  {/if}
+{/snippet}
+
 {#snippet groupBody()}
   {#if group !== null}
     {@const shown = group}
@@ -562,6 +586,9 @@ function toggled(
   {/if}
 {/snippet}
 
+{#if wholeTile !== null}
+  {@render tile(wholeTile, "block", "block-elisions", wholeBody)}
+{/if}
 {#if blocks.root !== null}
   {@render tile(blocks.root, "root", "elisions", rootBody)}
 {/if}
@@ -571,7 +598,7 @@ function toggled(
 {#if blocks.form !== null}
   {@render tile(blocks.form, "form", "elision-form", formBody)}
 {/if}
-{#if blocks.root === null && blocks.group === null && blocks.form === null}
+{#if wholeTile === null && blocks.root === null && blocks.group === null && blocks.form === null}
   <p class="hint">{ELISIONS_HINT}</p>
 {/if}
 

@@ -136,6 +136,15 @@ const rootStyle = (root: string, set: object) => ({
   blocks: [B],
 });
 const at = (id: string): Address => ({ block: B, id });
+/** The select of the block's rule of every ancestor card. */
+const ANCESTOR_RULE = { element: "ancestor_card" };
+/** The `style` stating `mode` on the block's rule of every ancestor card in `B`. */
+const ancestorStyle = (mode: "auto" | "custom") => ({
+  type: "style",
+  select: ANCESTOR_RULE,
+  set: { "elision-mode": mode },
+  blocks: [B],
+});
 /** The `style` stating `mode` on the root `root`'s rule in `B`, as a command to dispatch. */
 const modeRule = (root: string, mode: "full" | "proportional"): Command => ({
   type: "style",
@@ -847,8 +856,11 @@ describe("the Elisions tab", () => {
   });
 
   it("says what to select with nothing to configure", () => {
-    for (const elements of [[], [{}]]) {
-      show(opened(STORED), elements);
+    for (const [store, elements] of [
+      [opened(STORED), []],
+      [opened("bare"), [{}]],
+    ] as const) {
+      show(store, [...elements]);
       expect(blocks()).toEqual([]);
       expect(document.body.textContent?.trim()).toBe(
         "Select one timeline, card or group frame to edit its elisions.",
@@ -1023,6 +1035,108 @@ describe("the Elisions tab", () => {
     expect(store.journal.length - at0).toBe(1);
     expect(last(store)).toEqual(rootStyle("session", { "elision-mode": "auto" }));
     expect(automatic()?.checked).toBe(true);
+  });
+
+  /** The block's switch, the rules of its select in `B`'s manifest, and `piece`'s exposure as layout records it. */
+  function blockSwitch(store: Store) {
+    const box = input("block-elision-automatic", part("block-elisions"));
+    const rules = (blockOf(store).manifest.graphical?.rules ?? []).filter(
+      (rule) => JSON.stringify(rule.select) === JSON.stringify(ANCESTOR_RULE),
+    );
+    const piece = pieceExposure(drawn(store));
+    return {
+      checked: box?.checked,
+      rules: rules.map((rule) => rule.set),
+      piece: [piece.mode, piece.drawn, piece.gaps.map((gap) => gap.origin)],
+    };
+  }
+
+  it("unticks and ticks the block's switch, one rule and one entry each, storing nothing", () => {
+    const store = opened(INSIDE);
+    show(store, [{}]);
+    expect(blocks()).toEqual([
+      ["block-elisions", "Block Anonymous bundle Automatic", "true", false],
+    ]);
+    expect(part("block-elisions")?.querySelector("label.check")?.textContent?.trim()).toBe(
+      "Automatic elisions on the faded tracks",
+    );
+    expect(part("block-elisions")?.querySelector(".hint")?.textContent).toBe(
+      "Unticked, every faded track is drawn at true scale (Custom) and no derived gap is stored; a track's own Automatic outranks this switch.",
+    );
+    expect(blockSwitch(store)).toEqual({
+      checked: true,
+      rules: [],
+      piece: ["auto", "proportional", ["default", "default", "default"]],
+    });
+    click(input("block-elision-automatic", part("block-elisions")));
+    expect(store.journal.length - base).toBe(1);
+    expect(last(store)).toEqual(ancestorStyle("custom"));
+    expect(blockSwitch(store)).toEqual({
+      checked: false,
+      rules: [{ "elision-mode": "custom" }],
+      piece: ["custom", "custom", []],
+    });
+    expect(blocks()[0]?.[1]).toBe("Block Anonymous bundle Custom");
+    click(input("block-elision-automatic", part("block-elisions")));
+    expect(store.journal.length - base).toBe(2);
+    expect(last(store)).toEqual(ancestorStyle("auto"));
+    expect(blockSwitch(store)).toEqual({
+      checked: true,
+      rules: [{ "elision-mode": "auto" }],
+      piece: ["auto", "proportional", ["default", "default", "default"]],
+    });
+    store.undo();
+    flushSync();
+    expect(blockSwitch(store)).toEqual({
+      checked: false,
+      rules: [{ "elision-mode": "custom" }],
+      piece: ["custom", "custom", []],
+    });
+    store.redo();
+    flushSync();
+    expect(blockSwitch(store)).toEqual({
+      checked: true,
+      rules: [{ "elision-mode": "auto" }],
+      piece: ["auto", "proportional", ["default", "default", "default"]],
+    });
+  });
+
+  it("ticks the block's switch under the initial custom by adding its one rule", () => {
+    const store = storeOf(INSIDE);
+    show(store, [{}]);
+    expect(blockSwitch(store)).toEqual({
+      checked: false,
+      rules: [],
+      piece: ["custom", "custom", []],
+    });
+    click(input("block-elision-automatic", part("block-elisions")));
+    expect(store.journal.length - base).toBe(1);
+    expect(last(store)).toEqual(ancestorStyle("auto"));
+    expect(blockSwitch(store)).toEqual({
+      checked: true,
+      rules: [{ "elision-mode": "auto" }],
+      piece: ["auto", "proportional", ["default", "default", "default"]],
+    });
+  });
+
+  it("lets a root's own Automatic outrank the block's switch", () => {
+    const store = opened(INSIDE);
+    show(store, [{}]);
+    click(input("block-elision-automatic", part("block-elisions")));
+    hide();
+    show(store, [{ id: "piece" }]);
+    const automatic = () => input("elision-automatic", part("elisions"));
+    expect(automatic()?.checked).toBe(false);
+    click(automatic());
+    expect(store.journal.length - base).toBe(1);
+    expect(last(store)).toEqual(rootStyle("piece", { "elision-mode": "auto" }));
+    hide();
+    show(store, [{}]);
+    expect(blockSwitch(store)).toEqual({
+      checked: false,
+      rules: [{ "elision-mode": "custom" }],
+      piece: ["auto", "proportional", ["default", "default", "default"]],
+    });
   });
 
   it("refuses unticking Automatic as a whole where the derived gaps cannot be stored", async () => {
