@@ -5163,6 +5163,20 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      "table", missing: null}`, so the dialog's title is the plain "Load
      the MatchClaim table of LayerIt", never "… is not beside …"); the
      folder still reads nothing, and cancelled, nothing is loaded.
+   - MatchClaims the server lists as not shown (the table answer's
+     `not_shown`: the server's two-sided columns hold a MatchClaim of two
+     nodes on two timelines only): the server stubbed to answer the
+     five-claim table with `notShown` `claim_19` "3 nodes" and `claim_20`
+     "two nodes on one timeline", the table read from a folder holding it,
+     the messages are exactly `{informed: ["Loaded the MatchClaims of
+     match_claims.parquet.", "2 MatchClaims of match_claims.parquet not
+     shown: claim_19 (3 nodes), claim_20 (two nodes on one timeline)."],
+     failed: []}` and the table is held with its five rows, so nothing is
+     dropped silently. `notShownMessage` gives `null` for a table listing
+     none and for no table, and words one in the singular: "1 MatchClaim
+     of t.parquet not shown: c (an end on one node only)." A table file
+     picked with manifests (`readTables`) posts the same message as
+     information.
 
 9e. **No server can read a table** (`matchclaims-loading.test.ts`, the
    server stubbed as above, the user's answer stubbed as a function
