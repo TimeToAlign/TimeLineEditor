@@ -330,8 +330,32 @@ def split_body(body: bytes) -> tuple[bytes, list[bytes]]:
     return manifest, files
 
 
-MATCH_CLAIM_TIMELINES = ("timeline_a_id", "timeline_b_id")
-"""The columns naming a MatchClaim's two timelines."""
+def node_timelines(posted: Any) -> tuple[Any, Any] | None:
+    """Each node's timeline in a posted MatchClaim table, with its row.
+
+    Returns:
+        The timeline IDs of every node and, per node, the index of its row,
+        in the order of the rows and of their nodes; ``None`` where the
+        table holds no ``nodes`` column that is a list of structs with a
+        string ``timeline_id``, so that the checks report its schema.
+    """
+    import pyarrow as pa
+    import pyarrow.compute as pc
+
+    if "nodes" not in posted.schema.names:
+        return None
+    kind = posted.schema.field("nodes").type
+    if not (pa.types.is_list(kind) or pa.types.is_large_list(kind)):
+        return None
+    member = kind.value_type
+    if not pa.types.is_struct(member) or member.get_field_index("timeline_id") < 0:
+        return None
+    timeline = member.field("timeline_id").type
+    if not (pa.types.is_string(timeline) or pa.types.is_large_string(timeline)):
+        return None
+    nodes = posted.column("nodes").combine_chunks()
+    flat = pc.list_flatten(nodes)
+    return pc.struct_field(flat, "timeline_id"), pc.list_parent_indices(nodes)
 
 
 def refused(problems: Sequence[Any], positions: Any = None) -> Refusal:
@@ -414,14 +438,14 @@ def checked_rows(
     TimeToShare's checks accept them.
 
     A package's manifests may share one MatchClaim table: a reader of a
-    manifest keeps the MatchClaims either of whose timelines its resource
+    manifest keeps the MatchClaims any of whose nodes' timelines its resource
     lists (:func:`read_timelines`) and passes over the others, as
-    TimeToShare's ``read_table`` with ``timelines`` does; a MatchClaim with
-    one timeline listed and the other not is kept, so the checks refuse it.
-    A manifest naming no ``MatchClaim`` resource keeps every row, so that a
-    row of a timeline it does not hold is refused; so does a table lacking
-    a timeline column, or holding one that is no string column, so that the
-    checks report its schema.
+    TimeToShare's ``read_table`` with ``timelines`` does; a MatchClaim some
+    of whose nodes' timelines are listed and others not is kept and
+    checked as a whole. A manifest naming no ``MatchClaim`` resource keeps
+    every row, so that a row of a timeline it does not hold is refused; so
+    does a table lacking the ``nodes`` column, or holding one of another
+    shape (:func:`node_timelines`), so that the checks report its schema.
 
     The checks run on the kept rows against the manifest; timetoalign then
     reads the columns the table type declares (a table may hold others,
@@ -437,23 +461,16 @@ def checked_rows(
     import pyarrow as pa
     import pyarrow.compute as pc
 
-    names = posted.schema.names
     listed = read_timelines(manifest)
-    filtered = listed is not None and all(
-        column in names
-        and (
-            pa.types.is_string(posted.schema.field(column).type)
-            or pa.types.is_large_string(posted.schema.field(column).type)
+    held = None if listed is None else node_timelines(posted)
+    if held is not None:
+        timelines, parents = held
+        holding = pc.is_in(timelines, value_set=pa.array(listed, pa.string()))
+        rows_holding = pc.filter(parents, pc.fill_null(holding, False))
+        kept = pc.is_in(
+            pa.array(range(posted.num_rows), pa.int64()),
+            value_set=rows_holding.cast(pa.int64()),
         )
-        for column in MATCH_CLAIM_TIMELINES
-    )
-    if filtered:
-        value_set = pa.array(listed, pa.string())
-        a, b = (
-            pc.is_in(posted.column(column).combine_chunks(), value_set=value_set)
-            for column in MATCH_CLAIM_TIMELINES
-        )
-        kept = pc.or_(a, b)
     else:
         kept = pa.repeat(pa.scalar(True), posted.num_rows)
     positions = pc.indices_nonzero(kept)
@@ -524,7 +541,7 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     Parquet file of the MatchClaim table, one or more, each part behind its
     length in bytes (a little-endian 32-bit integer); several files are read
     as one table, as a folder is. The answer holds the manifest's
-    MatchClaims, those either of whose timelines its MatchClaim resource
+    MatchClaims, those any of whose nodes' timelines its MatchClaim resource
     lists (:func:`checked_rows`). A body that cannot be split or read, or a
     table the checks refuse, is answered 422 with ``{"detail": {"path",
     "message"}}``, a refused table with ``problems`` besides (each ``{code,

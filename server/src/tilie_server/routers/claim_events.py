@@ -1,10 +1,10 @@
-"""The MatchClaims' events: what each side of given MatchClaims names.
+"""The MatchClaims' events: what each node of given MatchClaims names.
 
 The editor holds a package's MatchClaim table for its session only. To show
-a MatchClaim it asks the server for the events on its two sides
-(``POST /api/match-claims/events``): each side's timeline, event ID and
-event name as the MatchClaim table states them, the MatchClaim's certainty
-and whether it states synchrony. The repository's
+a MatchClaim it asks the server for its nodes
+(``POST /api/match-claims/events``): each node as the MatchClaim table
+states it (its timeline, event ID, event name, start, end and parse), the
+MatchClaim's certainty and whether it states synchrony. The repository's
 ``decisions/0032-match-claim-events.md`` fixes the route.
 
 The request is the parameters behind their length, as the provenance
@@ -37,15 +37,7 @@ router = APIRouter()
 EVENTS_PARAMETERS = ("claims",)
 """The parameters of the events route."""
 
-SIDE_COLUMNS = ("timeline_{}_id", "event_{}_id", "event_{}_name")
-"""The MatchClaim table's columns of one side, ``{}`` the side's letter."""
-
-ANSWERED_COLUMNS = (
-    "id",
-    *(column.format(side) for side in "ab" for column in SIDE_COLUMNS),
-    "certainty",
-    "is_synchronous",
-)
+ANSWERED_COLUMNS = ("id", "nodes", "certainty", "is_synchronous")
 """The members of an answered MatchClaim, in the order answered."""
 
 
@@ -55,12 +47,16 @@ def events_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
 
     Returns:
         ``{"claims": [...]}`` in the order the request names them, each
-        ``{"id", "timeline_a_id", "event_a_id", "event_a_name",
-        "timeline_b_id", "event_b_id", "event_b_name", "certainty",
-        "is_synchronous"}``, the values as timetoalign reads the MatchClaim
-        table (``None`` where a cell is null: an event without a name). A
-        side naming no event answers the table's reserved string as its
-        event ID, ``NOMATCH_SENTINEL`` or ``CHUNK_SENTINEL``, and no name.
+        ``{"id", "nodes", "certainty", "is_synchronous"}``, the values as
+        timetoalign reads the MatchClaim table (``None`` where a cell is
+        null: an event without a name). ``nodes`` lists the MatchClaim's
+        nodes in the table's order, each ``{"timeline_id", "event_id",
+        "event_name", "start", "end", "parse_id"}``, ``start`` and ``end``
+        the coordinate cells as the package form writes them (``{"unit",
+        "number_type", "numerator", "denominator", "value"}``, the number in
+        the members its number type names) or ``None``. A node naming no
+        event answers the table's reserved string as its event ID,
+        ``NOMATCH_SENTINEL`` or ``CHUNK_SENTINEL``.
 
     Raises:
         Refusal: As :func:`split_parameters` and the table route for the

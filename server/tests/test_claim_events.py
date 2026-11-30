@@ -59,21 +59,64 @@ def post(server: TestClient, content: bytes) -> Any:
     return server.post(EVENTS, headers=headers, content=content)
 
 
-def claim(
-    claim_id: str,
-    a: tuple[str, str, str | None],
-    b: tuple[str, str, str | None],
-    synchronous: bool = True,
+Cell = dict[str, Any] | None
+"""A coordinate cell as the package form writes it, or none."""
+
+
+def quarters(numerator: int, denominator: int = 1) -> Cell:
+    """A ``fraction`` cell in quarters."""
+    return {
+        "numerator": numerator,
+        "denominator": denominator,
+        "value": None,
+        "unit": "quarters",
+        "number_type": "fraction",
+    }
+
+
+def samples(number: int) -> Cell:
+    """An ``int`` cell in samples."""
+    return {
+        "numerator": number,
+        "denominator": None,
+        "value": None,
+        "unit": "samples",
+        "number_type": "int",
+    }
+
+
+def seconds(value: float) -> Cell:
+    """A ``float`` cell in seconds."""
+    return {
+        "numerator": None,
+        "denominator": None,
+        "value": value,
+        "unit": "seconds",
+        "number_type": "float",
+    }
+
+
+def node(
+    timeline: str, event: str, name: str | None, start: Cell = None
 ) -> dict[str, Any]:
-    """An answered MatchClaim: each side's timeline, event and name."""
+    """An answered node: its timeline, event, name and start (no end, no parse)."""
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": name,
+        "start": start,
+        "end": None,
+        "parse_id": None,
+    }
+
+
+def claim(
+    claim_id: str, *nodes: dict[str, Any], synchronous: bool = True
+) -> dict[str, Any]:
+    """An answered MatchClaim: its nodes in the table's order."""
     return {
         "id": claim_id,
-        "timeline_a_id": a[0],
-        "event_a_id": a[1],
-        "event_a_name": a[2],
-        "timeline_b_id": b[0],
-        "event_b_id": b[1],
-        "event_b_name": b[2],
+        "nodes": list(nodes),
         "certainty": 1.0,
         "is_synchronous": synchronous,
     }
@@ -86,25 +129,66 @@ CHUNK = "CHUNK_SENTINEL"
 NOMATCH = "NOMATCH_SENTINEL"
 """The table's reserved strings, written as the strings they are."""
 
-CLAIM_11 = claim("claim_11", ("dpt_1", CHUNK, "downbeat 3"), ("cpt_1", CHUNK, None))
-CLAIM_12 = claim(
-    "claim_12", ("clt_1", "note_10", "E5"), ("dpt_1", NOMATCH, None), synchronous=False
+CLAIM_11 = claim(
+    "claim_11",
+    node("dpt_1", CHUNK, "downbeat 3", samples(441000)),
+    node("cpt_1", CHUNK, None, seconds(10.0)),
 )
-CLAIM_16 = claim("claim_16", ("cpt_1", CHUNK, None), ("clt_1", "note_2", "D4"))
-CLAIM_18 = claim(
-    "claim_18",
-    ("dpt_1", "inserted_1", None),
-    ("clt_1", NOMATCH, None),
+CLAIM_12 = claim(
+    "claim_12",
+    node("clt_1", "note_10", "E5"),
+    node("dpt_1", NOMATCH, None),
     synchronous=False,
 )
+CLAIM_16 = claim(
+    "claim_16",
+    node("cpt_1", CHUNK, None, seconds(1.0)),
+    node("clt_1", "note_2", "D4", quarters(1)),
+)
+CLAIM_18 = claim(
+    "claim_18",
+    node("dpt_1", "inserted_1", None),
+    node("clt_1", NOMATCH, None),
+    synchronous=False,
+)
+CLAIM_19 = claim(
+    "claim_19",
+    node("cpt_1", "onset_6", None, seconds(12.0)),
+    node("clt_1", "note_15", "D6", quarters(12)),
+    node("dpt_1", CHUNK, None, samples(529200)),
+)
+"""Three nodes on three timelines: one MatchClaim joining all of them."""
+CLAIM_20 = claim(
+    "claim_20",
+    node("clt_1", "note_18", "E6", quarters(13)),
+    node("clt_1", "note_19", "E6", quarters(15)),
+    synchronous=False,
+)
+"""Two nodes on one timeline, each with its coordinate."""
 
 ANSWERED = [
-    claim("claim_1", ("clt_1", "note_1", "C4"), ("dpt_1", "projection_1", None)),
-    claim("claim_4", ("dpt_1", "projection_4", None), ("clt_1", "note_4", "G4")),
-    claim("claim_7", ("clt_1", "note_6", "A4"), ("cpt_1", "onset_2", None)),
+    claim(
+        "claim_1",
+        node("clt_1", "note_1", "C4", quarters(0)),
+        node("dpt_1", "projection_1", None, samples(0)),
+    ),
+    claim(
+        "claim_4",
+        node("dpt_1", "projection_4", None, samples(132300)),
+        node("clt_1", "note_4", "G4", quarters(3)),
+    ),
+    claim(
+        "claim_7",
+        node("clt_1", "note_6", "A4", quarters(5)),
+        node("cpt_1", "onset_2", None, seconds(5.0)),
+    ),
     CLAIM_11,
     CLAIM_12,
-    claim("claim_15", ("clt_2", "note_13", "A5"), ("dpt_1", "projection_9", None)),
+    claim(
+        "claim_15",
+        node("clt_2", "note_13", "A5", quarters(1)),
+        node("dpt_1", "projection_9", None, samples(396900)),
+    ),
 ]
 """The answer to :data:`ASKED`, written from the README's table."""
 
@@ -115,6 +199,23 @@ def test_the_events_of_the_claims_asked_for_in_their_order(server: TestClient) -
     answer = response.json()
     assert answer == {"claims": ANSWERED}
     assert [list(item) for item in answer["claims"]] == [list(ANSWERED[0])] * 6
+    assert [list(n) for c in answer["claims"] for n in c["nodes"]] == [
+        list(ANSWERED[0]["nodes"][0])
+    ] * 12
+
+
+def test_a_claim_of_three_nodes_answers_every_node(server: TestClient) -> None:
+    response = post(server, body({"claims": ["claim_19"]}))
+    assert response.status_code == 200
+    assert response.json() == {"claims": [CLAIM_19]}
+
+
+def test_two_nodes_on_one_timeline_answer_as_the_table_has_them(
+    server: TestClient,
+) -> None:
+    response = post(server, body({"claims": ["claim_20"]}))
+    assert response.status_code == 200
+    assert response.json() == {"claims": [CLAIM_20]}
 
 
 def test_a_sentinel_side_is_answered_as_its_reserved_string(server: TestClient) -> None:
@@ -212,7 +313,13 @@ def test_a_match_claim_table_the_checks_refuse_is_refused(server: TestClient) ->
         response,
         [],
         ["'clt_2'"],
-        [{"code": "unknown_timeline", "row": 14, "column": ["timeline_a_id"]}],
+        [
+            {
+                "code": "unknown_timeline",
+                "row": 14,
+                "column": ["nodes", 0, "timeline_id"],
+            }
+        ],
     )
 
 

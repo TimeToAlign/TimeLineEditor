@@ -86,7 +86,7 @@ def folder_body(parameters: Any, *tables: pa.Table) -> bytes:
 
 
 def halves() -> tuple[pa.Table, pa.Table]:
-    """The fixture's table as two files: rows 0 to 8, then 9 to 17."""
+    """The fixture's table as two files: rows 0 to 8, then 9 to 19."""
     table = fixture_table()
     return table.slice(0, 9), table.slice(9)
 
@@ -185,6 +185,13 @@ FIXTURE_PROVENANCE: list[dict[str, Any] | None] = [
     cell(),
     cell(),
     cell(),
+    cell(),
+    cell(
+        stated_by=[B],
+        method="manual",
+        service=None,
+        note="the motif and its repetition",
+    ),
 ]
 """The fixture's provenance column, row by row (``README.md``)."""
 
@@ -299,7 +306,13 @@ def test_a_table_the_checks_refuse_is_refused(server: TestClient, route: str) ->
         response,
         [],
         ["'clt_2'"],
-        [{"code": "unknown_timeline", "row": 14, "column": ["timeline_a_id"]}],
+        [
+            {
+                "code": "unknown_timeline",
+                "row": 14,
+                "column": ["nodes", 0, "timeline_id"],
+            }
+        ],
     )
 
 
@@ -475,7 +488,7 @@ def test_a_belief_in_a_row_stating_no_provenance_is_its_cell_alone(
     table = believed(server, body(belief("claim_3", B, "false"), shared_table()))
     assert table.schema.metadata == SHARED_METADATA
     assert without_provenance(table) == without_provenance(fixture_table())
-    provenance: list[dict[str, Any] | None] = [None] * 18
+    provenance: list[dict[str, Any] | None] = [None] * 20
     provenance[2] = cell(
         date=None, method=None, service=None, beliefs=[held(B, "false", DAY)]
     )
@@ -661,8 +674,8 @@ def refusal_of(old: pa.Table, new: pa.Table) -> dict[str, Any] | None:
 
 def test_a_table_without_a_claim_does_not_succeed() -> None:
     old = fixture_table()
-    message = "the MatchClaim 'claim_18' is missing"
-    assert refusal_of(old, old.slice(0, 17)) == {
+    message = "the MatchClaim 'claim_20' is missing"
+    assert refusal_of(old, old.slice(0, 19)) == {
         "status": 422,
         "path": [],
         "message": message,
@@ -680,7 +693,7 @@ def test_a_table_without_a_claim_does_not_succeed() -> None:
 def test_a_table_changing_a_claim_does_not_succeed() -> None:
     old = fixture_table()
     index = old.schema.get_field_index("certainty")
-    certainty = [0.5] + [1.0] * 17
+    certainty = [0.5] + [1.0] * 19
     new = old.set_column(
         index, old.schema.field(index), pa.array(certainty, pa.float64())
     )

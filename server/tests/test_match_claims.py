@@ -449,7 +449,11 @@ def test_a_table_the_checks_refuse_answers_every_problem(server: TestClient) -> 
     del manifest["timelines"][0]["children"]
     from timetoshare.tables import match_claim_problems
 
-    problem = {"code": "unknown_timeline", "row": 14, "column": ["timeline_a_id"]}
+    problem = {
+        "code": "unknown_timeline",
+        "row": 14,
+        "column": ["nodes", 0, "timeline_id"],
+    }
     found = match_claim_problems(fixture_table(), manifest)
     assert [
         {"code": p.code, "row": p.row, "column": list(p.column)} for p in found
