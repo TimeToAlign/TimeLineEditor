@@ -7,7 +7,7 @@
 import { compareCodePoints } from "../json.ts";
 import { axisCoordinate } from "../number/coordinate.ts";
 import { addReal, type Real, realOf } from "../number/real.ts";
-import { displayOrder } from "./order.ts";
+import { displayOrder, statedItemOrder } from "./order.ts";
 import type { Located } from "./tree.ts";
 import type {
   AxisValue,
@@ -136,9 +136,9 @@ export interface AncestorCard {
 
 /** What the drawing of a manifest draws as roots (section 8.1). */
 export interface MemberDrawings {
-  /** The frames, in name order of their groups (`compareByName`). */
+  /** The frames, in item order of their groups (`inItemOrder`). */
   readonly frames: readonly GroupFrame[];
-  /** The roots drawn without a frame (no group names them and they contain no member), in name order. */
+  /** The roots drawn without a frame (no group names them and they contain no member), in item order. */
   readonly ungrouped: readonly MemberDrawing[];
   /**
    * The ancestor cards, frame by frame in the order of `frames`, then by their members' display
@@ -168,22 +168,68 @@ export function compareByName(left: Named, right: Named): number {
 }
 
 /**
- * The virtual timelines of `manifest` that no group names, in name order
- * (`compareByName`, section 8.1): each the item of a block-held card, which
+ * The rank of an ID in the item order `manifest` states (section 8.1,
+ * `statedItemOrder`): its index at its first mention, the length of the
+ * order for an ID it does not list.
+ */
+function itemRank(manifest: Manifest): (id: string) => number {
+  const rank = new Map<string, number>();
+  for (const [index, id] of statedItemOrder(manifest).entries()) {
+    if (!rank.has(id)) rank.set(id, index);
+  }
+  const unlisted = rank.size;
+  return (id) => rank.get(id) ?? unlisted;
+}
+
+/**
+ * `elements`, groups, roots or virtual timelines of `manifest`, in its item
+ * order (section 8.1): those its stated item order lists, in that order,
+ * then the others in name order (`compareByName`).
+ */
+function inItemOrder<T extends Named>(manifest: Manifest, elements: readonly T[]): T[] {
+  const rank = itemRank(manifest);
+  return [...elements].sort(
+    (left, right) => rank(left.id) - rank(right.id) || compareByName(left, right),
+  );
+}
+
+/**
+ * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): the
+ * items its stated item order lists, in that order, then its other groups,
+ * its other ungrouped roots, then its other virtual timelines in no group,
+ * each in name order; the frames and ungrouped roots of `memberDrawings` and
+ * the virtual timelines of `ungroupedVirtuals` are each this sequence's
+ * items of their kind. A listed ID that is no item is passed over.
+ */
+export function bundleItems(manifest: Manifest): readonly string[] {
+  const drawn = memberDrawings(manifest);
+  const rank = itemRank(manifest);
+  // Each kind is already in item order, so a stable sort by rank alone merges them.
+  return [
+    ...drawn.frames.map((frame) => frame.group.id),
+    ...drawn.ungrouped.map((member) => member.timeline.id),
+    ...ungroupedVirtuals(manifest).map((item) => item.id),
+  ].sort((left, right) => rank(left) - rank(right));
+}
+
+/**
+ * The virtual timelines of `manifest` that no group names, in item order
+ * (`inItemOrder`, section 8.1): each the item of a block-held card, which
  * the block draws where its `places` holds its ID (section 8.10).
  */
 export function ungroupedVirtuals(manifest: Manifest): readonly VirtualTimeline[] {
   const grouped = new Set(manifest.groups.flatMap((group) => group.members));
-  return (manifest.virtual_timelines ?? [])
-    .filter((item) => !grouped.has(item.id))
-    .sort(compareByName);
+  return inItemOrder(
+    manifest,
+    (manifest.virtual_timelines ?? []).filter((item) => !grouped.has(item.id)),
+  );
 }
 
 /**
  * The member drawings of a manifest in drawing order (section 8.1): every
- * group in name order (`compareByName`) with its members in their display
+ * group in item order (`inItemOrder`) with its members in their display
  * order (`displayOrder`), each with its ancestors, then the ungrouped roots
- * in name order, and the ancestor cards behind the frames. A member id no
+ * in item order, and the ancestor cards behind the frames. A member id no
  * timeline carries, which the schema refuses, is passed over.
  */
 export function memberDrawings(manifest: Manifest): MemberDrawings {
@@ -200,7 +246,7 @@ export function memberDrawings(manifest: Manifest): MemberDrawings {
     const member = found.get(id);
     return member === undefined ? [] : [member];
   };
-  const groups = [...manifest.groups].sort(compareByName);
+  const groups = inItemOrder(manifest, manifest.groups);
   const frames = groups.map((group) => ({
     group,
     members: displayOrder(manifest, group.id).flatMap(drawn),
@@ -208,7 +254,10 @@ export function memberDrawings(manifest: Manifest): MemberDrawings {
   const members = new Set(groups.flatMap((group) => group.members));
   const holdsMember = (timeline: TimelineManifest): boolean =>
     members.has(timeline.id) || timeline.children.some(holdsMember);
-  const ungrouped = roots.filter((root) => !holdsMember(root)).flatMap((root) => drawn(root.id));
+  const ungrouped = inItemOrder(
+    manifest,
+    roots.filter((root) => !holdsMember(root)),
+  ).flatMap((root) => drawn(root.id));
   const ancestorCards = frames.flatMap(({ group, members: drawings }) => {
     const roots = new Set<string>();
     return drawings.flatMap((member): AncestorCard[] => {

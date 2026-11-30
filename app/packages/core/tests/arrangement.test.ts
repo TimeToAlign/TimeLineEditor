@@ -10,6 +10,8 @@ import {
   rowOf,
   stackOf,
 } from "../src/manifest/arrangement.ts";
+import { manifestElements } from "../src/manifest/elements.ts";
+import { memberDrawings } from "../src/manifest/files.ts";
 import type { Manifest } from "../src/manifest/types.ts";
 import { Rational } from "../src/number/rational.ts";
 import type { Address } from "../src/workspace/address.ts";
@@ -45,6 +47,8 @@ interface Built {
   readonly ungrouped?: readonly string[];
   /** Names given to groups and timelines by ID. */
   readonly names?: { readonly [id: string]: string };
+  /** The manifest's item order, stated under its ID `arranged`. */
+  readonly items?: readonly string[];
 }
 
 const pair = (value: number) => [value, 1];
@@ -52,9 +56,10 @@ const pair = (value: number) => [value, 1];
 /**
  * The manifest `Arranged`: roots of 200 quarters, fraction, their children as
  * given, every member that is no child a root of its own, and the groups,
- * each with its display order stated.
+ * each with its display order stated; with `items`, the ID `arranged` and
+ * that item order stated under it.
  */
-function built({ roots = {}, groups, ungrouped = [], names = {} }: Built): Manifest {
+function built({ roots = {}, groups, ungrouped = [], names = {}, items }: Built): Manifest {
   const named = (id: string) => (names[id] === undefined ? {} : { name: names[id] });
   const timeline = (id: string, length: number | null, extra: object = {}) => ({
     id,
@@ -78,6 +83,7 @@ function built({ roots = {}, groups, ungrouped = [], names = {} }: Built): Manif
     });
   const value = {
     timetoshare: "0.2.0",
+    ...(items === undefined ? {} : { id: "arranged" }),
     name: "Arranged",
     timelines: [
       ...Object.entries(roots).map(([id, list]) =>
@@ -87,7 +93,12 @@ function built({ roots = {}, groups, ungrouped = [], names = {} }: Built): Manif
     ],
     groups: Object.entries(groups).map(([id, members]) => ({ id, ...named(id), members })),
     // A group's members are held by ID; its display order is stated.
-    graphical: { order: Object.fromEntries(Object.entries(groups)) },
+    graphical: {
+      order: {
+        ...Object.fromEntries(Object.entries(groups)),
+        ...(items === undefined ? {} : { arranged: items }),
+      },
+    },
   };
   return loadText(fileText(value));
 }
@@ -771,23 +782,10 @@ describe("the arrangement in effect", () => {
   });
 });
 
-/**
- * `manifest` with the ID `arranged` and the item order `items` under it in `graphical.order`, set
- * on the manifest as read.
- */
-function withItemOrder(manifest: Manifest, items: readonly string[]): Manifest {
-  const graphical = manifest.graphical ?? {};
-  const order = { ...graphical.order, arranged: [...items] };
-  return { ...manifest, id: "arranged", graphical: { ...graphical, order } };
-}
-
 describe("the manifest's item order", () => {
   const LOOSE = built({ groups: {}, ungrouped: ["C", "A", "B"] });
-  const LOOSE_C = withItemOrder(LOOSE, ["C"]);
-  const MIXED = withItemOrder(built({ groups: { G: ["p1"] }, ungrouped: ["A", "B", "C"] }), [
-    "B",
-    "C",
-  ]);
+  const LOOSE_C = built({ groups: {}, ungrouped: ["C", "A", "B"], items: ["C"] });
+  const MIXED = built({ groups: { G: ["p1"] }, ungrouped: ["A", "B", "C"], items: ["B", "C"] });
 
   it("draws the listed items first, then the others in name order", () => {
     expect(itemOrder(LOOSE, [])).toEqual(["A", "B", "C"]);
@@ -796,10 +794,10 @@ describe("the manifest's item order", () => {
   });
 
   it("passes over a listed child timeline and an unknown ID", () => {
-    const manifest = withItemOrder(
-      built({ roots: { R: [["r1", 0, 10]] }, groups: { G1: ["r1"] }, ungrouped: ["U"] }),
-      ["r1", "nope", "U"],
-    );
+    // The reading validator refuses such an entry, so it is set on the manifest as read.
+    const read = built({ roots: { R: [["r1", 0, 10]] }, groups: { G1: ["r1"] }, ungrouped: ["U"] });
+    const order = { ...read.graphical?.order, arranged: ["r1", "nope", "U"] };
+    const manifest = { ...read, id: "arranged", graphical: { ...read.graphical, order } };
     expect(itemOrder(manifest, [])).toEqual(["U", "G1"]);
   });
 
@@ -810,6 +808,54 @@ describe("the manifest's item order", () => {
 
   it("yields to a stored order, the items it leaves out following it", () => {
     expect(itemOrder(MIXED, ["A"])).toEqual(["A", "B", "C", "G"]);
+  });
+
+  describe("every reader of the block's items follows it", () => {
+    const shape = {
+      roots: { R: [["r1", 0, 10]], S: [["s1", 0, 10]] },
+      groups: { G1: ["r1"], G2: ["s1"] },
+      ungrouped: ["A", "B"],
+    } as const;
+    const UNSTATED = built(shape);
+    const STATED = built({ ...shape, items: ["B", "G2"] });
+    /** The groups of the drawing's frames and the timelines of its block-held cards, in order. */
+    const drawn = (manifest: Manifest) => {
+      const keys = manifestElements(manifest);
+      return {
+        frames: keys.filter((key) => key.type === "frame").map((key) => key.group),
+        cards: keys
+          .filter((key) => key.type === "card" || key.type === "ancestor_card")
+          .filter((key) => key.inside.join() === "block")
+          .map((key) => key.timeline),
+      };
+    };
+    const ancestorCards = (manifest: Manifest) =>
+      memberDrawings(manifest).ancestorCards.map(({ group, root, member }) => [
+        group.id,
+        root.timeline.id,
+        member.timeline.id,
+      ]);
+
+    it("in the item order", () => {
+      expect(itemOrder(UNSTATED, [])).toEqual(["G1", "G2", "A", "B"]);
+      expect(itemOrder(STATED, [])).toEqual(["B", "G2", "G1", "A"]);
+    });
+
+    it("in the drawing's elements", () => {
+      expect(drawn(UNSTATED)).toEqual({ frames: ["G1", "G2"], cards: ["R", "S", "A", "B"] });
+      expect(drawn(STATED)).toEqual({ frames: ["G2", "G1"], cards: ["S", "R", "B", "A"] });
+    });
+
+    it("in the ancestor cards", () => {
+      expect(ancestorCards(UNSTATED)).toEqual([
+        ["G1", "R", "r1"],
+        ["G2", "S", "s1"],
+      ]);
+      expect(ancestorCards(STATED)).toEqual([
+        ["G2", "S", "s1"],
+        ["G1", "R", "r1"],
+      ]);
+    });
   });
 });
 

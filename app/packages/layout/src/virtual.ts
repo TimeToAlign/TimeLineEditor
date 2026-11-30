@@ -161,7 +161,7 @@ export function isVirtualMember(manifest: Manifest, member: MemberDrawing): bool
  * What the block of `manifest` draws as roots (section 8.1), `places` its
  * placement's places: every group's frame with its members, virtual ones
  * included, in display order; the ungrouped roots; and the placed virtual
- * timelines; each in core's name order (`compareByName`).
+ * timelines; each in core's item order (`memberDrawings`, `ungroupedVirtuals`).
  */
 export function drawnRoots(manifest: Manifest, places: Places): DrawnRoots {
   const core = memberDrawings(manifest);

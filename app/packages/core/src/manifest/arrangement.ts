@@ -35,8 +35,8 @@ import type { Real } from "../number/real.ts";
 import { compareReal } from "../number/real.ts";
 import type { ItemArrangement } from "../workspace/blocks.ts";
 import { cardStamps } from "./elements.ts";
-import { compareByName, memberDrawings, ungroupedVirtuals } from "./files.ts";
-import { displayOrder, statedItemOrder } from "./order.ts";
+import { bundleItems, compareByName, memberDrawings } from "./files.ts";
+import { displayOrder } from "./order.ts";
 import type { Group, Manifest, TimelineManifest } from "./types.ts";
 
 /** A group's anchor on a root: the member, and its stretch on the root's own axis. */
@@ -132,28 +132,11 @@ function listedFirst(items: readonly string[], order: readonly string[]): readon
 
 const foundItems = new WeakMap<Manifest, readonly string[]>();
 
-/**
- * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): the
- * items its stated item order lists (`statedItemOrder`), in that order, then
- * every other item: its groups, its ungrouped roots, then its virtual
- * timelines in no group, each in name order (`compareByName`), a virtual
- * timeline the item of its block-held card, which the block draws where its
- * `places` holds the ID (core's `containersOf` lists those cards alike). A
- * listed ID that is no item is passed over; a drawing passes over the items
- * it does not draw. Memoised by manifest.
- */
+/** The IDs of a bundle's items in drawing order (`bundleItems`), memoised by manifest. */
 function itemsOf(manifest: Manifest): readonly string[] {
   const known = foundItems.get(manifest);
   if (known !== undefined) return known;
-  const drawn = memberDrawings(manifest);
-  const items = listedFirst(
-    [
-      ...drawn.frames.map((frame) => frame.group.id),
-      ...drawn.ungrouped.map((member) => member.timeline.id),
-      ...ungroupedVirtuals(manifest).map((item) => item.id),
-    ],
-    statedItemOrder(manifest),
-  );
+  const items = bundleItems(manifest);
   foundItems.set(manifest, items);
   return items;
 }

@@ -3880,12 +3880,18 @@ where things lie on the canvas is layout's. What proves each part:
 - **The manifest's item order** (drawing.md §8.1: an entry of
   `graphical.order` under the manifest's own ID): the items it lists come
   first, in its order, then every other item in name order (groups, roots,
-  virtual timelines); a listed ID that is no item is passed over. It is
-  proven by `itemOrder`, `rowOf` and `stackOf` on built manifests whose
-  entry is set on the manifest as read (the entry is graphical content
-  the functions read from the held manifest; the reading validator's
-  admission of the key is TimeToShare's to prove), the expected orders
-  written out in full.
+  virtual timelines); a listed ID that is no item is passed over. The
+  block's items have one sequence, which every reader follows: it is
+  proven by `itemOrder`, `rowOf` and `stackOf`, and by the drawing's
+  element list (frames, block-held cards) and its ancestor cards, on built
+  manifests that state the entry (written and read back, so the reading
+  validator admits each; only the entry listing non-items, which it
+  refuses, is set on the manifest as read), the expected orders written out in full and
+  chosen to differ from name order. The commands that turn a listed item
+  into a non-item (`set groups`, `add group`, `set parent`) take it out of
+  the order in the same result, the other entries kept in their order:
+  without that, the reading validator would refuse the result with
+  `item_order`; each command is proven once, its resulting entry exact.
 - **The arrangement in effect** is proven by `arrangementInEffect` and
   `hasSharedRoot` on built manifests: the stated arrangement as stated,
   else side by side with an empty order exactly where a root is shared,
@@ -4155,11 +4161,26 @@ text does (`5–10 ♩`).
     and `G [p1]`, item order `[B, C]`: `[B, C, G, A]` (listed first, then
     the unlisted group, then the unlisted root). (3) `G1 [r1[0,10]]`,
     ungrouped `U`, item order `[r1, nope, U]`: `[U, G1]` (the child `r1`
-    and the unknown `nope` passed over). (4) On (1) with `[C]`: `rowOf`
+    and the unknown `nope` passed over; the reading validator refuses this
+    entry, so this one is set on the manifest as read). (4) On (1) with `[C]`: `rowOf`
     of `[]` gives the row `[C, A, B]` (no root, no anchor) and `stackOf`
     of `[]` the columns `[C]`, `[A]`, `[B]`, in that order. (5) A stored
     order still overrides it: on (2), `itemOrder` of `[A]` is `[A, B, C,
     G]`, the items it leaves out following the manifest's item order.
+    (6) Roots `R [r1[0,10]]` and `S [s1[0,10]]`, groups `G1 [r1]` and `G2
+    [s1]`, ungrouped `A` and `B`, item order `[B, G2]`: `itemOrder` of
+    `[]` is `[B, G2, G1, A]`; the drawing's frames come in the order `[G2,
+    G1]` and its block-held cards in the order `S`, `R` (the ancestor
+    cards, frame by frame), then `B`, `A` (the ungrouped roots); the
+    ancestor cards are `(G2, S, s1)`, `(G1, R, r1)`. Without the item
+    order the same reads are `[G1, G2, A, B]`, `[G1, G2]`, `R`, `S`, `A`,
+    `B` and `(G1, R, r1)`, `(G2, S, s1)`: the stated order, not name
+    order, decides each. (7) Group `G [p1]`, ungrouped `U1`, `U2`, item
+    order `[U1, G, U2]`: `set groups` of `U1` to `[G]`, `add group` `H`
+    with the member `U1`, and `set parent` of `U1` to `U2` at offset 0
+    each leave the entry `[G, U2]` (`U1` is a member or a child, no item;
+    the new group `H` is an item the entry does not list), and the result
+    is accepted.
 
 ## Named MatchStamps (`matchstamps.test.ts`)
 
