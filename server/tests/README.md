@@ -229,7 +229,7 @@ and 1 byte, and the body limit's message names 1,234 bytes alike (`body
 larger than 1,234 bytes`).
 A local server has neither bound and reads the table as it always did.
 
-The cases post TimeToShare's MatchClaim table fixture (18 rows) and its
+The cases post TimeToShare's MatchClaim table fixture (20 rows) and its
 manifest, the table written by pyarrow in the test, with small bounds
 injected into the settings. The facts the cases rest on are read from the
 file by pyarrow in the test and asserted as preconditions, so each case
@@ -241,9 +241,9 @@ that fail the test when called.
 
 | Table | Bounds | Answer |
 | --- | --- | --- |
-| the fixture | 18 rows, the decoded size | 200, byte for byte the local answer, on each of the four routes (the events and provenance of `claim_1`, the belief `claim_6`, `false`) |
-| the fixture | 17 rows | 413 `table of more than 17 rows`, on each of the four routes; not decoded |
-| the fixture, its footer's file-level row count rewritten from 18 to 17 in the test (its row group still says 18) | 17 rows | 413 `table of more than 17 rows`; not decoded |
+| the fixture | 20 rows, the decoded size | 200, byte for byte the local answer, on each of the four routes (the events and provenance of `claim_1`, the belief `claim_6`, `false`) |
+| the fixture | 19 rows | 413 `table of more than 19 rows`, on each of the four routes; not decoded |
+| the fixture, its footer's file-level row count rewritten from 20 to 19 in the test (its row group still says 20) | 19 rows | 413 `table of more than 19 rows`; not decoded |
 | the fixture | the decoded size less one (the footer states less) | 413 `table larger than <n> bytes uncompressed` (`n` that bound), by the decoded count |
 | the fixture with a column `note` of 100,000 `a` per row, plain encoding, zstd: the file under 16 KiB, its footer stating more than 1 MiB | 1 MiB | 413 `table larger than 1 MiB uncompressed`; not decoded |
 | the same column dictionary-encoded: the footer states under 1 MiB, the decoded table holds more | 1 MiB | 413 `table larger than 1 MiB uncompressed`, by the decoded count |
@@ -257,9 +257,9 @@ pyarrow in the test:
 
 | Bounds | Answer |
 | --- | --- |
-| 18 rows, and the larger of the two files' summed footer sizes and summed decoded sizes (for files this small the footers state more than the decoded tables hold) | 200, byte for byte the local answer to the same two files |
-| 17 rows (9 in each file) | 413 `table of more than 17 rows`; not decoded |
-| 1 MiB, the two files being the fixture with the dictionary-encoded `note` column above split so: the footers' sum states under 1 MiB, each file's decoded table holds under 1 MiB, both together more | 413 `table larger than 1 MiB uncompressed`, by the decoded count of both files |
+| 20 rows, and the larger of the two files' summed footer sizes and summed decoded sizes (for files this small the footers state more than the decoded tables hold) | 200, byte for byte the local answer to the same two files |
+| 19 rows (9 in the first file, 11 in the second) | 413 `table of more than 19 rows`; not decoded |
+| 1 MiB, the two files being the fixture with the dictionary-encoded `note` column above split in two of 10 rows each, `F[0:10]` and `F[10:20]` (11 rows of the column hold more than 1 MiB): the footers' sum states under 1 MiB, each file's decoded table holds under 1 MiB, both together more | 413 `table larger than 1 MiB uncompressed`, by the decoded count of both files |
 
 Each of these tables reaches the route on a local app: the fixture's
 answers 200, the fixture with a `note` column answers 200 with the

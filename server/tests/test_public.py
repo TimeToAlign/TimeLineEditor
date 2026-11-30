@@ -636,9 +636,9 @@ def test_a_table_within_the_bounds_answers_as_locally(
     data = written(fixture_table())
     rows, group_rows, footer_size = footer_facts(data)
     size = decoded_size(data)
-    assert (rows, group_rows) == (18, 18)
+    assert (rows, group_rows) == (20, 20)
     assert footer_size < size
-    public = bounded_client(tmp_path, rows=18, size=size).post(
+    public = bounded_client(tmp_path, rows=20, size=size).post(
         route, content=table_body(route, data)
     )
     local = local_client(tmp_path).post(
@@ -656,36 +656,36 @@ def test_a_table_over_the_row_bound_is_refused_undecoded(
 ) -> None:
     data = written(fixture_table())
     forbid_decoding(monkeypatch)
-    response = bounded_client(tmp_path, rows=17).post(
+    response = bounded_client(tmp_path, rows=19).post(
         route, content=table_body(route, data)
     )
-    assert answer(response) == too_large("table of more than 17 rows")
+    assert answer(response) == too_large("table of more than 19 rows")
 
 
-FILE_ROWS = b"\x16\x24"
-"""The footer's file-level row count of 18: the field header of an i64 one
-field after the schema, then 18 as a zigzag varint."""
+FILE_ROWS = b"\x16\x28"
+"""The footer's file-level row count of 20: the field header of an i64 one
+field after the schema, then 20 as a zigzag varint."""
 
 
-def with_file_rows_17(data: bytes) -> bytes:
-    """``data`` with its footer's file-level row count rewritten to 17."""
+def with_file_rows_19(data: bytes) -> bytes:
+    """``data`` with its footer's file-level row count rewritten to 19."""
     length = int.from_bytes(data[-8:-4], "little")
     footer = data[-8 - length : -8]
-    footer = footer.replace(FILE_ROWS, b"\x16\x22", 1)
+    footer = footer.replace(FILE_ROWS, b"\x16\x26", 1)
     return data[: -8 - length] + footer + data[-8:]
 
 
 def test_a_footer_stating_fewer_rows_for_the_file_is_refused_by_its_row_groups(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    data = with_file_rows_17(written(fixture_table()))
-    assert footer_facts(data)[:2] == (17, 18)
+    data = with_file_rows_19(written(fixture_table()))
+    assert footer_facts(data)[:2] == (19, 20)
     forbid_decoding(monkeypatch)
     route = "/api/match-claims"
-    response = bounded_client(tmp_path, rows=17).post(
+    response = bounded_client(tmp_path, rows=19).post(
         route, content=table_body(route, data)
     )
-    assert answer(response) == too_large("table of more than 17 rows")
+    assert answer(response) == too_large("table of more than 19 rows")
 
 
 def test_a_table_over_the_size_bound_by_its_decoded_bytes_is_refused(
@@ -761,7 +761,7 @@ def test_the_read_stops_at_the_batch_passing_the_size_bound(
 
 
 def halves() -> tuple[bytes, bytes]:
-    """The fixture's table as two files: rows 0 to 8, then 9 to 17."""
+    """The fixture's table as two files: rows 0 to 8, then 9 to 19."""
     table = fixture_table()
     return written(table.slice(0, 9)), written(table.slice(9))
 
@@ -769,12 +769,12 @@ def halves() -> tuple[bytes, bytes]:
 def test_a_folder_table_within_the_bounds_answers_as_locally(tmp_path: Path) -> None:
     files = halves()
     facts = [footer_facts(data) for data in files]
-    assert [fact[:2] for fact in facts] == [(9, 9), (9, 9)]
+    assert [fact[:2] for fact in facts] == [(9, 9), (11, 11)]
     size = max(
         sum(fact[2] for fact in facts), sum(decoded_size(data) for data in files)
     )
     route = "/api/match-claims"
-    public = bounded_client(tmp_path, rows=18, size=size).post(
+    public = bounded_client(tmp_path, rows=20, size=size).post(
         route, content=table_body(route, *files)
     )
     local = local_client(tmp_path).post(
@@ -790,17 +790,17 @@ def test_a_folder_table_over_the_row_bound_is_refused_undecoded(
     files = halves()
     forbid_decoding(monkeypatch)
     route = "/api/match-claims"
-    response = bounded_client(tmp_path, rows=17).post(
+    response = bounded_client(tmp_path, rows=19).post(
         route, content=table_body(route, *files)
     )
-    assert answer(response) == too_large("table of more than 17 rows")
+    assert answer(response) == too_large("table of more than 19 rows")
 
 
 def test_a_folder_table_is_bounded_by_the_decoded_bytes_of_all_its_files(
     tmp_path: Path,
 ) -> None:
     table = with_note(fixture_table())
-    parts = (table.slice(0, 9), table.slice(9))
+    parts = (table.slice(0, 10), table.slice(10))
     files = [written(part, compression="zstd") for part in parts]
     sizes = [decoded_size(data) for data in files]
     assert sum(footer_facts(data)[2] for data in files) <= MIB < sum(sizes)
@@ -814,7 +814,7 @@ def test_a_folder_table_is_bounded_by_the_decoded_bytes_of_all_its_files(
 
 LOCAL_TABLES = {
     "fixture": (lambda: written(fixture_table()), 200),
-    "file rows rewritten": (lambda: with_file_rows_17(written(fixture_table())), 200),
+    "file rows rewritten": (lambda: with_file_rows_19(written(fixture_table())), 200),
     "plain note": (
         lambda: written(
             with_note(fixture_table()), use_dictionary=False, compression="zstd"
