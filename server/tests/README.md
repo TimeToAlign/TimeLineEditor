@@ -678,17 +678,16 @@ rounded up to eight (the first 0), in the order of decision 0030's table,
 and every byte between the header and an array or between two arrays is
 zero.
 
-**Two sides, and the claims not shown.** A MatchClaim holds a list of
-nodes; the columns are two-sided (decision 0029, amended 2026-11-30). A
-MatchClaim of exactly two nodes on two distinct timelines, each of whose
-anchors (start, end) both nodes state or neither does, is a row: side A
-is the node whose timeline ID sorts first by code point, side B the other,
-whatever the table's order, and an anchor is present where the MatchClaim
-is synchronous and both nodes state it. Every other MatchClaim is no row
-and stands in the header's `not_shown`, in the table's order, as `{"id",
-"reason"}`, the reason one of `"<n> nodes"`, `"two nodes on one
-timeline"`, `"a start on one node only"`, `"an end on one node only"`
-(checked in that order). Nothing is dropped silently: every MatchClaim of
+**The MatchClaims drawn, and those not shown.** A MatchClaim holds a list
+of nodes; the columns hold two (decision 0029, amended 2026-11-30). Every
+MatchClaim of exactly two nodes on two distinct timelines is a row: the
+`a.` columns hold the node whose timeline ID sorts first by code point,
+the `b.` columns the other, whatever the table's order, and an anchor is
+present where the MatchClaim is synchronous and both nodes state it, so a
+row whose nodes do not both state an anchor is drawn without it. Every
+other MatchClaim is no row and stands in the header's `not_shown`, in the
+table's order, as `{"id", "reason"}`, the reason `"<n> nodes"` or `"two
+nodes on one timeline"`. Nothing is dropped silently: every MatchClaim of
 the manifest is a row or listed.
 
 **The fixture.** Posted with its `tables.tts.yaml` as it is (canonical YAML,
@@ -704,7 +703,7 @@ defaults the manifest leaves unstated; `claim_19` joins `cpt_1`, `clt_1`
 and `dpt_1`, `claim_20` two notes of `clt_1`). The arrays, row by row
 (`claim_1` to `claim_18`); rows 3, 5, 10, 15 and 17 (`claim_4`, `claim_6`,
 `claim_11`, `claim_16`, `claim_18`) state the node of the later timeline
-ID first, so their sides are the table's nodes swapped:
+ID first, so their `a.` and `b.` nodes are the table's nodes swapped:
 
 | Array | Values |
 | --- | --- |
@@ -736,7 +735,7 @@ anchor are zero.
 | the fixture's table with its `provenance` column all null, the file's metadata holding that key | the fixture's header but `actors` `[]`, and every array of its answer but the beliefs: `belief_offsets` 0 nineteen times, no `belief_actors` and no `belief_words`: no row states a belief |
 | the fixture's table with A in `claim_1`'s belief written compactly, `orcid:0000-0002-1825-0097`, against the fixture's manifest, whose `@context` declares `orcid` as `https://orcid.org/`, a prefix no statement uses (timetoalign compares actors under every prefix a manifest declares) | the fixture's bytes: actors are answered as timetoalign compares them, expanded under the manifest's `@context`, so the compact and the full spelling are one actor, A |
 | the same table against the fixture's manifest with `orcid` left out of its `@context` | `actors` `[B, A, "orcid:0000-0002-1825-0097"]` and `belief_actors` `2 1 1 1 0 0`: a prefix the context does not declare expands to nothing, and the actor is compared as written |
-| a table built in the test on the timelines `clt` (quarters), `cpt` (seconds) and `dpt` (samples) with seven MatchClaims: `shown`, synchronous, `dpt` 7 then `clt` 1; `three`, not synchronous, on all three (no start on `dpt`); `one_timeline`, two nodes on `clt`; `one_start`, a start on its `clt` node alone; `no_starts` and `both_starts`, not synchronous, `cpt` then `clt`, without starts and with both; `one_end`, both starts and an end on `cpt` alone | `rows` 3, `claim_ids` `shown`, `no_starts`, `both_starts`; `a.timeline` 0 0 0 and `b.timeline` 2 1 1 (side A the node on `clt`, which sorts first); `start_present` 1 0 0 (a MatchClaim that is not synchronous has no anchor, whatever its nodes state), `end_present` 0 0 0; `a.start` 1, –, – and `b.start` 7, –, –; `not_shown` `three` "3 nodes", `one_timeline` "two nodes on one timeline", `one_start` "a start on one node only", `one_end` "an end on one node only" |
+| a table built in the test on the timelines `clt` (quarters), `cpt` (seconds) and `dpt` (samples) with seven MatchClaims: `shown`, synchronous, `dpt` 7 then `clt` 1; `three`, not synchronous, on all three (no start on `dpt`); `one_timeline`, two nodes on `clt`; `one_start`, not synchronous, a start on its `clt` node alone; `no_starts` and `both_starts`, not synchronous, `cpt` then `clt`, without starts and with both; `one_end`, not synchronous, both starts and an end on `cpt` alone (the checks refuse a synchronous MatchClaim whose nodes do not all state an anchor) | `rows` 5, `claim_ids` `shown`, `one_start`, `no_starts`, `both_starts`, `one_end` (a MatchClaim of two nodes on two timelines is drawn whatever its nodes state); `a.timeline` 0 0 0 0 0 and `b.timeline` 2 1 1 1 1 (the `a.` node the one on `clt`, which sorts first); `start_present` 1 0 0 0 0 (a MatchClaim that is not synchronous has no anchor, whatever its nodes state), `end_present` 0 0 0 0 0; `a.start` 1, –, –, –, – and `b.start` 7, –, –, –, –; `b.end` zeros; `not_shown` `three` "3 nodes", `one_timeline` "two nodes on one timeline" |
 | a table built in the test on a samples, a quarters and a seconds timeline: 2^53 + 1 samples, the unreduced `[2, 4]` quarters, `[2^62 + 1, 3]` quarters and −0.0 seconds, each cell in the package form (its number once, in the member its number type names) | numerator 9007199254740993 with position 2^53 (the double nearest it, ties to even); the stated `[2, 4]` read by value and answered reduced as `1/2` with 0.5; the pair unchanged with Python's `float` of the fraction, the correctly rounded quotient; 0.0 with its sign bit clear |
 | the fixture against its manifest without the child `clt_2` | 422 at path `[]` with the one problem `unknown_timeline` at row 14, column `["nodes", 0, "timeline_id"]`, whose message is the answer's and quotes `'clt_2'`: TimeToShare's check, every problem, as its own `match_claim_problems` lists them |
 | the fixture's table without its `certainty` column | 422, the one problem `schema_violation` at row `null`, column `["certainty"]`, whose message is the answer's and quotes `'certainty'` |
@@ -976,8 +975,8 @@ provenance, each cell in the package form:
 "actors": [], "beliefs": ["true", "false", "unlikely"], "not_shown":
 []}`, the virtual timelines with the number type of their entries, and the
 arrays `claim_ids` `claim_1` and `claim_2` joined by a line feed,
-`a.timeline` 1 0, `b.timeline` 2 2 (side A the node whose timeline ID
-sorts first, so `claim_1`'s nodes are swapped), `start_present` 1 1,
+`a.timeline` 1 0, `b.timeline` 2 2 (the `a.` node the one whose timeline
+ID sorts first, so `claim_1`'s nodes are swapped), `start_present` 1 1,
 `end_present` 0 0, `a.start` 3/2 and 7/2, `b.start` 1.5 (over `0/0`) and
 2.25, both end columns zeros,
 `belief_offsets` 0 0 0 and no belief.
@@ -1045,8 +1044,8 @@ folder table: its one file.
 "rows": 3, "timelines": [clt_1 fraction, dpt_1 int], "actors": [],
 "beliefs": ["true", "false", "unlikely"], "not_shown": []}` and its
 arrays `claim_ids` `claim_1`, `claim_2`, `claim_5`; `a.timeline` 0 0 0;
-`b.timeline` 1 1 1 (side A on `clt_1`, which sorts first, so `claim_5`'s
-nodes are swapped); `a.start` 0/1, 1/1, 3/1; `b.start` 0, 44100, 132300;
+`b.timeline` 1 1 1 (the `a.` node on `clt_1`, which sorts first, so
+`claim_5`'s nodes are swapped); `a.start` 0/1, 1/1, 3/1; `b.start` 0, 44100, 132300;
 `start_present` 1 1
 1; `end_present` 0 0 0, the ends zero; `belief_offsets` 0 0 0 0, no
 `belief_actors` and no `belief_words` (S states no belief). Against

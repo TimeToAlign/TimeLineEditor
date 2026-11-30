@@ -17,9 +17,9 @@ import {
 } from "@timetoalign/tilie-core";
 
 /**
- * A MatchClaim the two-sided columns do not hold (three or more nodes, two
- * nodes on one timeline, an anchor on one node only), with the server's
- * reason, so that the editor reports it rather than dropping it.
+ * A MatchClaim the columns do not hold (three or more nodes, or two nodes on
+ * one timeline), with the server's reason, so that the editor reports it
+ * rather than dropping it.
  */
 export interface NotShownClaim {
   readonly id: string;

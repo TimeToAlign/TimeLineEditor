@@ -164,10 +164,9 @@ several as TimeToShare reads a folder. One file posted as one part answers
 exactly as before.
 
 Amended 2026-11-30: the header holds one more member, `not_shown`, the
-MatchClaims of the manifest that decision 0029's two-sided columns do not
-hold, in the table's order, each `{"id", "reason"}`, the reason `"<n>
-nodes"`, `"two nodes on one timeline"`, `"a start on one node only"` or
-`"an end on one node only"`; `rows` and every array count the other
+MatchClaims of the manifest that decision 0029's columns do not hold, in
+the table's order, each `{"id", "reason"}`, the reason `"<n> nodes"` or
+`"two nodes on one timeline"`; `rows` and every array count the other
 MatchClaims alone. For TimeToShare's table fixture it is `[{"id":
 "claim_19", "reason": "3 nodes"}, {"id": "claim_20", "reason": "two nodes
 on one timeline"}]`. The layout and `version` 1 are unchanged; the client

@@ -402,10 +402,10 @@ describe("the table a manifest names", () => {
     expect(notShownMessage(null)).toBe(null);
     const one = {
       ...loaded,
-      table: { ...matchTable(), notShown: [{ id: "c", reason: "an end on one node only" }] },
+      table: { ...matchTable(), notShown: [{ id: "c", reason: "3 nodes" }] },
     };
     expect(notShownMessage(one)).toBe(
-      "1 MatchClaim of t.parquet not shown: c (an end on one node only).",
+      "1 MatchClaim of t.parquet not shown: c (3 nodes).",
     );
   });
 

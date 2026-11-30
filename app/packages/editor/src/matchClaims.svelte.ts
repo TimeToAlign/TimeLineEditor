@@ -239,9 +239,9 @@ export const PACKAGES_NEED_A_SERVER = "Exporting a package needs a running tilie
 
 /**
  * The information a loaded table gives where the server listed MatchClaims
- * its two-sided columns do not hold (three or more nodes, two nodes on one
- * timeline, an anchor on one node only): how many, and each ID with the
- * server's reason, in the table's order; `null` where it listed none.
+ * its columns do not hold (three or more nodes, or two nodes on one
+ * timeline): how many, and each ID with the server's reason, in the table's
+ * order; `null` where it listed none.
  */
 export function notShownMessage(loaded: LoadedTable | null): string | null {
   const notShown = loaded?.table.notShown ?? [];

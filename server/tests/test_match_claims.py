@@ -460,7 +460,7 @@ def test_values_keep_their_axis_exactly(server: TestClient) -> None:
     assert arrays["belief_offsets"] == [0, 0, 0]
 
 
-def test_claims_the_two_sided_columns_cannot_hold_are_listed(
+def test_claims_of_two_nodes_on_two_timelines_are_drawn_and_the_others_listed(
     server: TestClient,
 ) -> None:
     q = cell("quarters", "fraction", 1)
@@ -476,12 +476,8 @@ def test_claims_the_two_sided_columns_cannot_hold_are_listed(
         claim("both_starts", ("cpt", "e12", sec), ("clt", "e13", q), synchronous=False),
     ]
     rows[1]["is_synchronous"] = False
-    ended = claim(
-        "one_end", ("clt", "e14", None), ("cpt", "e15", None), synchronous=False
-    )
-    ended["nodes"][1]["start"] = sec
+    ended = claim("one_end", ("clt", "e14", q), ("cpt", "e15", sec), synchronous=False)
     ended["nodes"][1]["end"] = cell("seconds", "float", 3.0)
-    ended["nodes"][0]["start"] = q
     rows.append(ended)
     table = pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
     response = post(server, body(dumps(THREE_AXES).encode(), parquet(table)))
@@ -490,17 +486,16 @@ def test_claims_the_two_sided_columns_cannot_hold_are_listed(
     assert header["not_shown"] == [
         {"id": "three", "reason": "3 nodes"},
         {"id": "one_timeline", "reason": "two nodes on one timeline"},
-        {"id": "one_start", "reason": "a start on one node only"},
-        {"id": "one_end", "reason": "an end on one node only"},
     ]
-    assert header["rows"] == 3
-    assert arrays["claim_ids"] == "shown\nno_starts\nboth_starts"
-    assert arrays["a.timeline"] == [0, 0, 0]
-    assert arrays["b.timeline"] == [2, 1, 1]
-    assert arrays["start_present"] == [1, 0, 0]
-    assert arrays["end_present"] == [0, 0, 0]
-    assert values(arrays, "a.start") == [exact(1), NONE, NONE]
-    assert values(arrays, "b.start") == [exact(7), NONE, NONE]
+    assert header["rows"] == 5
+    assert arrays["claim_ids"] == "shown\none_start\nno_starts\nboth_starts\none_end"
+    assert arrays["a.timeline"] == [0, 0, 0, 0, 0]
+    assert arrays["b.timeline"] == [2, 1, 1, 1, 1]
+    assert arrays["start_present"] == [1, 0, 0, 0, 0]
+    assert arrays["end_present"] == [0, 0, 0, 0, 0]
+    assert values(arrays, "a.start") == [exact(1), NONE, NONE, NONE, NONE]
+    assert values(arrays, "b.start") == [exact(7), NONE, NONE, NONE, NONE]
+    assert values(arrays, "b.end") == [NONE] * 5
 
 
 def test_a_table_the_checks_refuse_answers_every_problem(server: TestClient) -> None:

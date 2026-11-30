@@ -109,11 +109,11 @@ call or the exact result.
 
    The oracle of the answer is TimeToShare's table fixture `tables/0.2.0`,
    twenty MatchClaims read off by hand (the server's tests README,
-   "MatchClaims", has the table and the rule of two sides): `data/match-claims.answer.bin` is the
+   "MatchClaims", has the table and the rule of the MatchClaims drawn): `data/match-claims.answer.bin` is the
    server's recorded answer to it (item 9). Decoded, it resolves to `rows` 18, the claim IDs
    `claim_1` to `claim_18`, `notShown` exactly `[{id: "claim_19", reason:
    "3 nodes"}, {id: "claim_20", reason: "two nodes on one timeline"}]`
-   (the two MatchClaims the two-sided columns cannot hold, which the
+   (the two MatchClaims the columns cannot hold, which the
    editor reports), the timelines `clt_1` (fraction), `clt_2`
    (fraction), `cpt_1` (float), `dpt_1` (int), and every array compared
    whole with the values written in the test: the timeline numbers, the
