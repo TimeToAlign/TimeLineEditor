@@ -115,122 +115,194 @@ describe("vertical, in columns", () => {
   it("stands page alone at its default place and the groups in one column below it", () => {
     const items = itemBoxes(drawing);
     expect(items.map((box) => box.key?.item)).toEqual(STORED);
-    expect(nth(items, 0).x).toBe(8);
+    // A card of `score` reaches left of `P` and the block grows to the left (section 8.8, No room):
+    // page at `P` in place coordinates, the leftmost card or item at the block's `P`.
+    expect(nth(items, 0).x).toBe(8 + drawing.origin.x);
+    const lefts = drawing.boxes
+      .filter((box) => box.item !== undefined || box.ancestor !== undefined)
+      .map((box) => box.x);
+    expect(Math.min(...lefts)).toBe(8);
     expect(nth(items, 0).y).toBe(28.8046875);
     expect(items[2]?.item?.stated).toEqual({ x: 500, y: 300 });
-    expect(drawing.origin).toEqual({ x: 0, y: 0 });
+    expect(drawing.origin.y).toBe(0);
   });
-  it("states the columns and draws each shared root once, above Recapitulation", () => {
+  it("states the columns and draws score once, session behind each frame hanging on it", () => {
     expect(drawing.arrangement).toEqual({
       direction: "vertical",
       columns: [["page"], ["group_3", "group_1", "group_2"]],
-      roots: ["score", "session"],
+      roots: ["score"],
     });
     const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
     expect(
       cards.map((box) => [box.key?.member, box.ancestor?.group, box.ancestor?.groups]),
     ).toEqual([
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
-      ["session", "group_3", ["group_3", "group_1"]],
+      ["session", "group_3", ["group_3"]],
       ["score", "group_1", ["group_1"]],
       ["session", "group_1", ["group_1"]],
       ["score", "group_2", ["group_2"]],
     ]);
   });
-  it("draws both roots at the shared scale of their units, from one start", () => {
-    // `score` is the one root of quarters with a card, `session` the one of seconds: each the
-    // longest of its unit, each 400 long; every line of either starts at one `X0`.
-    const X0 = lineOf("score", "group_3").xStart;
-    for (const [id, group] of [
-      ["score", "group_3"],
-      ["session", "group_3"],
-      ["score", "group_1"],
-      ["session", "group_1"],
-      ["score", "group_2"],
-    ] as const) {
-      expect([lineOf(id, group).xStart, lineOf(id, group).xEnd]).toEqual([X0, X0 + 400]);
+  it("draws session and the takes at one scale, 400 / 60 a second, from one start", () => {
+    // `session` is the one root of seconds; its frames cover 0.0–30.0 and 100.0–130.0, 60 seconds.
+    const X0 = lineOf("session", "group_3").xStart;
+    for (const group of ["group_3", "group_1"]) {
+      expect([lineOf("session", group).xStart, lineOf("session", group).xEnd]).toEqual([
+        X0,
+        X0 + 400 * (130 / 60),
+      ]);
     }
-    // Each group where its first anchor, its movement on `score`, starts there: 400 / 48 a quarter.
-    expect(memberStart("exposition")).toBe(X0);
-    expect(memberStart("development")).toBe(X0 + 400 * (16 / 48));
-    expect(memberStart("recapitulation")).toBe(X0 + 400 * (32 / 48));
+    // Each group where its first anchor on `session`, its take, starts: its take 200 long.
+    expect(memberStart("take_a")).toBe(X0);
+    expect(memberStart("take_b")).toBe(X0 + 400 * (100 / 60));
+    for (const take of ["take_a", "take_b"]) {
+      const line = drawing.axes.find(
+        (each) => each.address.id === take && each.ancestor === undefined,
+      );
+      expect(line?.xEnd).toBe((line?.xStart ?? Number.NaN) + 200);
+    }
+    // Development hangs on no root of seconds: at `P`.
+    expect(itemBoxes(drawing).find((box) => box.key?.item === "group_2")?.x).toBe(
+      8 + drawing.origin.x,
+    );
   });
-  it("stands each group's cards one under another above its frame", () => {
-    const items = itemBoxes(drawing);
-    const top = (id: string) => items.find((box) => box.key?.item === id)?.y ?? Number.NaN;
-    const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
-    const [score3, session3, score1, session1, score2] = cards as [
-      DrawnBox,
-      DrawnBox,
-      DrawnBox,
-      DrawnBox,
-      DrawnBox,
-    ];
-    expect(session3.y + session3.height).toBe(top("group_3") - 8);
-    expect(score3.y + score3.height).toBe(session3.y - 8);
-    expect(session1.y + session1.height).toBe(top("group_1") - 8);
-    expect(score1.y + score1.height).toBe(session1.y - 8);
-    expect(score2.y + score2.height).toBe(top("group_2") - 8);
+  it("lays each card of session behind its frame, on the frame's ancestor line of session", () => {
+    const cardLines = new Set(
+      drawing.axes
+        .filter((each) => each.address.id === "session" && each.ancestor !== undefined)
+        .map((each) => each.line),
+    );
+    const ancestorLines = new Set(
+      drawing.elements
+        .filter((each) => each.type === "ancestor" && each.address.id === "session")
+        .map((each) => ("y" in each ? each.y : Number.NaN)),
+    );
+    expect(cardLines).toEqual(ancestorLines);
+    expect(cardLines.size).toBe(2);
   });
 });
 
 describe("vertical, one scale for the roots", () => {
-  // Four roots of quarters: A (100) holds `a1` 0–10 and `a2` 40–50, B (25) `b1` 2–7, C (80) `c1`
+  // Four roots of seconds: A (100) holds `a1` 0–10 and `a2` 40–50, B (25) `b1` 2–7, C (80) `c1`
   // 10–20 and `c2` 50–60, D (60) `d1` 5–15 and `d2` 30–40, each excerpt the one member of a group:
   // A, C and D are shared, B has one group hanging on it.
-  const tracks = () =>
+  const tracks = (mode?: string) =>
     builtManifest(
       [
-        quarters("A", 100, { children: [quarters("a1", 10, at(0)), quarters("a2", 10, at(40))] }),
-        quarters("B", 25, { children: [quarters("b1", 5, at(2))] }),
-        quarters("C", 80, {
-          children: [quarters("c1", 10, at(10)), quarters("c2", 10, at(50))],
-        }),
-        quarters("D", 60, { children: [quarters("d1", 10, at(5)), quarters("d2", 10, at(30))] }),
+        seconds("A", 100, { children: [seconds("a1", 10, at(0)), seconds("a2", 10, at(40))] }),
+        seconds("B", 25, { children: [seconds("b1", 5, at(2))] }),
+        seconds("C", 80, { children: [seconds("c1", 10, at(10)), seconds("c2", 10, at(50))] }),
+        seconds("D", 60, { children: [seconds("d1", 10, at(5)), seconds("d2", 10, at(30))] }),
       ],
       { GA1: ["a1"], GA2: ["a2"], GB: ["b1"], GC1: ["c1"], GC2: ["c2"], GD1: ["d1"], GD2: ["d2"] },
+      mode === undefined
+        ? []
+        : [{ select: { element: "ancestor_card" }, set: { "elision-mode": mode } }],
     );
-  const drawing = drawnManifest(tracks(), { arrangement: { direction: "vertical", order: [] } });
-  const linesOf = (id: string) =>
+  const vertical = { arrangement: { direction: "vertical" as const, order: [] } };
+  const whole = drawnManifest(tracks(), vertical);
+  const cut = drawnManifest(tracks("auto"), vertical);
+  const linesOf = (drawing: Drawing, id: string) =>
     drawing.axes.filter((each) => each.address.id === id && each.ancestor !== undefined);
-  const memberStart = (id: string) =>
-    drawing.axes.find((each) => each.address.id === id && each.ancestor === undefined)?.xStart;
+  const memberLine = (drawing: Drawing, id: string) => {
+    const found = drawing.axes.find(
+      (each) => each.address.id === id && each.ancestor === undefined,
+    );
+    if (found === undefined) throw new Error(`no line of ${id}`);
+    return found;
+  };
+  const excerpts = { a1: [0, 10], a2: [40, 10], b1: [2, 5], c1: [10, 10], c2: [50, 10] } as const;
+  const more = { d1: [5, 10], d2: [30, 10] } as const;
+  const all = { ...excerpts, ...more };
 
-  it("states one column for each root", () => {
-    expect(drawing.arrangement).toEqual({
-      direction: "vertical",
-      columns: [["GA1", "GA2"], ["GB"], ["GC1", "GC2"], ["GD1", "GD2"]],
-      roots: ["A", "C", "D"],
-    });
+  it("states one column for each root and draws no root once", () => {
+    for (const drawing of [whole, cut]) {
+      expect(drawing.arrangement).toEqual({
+        direction: "vertical",
+        columns: [["GA1", "GA2"], ["GB"], ["GC1", "GC2"], ["GD1", "GD2"]],
+        roots: [],
+      });
+    }
   });
-  it("draws every root at 4 canvas units a quarter, every line from one start", () => {
-    // The longest, A, takes the graphical length 400: 400 / 100 = 4 a quarter.
-    const X0 = nth(linesOf("A"), 0).xStart;
+  it("custom: draws every root whole at 20 canvas units a second, every line from one start", () => {
+    // Each of A, C and D has 20 seconds covered, B 5: 400 / 20 = 20 a second.
+    const X0 = nth(linesOf(whole, "A"), 0).xStart;
     const lengths = { A: 100, B: 25, C: 80, D: 60 };
     for (const [id, length] of Object.entries(lengths)) {
-      const lines = linesOf(id);
-      // A, C and D: the once card and the kept card of the second group; B: its one group's card.
+      const lines = linesOf(whole, id);
+      // A, C and D: one card behind each of their two groups; B: its one group's card.
       expect(lines).toHaveLength(id === "B" ? 1 : 2);
-      for (const line of lines) {
-        expect([line.xStart, line.xEnd]).toEqual([X0, X0 + 400 * (length / 100)]);
+      for (const line of lines) expect([line.xStart, line.xEnd]).toEqual([X0, X0 + 20 * length]);
+    }
+    // `X0` is the least start at which no card and no frame lies left of `P`.
+    const lefts = whole.boxes
+      .filter((box) => box.item !== undefined || box.ancestor !== undefined)
+      .map((box) => box.x);
+    expect(Math.min(...lefts)).toBe(8);
+  });
+  it("custom: stands every frame over its stretch, its excerpt at the one scale", () => {
+    const X0 = nth(linesOf(whole, "A"), 0).xStart;
+    for (const [id, [offset, length]] of Object.entries(all)) {
+      const line = memberLine(whole, id);
+      expect([line.xStart, line.xEnd]).toEqual([X0 + 20 * offset, X0 + 20 * offset + 20 * length]);
+    }
+  });
+  it("lays every card behind its frame, on the frame's ancestor line of its root", () => {
+    for (const drawing of [whole, cut]) {
+      for (const id of ["A", "B", "C", "D"]) {
+        // One card behind each frame, its line at the ordinate of the frame's faded line of it.
+        const cardLines = new Set(linesOf(drawing, id).map((each) => each.line));
+        const ancestorLines = new Set(
+          drawing.elements
+            .filter((each) => each.type === "ancestor" && each.address.id === id)
+            .map((each) => ("y" in each ? each.y : Number.NaN)),
+        );
+        expect(cardLines).toEqual(ancestorLines);
+        expect(cardLines.size).toBe(id === "B" ? 1 : 2);
       }
     }
-    // `X0` is the least start at which no frame lies left of `P`: GA1's, its excerpt at 0.
-    const ga1 = itemBoxes(drawing).find((box) => box.key?.item === "GA1");
-    expect(ga1?.x).toBe(8);
   });
-  it("stands every group where its excerpt starts on its root", () => {
-    const X0 = nth(linesOf("A"), 0).xStart;
-    const offsets = { a1: 0, a2: 40, b1: 2, c1: 10, c2: 50, d1: 5, d2: 30 };
-    for (const [id, offset] of Object.entries(offsets)) {
-      expect(memberStart(id)).toBe(X0 + 400 * (offset / 100));
+  it("auto: cuts each root between and beyond its stretches, at the same scale", () => {
+    // Every free stretch of a root is cut whole (8 canvas units hold no whole unit beyond a span's
+    // end at 20 a second), each gap 32 wide: the root's visible pieces, from its start `X0`.
+    const X0 = nth(linesOf(cut, "A"), 0).xStart;
+    const pieces = {
+      // A: 0–10, gap 10–40, 40–50, gap 50–100.
+      A: [
+        [0, 200],
+        [232, 432],
+      ],
+      // B: gap 0–2, 2–7, gap 7–25.
+      B: [[32, 132]],
+      // C: gap 0–10, 10–20, gap 20–50, 50–60, gap 60–80.
+      C: [
+        [32, 232],
+        [264, 464],
+      ],
+      // D: gap 0–5, 5–15, gap 15–30, 30–40, gap 40–60.
+      D: [
+        [32, 232],
+        [264, 464],
+      ],
+    };
+    for (const [id, expected] of Object.entries(pieces)) {
+      const lines = linesOf(cut, id);
+      const groups = [...new Set(lines.map((each) => each.ancestor?.group))];
+      expect(groups).toHaveLength(id === "B" ? 1 : 2);
+      for (const group of groups) {
+        expect(
+          lines
+            .filter((each) => each.ancestor?.group === group)
+            .map((each) => [each.xStart, each.xEnd]),
+        ).toEqual(expected.map(([from, to]) => [X0 + from, X0 + to]));
+      }
     }
-  });
-  it("stands each group's card of its root the spacing above its frame", () => {
-    const items = itemBoxes(drawing);
-    for (const card of drawing.boxes.filter((box) => box.ancestor !== undefined)) {
-      const frame = items.find((box) => box.key?.item === card.ancestor?.group);
-      expect(card.y + card.height).toBe((frame?.y ?? Number.NaN) - 8);
+    // Every excerpt keeps its 20 a second and lies over its visible stretch.
+    const startsAt = { a1: 0, a2: 232, b1: 32, c1: 32, c2: 264, d1: 32, d2: 264 };
+    for (const [id, [, length]] of Object.entries(all)) {
+      const line = memberLine(cut, id);
+      const start = X0 + startsAt[id as keyof typeof startsAt];
+      expect([line.xStart, line.xEnd]).toEqual([start, start + 20 * length]);
     }
   });
 });
@@ -890,12 +962,13 @@ describe("two columns side by side by default, an unconnected item under them: t
 function builtManifest(
   timelines: readonly object[],
   groups: { readonly [id: string]: readonly string[] },
+  rules: readonly object[] = [],
 ): Manifest {
   const value = {
     timetoshare: "0.2.0",
     timelines,
     groups: Object.entries(groups).map(([id, members]) => ({ id, members })),
-    graphical: { order: groups },
+    graphical: rules.length === 0 ? { order: groups } : { order: groups, rules },
   };
   const manifest = loadManifest(dumps(withFileIds(value)));
   if (isLoadError(manifest)) throw new Error(JSON.stringify(manifest.problems));
@@ -911,16 +984,29 @@ const quarters = (id: string, length: number, extra: object = {}) => ({
   ...extra,
 });
 
+/** A timeline `id` of `length` seconds, exact fractions, with `extra` members. */
+const seconds = (id: string, length: number, extra: object = {}) => ({
+  ...quarters(id, length, extra),
+  unit: "seconds",
+});
+
 /** The member `offset` of a child at `quarters` quarters. */
 const at = (quarters: number) => ({ offset: [quarters, 1] });
 
 /** A root `id` of 100 quarters holding the children `[id, offset, length]`. */
-const track = (id: string, children: readonly (readonly [string, number, number])[]) =>
-  quarters(id, 100, {
-    children: children.map(([child, offset, length]) =>
-      quarters(child, length, { offset: [offset, 1] }),
-    ),
-  });
+const track = (
+  id: string,
+  children: readonly (readonly [string, number, number])[],
+  unit = "quarters",
+) => ({
+  ...quarters(id, 100, {
+    children: children.map(([child, offset, length]) => ({
+      ...quarters(child, length, { offset: [offset, 1] }),
+      unit,
+    })),
+  }),
+  unit,
+});
 
 describe("stacks and connected structures", () => {
   const boxOf = (drawing: Drawing, id: string) => {
@@ -1068,15 +1154,19 @@ describe("stacks and connected structures", () => {
 describe("every group over its track, every stack in its group's column", () => {
   // `T` holds three excerpts, two of them close in time (`e1` 0–10, `e2` 4–14) and one later (`e3`
   // 60–70), each the one member of a group; each such group stacked with a group of its own root.
-  const manifest = () =>
+  const manifest = (unit = "quarters") =>
     withStacks(
       builtManifest(
         [
-          track("T", [
-            ["e1", 0, 10],
-            ["e2", 4, 10],
-            ["e3", 60, 10],
-          ]),
+          track(
+            "T",
+            [
+              ["e1", 0, 10],
+              ["e2", 4, 10],
+              ["e3", 60, 10],
+            ],
+            unit,
+          ),
           quarters("sa", 50),
           quarters("sb", 50),
           quarters("sc", 50),
@@ -1133,37 +1223,52 @@ describe("every group over its track, every stack in its group's column", () => 
     ).toEqual(byDefault);
   });
 
-  it("vertical: one column, A, B and C each under their own card of T, each stack under its group", () => {
-    const drawing = drawnManifest(manifest(), {
+  it("vertical, T in seconds: one column, A, B and C each over their own card of T at one scale", () => {
+    const drawing = drawnManifest(manifest("seconds"), {
       arrangement: { direction: "vertical", order: [] },
     });
     expect(drawing.arrangement).toEqual({
       direction: "vertical",
       columns: [["A", "SA", "B", "SB", "C", "SC"]],
-      roots: ["T"],
+      roots: [],
     });
     const cards = cardsOf(drawing);
     expect(cards.map((box) => box.ancestor)).toEqual([
-      { group: "A", member: "e1", groups: ["A", "B", "C"] },
+      { group: "A", member: "e1", groups: ["A"] },
       { group: "B", member: "e2", groups: ["B"] },
       { group: "C", member: "e3", groups: ["C"] },
     ]);
-    expect(new Set(cards.map((box) => box.x)).size).toBe(1);
+    // Every card of `T` starts its line at one `X0` and lies on its frame's ancestor line of `T`.
+    const lines = drawing.axes.filter((each) => each.address.id === "T" && each.ancestor);
+    expect(new Set(lines.map((each) => each.xStart)).size).toBe(1);
+    expect(new Set(lines.map((each) => each.line))).toEqual(
+      new Set(
+        drawing.elements
+          .filter((each) => each.type === "ancestor" && each.address.id === "T")
+          .map((each) => ("y" in each ? each.y : Number.NaN)),
+      ),
+    );
     const [a, sa, b, sb, c, sc] = ["A", "SA", "B", "SB", "C", "SC"].map((id) =>
       boxOf(drawing, id),
     ) as [DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox];
-    // `T` alone is shared, 100 quarters at the graphical length 400: 4 a quarter.
-    expect([b.x, c.x]).toEqual([a.x + 4 * 4, a.x + 4 * 60]);
+    // The frames cover 0–14 and 60–70 of `T`, 24 seconds at 400: 400 / 24 a second.
+    const X0 = nth(lines, 0).xStart;
+    const startOf = (id: string) =>
+      drawing.axes.find((each) => each.address.id === id && each.ancestor === undefined)?.xStart;
+    expect([startOf("e1"), startOf("e2"), startOf("e3")]).toEqual([
+      X0 + 400 * (0 / 24),
+      X0 + 400 * (4 / 24),
+      X0 + 400 * (60 / 24),
+    ]);
     expect([sa.x, sb.x, sc.x]).toEqual([a.x, b.x, c.x]);
-    // Each card of `T` stands the spacing above its frame, and clears the items above it.
-    const [once, keptB, keptC] = cards as [DrawnBox, DrawnBox, DrawnBox];
-    expect(once.y + once.height).toBe(a.y - 8);
-    expect(sa.y).toBe(a.y + a.height + 8);
-    expect(keptB.y).toBe(sa.y + sa.height + 8);
-    expect(b.y).toBe(keptB.y + keptB.height + 8);
-    expect(sb.y).toBe(b.y + b.height + 8);
-    expect(keptC.y).toBe(sb.y + sb.height + 8);
-    expect(c.y).toBe(keptC.y + keptC.height + 8);
-    expect(sc.y).toBe(c.y + c.height + 8);
+    // Each stacked item the spacing below its group and the card behind it.
+    const [cardA, cardB, cardC] = cards as [DrawnBox, DrawnBox, DrawnBox];
+    const below = (frame: DrawnBox, card: DrawnBox) =>
+      Math.max(frame.y + frame.height, card.y + card.height) + 8;
+    expect(sa.y).toBe(below(a, cardA));
+    expect(sb.y).toBe(below(b, cardB));
+    expect(sc.y).toBe(below(c, cardC));
+    expect(Math.min(b.y, cardB.y)).toBe(sa.y + sa.height + 8);
+    expect(Math.min(c.y, cardC.y)).toBe(sb.y + sb.height + 8);
   });
 });
