@@ -345,7 +345,7 @@ describe("stacks recorded when a table is loaded", () => {
   });
 
   it("keeps stacks the manifest states and records none where no two items are linked", () => {
-    for (const stated of [[], [["cpt_1", "dpt_1"]]]) {
+    for (const stated of [[], [["cpt_1", "dpt_1"]]] as [string, string, ...string[]][][]) {
       const opened = session(serving().server);
       expect(opened.open(workspaceOf(withTableStacks(tableManifest(), stated)))).toBe(null);
       const before = opened.store.journal.length;

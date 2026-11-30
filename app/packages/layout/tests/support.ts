@@ -329,7 +329,7 @@ export function withItemOrder(manifest: Manifest, id: string, items: readonly st
 }
 
 /** `manifest` with the stacks `stacks` in `graphical.stacks` (section 8.1), set on the manifest as read. */
-export function withStacks(manifest: Manifest, stacks: readonly (readonly string[])[]): Manifest {
+export function withStacks(manifest: Manifest, stacks: [string, string, ...string[]][]): Manifest {
   return { ...manifest, graphical: { ...manifest.graphical, stacks } };
 }
 
