@@ -73,8 +73,8 @@ describe("the drawing fixtures", () => {
     expect(directories).toEqual(cases.map((item) => item.name).sort());
   });
 
-  it("are 115", () => {
-    expect(directories.length).toBe(115);
+  it("are 116", () => {
+    expect(directories.length).toBe(116);
   });
 
   it("draw a timeline of two groups in a card of each, every address alike in both", () => {
