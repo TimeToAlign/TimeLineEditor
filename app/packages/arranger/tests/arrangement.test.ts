@@ -795,6 +795,12 @@ describe("the columns of an arranged block", () => {
   });
 
   it("reads the columns as drawn", () => {
+    // Stating nothing: each connected structure on its own, the groups on `score` side by side,
+    // then `page`, which hangs on no root they share, under them.
+    const roots = viewOf({ id: A, fixture: ARRANGED_ROOTS });
+    const structures = [["group_1"], ["group_2"], ["group_3"], ["page"]];
+    expect(shownColumns(blockIn(roots, A))).toEqual(structures);
+    expect(drawn(roots).arrangement?.columns).toEqual(structures);
     expect(shownColumns(blockIn(CONFLICTED, A))).toEqual([["group_1", "group_2"]]);
     expect(drawn(CONFLICTED).arrangement?.columns).toEqual([["group_1", "group_2"]]);
     expect(shownColumns(blockIn(SIDE_BY_SIDE, A))).toEqual([

@@ -2443,7 +2443,11 @@ is the pointer's drawing point):
   "Score"` and stores nothing.
 - **Columns** (`reorder.ts` `shownColumns`, `arrangedOrderAt`,
   `steppedItems`, `keys.ts` `itemStep`): the columns as drawn equal the
-  drawing's `arrangement.columns`: `bundle_arranged_conflict` stating
+  drawing's `arrangement.columns`: `bundle_arranged_roots` stating
+  nothing `[[group_1], [group_2], [group_3], [page]]` (core's default:
+  each connected structure on its own, the three groups side by side along
+  `score`, then `page` in a row of its own under them);
+  `bundle_arranged_conflict` stating
   nothing `[[group_1, group_2]]` (Theme A 0–16 and Theme B 8–24 overlap
   on `score`, so one column, Theme A at its top); `bundle_arranged_roots`
   Horizontal `[[group_1], [group_2], [group_3], [page]]` (no two

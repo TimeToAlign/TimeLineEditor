@@ -35,6 +35,7 @@ import {
   itemOrder,
   rowOf,
   stackOf,
+  structuresOf,
 } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
@@ -243,16 +244,22 @@ export function rowRefusal(
   return clauses.length === 0 ? null : clauses.join("; ");
 }
 
+/** Whether `block` states no arrangement, so that its arrangement in effect is the default one. */
+const isDefault = (block: Block): boolean =>
+  block.arrangement === null || block.arrangement === undefined;
+
 /**
  * Why `block`'s items cannot stand side by side as its arrangement in effect
  * (core's `arrangementInEffect`) has them: where that is `horizontal` and
  * core's rules refuse its row (`rowOf`: a cycle, the one refusal), the
- * conflict's reason; `null` where they give one, and where the items are not
- * arranged side by side. The block is then drawn one item under another.
+ * conflict's reason (of the default, the first refused connected structure's,
+ * core's `structuresOf`); `null` where they give one, and where the items are
+ * not arranged side by side. The block is then drawn one item under another.
  */
 export function sideBySideRefusal(block: Block): string | null {
   const arrangement = arrangementInEffect(block.manifest, block.arrangement);
   if (arrangement?.direction !== "horizontal") return null;
+  if (isDefault(block)) return structuresOf(block.manifest).refused?.reason ?? null;
   const row = rowOf(block.manifest, arrangement.order);
   return isArrangementConflict(row) ? row.reason : null;
 }
@@ -263,14 +270,19 @@ export function sideBySideRefusal(block: Block): string | null {
  * items from the top (the drawing specification's "Columns"): side by side
  * the columns of the row core's rules give (`rowOf`), one under another, and
  * side by side where those rules refuse the row, the columns of core's
- * `stackOf`; with no arrangement in effect each item alone, in the item
- * order. The drawing's `arrangement.columns` are these.
+ * `stackOf`; the default arrangement (none stated), the columns of each
+ * connected structure in turn (core's `structuresOf`); with no arrangement
+ * in effect each item alone, in the item order. The drawing's
+ * `arrangement.columns` are these.
  */
 export function shownColumns(block: Block): readonly (readonly string[])[] {
   const { manifest } = block;
   const arrangement = arrangementInEffect(manifest, block.arrangement);
   const order = arrangement?.order ?? [];
   if (arrangement === null) return itemOrder(manifest, order).map((id) => [id]);
+  if (isDefault(block)) {
+    return structuresOf(manifest).rows.flatMap((row) => row.columns.map((column) => column.items));
+  }
   if (arrangement.direction === "horizontal") {
     const row = rowOf(manifest, order);
     if (!isArrangementConflict(row)) return row.columns.map((column) => column.items);
