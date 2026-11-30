@@ -404,9 +404,7 @@ describe("the table a manifest names", () => {
       ...loaded,
       table: { ...matchTable(), notShown: [{ id: "c", reason: "3 nodes" }] },
     };
-    expect(notShownMessage(one)).toBe(
-      "1 MatchClaim of t.parquet not shown: c (3 nodes).",
-    );
+    expect(notShownMessage(one)).toBe("1 MatchClaim of t.parquet not shown: c (3 nodes).");
   });
 
   it("is asked for once where the folder lacks it, a file picked taken", async () => {
