@@ -91,7 +91,13 @@ export const DEFAULT_LAYER: Graphical = {
     },
     {
       select: { element: "boundary" },
-      set: { stroke: "#000000", "stroke-width": 1, "stroke-dasharray": "none" },
+      set: {
+        stroke: "#B0B0B0",
+        "stroke-width": 1,
+        "stroke-dasharray": "none",
+        "tick-length": 4,
+        "tick-side": "above",
+      },
     },
     {
       select: { element: "cross_section" },

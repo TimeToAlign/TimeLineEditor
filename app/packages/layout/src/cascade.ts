@@ -66,6 +66,10 @@ export interface Style {
    * labels: `none`, or the words `name`, `id` and `label` (section 6.4, Flow labels).
    */
   readonly "label-display": string;
+  /** The length of each tick of a boundary, from its line's edge outwards (section 6.6). */
+  readonly "tick-length": number;
+  /** The side of its line a boundary ticks on: above (the segment labels' side), below or both. */
+  readonly "tick-side": "above" | "below" | "both";
 }
 
 /**
@@ -90,6 +94,8 @@ export const INITIAL_STYLE: Style = {
   "elision-depths": "auto",
   "elision-display": "ellipsis name",
   "label-display": "name label",
+  "tick-length": 4,
+  "tick-side": "above",
 };
 
 type StyleValues = { -readonly [Property in keyof Style]?: Style[Property] };
@@ -214,6 +220,19 @@ const STYLE_PROPERTIES = {
     set: (values, declaration) => {
       if (declaration["label-display"] !== undefined)
         values["label-display"] = declaration["label-display"];
+    },
+  },
+  "tick-length": {
+    inherits: false,
+    set: (values, declaration) => {
+      if (declaration["tick-length"] !== undefined)
+        values["tick-length"] = declaration["tick-length"];
+    },
+  },
+  "tick-side": {
+    inherits: false,
+    set: (values, declaration) => {
+      if (declaration["tick-side"] !== undefined) values["tick-side"] = declaration["tick-side"];
     },
   },
 } satisfies Record<keyof Style, StyleProperty>;

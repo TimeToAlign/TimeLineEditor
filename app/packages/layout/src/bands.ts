@@ -13,6 +13,7 @@ import type { Real } from "@timetoalign/tilie-core/numbers";
 import type { AncestorBand, AxisMarker, AxisTimestamp } from "./boxes.ts";
 import { BRACE, EMPTY_BAND_LABEL_SIZE, LABEL_GAP } from "./constants.ts";
 import type {
+  BoundaryElement,
   Cut,
   Drawing,
   ForkElement,
@@ -140,7 +141,7 @@ export interface LineElements {
   /** Its line when displayed: a `timeline` element for the root of the member drawing, else a `child`. */
   readonly line: readonly LineElement[];
   /** The boundaries of its segments, on its line. */
-  readonly boundaries: readonly SegmentElement<VerticalLineElement>[];
+  readonly boundaries: readonly SegmentElement<BoundaryElement>[];
   /**
    * Its markers band's wedges in the order the band places their named timestamps: its own, then
    * those its segments without a line join to it.

@@ -11,8 +11,9 @@ import { idAddress, partAddress } from "@timetoalign/tilie-core";
 import { elementKey, playedAt } from "@timetoalign/tilie-core/drawing";
 import { compareReal, type Real } from "@timetoalign/tilie-core/numbers";
 import type { Centred, LineElements, LinePosition, Side } from "./bands.ts";
-import { BOUNDARY, LABEL_GAP } from "./constants.ts";
-import type { Cut, LineElement } from "./elements.ts";
+import type { Style } from "./cascade.ts";
+import { LABEL_GAP } from "./constants.ts";
+import type { Cut, LineElement, Tick } from "./elements.ts";
 import { type Extent, labelExtent, oneTierFit, Rows } from "./fit.ts";
 import { cleanText } from "./metrics.ts";
 import { centredLabel } from "./names.ts";
@@ -46,18 +47,19 @@ export interface LevelZero {
    * How far the line reaches on `side` (section 6.4, Level 0 and Segment lines), `against` the
    * width of the band lying against the line on that side and sharing its room: the conversion
    * maps band at level 1 or −1 (the line's map stack, reaching `e`), or above the markers band at
-   * level 1, else 0. Above, `m` (the larger of `against` and, with a drawn boundary, `k`) plus `2
-   * + T × h(9)` when its segment labels fill `T ≥ 1` tiers (9 standing for their largest font
-   * size, section 6.2), and `m` when they fill none; below, the larger of `against` and, with a
-   * drawn boundary, `k`. A line that is not displayed draws no boundary and no segment label.
+   * level 1, else 0. Above, `m` (the larger of `against` and the line's tick reach `k` above)
+   * plus `2 + T × h(9)` when its segment labels fill `T ≥ 1` tiers (9 standing for their largest
+   * font size, section 6.2), and `m` when they fill none; below, the larger of `against` and its
+   * tick reach below. A line that is not displayed draws no boundary and no segment label.
    */
   reach(side: Side, against: number): number;
   /**
    * Its elements at `at` (section 6.6), `against` as for `reach` above: its line, when displayed
    * (a `timeline` element for the root of the member drawing, ending as section 6.6 says for a
    * top-level timeline or a child, else a `child` ending in its diamond, either running on into
-   * three chevrons where its end is open); its segments' boundaries, `k` to either side of the
-   * line at `x` of each segment's start but the first's; its segments' labels, tier `n` with its
+   * three chevrons where its end is open); its segments' boundaries at `x` of each segment's start
+   * but the first's, a tick `tick-length` long from the line's edge on each side its `tick-side`
+   * names, the one above first (section 6.6, Boundaries); its segments' labels, tier `n` with its
    * baseline at `y − (m + 2 + (n − 1) × h(9)) − d(9)`, each distance summed whole first (section
    * 3.3).
    */
@@ -67,17 +69,43 @@ export interface LevelZero {
 /**
  * The segment-label tiers of a line (section 6.4, Segment lines): the tier of
  * each of its segment labels, from 1, `undefined` for a label in one tier that
- * is left out (section 6.3), the number of tiers, whether the distance `m`
- * counts `k`, and the largest font size of the labels not left out (9 for
- * none, section 6.2). Its own first fit alone, or for the segment lines of a
- * row of one band order one first fit over all of them, with one `m`, one
- * count and one size.
+ * is left out (section 6.3), the number of tiers, the tick reach `k` on each
+ * side, and the largest font size of the labels not left out (9 for none,
+ * section 6.2). Its own first fit alone, or for the segment lines of a row of
+ * one band order one first fit over all of them, with one `m` (the largest
+ * tick reach of their lines on each side), one count and one size.
  */
 export interface SegmentTiers {
   readonly tier: readonly (number | undefined)[];
   readonly count: number;
-  readonly bounded: boolean;
+  readonly ticks: TickReach;
   readonly size: number;
+}
+
+/**
+ * How far a line's boundaries reach on each side (section 6.4, Level 0): its tick reach `k`
+ * there, the largest `w / 2 + l` of its drawn boundaries ticking on that side, `w` the line's
+ * stroke width and `l` the boundary's `tick-length`; 0 where none ticks.
+ */
+export type TickReach = Readonly<Record<Side, number>>;
+
+/** The tick reach of a line drawing no boundary. */
+export const NO_TICKS: TickReach = { above: 0, below: 0 };
+
+/** The tick reach of each line, side by side the larger (`TickReach`). */
+export function largestTicks(reaches: readonly TickReach[]): TickReach {
+  return reaches.reduce(
+    (largest, reach) => ({
+      above: Math.max(largest.above, reach.above),
+      below: Math.max(largest.below, reach.below),
+    }),
+    NO_TICKS,
+  );
+}
+
+/** Whether a boundary of style `style` ticks on `side` (section 6.6, Boundaries). */
+function ticksOn(style: Style, side: Side): boolean {
+  return style["tick-side"] === "both" || style["tick-side"] === side;
 }
 
 /**
@@ -209,7 +237,7 @@ export function segmentTiers(labels: readonly SegmentLabel[]): {
 
 /**
  * Level 0 of a timeline before its segment labels are tiered: its line's
- * extent, its labels in canonical order; whether its line draws a boundary;
+ * extent, its labels in canonical order; its line's tick reach;
  * whether it is a displayed segment line; and level 0 once its labels lie in
  * `tiers`.
  */
@@ -220,7 +248,7 @@ export interface StagedZero {
    */
   readonly lineExtent: Extent;
   readonly labels: readonly SegmentLabel[];
-  readonly bounded: boolean;
+  readonly ticks: TickReach;
   readonly segmentLine: boolean;
   zero(tiers: SegmentTiers): LevelZero;
 }
@@ -274,7 +302,7 @@ export function ownTiers(staged: StagedZero): SegmentTiers {
   return {
     tier,
     count,
-    bounded: staged.bounded,
+    ticks: staged.ticks,
     size: keptSize(
       staged.labels.map((label) => label.size),
       tier,
@@ -295,15 +323,15 @@ export function drawnEntries(scope: Scope, line: Entry): readonly Entry[] {
 /**
  * What level 0 of a line draws that no length, spacing or text measure
  * changes (`levelZero`): whether the line is displayed, its displayed
- * boundaries with their styles, the gaps of its FlowMap, and its displayed
- * labels with their styles and texts, the chunks' first.
+ * boundaries with their styles, the gaps of its FlowMap, its tick reach, and
+ * its displayed labels with their styles and texts, the chunks' first.
  */
 interface ZeroSource {
   readonly drawn: boolean;
   readonly boundaries: readonly ZeroBoundary[];
   readonly chunkBoundaries: readonly ZeroBoundary[];
   readonly flowGaps: readonly ChunkSpan[];
-  readonly bounded: boolean;
+  readonly ticks: TickReach;
   readonly texts: readonly ZeroText[];
 }
 
@@ -399,7 +427,15 @@ function zeroSource(scope: Scope, line: Entry): ZeroSource {
           .filter((boundary) => shown(boundary.style));
   const spans = chunked === null ? [] : chunkSpans(scope);
   const flowGaps = spans.filter(({ chunk }) => chunk.gap);
-  const bounded = boundaries.length > 0 || chunkBoundaries.length > 0;
+  const w = line.style["stroke-width"];
+  const reachOn = (side: Side) =>
+    Math.max(
+      0,
+      ...[...boundaries, ...chunkBoundaries]
+        .filter(({ style }) => ticksOn(style, side))
+        .map(({ style }) => w / 2 + style["tick-length"]),
+    );
+  const ticks: TickReach = { above: reachOn("above"), below: reachOn("below") };
   const chunkLabels = spans.flatMap(({ chunk, start, end }) => {
     const label = chunkPart(chunk.index, "label");
     if (!shown(label.style)) return [];
@@ -432,7 +468,7 @@ function zeroSource(scope: Scope, line: Entry): ZeroSource {
     boundaries,
     chunkBoundaries,
     flowGaps,
-    bounded,
+    ticks,
     texts: [...chunkLabels, ...segmentLabels].map((item) => ({
       ...item,
       clean: cleanText(item.text),
@@ -455,10 +491,7 @@ function zeroSource(scope: Scope, line: Entry): ZeroSource {
  */
 export function levelZero(scope: Scope, line: Entry): StagedZero {
   const { member, rootEntry, measure, relativeX, relativeEnd, h, d } = scope;
-  const { drawn, boundaries, chunkBoundaries, flowGaps, bounded, texts } = zeroSourceOf(
-    scope,
-    line,
-  );
+  const { drawn, boundaries, chunkBoundaries, flowGaps, ticks, texts } = zeroSourceOf(scope, line);
   // The labels of a line in `ordinals` lie in one tier, `g` apart (section 6.3).
   const oneTier = line.manifest.unit === "ordinals";
   // Each label measured, with `L × u` of its centre and its drawn position.
@@ -485,7 +518,7 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
   return {
     lineExtent,
     labels,
-    bounded,
+    ticks,
     segmentLine: drawn && line.manifest.is_segment_line,
     zero: placedZero,
   };
@@ -503,13 +536,13 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       extents.push(labelExtent(label.x, label.width, label.separation));
       if (label.drawnX !== undefined) centred.push({ width: label.width, x: label.drawnX });
     });
-    const m = (against: number) => Math.max(against, placed.bounded ? BOUNDARY : 0);
+    const m = (against: number, side: Side = "above") => Math.max(against, placed.ticks[side]);
 
     return {
       extents,
       centred,
       reach: (side, against) => {
-        if (side === "below" || count === 0) return m(against);
+        if (side === "below" || count === 0) return m(against, side);
         return m(against) + LABEL_GAP + count * h(size);
       },
       draw: (at, against) => ({
@@ -526,8 +559,7 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
               address,
               style,
               x: at.x(start),
-              y1: at.y - BOUNDARY,
-              y2: at.y + BOUNDARY,
+              ticks: ticksAt(at.y, w, style),
             },
           })),
         segmentLabels: tiered
@@ -616,4 +648,17 @@ export function levelZero(scope: Scope, line: Entry): StagedZero {
       ? [element]
       : [{ ...element, gapLines: gaps.map((gap): Cut => [at.x(gap.start), at.x(gap.end)]) }];
   }
+}
+
+/**
+ * The ticks of a boundary of style `style` on a line at ordinate `y` of stroke width `w` (section
+ * 6.6, Boundaries): above from `y − (w / 2 + l)` to `y − w / 2`, below from `y + w / 2` to `y +
+ * (w / 2 + l)`, `l` its `tick-length`, the one above first, so that the line is never covered.
+ */
+function ticksAt(y: number, w: number, style: Style): Tick[] {
+  const l = style["tick-length"];
+  return [
+    ...(ticksOn(style, "above") ? [{ y1: y - (w / 2 + l), y2: y - w / 2 }] : []),
+    ...(ticksOn(style, "below") ? [{ y1: y + w / 2, y2: y + (w / 2 + l) }] : []),
+  ];
 }

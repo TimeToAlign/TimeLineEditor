@@ -39,6 +39,7 @@ import { type FlowSource, flowControlBand, flowSource } from "./flow.ts";
 import {
   drawnEntries,
   type LevelZero,
+  largestTicks,
   levelZero,
   ownTiers,
   type StagedZero,
@@ -690,8 +691,8 @@ function extentOf(lists: readonly (readonly Extent[])[]): Extent {
  * regions bands by one tiered first fit, line after line, so that their
  * rows, label tiers and pitches are one, at the largest font size of their
  * drawn labels; the segment labels of their segment lines by one first fit
- * into one set of segment-label tiers, at one `m`, which counts `k` when any
- * of them draws a boundary; the labels in one tier of either kind (section
+ * into one set of segment-label tiers, at one `m`, which counts the largest
+ * tick reach `k` of their lines on each side; the labels in one tier of either kind (section
  * 6.3) in one priority order across the lines. On each side the band of a facet is present for
  * every line when it is present for one, and the markers and regions bands
  * of each facet are as wide as the widest of them; the children and
@@ -731,7 +732,7 @@ export function prepareRow(lines: readonly PreparedTimeline[]): PreparedTimeline
   );
   const shared = {
     count: segmentFit.count,
-    bounded: segmentLines.some((line) => line.stages.zero.bounded),
+    ticks: largestTicks(segmentLines.map((line) => line.stages.zero.ticks)),
     size: Math.max(
       ...segmentLines.map((line, index) =>
         keptSize(

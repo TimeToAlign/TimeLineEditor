@@ -46,6 +46,7 @@ import {
   loadFile,
   metrics,
   quarters,
+  ticksOf,
 } from "./support.ts";
 
 const L = 400;
@@ -97,7 +98,7 @@ function chunksOf(drawing: Drawing, id: string) {
       case "label":
         return [item.text, item.x];
       case "boundary":
-        return [item.x, item.y1, item.y2];
+        return [item.x, ...ticksOf(item)];
       default:
         return [item.type];
     }

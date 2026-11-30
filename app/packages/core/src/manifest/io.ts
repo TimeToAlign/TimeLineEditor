@@ -284,6 +284,7 @@ export function plainDeclaration(
     "max-width": maxWidth,
     rotation,
     "elision-proportion": proportion,
+    "tick-length": tickLength,
     ...rest
   } = declaration;
   // The whole declaration in its key order, typed by its members that are no number:
@@ -298,6 +299,7 @@ export function plainDeclaration(
     ["max-width", maxWidth],
     ["rotation", rotation],
     ["elision-proportion", proportion],
+    ["tick-length", tickLength],
   ] as const;
   for (const [member, value] of numbers) {
     if (value === undefined) continue;

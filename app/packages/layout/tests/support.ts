@@ -34,6 +34,7 @@ import {
   withFileIds,
 } from "@timetoalign/timetoshare";
 import {
+  type BoundaryElement,
   DEFAULT_LAYER,
   DEFAULT_PLACEMENT,
   type Drawing,
@@ -534,4 +535,9 @@ export function childMemberTwice(): { readonly written: Manifest; readonly manif
   } as Manifest;
   validate(withFileIds(manifest));
   return { written, manifest };
+}
+
+/** The ends of a boundary's ticks, `[y1, y2]` of each, the one above first. */
+export function ticksOf(boundary: BoundaryElement): number[] {
+  return boundary.ticks.flatMap(({ y1, y2 }) => [y1, y2]);
 }

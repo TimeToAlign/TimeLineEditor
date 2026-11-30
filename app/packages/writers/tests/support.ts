@@ -311,8 +311,7 @@ export function everything(): Drawing {
       address: at("s", "start"),
       style: style({ stroke: "#000000" }),
       x: 90,
-      y1: 52,
-      y2: 60,
+      ticks: [{ y1: 52, y2: 60 }],
     },
     {
       type: "cross_section",

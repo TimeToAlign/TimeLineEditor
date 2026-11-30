@@ -407,9 +407,10 @@ export function elementDescriptors(element: DrawnElement, index: number): Descri
     case "break":
     case "section_break":
     case "barline":
-    case "boundary":
     case "cross_section":
       return [writer.line(element.x, element.y1, element.x, element.y2)];
+    case "boundary":
+      return element.ticks.map(({ y1, y2 }) => writer.line(element.x, y1, element.x, y2));
     case "alignment_anchor":
     case "leader":
       return [writer.line(element.x1, element.y1, element.x2, element.y2)];

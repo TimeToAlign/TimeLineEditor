@@ -174,7 +174,7 @@ describe("a segment label in tier 2", () => {
       (element) => element.type === "boundary" && sameAddress(element.address, at("b2", "start")),
     );
     expect([leader.x1, leader.x2]).toEqual([second.x, second.x]);
-    expect(boundary?.type === "boundary" && boundary.y1).toBe(leader.y1);
+    expect(boundary?.type === "boundary" && boundary.ticks[0]?.y1).toBe(leader.y1);
     expect(leader.y1 - leader.y2).toBe(2 + H9);
     expect(leader.y2).toBe(second.baseline + D9);
   });

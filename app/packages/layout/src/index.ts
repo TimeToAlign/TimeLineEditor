@@ -51,6 +51,7 @@ export { DEFAULT_LAYER, manifestLayer } from "./defaults.ts";
 export type {
   AnchorElement,
   BlockElement,
+  BoundaryElement,
   Cut,
   Drawing,
   DrawnArrangement,
@@ -74,6 +75,7 @@ export type {
   RegionElement,
   ShownCoordinate,
   TextElement,
+  Tick,
   VerticalLineElement,
   View,
 } from "./elements.ts";

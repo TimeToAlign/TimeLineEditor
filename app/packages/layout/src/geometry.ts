@@ -310,7 +310,6 @@ export function boundsOf(element: DrawnElement, measure: TextMeasure): Bounds {
     case "break":
     case "section_break":
     case "barline":
-    case "boundary":
     case "cross_section":
       return {
         left: element.x,
@@ -318,6 +317,10 @@ export function boundsOf(element: DrawnElement, measure: TextMeasure): Bounds {
         right: element.x,
         bottom: Math.max(element.y1, element.y2),
       };
+    case "boundary":
+      return boundsOfPoints(
+        element.ticks.flatMap(({ y1, y2 }) => [[element.x, y1] as const, [element.x, y2] as const]),
+      );
     case "alignment_anchor":
     case "leader":
       return boundsOfPoints([

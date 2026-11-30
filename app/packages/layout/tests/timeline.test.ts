@@ -43,6 +43,7 @@ import {
   quarters,
   set,
   target,
+  ticksOf,
   unturned,
 } from "./support.ts";
 
@@ -364,7 +365,7 @@ describe("level 0", () => {
       ["child", at("b"), 100, "diamond"],
     ]);
     expect(
-      drawn.boundaries.map(({ element }) => [element.address, element.x, element.y1, element.y2]),
+      drawn.boundaries.map(({ element }) => [element.address, element.x, ...ticksOf(element)]),
     ).toEqual([[at("b2", "start"), 175, 92, 108]]);
     expect(
       drawn.segmentLabels.map(({ element }) => [element.address, element.x, element.baseline]),

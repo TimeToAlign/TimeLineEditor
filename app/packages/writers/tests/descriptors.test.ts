@@ -287,19 +287,32 @@ describe("descriptors", () => {
     );
   });
 
-  it("writes a boundary as a line", () => {
+  it("writes a boundary as a line per tick, the one above first", () => {
     const drawing = synthetic({
       type: "boundary",
       address: at("b", "start"),
       style: BLACK,
       x: 10,
-      y1: 12,
-      y2: 18,
+      ticks: [{ y1: 12, y2: 18 }],
     });
     expect(svgBody(drawing)).toEqual([
       '<line data-id="b" data-part="start" x1="10" y1="12" x2="10" y2="18" stroke="#000000" stroke-width="1"/>',
     ]);
     expect(tikzBody(drawing)).toEqual(["\\path[draw=ts000000,line width=1pt] (10,18) -- (10,12);"]);
+    const both = synthetic({
+      type: "boundary",
+      address: at("b", "start"),
+      style: BLACK,
+      x: 10,
+      ticks: [
+        { y1: 2.5, y2: 6.5 },
+        { y1: 9.5, y2: 13.5 },
+      ],
+    });
+    expect(svgBody(both)).toEqual([
+      '<line data-id="b" data-part="start" x1="10" y1="2.5" x2="10" y2="6.5" stroke="#000000" stroke-width="1"/>',
+      '<line data-id="b" data-part="start" x1="10" y1="9.5" x2="10" y2="13.5" stroke="#000000" stroke-width="1"/>',
+    ]);
   });
 
   it("writes a cross-section line from its first ordinate to its second", () => {

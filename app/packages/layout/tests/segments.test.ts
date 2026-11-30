@@ -29,6 +29,7 @@ import {
   load,
   metrics,
   set as setOf,
+  ticksOf,
   unturned,
 } from "./support.ts";
 
@@ -51,7 +52,7 @@ const segmentLabels = (drawing: Drawing) =>
 /** The boundaries, as `[address, x, y1, y2]`. */
 const boundaries = (drawing: Drawing) =>
   ofType(drawing, "boundary").flatMap((item) =>
-    item.type === "boundary" ? [[item.address, item.x, item.y1, item.y2]] : [],
+    item.type === "boundary" ? [[item.address, item.x, ...ticksOf(item)]] : [],
   );
 
 /** The lines, as `[address, type, xs, xe, y, end]`. */

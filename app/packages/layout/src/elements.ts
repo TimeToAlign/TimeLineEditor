@@ -219,14 +219,31 @@ export interface JumpElement extends Addressed {
 
 /**
  * A vertical line: a break, a section break or a barline of a flow control
- * band, the boundary of a segment, or the cross-section line of a named
- * timestamp, from `(x, y1)` to `(x, y2)`.
+ * band, or the cross-section line of a named timestamp, from `(x, y1)` to
+ * `(x, y2)`.
  */
 export interface VerticalLineElement extends Addressed {
-  readonly type: FlowLineRole | "boundary" | "cross_section";
+  readonly type: FlowLineRole | "cross_section";
   readonly x: number;
   readonly y1: number;
   readonly y2: number;
+}
+
+/** One tick of a boundary, from `(x, y1)` to `(x, y2)`, `y1 < y2`. */
+export interface Tick {
+  readonly y1: number;
+  readonly y2: number;
+}
+
+/**
+ * The boundary of a segment or of a chunk (section 6.6, Boundaries): a tick
+ * at `x` on each side of its line its `tick-side` names, the one above
+ * first, each starting at the line's edge and pointing away from it.
+ */
+export interface BoundaryElement extends Addressed {
+  readonly type: "boundary";
+  readonly x: number;
+  readonly ticks: readonly Tick[];
 }
 
 /**
@@ -392,6 +409,7 @@ export type DrawnElement =
   | RegionElement
   | JumpElement
   | VerticalLineElement
+  | BoundaryElement
   | SymbolElement
   | ForkElement
   | AnchorElement
