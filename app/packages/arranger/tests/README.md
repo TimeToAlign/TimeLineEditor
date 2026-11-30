@@ -6288,10 +6288,18 @@ screen position chosen for the case or a value derived above.
    record (`{item: "g2", member: "t"}`, then `{item: "g1", member: "t"}`,
    `g2` "Page" drawn before `g1` "Performance") names as the first of its
    range. A hover mark copies the box under the
-   pointer, or a boundary's line with every attribute but its address: on
-   `segment_line`, the middle of `b2`'s boundary marks the card of `form`
-   and `{id: "b2", part: ["start"]}`. A redraw with a restyled boundary keeps every drawn element
-   and both marks; moving onto the card at (52.294921875, 68.953125), in
+   pointer, or a boundary's tick with every attribute but its address: on
+   `segment_line`, the middle of `b2`'s boundary tick marks the card of
+   `form` and `{id: "b2", part: ["start"]}`. A boundary is also hit in its
+   **hit zone**, a copy of its tick in a `g.tilie-hits` group above the
+   layer below the raised cards, unpainted (`stroke` `transparent`,
+   `pointer-events` `stroke`), its stroke 4 wider than the tick's (5 for
+   the default width 1), its ends the tick's, writing no address; on
+   `segment_line` the three boundaries (`b`, `c`, `b2`) have three zones,
+   and a move over `b2`'s zone marks the card of `form` and `b2`'s
+   boundary. The zones are no drawing: the element tree compared with
+   `figure.svg` leaves them out as it leaves out the marks and the halos. A redraw with a restyled boundary keeps every drawn element
+   and both marks; moving onto the card at (52.294921875, 62.953125), in
    `form`'s markers band, removes the boundary's mark, adds the band's
    hover mark (`{id: "form", facet: "markers"}`, a band being highlighted
    in every view) and changes no drawn element, which a mutation observer

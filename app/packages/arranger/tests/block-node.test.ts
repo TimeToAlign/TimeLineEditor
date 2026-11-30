@@ -227,14 +227,15 @@ function mountOn(view: View, id: string, editing: Editing | null, options: Optio
 }
 
 /**
- * The drawing's elements of `svg`, the layer of the marks and ribbons, the selected strokes' halos
- * and a dragged copy left out.
+ * The drawing's elements of `svg`, the layer of the marks and ribbons, the selected strokes' halos,
+ * the boundaries' hit zones and a dragged copy left out.
  */
 function drawn(svg: SVGSVGElement): Element[] {
   return Array.from(svg.children).filter(
     (element) =>
       !element.classList.contains("tilie-marks") &&
       !element.classList.contains("tilie-halo") &&
+      !element.classList.contains("tilie-hits") &&
       !element.classList.contains("tilie-dragged"),
   );
 }
@@ -352,6 +353,35 @@ describe("the hover marks", () => {
     expect(hovered(svg)).toEqual([]);
   });
 
+  it("hits a boundary in a zone wider than its tick, which starts off the line and draws nothing", () => {
+    const view = viewOf({ id: A, fixture: "segment_line" });
+    const { svg } = mountOn(view, A, null);
+    withScreenMatrix(
+      svg,
+      vi.fn(() => IDENTITY),
+    );
+    const line = addressed(svg, part("b2", "start")).find(
+      (element) => element.localName === "line",
+    );
+    const zones = Array.from(svg.querySelectorAll("g.tilie-hits > line"));
+    // One zone per drawn boundary: b and c on form's line, b2 on b's.
+    expect(zones.length).toBe(3);
+    const zone = zones.find((found) => found.getAttribute("x1") === line?.getAttribute("x1"));
+    if (line === undefined || zone === undefined) throw new Error("no zone of b2's boundary");
+    for (const name of ["x1", "y1", "x2", "y2"]) {
+      expect(zone.getAttribute(name)).toBe(line.getAttribute(name));
+    }
+    expect(
+      ["stroke", "stroke-width", "pointer-events"].map((name) => zone.getAttribute(name)),
+    ).toEqual(["transparent", "5", "stroke"]);
+    expect(writesAddress(zone)).toBe(false);
+    move(zone, 227.294921875, 30);
+    expect(hovered(svg)).toEqual([
+      tagged("rect", cardAddress("form")),
+      tagged("line", part("b2", "start")),
+    ]);
+  });
+
   it("keeps both marks across a redraw, changes only the marks, and reads nothing during a press", () => {
     const view = viewOf({ id: A, fixture: "segment_line" });
     const { svg, redraw } = mountOn(view, A, null);
@@ -366,7 +396,7 @@ describe("the hover marks", () => {
     const line = boundary();
     if (line === undefined) throw new Error("no boundary of b2");
 
-    move(line, 227.294921875, 36.4765625);
+    move(line, 227.294921875, 30.4765625);
     expect(hovered(svg)).toEqual(FORM_AND_BOUNDARY);
     // The boundary's mark copies its line, the address left out.
     const mark = Array.from(svg.querySelectorAll("line.tilie-mark")).find(
@@ -402,7 +432,7 @@ describe("the hover marks", () => {
     // the band's and touches nothing else.
     const changes = new MutationObserver(() => {});
     changes.observe(svg, { subtree: true, childList: true, attributes: true });
-    move(svg, 52.294921875, 68.953125);
+    move(svg, 52.294921875, 62.953125);
     const records = changes.takeRecords();
     const layer = marksLayer(svg);
     changes.disconnect();
@@ -431,7 +461,7 @@ describe("the hover marks", () => {
     expect(matrix).toHaveBeenCalledTimes(1);
     expect(hovered(svg)).toEqual([]);
 
-    move(line, 227.294921875, 36.4765625);
+    move(line, 227.294921875, 30.4765625);
     expect(hovered(svg)).toEqual(FORM_AND_BOUNDARY);
     svg.dispatchEvent(new PointerEvent("pointerleave"));
     flushSync();

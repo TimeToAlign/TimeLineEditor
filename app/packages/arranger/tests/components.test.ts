@@ -176,12 +176,14 @@ function render(
 
 /**
  * The drawing's elements as the node renders them: the children of `svg` but the layer of the
- * marks and the selected strokes' halos, which an export never draws.
+ * marks, the selected strokes' halos and the boundaries' hit zones, which an export never draws.
  */
 function drawn(svg: SVGSVGElement): Element[] {
   return Array.from(svg.children).filter(
     (element) =>
-      !element.classList.contains("tilie-marks") && !element.classList.contains("tilie-halo"),
+      !element.classList.contains("tilie-marks") &&
+      !element.classList.contains("tilie-halo") &&
+      !element.classList.contains("tilie-hits"),
   );
 }
 
@@ -222,7 +224,7 @@ describe("BlockNode", () => {
     expect(svg.getAttribute("width")).toBe(String(drawing.width * scale));
     expect(svg.getAttribute("height")).toBe(String(drawing.height * scale));
     expect(svg.getAttribute("viewBox")).toBe(`0 0 ${drawing.width} ${drawing.height}`);
-    expect(trees(svg.children)).toEqual(exported(text));
+    expect(trees(drawn(svg))).toEqual(exported(text));
   });
 
   it("marks exactly the selected element's descriptors and the block holding them", () => {

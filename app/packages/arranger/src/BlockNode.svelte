@@ -555,6 +555,36 @@ function haloed(entry: Entry): boolean {
 /** The rendered selected strokes below the raised cards, whose halos the layer after them draws. */
 const belowHalos = $derived(shownBelow.filter(haloed));
 
+/** How much wider than its tick the zone a boundary is hit in is. */
+const HIT_WIDENING = 4;
+
+/** The rendered boundaries below the raised cards, each hit in its zone (`hitZoneOf`). */
+const boundaryHits = $derived(
+  shownBelow.filter(
+    (entry) => entry.role === "boundary" && !hidden.has(entry.descriptor) && !passes(entry.owner),
+  ),
+);
+
+/**
+ * The zone a boundary's tick is hit in: a copy of the tick, unpainted, its
+ * stroke `HIT_WIDENING` wider, so that a tick a few units long and one wide
+ * is still found by the pointer; it starts at the line's edge as the tick
+ * does, so the line itself stays the line's.
+ */
+function hitZoneOf(entry: Entry): Record<string, string> {
+  const own = Number(entry.attributes["stroke-width"] ?? 1);
+  const attributes = Object.fromEntries(
+    Object.entries(shapeOf(entry)).filter(([name]) => name !== "stroke"),
+  );
+  return {
+    ...attributes,
+    stroke: "transparent",
+    "stroke-width": attributeText(own + HIT_WIDENING),
+    "pointer-events": "stroke",
+    [SOURCE_ATTRIBUTE]: String(entry.index),
+  };
+}
+
 /**
  * The boxes whose holding mark is drawn: the block's background when the
  * block holds part of the selection, and the cards and frames holding part
@@ -924,6 +954,24 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
       translucent, so the stroke shows through it as over it. Each takes its
       stroke's motion.
     -->
+    <!--
+      The zones the boundaries below are hit in, above every element of that
+      layer, in a group of their own so that no slide measures them; each
+      names its boundary as the boundary does.
+    -->
+    {#if boundaryHits.length > 0}
+      <g class="tilie-hits" aria-hidden="true">
+        {#each boundaryHits as entry (entry.key)}
+          {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
+          <svelte:element
+            this={entry.descriptor.tag}
+            {...hitZoneOf(entry)}
+            {...placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry))}
+            {@attach gestureOf(entry.box)}
+          />
+        {/each}
+      </g>
+    {/if}
     {#each belowHalos as entry (entry.key)}
       {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
       {#if !hidden.has(entry.descriptor)}
