@@ -172,7 +172,7 @@ export function compareByName(left: Named, right: Named): number {
  * `statedItemOrder`): its index at its first mention, the length of the
  * order for an ID it does not list.
  */
-function itemRank(manifest: Manifest): (id: string) => number {
+function statedRank(manifest: Manifest): (id: string) => number {
   const rank = new Map<string, number>();
   for (const [index, id] of statedItemOrder(manifest).entries()) {
     if (!rank.has(id)) rank.set(id, index);
@@ -181,10 +181,114 @@ function itemRank(manifest: Manifest): (id: string) => number {
   return (id) => rank.get(id) ?? unlisted;
 }
 
+/** The roots of `manifest` holding no member of any group, at any depth: its ungrouped roots. */
+function ungroupedRoots(manifest: Manifest): readonly TimelineManifest[] {
+  const members = new Set(manifest.groups.flatMap((group) => group.members));
+  const holdsMember = (timeline: TimelineManifest): boolean =>
+    members.has(timeline.id) || timeline.children.some(holdsMember);
+  return manifest.timelines.filter((root) => !holdsMember(root));
+}
+
+/** The virtual timelines of `manifest` that no group names. */
+function virtualsInNoGroup(manifest: Manifest): readonly VirtualTimeline[] {
+  const grouped = new Set(manifest.groups.flatMap((group) => group.members));
+  return (manifest.virtual_timelines ?? []).filter((item) => !grouped.has(item.id));
+}
+
+/** A bundle's item sequence (`bundleItems`), its stacks (`stacksOf`) and each item's rank in it. */
+interface ItemSequence {
+  readonly items: readonly string[];
+  readonly stacks: readonly (readonly string[])[];
+  readonly rank: ReadonlyMap<string, number>;
+}
+
+const foundSequences = new WeakMap<Manifest, ItemSequence>();
+
+/**
+ * The item sequence of `manifest` (section 8.1): the items its stated item
+ * order lists, in that order, then its other groups, its other ungrouped
+ * roots, then its other virtual timelines in no group, each in name order;
+ * then each stack gathered at the place of its earliest item. Memoised by
+ * manifest.
+ */
+function sequenceOf(manifest: Manifest): ItemSequence {
+  const known = foundSequences.get(manifest);
+  if (known !== undefined) return known;
+  const stated = statedRank(manifest);
+  const byRank = (elements: readonly Named[]) =>
+    [...elements]
+      .sort((left, right) => stated(left.id) - stated(right.id) || compareByName(left, right))
+      .map((element) => element.id);
+  // Each kind in item order, so a stable sort by the stated rank alone merges them.
+  const listed = [
+    ...byRank(manifest.groups),
+    ...byRank(ungroupedRoots(manifest)),
+    ...byRank(virtualsInNoGroup(manifest)),
+  ].sort((left, right) => stated(left) - stated(right));
+  const stacks = keptStacks(manifest, new Set(listed));
+  const items = withStacksGathered(listed, stacks);
+  const sequence = { items, stacks, rank: new Map(items.map((id, index) => [id, index])) };
+  foundSequences.set(manifest, sequence);
+  return sequence;
+}
+
+/**
+ * The stacks `manifest` states (`graphical.stacks`) over the items `items`:
+ * an ID naming no item, or an item an earlier stack already holds, passed
+ * over, and so is a stack left with fewer than two items.
+ */
+function keptStacks(
+  manifest: Manifest,
+  items: ReadonlySet<string>,
+): readonly (readonly string[])[] {
+  const taken = new Set<string>();
+  const stacks: string[][] = [];
+  for (const stated of manifest.graphical?.stacks ?? []) {
+    const stack = [...new Set(stated)].filter((id) => items.has(id) && !taken.has(id));
+    if (stack.length < 2) continue;
+    for (const id of stack) taken.add(id);
+    stacks.push(stack);
+  }
+  return stacks;
+}
+
+/**
+ * `items` with every stack of `stacks` gathered at the place of its earliest
+ * item: its items there, consecutively, in the stack's order; every other
+ * item at its place.
+ */
+export function withStacksGathered(
+  items: readonly string[],
+  stacks: readonly (readonly string[])[],
+): readonly string[] {
+  const present = new Set(items);
+  const stackOfItem = new Map(stacks.flatMap((stack) => stack.map((id) => [id, stack] as const)));
+  const done = new Set<string>();
+  const out: string[] = [];
+  for (const id of items) {
+    if (done.has(id)) continue;
+    const stack = stackOfItem.get(id);
+    for (const each of stack === undefined ? [id] : stack.filter((one) => present.has(one))) {
+      done.add(each);
+      out.push(each);
+    }
+  }
+  return out;
+}
+
+/**
+ * The rank of an ID in the bundle's item sequence (`bundleItems`): its
+ * index, the number of items for an ID that is no item.
+ */
+function itemRank(manifest: Manifest): (id: string) => number {
+  const { rank } = sequenceOf(manifest);
+  return (id) => rank.get(id) ?? rank.size;
+}
+
 /**
  * `elements`, groups, roots or virtual timelines of `manifest`, in its item
- * order (section 8.1): those its stated item order lists, in that order,
- * then the others in name order (`compareByName`).
+ * sequence (`bundleItems`); elements that are no items after them, in name
+ * order (`compareByName`).
  */
 function inItemOrder<T extends Named>(manifest: Manifest, elements: readonly T[]): T[] {
   const rank = itemRank(manifest);
@@ -194,39 +298,60 @@ function inItemOrder<T extends Named>(manifest: Manifest, elements: readonly T[]
 }
 
 /**
- * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): the
- * items its stated item order lists, in that order, then its other groups,
- * its other ungrouped roots, then its other virtual timelines in no group,
- * each in name order; the frames and ungrouped roots of `memberDrawings` and
- * the virtual timelines of `ungroupedVirtuals` are each this sequence's
- * items of their kind. A listed ID that is no item is passed over.
+ * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10), the
+ * one sequence every reader of a block's items follows: the items its
+ * stated item order lists, in that order, then its other groups, its other
+ * ungrouped roots, then its other virtual timelines in no group, each in
+ * name order; then each stack (`stacksOf`) gathered at the place of its
+ * earliest item, its items there consecutively in the stack's order. The
+ * frames and ungrouped roots of `memberDrawings` and the virtual timelines
+ * of `ungroupedVirtuals` are each this sequence's items of their kind. A
+ * listed ID that is no item is passed over. Memoised by manifest.
  */
 export function bundleItems(manifest: Manifest): readonly string[] {
-  const drawn = memberDrawings(manifest);
-  const rank = itemRank(manifest);
-  // Each kind is already in item order, so a stable sort by rank alone merges them.
-  return [
-    ...drawn.frames.map((frame) => frame.group.id),
-    ...drawn.ungrouped.map((member) => member.timeline.id),
-    ...ungroupedVirtuals(manifest).map((item) => item.id),
-  ].sort((left, right) => rank(left) - rank(right));
+  return sequenceOf(manifest).items;
 }
 
 /**
- * `manifest` with every ID its stated item order lists that is no item of
- * the bundle (`bundleItems`) taken out of that order, the others kept in
- * their order: what a change that groups or nests an item leaves behind,
- * since the schema refuses a listed non-item (`item_order`). `manifest`
- * itself where the order lists items only.
+ * The stacks of a bundle (`graphical.stacks`), each a list of item IDs top to
+ * bottom, absent = none. An ID naming no item, or an item an earlier stack
+ * already holds, is passed over, and so is a stack left with fewer than two
+ * items. Memoised by manifest.
+ */
+export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
+  return sequenceOf(manifest).stacks;
+}
+
+/**
+ * `manifest` with every ID that is no item of the bundle (`bundleItems`)
+ * taken out of its stated item order and out of its stacks
+ * (`graphical.stacks`), the others kept in their order, and every stack left
+ * with fewer than two items dropped: what a change that groups or nests an
+ * item leaves behind, since the schema refuses a listed non-item
+ * (`item_order`). `manifest` itself where both list items only.
  */
 export function withItemsOnlyListed(manifest: Manifest): Manifest {
-  const stated = statedItemOrder(manifest);
   const { id, graphical } = manifest;
-  if (id === undefined || graphical?.order === undefined) return manifest;
+  if (graphical === undefined) return manifest;
   const items = new Set(bundleItems(manifest));
+  const stated = statedItemOrder(manifest);
   const kept = stated.filter((item) => items.has(item));
-  if (kept.length === stated.length) return manifest;
-  return { ...manifest, graphical: { ...graphical, order: { ...graphical.order, [id]: kept } } };
+  const order =
+    id === undefined || graphical.order === undefined || kept.length === stated.length
+      ? {}
+      : { order: { ...graphical.order, [id]: kept } };
+  const stacks = graphical.stacks ?? [];
+  const keptStacksOf = stacks
+    .map((stack) => stack.filter((item) => items.has(item)))
+    .filter((stack) => stack.length >= 2);
+  const stacksChanged =
+    keptStacksOf.length !== stacks.length ||
+    keptStacksOf.some((stack, index) => stack.length !== stacks[index]?.length);
+  if (Object.keys(order).length === 0 && !stacksChanged) return manifest;
+  return {
+    ...manifest,
+    graphical: { ...graphical, ...order, ...(stacksChanged ? { stacks: keptStacksOf } : {}) },
+  };
 }
 
 /**
@@ -235,11 +360,7 @@ export function withItemsOnlyListed(manifest: Manifest): Manifest {
  * the block draws where its `places` holds its ID (section 8.10).
  */
 export function ungroupedVirtuals(manifest: Manifest): readonly VirtualTimeline[] {
-  const grouped = new Set(manifest.groups.flatMap((group) => group.members));
-  return inItemOrder(
-    manifest,
-    (manifest.virtual_timelines ?? []).filter((item) => !grouped.has(item.id)),
-  );
+  return inItemOrder(manifest, virtualsInNoGroup(manifest));
 }
 
 /**
@@ -268,13 +389,9 @@ export function memberDrawings(manifest: Manifest): MemberDrawings {
     group,
     members: displayOrder(manifest, group.id).flatMap(drawn),
   }));
-  const members = new Set(groups.flatMap((group) => group.members));
-  const holdsMember = (timeline: TimelineManifest): boolean =>
-    members.has(timeline.id) || timeline.children.some(holdsMember);
-  const ungrouped = inItemOrder(
-    manifest,
-    roots.filter((root) => !holdsMember(root)),
-  ).flatMap((root) => drawn(root.id));
+  const ungrouped = inItemOrder(manifest, ungroupedRoots(manifest)).flatMap((root) =>
+    drawn(root.id),
+  );
   const ancestorCards = frames.flatMap(({ group, members: drawings }) => {
     const roots = new Set<string>();
     return drawings.flatMap((member): AncestorCard[] => {

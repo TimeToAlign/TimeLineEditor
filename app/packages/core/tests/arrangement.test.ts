@@ -950,6 +950,14 @@ describe("stacks and connected structures", () => {
     expect(columnsIn(rows)).toEqual([[["A1", "X"], ["A2"]]]);
     expect(rows.map((each) => each.row)).toEqual([["A1", "X", "A2"]]);
   });
+
+  it("draws the frames in the gathered order", () => {
+    const manifest = withStacks(built({ ...TRACK_SHAPE, items: ["B", "D"] }), [["A", "B", "C"]]);
+    const frames = manifestElements(manifest)
+      .filter((key) => key.type === "frame")
+      .map((key) => key.group);
+    expect(frames).toEqual(["A", "B", "C", "D"]);
+  });
 });
 
 describe("stacks from MatchClaims", () => {
@@ -1050,6 +1058,51 @@ describe("the manifest's item order under the commands", () => {
 
   it("takes a root that becomes a child out of it", () => {
     expect(itemsAfter(setU1({ parent: { timeline: "U2", offset: [0, 1] } }))).toEqual(["G", "U2"]);
+  });
+});
+
+describe("the stacks under the commands", () => {
+  // `U1` stops being an item in each command: a member of a group, a child, or gone.
+  const stacksAfter = (stacks: readonly (readonly string[])[], command: object) =>
+    block(
+      changed(
+        viewWith(
+          withStacks(built({ groups: { G: ["p1"] }, ungrouped: ["U1", "U2", "U3"] }), stacks),
+        ),
+        command,
+      ),
+    ).manifest.graphical?.stacks;
+  const setU1 = (values: object) => ({
+    type: "set",
+    changes: [{ target: { block: A, id: "U1" }, values }],
+  });
+  const expectPruned = (command: object) => {
+    expect(stacksAfter([["U2", "U1", "U3"]], command)).toEqual([["U2", "U3"]]);
+    expect(
+      stacksAfter(
+        [
+          ["U1", "U2"],
+          ["G", "U3"],
+        ],
+        command,
+      ),
+    ).toEqual([["G", "U3"]]);
+  };
+
+  it("takes a timeline that joins a group out of its stack", () => {
+    expectPruned(setU1({ groups: ["G"] }));
+  });
+
+  it("takes the member of an added group out of its stack", () => {
+    expectPruned({ type: "add", into: { block: A }, group: { id: "H", members: ["U1"] } });
+  });
+
+  it("takes a root that becomes a child out of its stack", () => {
+    expectPruned(setU1({ parent: { timeline: "U2", offset: [0, 1] } }));
+  });
+
+  it("takes a removed root out of its stack", () => {
+    expectPruned({ type: "remove", targets: [{ block: A, id: "U1" }] });
   });
 });
 

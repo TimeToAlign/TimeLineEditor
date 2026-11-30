@@ -26,7 +26,6 @@ export {
   rowOf,
   stackOf,
   stacksFromMatchClaims,
-  stacksOf,
   statesStacks,
   structuresOf,
 } from "./manifest/arrangement.ts";
@@ -76,6 +75,7 @@ export {
   ancestorOffsets,
   compareByName,
   memberDrawings,
+  stacksOf,
   ungroupedVirtuals,
   virtualDrawing,
   withVirtualMembers,

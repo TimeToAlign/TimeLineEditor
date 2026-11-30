@@ -1,8 +1,8 @@
 /**
  * Removing elements from a manifest. Removing a timeline, root or child,
  * removes its subtree, the named timestamps and the elisions lying on it,
- * its ID from every group and from every display order, every `addresses`
- * entry of a
+ * its ID from every group, from every display order and from every stack
+ * (a stack left with fewer than two items goes), every `addresses` entry of a
  * `graphical` rule addressing a removed element or a part, band or
  * card of one (a rule left with no `addresses` goes), and every
  * rule whose `within` names a removed timeline. Removing a named
@@ -240,6 +240,11 @@ export function withoutElements(manifest: Manifest, elements: Iterable<string>):
         .filter(([group]) => !removed.has(group))
         .map(([group, members]) => [group, members.filter((id) => !removed.has(id))]),
     );
+  }
+  if (graphical.stacks !== undefined) {
+    changed.stacks = graphical.stacks
+      .map((stack) => stack.filter((id) => !removed.has(id)))
+      .filter((stack) => stack.length >= 2);
   }
   if (graphical.timestamps !== undefined) {
     changed.timestamps = withoutRemoved(graphical.timestamps, removed);

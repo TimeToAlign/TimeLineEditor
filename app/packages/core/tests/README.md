@@ -3901,6 +3901,12 @@ where things lie on the canvas is layout's. What proves each part:
   as read (as the item order is: the reading validator's admission of the
   key is TimeToShare's to prove), every order and column written out in
   full; a manifest without stacks keeps the orders and rows proven above.
+  The stacks gather in the block's one item sequence, so the drawing's
+  frames follow the gathered order as `itemOrder` does. The commands that
+  turn an item into a non-item (`set groups`, `add group`, `set parent`)
+  and `remove` take it out of every stack in the same result, and drop a
+  stack left with fewer than two items: each command is proven once, its
+  resulting stacks exact.
 - **Stacks from MatchClaims** are proven by `stacksFromMatchClaims` on built
   manifests and MatchClaim columns built from values (`matchClaimColumns`):
   the exact stacks for claims linking a hanging group with two roots of
@@ -4222,6 +4228,13 @@ text does (`5–10 ♩`).
     `X [x]` holding a root of its own, stacks `[[A1, X]]`: one structure,
     the row's columns `[A1, X]` and `[A2]` (X directly under A1 in A1's
     column, side by side with A2 along `S`), the row `[A1, X, A2]`.
+    (d) Shape (a) with the item order `[B, D]`: the drawing's frames come
+    in the order `[A, B, C, D]`, the gathered order, not `[B, D, A, C]`.
+    (e) Group `G [p1]`, ungrouped `U1`, `U2`, `U3`: with stacks `[[U2, U1,
+    U3]]`, `set groups` of `U1` to `[G]`, `add group` `H` with the member
+    `U1`, `set parent` of `U1` to `U2` at offset 0, and `remove` of `U1`
+    each leave `[[U2, U3]]`; with stacks `[[U1, U2], [G, U3]]` each leaves
+    `[[G, U3]]` (the stack left with `U2` alone goes).
 
 30. **Stacks from MatchClaims** (shape (a) of 29 without stacks; the
     MatchClaim columns name the timelines `E`, `b`, `c`, `d` by number):
