@@ -34,7 +34,8 @@ export type ItemDirection = (typeof ITEM_DIRECTIONS)[number];
  * of standing at their places: packed one under another (`vertical`) or side
  * by side (`horizontal`, every root the groups hang on drawn once behind the
  * row), in the order `order` gives (`itemOrder`: IDs naming no item are
- * passed over, items it leaves out follow in drawing order).
+ * passed over, items it leaves out follow in drawing order, which follows
+ * the manifest's item order).
  */
 export interface ItemArrangement {
   readonly direction: ItemDirection;

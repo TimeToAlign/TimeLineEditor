@@ -24,6 +24,7 @@ import {
   elementKey,
   frameKey,
   type GroupFrame,
+  itemOrder,
   type MemberDrawing,
   reachOf,
   type Switch,
@@ -335,8 +336,9 @@ function holdsStoredElisions(scope: Scope): boolean {
 }
 
 /**
- * Every item of the block in drawing order, the frames then the block-held
- * cards (section 8.6), `block` the holder of the frames and the block-held
+ * Every item of the block in drawing order (core's `itemOrder`: the items the
+ * manifest's item order lists, then the frames, then the block-held cards,
+ * section 8.1; section 8.6), `block` the holder of the frames and the block-held
  * cards and `top` the default top of the first item, below the title's
  * slot and the block's margin. An item's length `L`, scale, spacing and
  * margin are what its place states, else the placement's length, 1, 8 for a
@@ -553,7 +555,7 @@ export function placeItems(
       ),
     ].flatMap(([id, thunk]) => (thunk === undefined ? [] : [[id, thunk] as const])),
   );
-  const order = arranged.order ?? [...byId.keys()];
+  const order = arranged.order ?? itemOrder(context.manifest, []);
   return order.flatMap((id) => {
     const thunk = byId.get(id);
     return thunk === undefined ? [] : [thunk()];

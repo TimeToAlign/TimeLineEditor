@@ -36,7 +36,7 @@ import { compareReal } from "../number/real.ts";
 import type { ItemArrangement } from "../workspace/blocks.ts";
 import { cardStamps } from "./elements.ts";
 import { compareByName, memberDrawings, ungroupedVirtuals } from "./files.ts";
-import { displayOrder } from "./order.ts";
+import { displayOrder, statedItemOrder } from "./order.ts";
 import type { Group, Manifest, TimelineManifest } from "./types.ts";
 
 /** A group's anchor on a root: the member, and its stretch on the root's own axis. */
@@ -123,33 +123,49 @@ function present<T>(value: T | undefined, what: string): T {
 /** A group or timeline in a reason: its name, else its ID, in double quotes. */
 const quoted = (element: Group | TimelineManifest): string => `"${element.name ?? element.id}"`;
 
+/** The IDs of `items` that `order` names, each at its first mention, then the others in their order. */
+function listedFirst(items: readonly string[], order: readonly string[]): readonly string[] {
+  const known = new Set(items);
+  const listed = new Set(order.filter((id) => known.has(id)));
+  return [...listed, ...items.filter((id) => !listed.has(id))];
+}
+
+const foundItems = new WeakMap<Manifest, readonly string[]>();
+
 /**
- * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): its
- * groups, its ungrouped roots, then its virtual timelines in no group, each
- * in name order (`compareByName`), a virtual timeline the item of its
- * block-held card, which the block draws where its `places` holds the ID
- * (core's `containersOf` lists those cards alike); a drawing passes over the
- * items it does not draw.
+ * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): the
+ * items its stated item order lists (`statedItemOrder`), in that order, then
+ * every other item: its groups, its ungrouped roots, then its virtual
+ * timelines in no group, each in name order (`compareByName`), a virtual
+ * timeline the item of its block-held card, which the block draws where its
+ * `places` holds the ID (core's `containersOf` lists those cards alike). A
+ * listed ID that is no item is passed over; a drawing passes over the items
+ * it does not draw. Memoised by manifest.
  */
 function itemsOf(manifest: Manifest): readonly string[] {
+  const known = foundItems.get(manifest);
+  if (known !== undefined) return known;
   const drawn = memberDrawings(manifest);
-  return [
-    ...drawn.frames.map((frame) => frame.group.id),
-    ...drawn.ungrouped.map((member) => member.timeline.id),
-    ...ungroupedVirtuals(manifest).map((item) => item.id),
-  ];
+  const items = listedFirst(
+    [
+      ...drawn.frames.map((frame) => frame.group.id),
+      ...drawn.ungrouped.map((member) => member.timeline.id),
+      ...ungroupedVirtuals(manifest).map((item) => item.id),
+    ],
+    statedItemOrder(manifest),
+  );
+  foundItems.set(manifest, items);
+  return items;
 }
 
 /**
  * The order of a bundle's items an arrangement's stored `order` gives: the
  * items it names, each at its first mention, then every item it leaves out
- * in drawing order. An ID naming no item is passed over.
+ * in drawing order (`itemsOf`, which follows the manifest's item order). An
+ * ID naming no item is passed over. Of `[]`, the drawing order itself.
  */
 export function itemOrder(manifest: Manifest, order: readonly string[]): readonly string[] {
-  const items = itemsOf(manifest);
-  const known = new Set(items);
-  const ordered = new Set(order.filter((id) => known.has(id)));
-  return [...ordered, ...items.filter((id) => !ordered.has(id))];
+  return listedFirst(itemsOf(manifest), order);
 }
 
 const foundAnchors = new WeakMap<Manifest, readonly Anchor[]>();

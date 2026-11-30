@@ -1,6 +1,8 @@
 /**
  * The orders a manifest's `graphical.order` states (`docs/drawing.md` in
- * TimeToShare, sections 6.4 and 8.1): a group's display order, which stacks
+ * TimeToShare, sections 6.4 and 8.1): the bundle's item order, under the
+ * manifest's own ID, which orders the items the block draws; a group's
+ * display order, which stacks
  * its members' cards in its frame, and a timeline's band order, which stacks
  * its own line (`line`) and the bands of its five facets, top to bottom; a
  * stated band order may leave facets out, which then keep their places from
@@ -12,7 +14,10 @@ import type { Located } from "./tree.ts";
 import { locateTimeline } from "./tree.ts";
 import type { Manifest } from "./types.ts";
 
-/** The entry of `graphical.order` under `key`, a group's or a timeline's ID, if it has one. */
+/**
+ * The entry of `graphical.order` under `key`, a group's, a timeline's or the
+ * manifest's own ID, if it has one.
+ */
 function ownOrder(manifest: Manifest, key: string): readonly string[] | undefined {
   const order = manifest.graphical?.order;
   return order !== undefined && Object.hasOwn(order, key) ? order[key] : undefined;
@@ -26,6 +31,15 @@ export function displayOrder(manifest: Manifest, group: string): readonly string
   return (
     ownOrder(manifest, group) ?? manifest.groups.find((item) => item.id === group)?.members ?? []
   );
+}
+
+/**
+ * The item order the manifest states (section 8.1): its entry in
+ * `graphical.order` under its own ID, IDs of the bundle's items it draws
+ * first, in that order; empty where it has no ID or no such entry.
+ */
+export function statedItemOrder(manifest: Manifest): readonly string[] {
+  return manifest.id === undefined ? [] : (ownOrder(manifest, manifest.id) ?? []);
 }
 
 /** A band order's entry for a timeline's own line, beside its five facets. */
