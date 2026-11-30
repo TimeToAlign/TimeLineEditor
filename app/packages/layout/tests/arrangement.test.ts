@@ -266,7 +266,7 @@ describe("vertical, one scale for the roots", () => {
     // Every free stretch of a root is cut whole (8 canvas units hold no whole unit beyond a span's
     // end at 20 a second), each gap 32 wide: the root's visible pieces, from its start `X0`.
     const X0 = nth(linesOf(cut, "A"), 0).xStart;
-    const pieces = {
+    const pieces: Record<string, readonly (readonly [number, number])[]> = {
       // A: 0–10, gap 10–40, 40–50, gap 50–100.
       A: [
         [0, 200],
