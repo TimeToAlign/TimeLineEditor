@@ -470,11 +470,15 @@ def test_claims_the_two_sided_columns_cannot_hold_are_listed(
         claim("three", ("clt", "e3", q), ("cpt", "e4", sec), ("dpt", "e5", None)),
         claim("one_timeline", ("clt", "e6", q), ("clt", "e7", q), synchronous=False),
         claim("one_start", ("clt", "e8", q), ("cpt", "e9", None), synchronous=False),
-        claim("no_starts", ("cpt", "e10", None), ("clt", "e11", None), synchronous=False),
+        claim(
+            "no_starts", ("cpt", "e10", None), ("clt", "e11", None), synchronous=False
+        ),
         claim("both_starts", ("cpt", "e12", sec), ("clt", "e13", q), synchronous=False),
     ]
     rows[1]["is_synchronous"] = False
-    ended = claim("one_end", ("clt", "e14", None), ("cpt", "e15", None), synchronous=False)
+    ended = claim(
+        "one_end", ("clt", "e14", None), ("cpt", "e15", None), synchronous=False
+    )
     ended["nodes"][1]["start"] = sec
     ended["nodes"][1]["end"] = cell("seconds", "float", 3.0)
     ended["nodes"][0]["start"] = q

@@ -484,9 +484,7 @@ def checked_rows(
         held_count = counted["held_sum"]
         belonging = pc.or_(
             pc.greater_equal(held_count, 2),
-            pc.and_(
-                pc.equal(counted["timeline_count"], 1), pc.equal(held_count, 1)
-            ),
+            pc.and_(pc.equal(counted["timeline_count"], 1), pc.equal(held_count, 1)),
         )
         kept = pc.is_in(
             pa.array(range(posted.num_rows), pa.int64()),
@@ -564,13 +562,13 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     as one table, as a folder is. The answer holds the manifest's
     MatchClaims, those belonging to it (:func:`checked_rows`), the ones of
     two sides in the arrays and the others listed in ``not_shown`` with the
-    reason (:func:`tilie_server.claim_columns.columns_of`). A body that cannot be split or read, or a
-    table the checks refuse, is answered 422 with ``{"detail": {"path",
-    "message"}}``, a refused table with ``problems`` besides (each ``{code,
-    row, column, message}``, the checks' own, ``row`` counted in the table
-    posted); a table beyond the server's bounds 413 in
-    the same form; a server that cannot read or check MatchClaim tables, or
-    read manifest files, 501.
+    reason (:func:`tilie_server.claim_columns.columns_of`). A body that
+    cannot be split or read, or a table the checks refuse, is answered 422
+    with ``{"detail": {"path", "message"}}``, a refused table with
+    ``problems`` besides (each ``{code, row, column, message}``, the checks'
+    own, ``row`` counted in the table posted); a table beyond the server's
+    bounds 413 in the same form; a server that cannot read or check
+    MatchClaim tables, or read manifest files, 501.
     """
     try:
         answer = match_claims_answer(body, bounds)

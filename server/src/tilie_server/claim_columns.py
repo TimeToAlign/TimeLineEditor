@@ -273,7 +273,8 @@ def columns_of(
     present = {}
     for anchor in ("start", "end"):
         cells = {
-            side: pc.struct_field(node, anchor) for side, node in zip("ab", sides)
+            side: pc.struct_field(node, anchor)
+            for side, node in zip("ab", sides, strict=True)
         }
         present[anchor] = synchronous & cells["a"].is_valid().to_numpy(
             zero_copy_only=False
@@ -285,7 +286,9 @@ def columns_of(
             ):
                 arrays.append((f"{side}.{anchor}.{part}", values.tobytes(), rows))
     for anchor in ("start", "end"):
-        arrays.append((f"{anchor}_present", present[anchor].astype("u1").tobytes(), rows))
+        arrays.append(
+            (f"{anchor}_present", present[anchor].astype("u1").tobytes(), rows)
+        )
     actors, beliefs = row_beliefs(table, actor_context(manifest))
     header = {
         "rows": rows,

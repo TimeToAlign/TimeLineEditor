@@ -14,7 +14,6 @@ import pyarrow.parquet as pq
 import pytest
 import timetoshare.tables as tables
 from fastapi.testclient import TestClient
-from refusals import assert_refused_in_timetoshares_words
 from test_match_claims import NONE, decoded, exact, values
 from timetoshare import loads
 from timetoshare.tables import package_fixture_path
@@ -57,18 +56,65 @@ BACH = ["claim_1", "claim_2", "claim_5"]
 HANDEL = ["claim_3", "claim_4"]
 
 
-def side(timeline: str, event: str) -> dict[str, Any]:
-    return {"timeline": timeline, "event": event}
+def quarters(number: int) -> dict[str, Any]:
+    """A ``fraction`` cell in quarters, as the package form writes it."""
+    return {
+        "numerator": number,
+        "denominator": 1,
+        "value": None,
+        "unit": "quarters",
+        "number_type": "fraction",
+    }
+
+
+def samples(number: int) -> dict[str, Any]:
+    """An ``int`` cell in samples, as the package form writes it."""
+    return {
+        "numerator": number,
+        "denominator": None,
+        "value": None,
+        "unit": "samples",
+        "number_type": "int",
+    }
+
+
+def node(
+    timeline: str, event: str, start: dict[str, Any], end: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """A node as the table holds it and the events route answers it."""
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": None,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
 
 
 ROWS = {
-    "claim_1": (side("clt_1", "note_1"), side("dpt_1", "projection_1")),
-    "claim_2": (side("clt_1", "note_2"), side("dpt_1", "projection_2")),
-    "claim_3": (side("clt_2", "note_5"), side("dpt_2", "projection_3")),
-    "claim_4": (side("clt_2", "note_6"), side("dpt_2", "projection_4")),
-    "claim_5": (side("dpt_1", "projection_7"), side("clt_1", "note_3")),
+    "claim_1": [
+        node("clt_1", "note_1", quarters(0)),
+        node("dpt_1", "projection_1", samples(0)),
+    ],
+    "claim_2": [
+        node("clt_1", "note_2", quarters(1)),
+        node("dpt_1", "projection_2", samples(44100)),
+    ],
+    "claim_3": [
+        node("clt_2", "note_5", quarters(0)),
+        node("dpt_2", "projection_3", samples(0)),
+    ],
+    "claim_4": [
+        node("clt_2", "note_6", quarters(2), quarters(3)),
+        node("dpt_2", "projection_4", samples(88200), samples(132300)),
+    ],
+    "claim_5": [
+        node("dpt_1", "projection_7", samples(132300)),
+        node("clt_1", "note_3", quarters(3)),
+    ],
 }
-"""The fixture's rows, written out from the README's table."""
+"""The fixture's rows' nodes, written out from the README's table."""
 
 
 @pytest.fixture
@@ -140,10 +186,7 @@ def test_the_fixture_is_as_the_readme_writes_it() -> None:
     }
     assert table.column("provenance").to_pylist() == [cell(SHARED)] * 5
     assert table.column("id").to_pylist() == [f"claim_{n}" for n in range(1, 6)]
-    for row in table.to_pylist():
-        a, b = ROWS[row["id"]]
-        assert (row["timeline_a_id"], row["event_a_id"]) == (a["timeline"], a["event"])
-        assert (row["timeline_b_id"], row["event_b_id"]) == (b["timeline"], b["event"])
+    assert {row["id"]: row["nodes"] for row in table.to_pylist()} == ROWS
 
 
 BACH_HEADER = {
@@ -156,12 +199,13 @@ BACH_HEADER = {
     ],
     "actors": [],
     "beliefs": BELIEFS,
+    "not_shown": [],
 }
 
 BACH_ARRAYS: dict[str, Any] = {
     "claim_ids": "\n".join(BACH),
-    "a.timeline": [0, 0, 1],
-    "b.timeline": [1, 1, 0],
+    "a.timeline": [0, 0, 0],
+    "b.timeline": [1, 1, 1],
     "start_present": [1, 1, 1],
     "end_present": [0, 0, 0],
     "belief_offsets": [0, 0, 0, 0],
@@ -170,8 +214,8 @@ BACH_ARRAYS: dict[str, Any] = {
 }
 
 BACH_VALUES = {
-    "a.start": [exact(0), exact(1), exact(132300)],
-    "b.start": [exact(0), exact(44100), exact(3)],
+    "a.start": [exact(0), exact(1), exact(3)],
+    "b.start": [exact(0), exact(44100), exact(132300)],
     "a.end": [NONE] * 3,
     "b.end": [NONE] * 3,
 }
@@ -198,6 +242,7 @@ HANDEL_HEADER = {
     ],
     "actors": [],
     "beliefs": BELIEFS,
+    "not_shown": [],
 }
 
 HANDEL_ARRAYS: dict[str, Any] = {
@@ -233,15 +278,9 @@ def test_the_table_route_answers_handels_rows_against_handel(
 
 
 def events(claim: str) -> dict[str, Any]:
-    a, b = ROWS[claim]
     return {
         "id": claim,
-        "timeline_a_id": a["timeline"],
-        "event_a_id": a["event"],
-        "event_a_name": None,
-        "timeline_b_id": b["timeline"],
-        "event_b_id": b["event"],
-        "event_b_name": None,
+        "nodes": ROWS[claim],
         "certainty": 1.0,
         "is_synchronous": True,
     }
@@ -260,7 +299,8 @@ def passed_over(claim: str) -> str:
     """The refusal of an ID the table holds in a row Bach passes over."""
     return (
         f"the MatchClaim '{claim}' is no MatchClaim of the manifest: "
-        "its MatchClaim resource lists neither of its timelines"
+        "its MatchClaim resource lists neither two of its timelines nor "
+        "the one all its nodes lie on"
     )
 
 
@@ -347,18 +387,32 @@ def test_a_belief_in_a_row_passed_over_is_refused(
     assert response.json() == {"detail": {"path": ["claim"], "message": message}}
 
 
-def reaching_out() -> bytes:
-    """The fixture's file with a sixth row, ``claim_6``, from ``clt_1`` 0/1 to
-    ``dpt_9`` 0, a timeline no manifest of the package holds."""
+def with_rows(*nodes_of: tuple[str, list[dict[str, Any]], bool]) -> bytes:
+    """The fixture's file with further rows, each (ID, nodes, synchronous),
+    copying ``claim_1``'s other cells."""
     posted = posted_table()
-    row = {**posted.slice(0, 1).to_pylist()[0], "id": "claim_6"}
-    row["timeline_b_id"] = "dpt_9"
-    row["event_b_id"] = "projection_99"
-    extra = pa.Table.from_pylist([row], schema=posted.schema)
+    first = posted.slice(0, 1).to_pylist()[0]
+    extra = pa.Table.from_pylist(
+        [
+            {**first, "id": claim, "nodes": nodes, "is_synchronous": synchronous}
+            for claim, nodes, synchronous in nodes_of
+        ],
+        schema=posted.schema,
+    )
     return parquet(pa.concat_tables([posted, extra]))
 
 
-PROBLEM = {"code": "unknown_timeline", "column": ["timeline_b_id"]}
+def reaching_out() -> bytes:
+    """The fixture's file with a sixth row, ``claim_6``, from ``clt_1`` 0/1 to
+    ``dpt_9`` 0, a timeline no manifest of the package holds."""
+    nodes = [
+        node("clt_1", "note_1", quarters(0)),
+        node("dpt_9", "projection_99", samples(0)),
+    ]
+    return with_rows(("claim_6", nodes, True))
+
+
+PROBLEM = {"code": "unknown_timeline", "column": ["nodes", 1, "timeline_id"]}
 
 
 def test_timetoshare_refuses_the_rows_its_reader_keeps_for_bach(
@@ -373,34 +427,48 @@ def test_timetoshare_refuses_the_rows_its_reader_keeps_for_bach(
     ] == [{**PROBLEM, "row": 3}]
 
 
-@pytest.mark.parametrize(
-    ("route", "parameters"),
-    [
-        (TABLE, None),
-        (EVENTS, {"claims": []}),
-        (PROVENANCE, {"claims": []}),
-        (BELIEF, believed("claim_1")),
-    ],
-)
-def test_a_matchclaim_reaching_outside_the_manifest_is_refused(
-    server: TestClient, route: str, parameters: Any
-) -> None:
-    posted = reaching_out()
-    content = (
-        table_body("bach", posted)
-        if parameters is None
-        else body(parameters, "bach", posted)
-    )
-    response = post(server, route, content)
-    assert_refused_in_timetoshares_words(
-        response, [], ["'dpt_9'"], [{**PROBLEM, "row": 5}]
-    )
-
-
-def test_a_matchclaim_reaching_outside_bach_is_passed_over_for_handel(
+def test_a_matchclaim_belonging_to_no_manifest_is_passed_over(
     server: TestClient,
 ) -> None:
+    assert_bach(answer(server, "bach", reaching_out()))
     assert_handel(answer(server, "handel", reaching_out()))
+    response = post(
+        server, EVENTS, body({"claims": ["claim_6"]}, "bach", reaching_out())
+    )
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": {"path": ["claims", 0], "message": passed_over("claim_6")}
+    }
+
+
+def many_nodes() -> bytes:
+    """The fixture's file with ``claim_7`` on ``clt_1``, ``dpt_1`` and
+    ``clt_2`` and ``claim_8``, two nodes on ``clt_1``."""
+    three = [
+        node("clt_1", "note_1", quarters(0)),
+        node("dpt_1", "projection_1", samples(0)),
+        node("clt_2", "note_5", quarters(0)),
+    ]
+    one_timeline = [
+        node("clt_1", "note_1", quarters(0)),
+        node("clt_1", "note_2", quarters(1)),
+    ]
+    return with_rows(("claim_7", three, True), ("claim_8", one_timeline, False))
+
+
+def test_a_matchclaim_belongs_where_two_of_its_timelines_are_listed(
+    server: TestClient,
+) -> None:
+    header, _ = decoded(answer(server, "bach", many_nodes()))
+    assert header["not_shown"] == [
+        {"id": "claim_7", "reason": "3 nodes"},
+        {"id": "claim_8", "reason": "two nodes on one timeline"},
+    ]
+    assert_bach(
+        answer(server, "bach", many_nodes()),
+        header={"not_shown": header["not_shown"]},
+    )
+    assert_handel(answer(server, "handel", many_nodes()))
 
 
 def alone(name: str) -> bytes:
@@ -411,11 +479,11 @@ def alone(name: str) -> bytes:
     return json.dumps(read).encode("utf-8")
 
 
-def unknown(row: int, column: str, timeline: str) -> dict[str, Any]:
+def unknown(row: int, at: int, timeline: str) -> dict[str, Any]:
     return {
         "code": "unknown_timeline",
         "row": row,
-        "column": [column],
+        "column": ["nodes", at, "timeline_id"],
         "message": f"the manifest has no timeline '{timeline}'",
     }
 
@@ -442,10 +510,10 @@ def test_a_manifest_naming_no_matchclaim_resource_reads_every_row(
             "path": [],
             "message": "the manifest has no timeline 'clt_2'",
             "problems": [
-                unknown(2, "timeline_a_id", "clt_2"),
-                unknown(2, "timeline_b_id", "dpt_2"),
-                unknown(3, "timeline_a_id", "clt_2"),
-                unknown(3, "timeline_b_id", "dpt_2"),
+                unknown(2, 0, "clt_2"),
+                unknown(2, 1, "dpt_2"),
+                unknown(3, 0, "clt_2"),
+                unknown(3, 1, "dpt_2"),
             ],
         }
     }
