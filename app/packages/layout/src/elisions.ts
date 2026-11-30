@@ -555,7 +555,7 @@ export function drawnMode(style: Style, stored: boolean): DrawnMode {
 }
 
 /** A piece of a card's gap before it is placed on the axis. */
-interface CardPiece {
+export interface CardPiece {
   readonly source: GapSource;
   readonly a: Real;
   readonly b: Real;
@@ -604,6 +604,15 @@ function storedPieces(
     }
   }
   return pieces;
+}
+
+/**
+ * The pieces of the stored card elisions of the root of `scope` (`cardElisionsOf`), outside every
+ * stretch of `kept`, as `custom` draws them (section 8.9, Pieces); a root drawn at its block's one
+ * scale cuts there (section 8.8, One scale).
+ */
+export function storedCuts(scope: Scope, kept: readonly Stretch[]): CardPiece[] {
+  return storedPieces(scope, cardElisionsOf(scope), kept);
 }
 
 /** `(a + b) / 2` in the tower (section 3.1). */

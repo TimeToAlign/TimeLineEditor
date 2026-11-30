@@ -17,6 +17,7 @@ import {
   type Column,
   compareByName,
   type Row,
+  reachOf,
   stacksOf,
 } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
@@ -27,19 +28,23 @@ import { CARD_SPACING, COMMON_UNIT, K, P, SHADOW_OFFSET, STANDARD_GAP } from "..
 import type { DrawnElement } from "../elements.ts";
 import {
   arrangementSource,
+  type CardPiece,
   carriedGaps,
+  type DrawnMode,
   derivedDisplay,
+  drawnMode,
   type ElisionWord,
   exposedGap,
   type PlacedGap,
   type PlacedSeam,
   placedAxis,
   rounded,
+  storedCuts,
   wholeUnit,
 } from "../elisions.ts";
 import { layoutScope, type MemberLayout } from "../member.ts";
 import type { TextMeasure } from "../metrics.ts";
-import { add, negate, proportion } from "../numbers.ts";
+import { add, lengthValue, negate, proportion } from "../numbers.ts";
 import { type CardAxis, type Context, type Holder, known, nth, withAxis } from "../traversal.ts";
 import {
   alignedRows,
@@ -141,22 +146,30 @@ interface Uniform {
   readonly axis: CardAxis | undefined;
   /** The position of a value of its root's axis from the one start `X0`, in place coordinates. */
   readonly X: (t: Real) => number;
-  /** Its root is cut between and beyond its frames' stretches (its mode `auto` or `proportional`). */
-  readonly cut: boolean;
-  /** The start `s0'` of its root's line in that layout. */
+  /** The mode its root's cuts follow, and whether that root's head card's mode is `auto`. */
+  readonly mode: DrawnMode;
+  readonly automatic: boolean;
+  /** The start `s0'` of its root's line in `layout`, the cut layout it is drawn from. */
   readonly s0: number;
 }
 
-/** A gap a root of the common unit is cut by at the one scale: from `s` to `e` on its own axis. */
+/**
+ * A gap a root of the common unit is cut by at the one scale: from `s` to `e` on its own axis,
+ * drawn `g` wide in place coordinates; `stored` the stored card elision's piece it draws, none for
+ * a derived cut.
+ */
 interface Cut {
   readonly s: Real;
   readonly e: Real;
+  readonly g: number;
+  readonly stored: CardPiece | undefined;
 }
 
 /** Where a root is cut at the one scale, and where its values lie from `X0`. */
 interface Cuts {
   readonly gaps: readonly Cut[];
-  readonly cut: boolean;
+  readonly mode: DrawnMode;
+  readonly automatic: boolean;
   readonly X: (t: Real) => number;
   /** The natural width `along(e − s)` of a stretch, in place coordinates. */
   readonly natural: (s: Real, e: Real) => number;
@@ -227,6 +240,13 @@ export function rowLayout(
     for (const [id, at] of firstAnchors(firstAts.filter(common), rows)) {
       lengths.set(id, scaled.along(at.lambda) / at.item.scale);
     }
+    // Every other frame with a member of the common unit: at `along(λF)/sG`, `λF` the length or
+    // reach of its longest member of that unit, so that member gives one second `along(1)` too.
+    for (const item of firstPlaced) {
+      if (item.frame === null || lengths.has(item.key.item)) continue;
+      const lambdaF = longestCommon(item, manifest);
+      if (lambdaF !== undefined) lengths.set(item.key.item, scaled.along(lambdaF) / item.scale);
+    }
   }
   const arranged = { order, lengths };
   // The once cards are found on the items as first laid out: what they read of the row, its
@@ -261,7 +281,8 @@ export function rowLayout(
   const commonRoots = new Set(
     [...ats.values()].filter(atShared).map((at) => at.ancestor.root.timeline.id),
   );
-  // Where each root of the common unit is cut, the same behind every frame: by the mode of its first card.
+  // Where each root of the common unit is cut, the same behind every frame: by the mode of its
+  // first card in the item order, since one root drawn behind several frames is cut in one place.
   const cutsFound = new Map<string, Cuts>();
   const cutsOf = (at: Behind, first: MemberLayout): Cuts => {
     const id = at.ancestor.root.timeline.id;
@@ -271,8 +292,17 @@ export function rowLayout(
       (each) => atShared(each) && each.ancestor.root.timeline.id === id,
     );
     const head = nth(cards, 0);
-    const made = cutsAlong(first.scope, cards.map(protectedSpan), oneScaleCuts(head.style), (t) =>
-      scaled === undefined ? 0 : scaled.along(t),
+    const kept = cards.map(protectedSpan);
+    const stored = storedCuts(first.scope, kept);
+    const mode = drawnMode(head.style, stored.length > 0);
+    const made = cutsAlong(
+      first.scope,
+      kept,
+      mode,
+      mode === "custom" ? stored : [],
+      head.item.scale,
+      (t) => (scaled === undefined ? 0 : scaled.along(t)),
+      head.style["elision-mode"] === "auto",
     );
     cutsFound.set(id, made);
     return made;
@@ -293,15 +323,16 @@ export function rowLayout(
     const cuts = cutsOf(at, first);
     const scope = first.scope;
     const local = (t: Real) => cuts.X(t) / scale;
-    const gaps: PlacedGap[] = cuts.gaps.map(({ s, e }) => ({
-      source: arrangementSource(scope, at.style, s, e, (scope.u(s) + scope.u(e)) / 2),
+    const gaps: PlacedGap[] = cuts.gaps.map(({ s, e, g, stored }) => ({
+      source:
+        stored?.source ?? arrangementSource(scope, at.style, s, e, (scope.u(s) + scope.u(e)) / 2),
       a: s,
       b: e,
       n: cuts.natural(s, e) / scale,
-      g: STANDARD_GAP / scale,
+      g: g / scale,
       left: local(s),
       right: local(e),
-      entry: scope.rootEntry,
+      entry: stored === undefined ? scope.rootEntry : stored.entry,
     }));
     const axis = gaps.length === 0 ? undefined : placedAxis(scope, gaps, [], local);
     const layout =
@@ -312,8 +343,9 @@ export function rowLayout(
       layout,
       axis,
       X: cuts.X,
-      cut: cuts.cut,
-      s0: columnsOf([aloneItem({ at: { ...at, LA } }, first)]).s0,
+      mode: cuts.mode,
+      automatic: cuts.automatic,
+      s0: columnsOf([aloneItem({ at: { ...at, LA } }, layout)]).s0,
     };
     uniformFound.set(key, made);
     return made;
@@ -351,15 +383,15 @@ export function rowLayout(
     const key = placeKeyText(at.key);
     const found = uniformRoots.get(key);
     if (found !== undefined) return found;
-    const { at: placedAt, first, layout, axis, cut } = uniformOf(at);
+    const { at: placedAt, first, layout, axis, mode, automatic } = uniformOf(at);
     const DL = axis === undefined ? 0 : axis.shrinkBefore(at.below);
-    const x = uniformX.get(at.key.item) ?? 0;
+    const x = known(uniformX, at.key.item);
     const made: ElidedRoot = {
       first,
       elisions: {
-        mode: cut ? "proportional" : "full",
+        mode,
         proportion: 1,
-        automatic: at.style["elision-mode"] === "auto",
+        automatic,
         depths: [],
         display: derivedDisplay(at.style),
         axis,
@@ -1289,6 +1321,22 @@ function oneScale(
   return { along: (t: Real) => L * proportion(t, Umax) };
 }
 
+/**
+ * The length or reach of the longest member of the common unit of the frame `item` (section 8.8,
+ * One scale); undefined where it has none, or none longer than 0.
+ */
+function longestCommon(item: Item, manifest: Context["manifest"]): Real | undefined {
+  let longest: Real | undefined;
+  for (const card of item.cards) {
+    const M = card.member.timeline;
+    if (M.unit !== COMMON_UNIT) continue;
+    const lambda = lengthValue(M) ?? reachOf(M, manifest);
+    if (compareReal(lambda, zero(lambda)) <= 0) continue;
+    if (longest === undefined || compareReal(lambda, longest) > 0) longest = lambda;
+  }
+  return longest;
+}
+
 /** The zero of the number type of `value`'s axis, as a value of it. */
 function zero(value: Real): Real {
   return add(value, negate(value));
@@ -1327,12 +1375,6 @@ function firstAnchors(cards: readonly Behind[], rows: readonly Row[]): Map<strin
   return found;
 }
 
-/** A root of the common unit is cut at the one scale where its card's mode is `auto` or `proportional`. */
-function oneScaleCuts(style: Behind["style"]): boolean {
-  const mode = style["elision-mode"];
-  return mode === "auto" || mode === "proportional";
-}
-
 /**
  * Where the root of `scope` is cut at the one scale (section 8.8, One scale), `spans` the stretches
  * on its axis of the members of the frames hanging on it and `along` the one scale: where `cut`
@@ -1346,8 +1388,11 @@ function oneScaleCuts(style: Behind["style"]): boolean {
 function cutsAlong(
   scope: MemberLayout["scope"],
   spans: readonly (readonly [Real, Real])[],
-  cut: boolean,
+  mode: DrawnMode,
+  stored: readonly CardPiece[],
+  scale: number,
   along: (t: Real) => number,
+  automatic: boolean,
 ): Cuts {
   const numberType = scope.rootEntry.manifest.number_type;
   const start = scope.rootEntry.start;
@@ -1357,7 +1402,12 @@ function cutsAlong(
   const gaps: Cut[] = [];
   const first = covered[0];
   const last = covered[covered.length - 1];
-  if (cut && first !== undefined && last !== undefined) {
+  for (const piece of stored) {
+    const n = width(piece.a, piece.b);
+    gaps.push({ s: piece.a, e: piece.b, g: piece.width(n / scale) * scale, stored: piece });
+  }
+  gaps.sort((p, q) => compareReal(p.s, q.s));
+  if (mode === "proportional" && first !== undefined && last !== undefined) {
     const free: (readonly [Real, Real, boolean, boolean])[] = [[start, first[0], true, false]];
     covered.slice(1).forEach(([a], index) => {
       free.push([nth(covered, index)[1], a, false, false]);
@@ -1367,23 +1417,25 @@ function cutsAlong(
       if (compareReal(p, q) >= 0) continue;
       const s = atStart ? p : (largestWhole(p, numberType, (t) => width(p, t) <= OUTER_REACH) ?? p);
       const e = atEnd ? q : (smallestWhole(q, numberType, (t) => width(t, q) <= OUTER_REACH) ?? q);
-      if (compareReal(s, e) < 0 && width(s, e) > STANDARD_GAP) gaps.push({ s, e });
+      if (compareReal(s, e) < 0 && width(s, e) > STANDARD_GAP) {
+        gaps.push({ s, e, g: STANDARD_GAP, stored: undefined });
+      }
     }
   }
   const X = (t: Real): number => {
     let shrink = 0;
-    for (const { s, e } of gaps) {
+    for (const { s, e, g } of gaps) {
       if (compareReal(t, e) >= 0) {
-        shrink = shrink + (width(s, e) - STANDARD_GAP);
+        shrink = shrink + (width(s, e) - g);
       } else {
         if (compareReal(t, s) > 0) {
           const within = proportion(add(t, negate(s)), add(e, negate(s)));
-          return width(start, s) - shrink + STANDARD_GAP * within;
+          return width(start, s) - shrink + g * within;
         }
         break;
       }
     }
     return width(start, t) - shrink;
   };
-  return { gaps, cut, X, natural: width };
+  return { gaps, mode, automatic, X, natural: width };
 }

@@ -2669,6 +2669,22 @@ specification orders the operations.
    Before this rule the roots stood above their frames at `L / λmax` and
    the frames kept the graphical length 400, so no excerpt lay over its
    stretch of its root.
+   - A frame hanging on no root of seconds: a root `S` of 30 seconds, the
+     one member of a group `GS` stacked under `GA1`, is laid out at
+     `20 × 30` = 600, so `S`'s line in its frame is 600 long, one second
+     20 as on the roots; the roots' lines are unchanged by it.
+   - The modes keep their meaning at the one scale (section 8.9). A stored
+     card elision on `A` from 60 to 90: under `custom`, `A` is cut exactly
+     there, `[0, 1200]` and `[1232, 1432]` (60 seconds at 20, the stored
+     gap 32 wide, the last 10 seconds 200), `a1` and `a2` where they were;
+     under `auto` the same, since a stored card elision lies on `A`, while
+     B, C and D, which carry none, keep their derived cuts as above.
+     Without any stored elision `custom` draws whole (the first drawing)
+     and `auto` derives (the second).
+   - The round trip: storing every derived cut of the `auto` drawing as a
+     stored card elision (A 10–40, 50–100; B 0–2, 7–25; C 0–10, 20–50,
+     60–80; D 0–5, 15–30, 40–60) and setting `custom` leaves every card
+     line and every excerpt line where `auto` drew it.
 3. **Horizontal, the worked example** (`bundle_arranged_roots` with
    `{direction: horizontal, order: [page, group_3, group_1, group_2]}`): the
    drawing states the columns `[[page], [group_1], [group_2], [group_3]]`,

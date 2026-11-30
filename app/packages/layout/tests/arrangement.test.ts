@@ -305,6 +305,90 @@ describe("vertical, one scale for the roots", () => {
       expect([line.xStart, line.xEnd]).toEqual([start, start + 20 * length]);
     }
   });
+  /** `manifest` with the stored card elisions `[timeline, start, end]`, in seconds. */
+  const withElisions = (
+    manifest: Manifest,
+    elisions: readonly (readonly [string, number, number])[],
+  ): Manifest =>
+    ({
+      ...manifest,
+      graphical: {
+        ...manifest.graphical,
+        elisions: elisions.map(([timeline, start, end], index) => ({
+          id: `stored_${index}`,
+          timeline,
+          start: [start, 1],
+          end: [end, 1],
+          display: ["ellipsis"],
+        })),
+      },
+    }) as Manifest;
+  const piecesOf = (drawing: Drawing, id: string) =>
+    linesOf(drawing, id).map((each) => [each.ancestor?.group, each.xStart, each.xEnd]);
+
+  it("lays a frame hanging on no root of seconds at the one scale too", () => {
+    const value = tracks();
+    const S = { id: "S", unit: "seconds", number_type: "fraction", length: [30, 1] };
+    const built = builtManifest([...value.timelines, S], {
+      GA1: ["a1"],
+      GA2: ["a2"],
+      GB: ["b1"],
+      GC1: ["c1"],
+      GC2: ["c2"],
+      GD1: ["d1"],
+      GD2: ["d2"],
+      GS: ["S"],
+    });
+    const drawing = drawnManifest(withStacks(built, [["GA1", "GS"]]), vertical);
+    const line = memberLine(drawing, "S");
+    expect(line.xEnd - line.xStart).toBe(20 * 30);
+    for (const id of ["A", "B", "C", "D"])
+      expect(piecesOf(drawing, id)).toEqual(piecesOf(whole, id));
+  });
+  it("custom and auto: cut a root exactly at its stored card elision, the rest as before", () => {
+    const stored = [["A", 60, 90]] as const;
+    const custom = drawnManifest(withElisions(tracks(), stored), vertical);
+    const auto = drawnManifest(withElisions(tracks("auto"), stored), vertical);
+    for (const drawing of [custom, auto]) {
+      const X0 = nth(linesOf(drawing, "A"), 0).xStart;
+      for (const group of ["GA1", "GA2"]) {
+        expect(
+          piecesOf(drawing, "A")
+            .filter(([each]) => each === group)
+            .map(([, from, to]) => [from, to]),
+        ).toEqual([
+          [X0, X0 + 1200],
+          [X0 + 1232, X0 + 1432],
+        ]);
+      }
+      expect(memberLine(drawing, "a1").xStart).toBe(X0);
+      expect(memberLine(drawing, "a2").xStart).toBe(X0 + 800);
+    }
+    for (const id of ["B", "C", "D"]) {
+      expect(piecesOf(custom, id)).toEqual(piecesOf(whole, id));
+      expect(piecesOf(auto, id)).toEqual(piecesOf(cut, id));
+    }
+  });
+  it("custom over the derived cuts stored draws what auto derives", () => {
+    const derived = [
+      ["A", 10, 40],
+      ["A", 50, 100],
+      ["B", 0, 2],
+      ["B", 7, 25],
+      ["C", 0, 10],
+      ["C", 20, 50],
+      ["C", 60, 80],
+      ["D", 0, 5],
+      ["D", 15, 30],
+      ["D", 40, 60],
+    ] as const;
+    const kept = drawnManifest(withElisions(tracks("custom"), derived), vertical);
+    for (const id of ["A", "B", "C", "D"]) expect(piecesOf(kept, id)).toEqual(piecesOf(cut, id));
+    for (const id of Object.keys(all)) {
+      const [a, b] = [memberLine(kept, id), memberLine(cut, id)];
+      expect([a.xStart, a.xEnd]).toEqual([b.xStart, b.xEnd]);
+    }
+  });
 });
 
 describe("horizontal, the worked example of section 8.8", () => {
