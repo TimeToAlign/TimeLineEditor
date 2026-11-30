@@ -1562,7 +1562,7 @@ export function bandCommands(
 }
 
 /** The ID of the timeline or virtual timeline a subject names by its card, its line or one of its bands. */
-function timelineOf({ resolved }: Subject): string | null {
+export function timelineOf({ resolved }: Subject): string | null {
   if (resolved.kind === "card" || resolved.kind === "timeline" || resolved.kind === "band") {
     return resolved.at.timeline.id;
   }

@@ -64,6 +64,8 @@ import FlowControlDetails from "./FlowControlDetails.svelte";
 import { flowOf } from "./flow.ts";
 import { groupsOf, membersOf, newGroupOf } from "./groups.ts";
 import { indeterminate } from "./indeterminate.ts";
+import LineWidth from "./LineWidth.svelte";
+import { lineWidthOf } from "./lineWidth.ts";
 import type { Geometry, NameField, Shown } from "./properties.ts";
 import {
   ANCESTOR_CARD_NOTE,
@@ -157,6 +159,11 @@ const controls = $derived(band === null ? null : bandControls(view, inspected));
 
 /** The bands of the selected timeline, group or bundle, each with its Visible checkbox; else `null`. */
 const bands = $derived(block === null ? null : bandList(view, inspected, pane));
+
+/** The line thickness of the selected timeline; else `null`. */
+const lineWidth = $derived(
+  block === null || shown === null ? null : lineWidthOf(view, block, inspected, shown.drawing),
+);
 
 /** The cards of the selected bundle, a virtual timeline's with its Visible checkbox; else `null`. */
 const timelines = $derived(block === null ? null : timelineList(view, inspected));
@@ -424,6 +431,9 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
   </form>
 {/if}
 
+{#if lineWidth !== null}
+  <LineWidth {store} line={lineWidth} />
+{/if}
 {#if block !== null && bands !== null}
   <BandList {view} {store} {block} rows={bands} />
 {/if}
