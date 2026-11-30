@@ -5733,10 +5733,11 @@ The keys (`gap-keys.test.ts`, the arranger's rules, the default
 granularity, grid 50):
 
 17. Delete on `{block: A, id: elision_5}` removes it; on a default gap it
-   refuses, "Automatic elisions are not deleted one by one: untick
-   Automatic in the Elisions tab to keep them as stored elisions, then
-   delete them.", naming the switch that makes them deletable, and
-   dispatches nothing. On `bundles/bundle_arranged_roots` (arranged side
+   refuses, "Automatic elisions are not deleted one by one: switch the
+   card to Custom (or untick Automatic) in the Elisions tab to keep them as
+   stored elisions, then delete them.", naming both controls that make them
+   deletable (Custom also where the card's mode is stated Proportional and
+   Automatic is already unticked), and dispatches nothing. On `bundles/bundle_arranged_roots` (arranged side
    by side by default, `session` drawn once with the one gap the
    arrangement cuts between `take_a` and `take_b`), Delete on `{block: A,
    id: session, part: [elision]}`, whose every piece layout exposes with

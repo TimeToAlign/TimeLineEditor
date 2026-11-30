@@ -6,6 +6,7 @@
 
 import type { Editing, Selection, Subject } from "@timetoalign/tilie-arranger";
 import {
+  defaultsStored,
   drawingOf,
   liveStore,
   Pane,
@@ -30,7 +31,7 @@ import type { Drawing } from "@timetoalign/tilie-layout";
 import { draw } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ElisionsPanel from "../src/inspector/ElisionsPanel.svelte";
 import type { ElisionForm, GroupElisions, RootElisions } from "../src/inspector/elisions.ts";
 import {
@@ -51,6 +52,12 @@ import { holder } from "./holder.svelte.ts";
 import { blockId, posting, providing, storeMints, storeOf, withElisionMode } from "./support.ts";
 
 const B = blockId(0);
+/** The arranger's entry as it is, `defaultsStored` answering as the arranger's until a test says otherwise. */
+vi.mock("@timetoalign/tilie-arranger", async (actual) => {
+  const arranger = await actual<typeof import("@timetoalign/tilie-arranger")>();
+  return { ...arranger, defaultsStored: vi.fn(arranger.defaultsStored) };
+});
+
 const INSIDE = "groups/group_elided_inside";
 const STORED = "bundles/bundle_elisions_stored";
 const MEMBERS = "groups/group_elided_members";
@@ -285,10 +292,12 @@ describe("what the blocks read", () => {
     expect(rootOf(stored, { id: "score" })?.automatic).toEqual({
       checked: true,
       commands: [rootStyle("score", { "elision-mode": "custom" })],
+      reason: null,
     });
     expect(rootOf(stored, { id: "session" })?.automatic).toEqual({
       checked: false,
       commands: [rootStyle("session", { "elision-mode": "auto" })],
+      reason: null,
     });
   });
 
@@ -1014,6 +1023,38 @@ describe("the Elisions tab", () => {
     expect(store.journal.length - at0).toBe(1);
     expect(last(store)).toEqual(rootStyle("session", { "elision-mode": "auto" }));
     expect(automatic()?.checked).toBe(true);
+  });
+
+  it("refuses unticking Automatic as a whole where the derived gaps cannot be stored", async () => {
+    const { defaultsStored: real } = await vi.importActual<
+      typeof import("@timetoalign/tilie-arranger")
+    >("@timetoalign/tilie-arranger");
+    const reason = "The automatic elisions cannot be stored.";
+    vi.mocked(defaultsStored).mockImplementation(() => ({ refused: reason }));
+    try {
+      const store = opened(INSIDE);
+      expect(rootOf(store, { id: "piece" })?.automatic).toEqual({
+        checked: true,
+        commands: [],
+        reason,
+      });
+      show(store, [{ id: "piece" }]);
+      const automatic = () => input("elision-automatic", part("elisions"));
+      const at0 = store.journal.length;
+      const sent = commands(store).length;
+      click(automatic());
+      expect(store.journal.length - at0).toBe(0);
+      expect(commands(store).length - sent).toBe(0);
+      expect([automatic()?.checked, checked("elisions")]).toEqual([true, ["proportional"]]);
+      expect(rootOf(store, { id: "piece" })?.gaps.map((gap) => gap.origin)).toEqual([
+        "derived",
+        "derived",
+        "derived",
+      ]);
+      expect(part("elisions")?.querySelector(".problem")?.textContent).toBe(reason);
+    } finally {
+      vi.mocked(defaultsStored).mockImplementation(real);
+    }
   });
 
   it("switches whether a frame draws its elisions", () => {

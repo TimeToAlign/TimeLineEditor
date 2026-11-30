@@ -110,7 +110,7 @@ describe("Delete on gaps", () => {
     expect([pressed.taken, pressed.refused, pressed.dispatched]).toEqual([
       [true],
       [
-        "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.",
+        "Automatic elisions are not deleted one by one: switch the card to Custom (or untick Automatic) in the Elisions tab to keep them as stored elisions, then delete them.",
       ],
       [],
     ]);

@@ -13,7 +13,10 @@
  * drawing gives of each card and frame (`Drawing.elisions`), never from a
  * drawing tried with a command applied, and no rule stated reads as the
  * cascade's initial value. Every action is one command, so one journal
- * entry. A selected stored elision is edited by its start, its end and what
+ * entry, but for the one click that keeps a card's derived gaps as stored
+ * elisions (unticking Automatic, or choosing Custom under Proportional): it
+ * makes two entries, the store and then the mode, so two undos restore it.
+ * A selected stored elision is edited by its start, its end and what
  * it shows; its gap's width is set on the canvas, by its handles. A shared
  * root, drawn once behind the groups that hang on it in every arrangement
  * (section 8.8, Drawn once), is read through the one ancestor card the drawing
@@ -216,11 +219,15 @@ export interface DrawnGap {
 
 /**
  * The switch out of automatic elisions: ticked where the root's cascaded
- * `elision-mode` is `auto`; its click sends `commands` in order.
+ * `elision-mode` is `auto`; its click sends `commands` in order, or shows
+ * `reason` and sends nothing.
  */
 export interface AutomaticSwitch {
   readonly checked: boolean;
+  /** The commands of a click, sent in order; none where it is refused. */
   readonly commands: readonly Command[];
+  /** Why a click is refused (the derived gaps cannot be stored); `null` where it is not. */
+  readonly reason: string | null;
 }
 
 /** One depth of the root's Rows: the timelines at that depth, and whether it is chosen. */
@@ -950,7 +957,9 @@ function drawnGaps(
  * then states `custom` on the root's rule, so that the card draws what it
  * drew and each gap is a stored elision to select and delete; ticking
  * states `auto` again, which draws the stored elisions as long as one is
- * kept (Remove all gives the derived ones back). `null` while the card is
+ * kept (Remove all gives the derived ones back). Where the derived gaps
+ * cannot be stored, unticking is refused as a whole: no command, so the
+ * derived gaps stay, and the refusal is its reason. `null` while the card is
  * hidden or drawn once, which reads no mode.
  */
 function automaticSwitch(
@@ -966,14 +975,22 @@ function automaticSwitch(
     return {
       checked: false,
       commands: [styleCommand(block.id, select, { "elision-mode": "auto" })],
+      reason: null,
     };
   }
-  const stored =
-    exposure.drawn === "proportional" ? defaultsStored(view, block.id, drawing, of.key) : null;
-  const defaults = stored === null || "refused" in stored ? [] : [stored];
+  const derives =
+    exposure.drawn === "proportional" && exposure.gaps.some((gap) => gap.origin === "default");
+  const stored = derives ? defaultsStored(view, block.id, drawing, of.key) : null;
+  if (stored !== null && "refused" in stored) {
+    return { checked: true, commands: [], reason: stored.refused };
+  }
   return {
     checked: true,
-    commands: [...defaults, styleCommand(block.id, select, { "elision-mode": "custom" })],
+    commands: [
+      ...(stored === null ? [] : [stored]),
+      styleCommand(block.id, select, { "elision-mode": "custom" }),
+    ],
+    reason: null,
   };
 }
 

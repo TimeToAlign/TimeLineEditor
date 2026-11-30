@@ -22,7 +22,9 @@
  * each with what draws it (stored, derived, carried from its group, cut by
  * the arrangement), its timeline and its stretch; a card that reads a mode
  * has the Automatic switch, unticking which keeps the derived gaps as
- * stored elisions and states Custom. The **group's** block
+ * stored elisions and states Custom: one click, two journal entries (the
+ * store, then the mode), so two undos restore it; where the derived gaps
+ * cannot be stored it sends nothing and shows why. The **group's** block
  * wherever the selection lies in a group's frame, or in its editor: a
  * checkbox drawing the group's elisions, its elisions, Add elision and
  * Remove all. The **elision's** block, the form of one selected elision:
@@ -194,6 +196,12 @@ function send(key: string, commands: readonly (Command | null)[]): void {
     if (message !== null) break;
   }
   refusal = message === null ? null : { key, message };
+}
+
+/** Show `message` in the part of `key`, whose block is first kept open, sending nothing. */
+function refuse(key: string, message: string): void {
+  keepOpen(key);
+  refusal = { key, message };
 }
 
 /**
@@ -404,7 +412,8 @@ function toggled(
           checked={automatic.checked}
           onchange={(event) => {
             event.currentTarget.checked = automatic.checked;
-            send(rootKey, automatic.commands);
+            if (automatic.reason === null) send(rootKey, automatic.commands);
+            else refuse(rootKey, automatic.reason);
           }}
         />
         Automatic

@@ -3206,7 +3206,18 @@ derived, the Custom rows list the same three, and every gap's edges `x1`,
 `x2` in the drawing equal those before (the view does not jump). The `×`
 of the first row then sends one `remove` of the first minted ID, leaving
 two rows. Three undos give Automatic ticked, Proportional and three
-derived gaps back. A drawn-once card has no switch: its line says the
+derived gaps back: the click is two journal entries, the store and then the
+mode, so two undos undo it (the third undoes the `×`). Where the derived
+gaps cannot be stored (the arranger's `defaultsStored` answers "The
+automatic elisions cannot be stored."), unticking is refused as a whole, so
+the view does not jump. No manifest the schema accepts gives such a gap
+(every derived edge lies exactly on its axis), so the test has the
+arranger answer that refusal (a pass-through mock of the arranger's entry,
+answering as the arranger does everywhere else): `piece` (inside) reads
+ticked, no commands and that reason; mounted, its click dispatches nothing,
+the journal keeps its length, the box stays ticked, the mode reads
+Proportional, the three gaps still read "derived", and the timeline's block
+shows the message. A drawn-once card has no switch: its line says the
 arrangement cuts its line between the groups, and its cuts are listed,
 never stored (see Drawn once).
 

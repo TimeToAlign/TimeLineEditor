@@ -314,9 +314,13 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
   return true;
 }
 
-/** The refusal of Delete on a derived elision, naming the switch that stores them. */
+/**
+ * The refusal of Delete on a derived elision, naming the two controls that
+ * store them: Custom, which also serves a card whose mode is stated
+ * Proportional (Automatic already unticked), and the Automatic switch.
+ */
 const AUTOMATIC_REFUSAL =
-  "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.";
+  "Automatic elisions are not deleted one by one: switch the card to Custom (or untick Automatic) in the Elisions tab to keep them as stored elisions, then delete them.";
 
 /** The refusal of Delete on a gap the arrangement cuts in a root drawn once (drawing.md section 8.8). */
 const CUT_REFUSAL =
