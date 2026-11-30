@@ -313,6 +313,16 @@ export function baseOf(wedge: DrawnElement): number {
   return wedge.corners[0].y;
 }
 
+/**
+ * `manifest` with the ID `id` and the item order `items` under it in `graphical.order` (section
+ * 8.1), set on the manifest as read.
+ */
+export function withItemOrder(manifest: Manifest, id: string, items: readonly string[]): Manifest {
+  const graphical = manifest.graphical ?? {};
+  const order = { ...graphical.order, [id]: [...items] };
+  return { ...manifest, id, graphical: { ...graphical, order } };
+}
+
 /** The containers of one kind a drawing records, in drawing order. */
 export function boxesOf(drawing: Drawing, kind: ContainerKind): DrawnBox[] {
   return drawing.boxes.filter((box) => box.kind === kind);

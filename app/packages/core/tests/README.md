@@ -3877,6 +3877,15 @@ where things lie on the canvas is layout's. What proves each part:
   passed over) gives `[allegro_single, allegro, performance,
   allegro_by_hand]`, and side by side that row with no root and no anchor
   (no group hangs on a root: `performance`'s members are roots).
+- **The manifest's item order** (drawing.md §8.1: an entry of
+  `graphical.order` under the manifest's own ID): the items it lists come
+  first, in its order, then every other item in name order (groups, roots,
+  virtual timelines); a listed ID that is no item is passed over. It is
+  proven by `itemOrder`, `rowOf` and `stackOf` on built manifests whose
+  entry is set on the manifest as read (the entry is graphical content
+  the functions read from the held manifest; the reading validator's
+  admission of the key is TimeToShare's to prove), the expected orders
+  written out in full.
 - **The arrangement in effect** is proven by `arrangementInEffect` and
   `hasSharedRoot` on built manifests: the stated arrangement as stated,
   else side by side with an empty order exactly where a root is shared,
@@ -4139,6 +4148,18 @@ text does (`5–10 ♩`).
     arrangement kept as stated. On case 1's manifest (only `G2` hangs on
     `R`) `hasSharedRoot` is false and `arrangementInEffect` of `null` is
     `null`.
+28. **The manifest's item order.** Each manifest carries the ID
+    `arranged` and an item order under it. (1) Ungrouped roots `C`, `A`,
+    `B`, no group: `itemOrder` of `[]` is `[A, B, C]` without an item
+    order and `[C, A, B]` with `[C]`. (2) Ungrouped roots `A`, `B`, `C`
+    and `G [p1]`, item order `[B, C]`: `[B, C, G, A]` (listed first, then
+    the unlisted group, then the unlisted root). (3) `G1 [r1[0,10]]`,
+    ungrouped `U`, item order `[r1, nope, U]`: `[U, G1]` (the child `r1`
+    and the unknown `nope` passed over). (4) On (1) with `[C]`: `rowOf`
+    of `[]` gives the row `[C, A, B]` (no root, no anchor) and `stackOf`
+    of `[]` the columns `[C]`, `[A]`, `[B]`, in that order. (5) A stored
+    order still overrides it: on (2), `itemOrder` of `[A]` is `[A, B, C,
+    G]`, the items it leaves out following the manifest's item order.
 
 ## Named MatchStamps (`matchstamps.test.ts`)
 

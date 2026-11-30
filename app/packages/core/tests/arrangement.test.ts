@@ -771,6 +771,48 @@ describe("the arrangement in effect", () => {
   });
 });
 
+/**
+ * `manifest` with the ID `arranged` and the item order `items` under it in `graphical.order`, set
+ * on the manifest as read.
+ */
+function withItemOrder(manifest: Manifest, items: readonly string[]): Manifest {
+  const graphical = manifest.graphical ?? {};
+  const order = { ...graphical.order, arranged: [...items] };
+  return { ...manifest, id: "arranged", graphical: { ...graphical, order } };
+}
+
+describe("the manifest's item order", () => {
+  const LOOSE = built({ groups: {}, ungrouped: ["C", "A", "B"] });
+  const LOOSE_C = withItemOrder(LOOSE, ["C"]);
+  const MIXED = withItemOrder(built({ groups: { G: ["p1"] }, ungrouped: ["A", "B", "C"] }), [
+    "B",
+    "C",
+  ]);
+
+  it("draws the listed items first, then the others in name order", () => {
+    expect(itemOrder(LOOSE, [])).toEqual(["A", "B", "C"]);
+    expect(itemOrder(LOOSE_C, [])).toEqual(["C", "A", "B"]);
+    expect(itemOrder(MIXED, [])).toEqual(["B", "C", "G", "A"]);
+  });
+
+  it("passes over a listed child timeline and an unknown ID", () => {
+    const manifest = withItemOrder(
+      built({ roots: { R: [["r1", 0, 10]] }, groups: { G1: ["r1"] }, ungrouped: ["U"] }),
+      ["r1", "nope", "U"],
+    );
+    expect(itemOrder(manifest, [])).toEqual(["U", "G1"]);
+  });
+
+  it("orders the arrangement's columns", () => {
+    expect(row(LOOSE_C, [])).toEqual({ row: ["C", "A", "B"], roots: [], above: [], anchors: [] });
+    expect(stackOf(LOOSE_C, []).map((column) => column.row)).toEqual([["C"], ["A"], ["B"]]);
+  });
+
+  it("yields to a stored order, the items it leaves out following it", () => {
+    expect(itemOrder(MIXED, ["A"])).toEqual(["A", "B", "C", "G"]);
+  });
+});
+
 // ---------------------------------------------------------------- the commands
 
 /** A view whose block `A` holds `manifest`. */

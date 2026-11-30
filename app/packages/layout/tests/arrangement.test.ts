@@ -23,7 +23,7 @@ import {
   type Placement,
 } from "../src/index.ts";
 import { nth } from "../src/traversal.ts";
-import { edit, loadFile, metrics, set } from "./support.ts";
+import { edit, loadFile, metrics, set, withItemOrder } from "./support.ts";
 
 /** A bundle fixture drawn under the defaults with `placement`'s members over the default ones. */
 function drawn(name: string, placement: Partial<Placement> = {}): Drawing {
@@ -335,6 +335,26 @@ describe("horizontal, nothing hanging on a root", () => {
       [{ item: "recording" }, 1122.654296875, 28.8046875, 509.3271484375],
     ]);
     expect(row.boxes.filter((box) => box.ancestor !== undefined)).toEqual([]);
+    expect([row.width, row.height]).toEqual([1641.9814453125, 120.7265625]);
+  });
+});
+
+describe("horizontal, the manifest's item order behind a stored order", () => {
+  it("lets the stored order lead, the item left out following the manifest's order", () => {
+    const manifest = withItemOrder(loadFile("bundles/bundle_ungrouped"), "sketches", ["recording"]);
+    const row = drawnManifest(manifest, {
+      arrangement: { direction: "horizontal", order: ["score"] },
+    });
+    expect(row.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["score"], ["recording"], ["pages"]],
+      roots: [],
+    });
+    expect(itemBoxes(row).map((box) => [box.key, box.x, box.y, box.width])).toEqual([
+      [{ item: "score" }, 8, 28.8046875, 509.3271484375],
+      [{ item: "recording" }, 565.3271484375, 28.8046875, 509.3271484375],
+      [{ item: "pages" }, 1122.654296875, 28.8046875, 509.3271484375],
+    ]);
     expect([row.width, row.height]).toEqual([1641.9814453125, 120.7265625]);
   });
 });

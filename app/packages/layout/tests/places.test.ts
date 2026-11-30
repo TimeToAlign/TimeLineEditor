@@ -1,6 +1,13 @@
 import { BUNDLE_ADDRESS, type ElementAddress, TITLE_ADDRESS } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PLACEMENT, type Drawing, type Placement } from "../src/index.ts";
+import {
+  DEFAULT_LAYER,
+  DEFAULT_PLACEMENT,
+  type Drawing,
+  draw,
+  manifestLayer,
+  type Placement,
+} from "../src/index.ts";
 import {
   ARCS_ALONE,
   at,
@@ -8,6 +15,9 @@ import {
   drawWithoutAncestorCards,
   element,
   itemsOf,
+  loadFile,
+  metrics,
+  withItemOrder,
 } from "./support.ts";
 
 const placedAt = (changes: Partial<Placement>): Placement => ({ ...DEFAULT_PLACEMENT, ...changes });
@@ -116,6 +126,26 @@ describe("the default top", () => {
       [{ item: "pages" }, 28.8046875],
       [{ item: "recording" }, 100.2578125],
       [{ item: "score" }, 157.734375],
+    ]);
+  });
+
+  it("follows the manifest's item order", () => {
+    const natural = drawFixture("bundles/bundle_ungrouped", [ARCS_ALONE]);
+    const score = itemsOf(natural)[2];
+    if (score === undefined) throw new Error("no third item");
+    expect(score.key).toEqual({ item: "score" });
+    const manifest = withItemOrder(loadFile("bundles/bundle_ungrouped"), "sketches", ["score"]);
+    const drawing = draw(
+      manifest,
+      DEFAULT_PLACEMENT,
+      [DEFAULT_LAYER, ARCS_ALONE, manifestLayer(manifest)],
+      metrics,
+    );
+    const second = 28.8046875 + score.height + 8;
+    expect(tops(drawing)).toEqual([
+      [{ item: "score" }, 28.8046875],
+      [{ item: "pages" }, second],
+      [{ item: "recording" }, second + 63.453125 + 8],
     ]);
   });
 

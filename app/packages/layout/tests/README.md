@@ -2743,6 +2743,12 @@ specification orders the operations.
    `score` the highest card (81.921875), `28.8046875 + 81.921875 + 2 + P =
    120.7265625` high, every number finite (the defect this case guards:
    the smallest of no tops is infinite and put every ordinate at `NaN`).
+   With the manifest's item order `[recording]` (the ID `sketches` given,
+   the entry set on the manifest as read) and the stored order `[score]`,
+   the stored order still leads and the item left out follows the
+   manifest's order: the columns `[[score], [recording], [pages]]`, the
+   cards at `x` 8, 565.3271484375 and 1122.654296875 in that order, the
+   block's size the same.
 7. **An end gap** (section 8.8, the worked example's variant): the same
    arrangement of `bundle_arranged_roots` with `session` 160.0 seconds
    long. Right of Recapitulation's frame, its right edge `xr` =
@@ -4658,6 +4664,13 @@ the order of the sums apart.
   18.21044921875)`, `score`'s card at `(8, 28.8046875)`, `W =
   595.3271484375`, `H = 338.5390625`; the other items keep their default
   places.
+- **The manifest's item order** (section 8.1): `bundle_ungrouped` given
+  the ID `sketches` and the item order `[score]` under it, set on the
+  manifest as read: the items are `score`, `pages`, `recording`, in that
+  order, `score` at the first item's default top 28.8046875, `pages` at
+  `28.8046875 + Hs + 8` and `recording` at that plus 63.453125 + 8, `Hs`
+  the height of `score`'s card drawn without an item order (the cards
+  keep their heights; the order only permutes the stack).
 - **A frame's own length and height request, a card's width request**
   (`bundle_mixed` at `{group_1: {length: 300, height: 200}, annotations:
   {width: 600}}`): `group_2` first at 28.8046875, 561.052001953125 ×
