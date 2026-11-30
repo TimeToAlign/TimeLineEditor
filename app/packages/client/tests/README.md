@@ -103,15 +103,18 @@ call or the exact result.
    request.
 
    The server's recorded answer to the fixture's table posted as two files
-   (its rows 0 to 8 and 9 to 17, `data/match-claims-folder.answer.bin`) is
+   (its rows 0 to 8 and 9 to 19, `data/match-claims-folder.answer.bin`) is
    byte for byte its recorded answer to the one file, and resolves to the
    same columns and beliefs: a folder's files are one table.
 
    The oracle of the answer is TimeToShare's table fixture `tables/0.2.0`,
-   eighteen MatchClaims read off by hand (the server's tests README,
-   "MatchClaims", has the table): `data/match-claims.answer.bin` is the
+   twenty MatchClaims read off by hand (the server's tests README,
+   "MatchClaims", has the table and the rule of two sides): `data/match-claims.answer.bin` is the
    server's recorded answer to it (item 9). Decoded, it resolves to `rows` 18, the claim IDs
-   `claim_1` to `claim_18`, the timelines `clt_1` (fraction), `clt_2`
+   `claim_1` to `claim_18`, `notShown` exactly `[{id: "claim_19", reason:
+   "3 nodes"}, {id: "claim_20", reason: "two nodes on one timeline"}]`
+   (the two MatchClaims the two-sided columns cannot hold, which the
+   editor reports), the timelines `clt_1` (fraction), `clt_2`
    (fraction), `cpt_1` (float), `dpt_1` (int), and every array compared
    whole with the values written in the test: the timeline numbers, the
    presence flags, each value column's positions, numerators and
@@ -143,7 +146,8 @@ call or the exact result.
    array missing, out of bounds, at an offset that is not a multiple of
    eight, or of another length than its name requires (`a.timeline` of 17
    entries for 18 rows), claim IDs that are not `rows` lines, and a belief
-   naming no actor of the header.
+   naming no actor of the header, a header without `not_shown`, and an
+   entry of `not_shown` without its `reason`.
 
 6. **Provenance and beliefs** (`decisions/0031-match-claim-provenance.md`).
    `matchClaimProvenance(manifest, table, claims)` sends one `POST` to the
@@ -195,17 +199,15 @@ call or the exact result.
    events"): the answer to `claim_1`, `claim_11`, `claim_12` of
    TimeToShare's table fixture, the server's recorded answer (item 9),
    resolves to the three MatchClaims written in the test from that README,
-   compared whole, each of exactly the
-   nine members `id`, the two sides' `timeline_*_id`, `event_*_id`,
-   `event_*_name`, `certainty`, `is_synchronous`: `claim_1` `clt_1`
-   `note_1` "C4" against `dpt_1` `projection_1` without a name,
-   `claim_11` `dpt_1` `CHUNK_SENTINEL` named "downbeat 3" (a CHUNK side
-   may name the position it states) against `cpt_1` `CHUNK_SENTINEL`
-   without a name (the reserved string for the CHUNK sentinel on both
-   sides),
-   `claim_12`'s side B `dpt_1` `NOMATCH_SENTINEL` (the MatchClaim table's
-   reserved string for the NOMATCH sentinel), no name, and not
-   synchronous. An event ID is always a string: a side naming no event
+   compared whole, each of exactly the members `id`, `nodes`,
+   `certainty`, `is_synchronous`, each node read as `timeline_id`,
+   `event_id`, `event_name`, `parse_id` (the answer's `start` and `end`
+   cells are checked for form and not kept): `claim_1` `clt_1` `note_1`
+   "C4" and `dpt_1` `projection_1` without a name, `claim_11` `dpt_1`
+   `CHUNK_SENTINEL` named "downbeat 3" (a CHUNK node may name the position
+   it states) and `cpt_1` `CHUNK_SENTINEL` without a name, `claim_12`'s
+   second node `dpt_1` `NOMATCH_SENTINEL` (the MatchClaim table's reserved
+   string for the NOMATCH sentinel), no name, and not synchronous. An event ID is always a string: a node naming no event
    holds one of the table's two reserved strings, `NOMATCH_SENTINEL` or
    `CHUNK_SENTINEL`, which the client passes on as it reads them, and
    `is_synchronous` is always a boolean, since the table's checks refuse
@@ -213,9 +215,10 @@ call or the exact result.
    rejects with code `status` and the message "the events answer is not
    the events of the MatchClaims asked for": an answer for other IDs or in
    another order, one MatchClaim too few, a member missing or of an
-   unknown name (`is_explicit`, and `event_a_projection`, which the route
-   no longer answers), an event ID that is a number or `null`, an
-   `is_synchronous` that is `null`, a certainty that is no number. A refusal (422, `["claims", 1]`) rejects
+   unknown name (`is_explicit`, and the former two sides' `timeline_a_id`),
+   one node only, a node's member of an unknown name, an event ID that is
+   a number or `null`, a start that is no object, an `is_synchronous` that
+   is `null`, a certainty that is no number. A refusal (422, `["claims", 1]`) rejects
    with the server's message and path.
 
 8. **Files** (`decisions/0033-server-file-access.md`). `fileCalls(transport)`

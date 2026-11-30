@@ -64,7 +64,7 @@ export type {
   FlowValue,
   WrittenFlowOptions,
 } from "./flows.ts";
-export type { MatchClaimTable } from "./matchClaims.ts";
+export type { MatchClaimTable, NotShownClaim } from "./matchClaims.ts";
 export type { ExportedManifest, ExportSource, PackageHeader } from "./packages.ts";
 export { ZIP_MEDIA_TYPE } from "./packages.ts";
 

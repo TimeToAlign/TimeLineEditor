@@ -1,7 +1,7 @@
 /** MatchStamps as the editor takes them; the expected values are derived in `README.md` ("MatchClaims and the Matchstamp tab"). */
 
 import { drawingOf } from "@timetoalign/tilie-arranger";
-import type { ClaimEvents } from "@timetoalign/tilie-client";
+import type { ClaimEvents, ClaimNode } from "@timetoalign/tilie-client";
 import type { AnchorIndex, BeliefState, Store } from "@timetoalign/tilie-core";
 import {
   coordinateOf,
@@ -408,40 +408,38 @@ describe("the tab rule of MatchStamps", () => {
 });
 
 describe("a MatchClaim's events", () => {
+  const node = (timeline: string, event: string, name: string | null = null): ClaimNode => ({
+    timeline_id: timeline,
+    event_id: event,
+    event_name: name,
+    parse_id: null,
+  });
   const events = (
     id: string,
-    a: Partial<ClaimEvents> & Pick<ClaimEvents, "event_a_id">,
-    b: Partial<ClaimEvents> & Pick<ClaimEvents, "event_b_id">,
-  ): ClaimEvents => ({
-    id,
-    timeline_a_id: "clt_1",
-    event_a_name: null,
-    timeline_b_id: "dpt_1",
-    event_b_name: null,
-    certainty: null,
-    is_synchronous: true,
-    ...a,
-    ...b,
-  });
+    nodes: readonly ClaimNode[],
+    certainty: number | null = null,
+    synchronous = true,
+  ): ClaimEvents => ({ id, nodes, certainty, is_synchronous: synchronous });
 
-  it("gives both sides and the certainty, a sentinel side as its sentinel", () => {
+  it("gives every node and the certainty, a sentinel node as its sentinel", () => {
     const manifest = tableManifest();
     const read = [
-      events(
-        "claim_1",
-        { event_a_id: "note_1", event_a_name: "C4" },
-        { event_b_id: "onset_1", certainty: 0.75 },
-      ),
-      events(
-        "claim_2",
-        { event_a_id: "note_1", event_a_name: "C4" },
-        { timeline_b_id: "cpt_1", event_b_id: "CHUNK_SENTINEL", event_b_name: "downbeat 3" },
-      ),
+      events("claim_1", [node("clt_1", "note_1", "C4"), node("dpt_1", "onset_1")], 0.75),
+      events("claim_2", [
+        node("clt_1", "note_1", "C4"),
+        node("cpt_1", "CHUNK_SENTINEL", "downbeat 3"),
+      ]),
       events(
         "claim_3",
-        { event_a_id: "note_1", event_a_name: "C4" },
-        { event_b_id: "NOMATCH_SENTINEL", is_synchronous: false },
+        [node("clt_1", "note_1", "C4"), node("dpt_1", "NOMATCH_SENTINEL")],
+        null,
+        false,
       ),
+      events("claim_5", [
+        node("cpt_1", "onset_6"),
+        node("clt_1", "note_15", "D6"),
+        node("dpt_1", "CHUNK_SENTINEL"),
+      ]),
     ];
     expect(claimDetails(read, "claim_1", manifest)).toEqual({
       sides: [
@@ -467,6 +465,14 @@ describe("a MatchClaim's events", () => {
       sides: [
         { timeline: "clt_1", timelineName: "clt_1", event: "note_1", name: "C4" },
         { timeline: "dpt_1", timelineName: "dpt_1", event: null, sentinel: "NOMATCH", name: null },
+      ],
+      certainty: null,
+    });
+    expect(claimDetails(read, "claim_5", manifest)).toEqual({
+      sides: [
+        { timeline: "cpt_1", timelineName: "cpt_1", event: "onset_6", name: null },
+        { timeline: "clt_1", timelineName: "clt_1", event: "note_15", name: "D6" },
+        { timeline: "dpt_1", timelineName: "dpt_1", event: null, sentinel: "CHUNK", name: null },
       ],
       certainty: null,
     });

@@ -26,7 +26,7 @@ The requests:
   of ``claim_6``, ``claim_15``, ``claim_1``; A's belief ``false`` in
   ``claim_6`` on 2026-11-22; the events of ``claim_1``, ``claim_11``,
   ``claim_12``; and the columns once more of the fixture's table posted as
-  two files, a folder table: its rows 0 to 8 and 9 to 17, each written by
+  two files, a folder table: its rows 0 to 8 and the rest, each written by
   pyarrow with the fixture's schema;
 - the file routes below a root made for the run: the listing of
   ``sub dir/ä`` (a folder ``d`` and a file ``a.yaml``), the file ``a.yaml``
@@ -93,7 +93,7 @@ FOLDER_SPLIT = 9
 
 
 def folder_files() -> tuple[bytes, bytes]:
-    """The fixture's table as two Parquet files: rows 0 to 8, then 9 to 17."""
+    """The fixture's table as two Parquet files: rows 0 to 8, then the rest."""
     table = pq.read_table(fixture_path("match_claims.parquet"))
     files = []
     for part in (table.slice(0, FOLDER_SPLIT), table.slice(FOLDER_SPLIT)):

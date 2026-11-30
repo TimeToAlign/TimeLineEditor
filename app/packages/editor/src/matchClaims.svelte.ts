@@ -237,6 +237,20 @@ export const MATCHES_NEED_A_SERVER = "Matches need a running tilie-server.";
 /** What Export package… says while no server exports packages, in the words matches need one in. */
 export const PACKAGES_NEED_A_SERVER = "Exporting a package needs a running tilie-server.";
 
+/**
+ * The information a loaded table gives where the server listed MatchClaims
+ * its two-sided columns do not hold (three or more nodes, two nodes on one
+ * timeline, an anchor on one node only): how many, and each ID with the
+ * server's reason, in the table's order; `null` where it listed none.
+ */
+export function notShownMessage(loaded: LoadedTable | null): string | null {
+  const notShown = loaded?.table.notShown ?? [];
+  if (notShown.length === 0) return null;
+  const listed = notShown.map(({ id, reason }) => `${id} (${reason})`).join(", ");
+  const claims = notShown.length === 1 ? "MatchClaim" : "MatchClaims";
+  return `${notShown.length} ${claims} of ${loaded?.name} not shown: ${listed}.`;
+}
+
 /** The information turning Show matches on gives where no block holds a MatchClaim table then. */
 export const NO_MATCHES = "No MatchClaim table loaded.";
 
@@ -655,9 +669,10 @@ export class MatchClaimTables {
   ): Promise<TableMessages> {
     if (taken === null) return { informed: [], failed };
     const failure = await this.load(block, manifest, taken.files, taken.name, taken.place);
-    return failure === null
-      ? { informed: [`Loaded the MatchClaims of ${taken.name}.`], failed }
-      : { informed: [], failed: [...failed, failure] };
+    if (failure !== null) return { informed: [], failed: [...failed, failure] };
+    const notShown = notShownMessage(this.of(block));
+    const loaded = `Loaded the MatchClaims of ${taken.name}.`;
+    return { informed: notShown === null ? [loaded] : [loaded, notShown], failed };
   }
 
   /**

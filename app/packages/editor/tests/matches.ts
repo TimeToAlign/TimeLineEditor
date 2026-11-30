@@ -101,6 +101,7 @@ export function matchTable(beliefs: Beliefs = BELIEFS_BY_ROW): MatchClaimTable {
       actor: Uint32Array.from(actor),
       word: Uint8Array.from(word),
     },
+    notShown: [],
   };
 }
 

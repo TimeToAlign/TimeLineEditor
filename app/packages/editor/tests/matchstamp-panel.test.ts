@@ -541,7 +541,7 @@ describe("an ancestor card raised", () => {
       actor: Uint32Array.from([]),
       word: Uint8Array.from([]),
     };
-    return { columns, beliefs };
+    return { columns, beliefs, notShown: [] };
   }
 
   /** A table of one MatchClaim `p_1`: `middle` 1 ↔ `piece` 3 of `group_parent_both`. */
@@ -990,6 +990,7 @@ describe("GroupStamps", () => {
         actor: Uint32Array.from([]),
         word: Uint8Array.from([]),
       },
+      notShown: [],
     };
     return tablesWith(table);
   }

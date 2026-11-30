@@ -5,6 +5,7 @@ import path from "node:path";
 import { liveStore } from "@timetoalign/tilie-arranger";
 import type {
   ClaimEvents,
+  ClaimNode,
   ClaimProvenance,
   MatchClaimTable,
   StatedBelief,
@@ -66,40 +67,25 @@ const PROVENANCE: Readonly<Record<string, ClaimProvenance["provenance"]>> = {
   },
 };
 
-/** One side of a MatchClaim's events, as the server answers them. */
-function sides(
-  id: string,
-  a: Partial<ClaimEvents> & Pick<ClaimEvents, "event_a_id">,
-  b: Partial<ClaimEvents> & Pick<ClaimEvents, "event_b_id">,
-  certainty: number | null,
-): ClaimEvents {
-  return {
-    id,
-    timeline_a_id: "clt_1",
-    event_a_name: null,
-    timeline_b_id: "dpt_1",
-    event_b_name: null,
-    certainty,
-    is_synchronous: true,
-    ...a,
-    ...b,
-  };
+/** A node of a MatchClaim's events, as the client reads it. */
+function node(timeline: string, event: string, name: string | null = null): ClaimNode {
+  return { timeline_id: timeline, event_id: event, event_name: name, parse_id: null };
 }
 
 /** The events the stubbed server holds, by MatchClaim. */
 const EVENTS: Readonly<Record<string, ClaimEvents>> = {
-  claim_1: sides(
-    "claim_1",
-    { event_a_id: "note_1", event_a_name: "C4" },
-    { event_b_id: "onset_1" },
-    0.75,
-  ),
-  claim_2: sides(
-    "claim_2",
-    { event_a_id: "note_1", event_a_name: "C4" },
-    { timeline_b_id: "cpt_1", event_b_id: "CHUNK_SENTINEL", event_b_name: "downbeat 3" },
-    null,
-  ),
+  claim_1: {
+    id: "claim_1",
+    nodes: [node("clt_1", "note_1", "C4"), node("dpt_1", "onset_1")],
+    certainty: 0.75,
+    is_synchronous: true,
+  },
+  claim_2: {
+    id: "claim_2",
+    nodes: [node("clt_1", "note_1", "C4"), node("cpt_1", "CHUNK_SENTINEL", "downbeat 3")],
+    certainty: null,
+    is_synchronous: true,
+  },
 };
 
 /** The table the server answers after the user's `false` in `claim_2`. */

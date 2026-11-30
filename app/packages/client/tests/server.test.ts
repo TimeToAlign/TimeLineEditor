@@ -451,7 +451,7 @@ describe("matchClaims", () => {
 
   it("decodes the fixture's columns, each a view into the answer", async () => {
     stubFetch(answering(recording));
-    const { columns, beliefs } = await call();
+    const { columns, beliefs, notShown } = await call();
     const none = [0, 0n, 0n] as const;
     const exact = (n: number, d = 1) => [n / d, BigInt(n), BigInt(d)] as const;
     const real = (value: number) => [value, 0n, 0n] as const;
@@ -466,6 +466,10 @@ describe("matchClaims", () => {
         column.denominator[row],
       ]);
     expect(columns.rows).toBe(18);
+    expect(notShown).toEqual([
+      { id: "claim_19", reason: "3 nodes" },
+      { id: "claim_20", reason: "two nodes on one timeline" },
+    ]);
     expect(columns.claimIds).toEqual(Array.from({ length: 18 }, (_, row) => `claim_${row + 1}`));
     expect(columns.timelines).toEqual([
       { id: "clt_1", numberType: "fraction" },
@@ -474,10 +478,10 @@ describe("matchClaims", () => {
       { id: "dpt_1", numberType: "int" },
     ]);
     expect(Array.from(columns.a.timeline)).toEqual([
-      0, 0, 0, 3, 0, 3, 0, 0, 0, 0, 3, 0, 0, 0, 1, 2, 0, 3,
+      0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0,
     ]);
     expect(Array.from(columns.b.timeline)).toEqual([
-      3, 3, 3, 0, 3, 2, 2, 2, 2, 2, 2, 3, 3, 2, 3, 0, 2, 0,
+      3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 3, 2, 3, 2, 2, 3,
     ]);
     expect(Array.from(columns.startPresent)).toEqual([
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0,
@@ -489,19 +493,19 @@ describe("matchClaims", () => {
       exact(0),
       exact(1),
       exact(3),
-      exact(132300),
+      exact(3),
       exact(4),
-      exact(176400),
+      real(4),
       exact(5),
       exact(5),
       exact(6),
       exact(15, 2),
-      exact(441000),
+      real(10),
       none,
       exact(10),
       none,
       exact(1),
-      real(1),
+      exact(1),
       exact(45, 4),
       none,
     ]);
@@ -509,19 +513,19 @@ describe("matchClaims", () => {
       exact(0),
       exact(44100),
       exact(132300),
-      exact(3),
+      exact(132300),
       exact(176400),
-      real(4),
+      exact(176400),
       real(5),
       real(5.25),
       real(6),
       real(7.5),
-      real(10),
+      exact(441000),
       none,
       exact(441000),
       none,
       exact(396900),
-      exact(1),
+      real(1),
       real(11.25),
       none,
     ]);
@@ -663,6 +667,18 @@ describe("matchClaims", () => {
       "other belief words",
       withHeader((h) => {
         h.beliefs = ["true", "false"];
+      }),
+    ],
+    [
+      "no list of MatchClaims not shown",
+      withHeader((h) => {
+        delete h.not_shown;
+      }),
+    ],
+    [
+      "a MatchClaim not shown without its reason",
+      withHeader((h) => {
+        h.not_shown = [{ id: "claim_19" }];
       }),
     ],
     [

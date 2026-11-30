@@ -96,6 +96,7 @@ import {
   MatchClaimTables,
   NO_MATCHES,
   namedTable,
+  notShownMessage,
   saveFailure,
   type TableMessages,
   unsavedQuestion,
@@ -1131,6 +1132,8 @@ export class WorkspaceSession {
       }
       const failure = await this.tables.load(block, manifest, [opened.file], opened.name);
       if (failure !== null) this.#options.post("error", failure);
+      const notShown = failure === null ? notShownMessage(this.tables.of(block)) : null;
+      if (notShown !== null) this.#options.post("info", notShown);
     }
   }
 

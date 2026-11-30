@@ -53,41 +53,87 @@ function expectedBody(parameters: string): number[] {
   return [text.length, 0, 0, 0, ...text, ...TABLE_BODY];
 }
 
-const CLAIM_1 = {
+/** A coordinate cell as the server answers it: in quarters, samples or seconds. */
+const quarters = (numerator: number) => ({
+  numerator,
+  denominator: 1,
+  value: null,
+  unit: "quarters",
+  number_type: "fraction",
+});
+const samples = (numerator: number) => ({
+  numerator,
+  denominator: null,
+  value: null,
+  unit: "samples",
+  number_type: "int",
+});
+const seconds = (value: number) => ({
+  numerator: null,
+  denominator: null,
+  value,
+  unit: "seconds",
+  number_type: "float",
+});
+
+/** A node as the server answers it: no end, no parse. */
+function answered(timeline: string, event: string, name: string | null, start: object | null) {
+  return {
+    timeline_id: timeline,
+    event_id: event,
+    event_name: name,
+    start,
+    end: null,
+    parse_id: null,
+  };
+}
+
+/** A node as the client reads it: its cells are not kept. */
+function read(timeline: string, event: string, name: string | null) {
+  return { timeline_id: timeline, event_id: event, event_name: name, parse_id: null };
+}
+
+const ANSWERED_1 = {
   id: "claim_1",
-  timeline_a_id: "clt_1",
-  event_a_id: "note_1",
-  event_a_name: "C4",
-  timeline_b_id: "dpt_1",
-  event_b_id: "projection_1",
-  event_b_name: null,
+  nodes: [
+    answered("clt_1", "note_1", "C4", quarters(0)),
+    answered("dpt_1", "projection_1", null, samples(0)),
+  ],
   certainty: 1.0,
   is_synchronous: true,
 };
-const CLAIM_11 = {
+const ANSWERED_11 = {
   id: "claim_11",
-  timeline_a_id: "dpt_1",
-  event_a_id: "CHUNK_SENTINEL",
-  event_a_name: "downbeat 3",
-  timeline_b_id: "cpt_1",
-  event_b_id: "CHUNK_SENTINEL",
-  event_b_name: null,
+  nodes: [
+    answered("dpt_1", "CHUNK_SENTINEL", "downbeat 3", samples(441000)),
+    answered("cpt_1", "CHUNK_SENTINEL", null, seconds(10.0)),
+  ],
   certainty: 1.0,
   is_synchronous: true,
 };
-const CLAIM_12 = {
+const ANSWERED_12 = {
   id: "claim_12",
-  timeline_a_id: "clt_1",
-  event_a_id: "note_10",
-  event_a_name: "E5",
-  timeline_b_id: "dpt_1",
-  event_b_id: "NOMATCH_SENTINEL",
-  event_b_name: null,
+  nodes: [
+    answered("clt_1", "note_10", "E5", null),
+    answered("dpt_1", "NOMATCH_SENTINEL", null, null),
+  ],
   certainty: 1.0,
   is_synchronous: false,
 };
+const CLAIM_1 = {
+  ...ANSWERED_1,
+  nodes: [read("clt_1", "note_1", "C4"), read("dpt_1", "projection_1", null)],
+};
+const CLAIM_11 = {
+  ...ANSWERED_11,
+  nodes: [read("dpt_1", "CHUNK_SENTINEL", "downbeat 3"), read("cpt_1", "CHUNK_SENTINEL", null)],
+};
+const CLAIM_12 = {
+  ...ANSWERED_12,
+  nodes: [read("clt_1", "note_10", "E5"), read("dpt_1", "NOMATCH_SENTINEL", null)],
+};
 /** The server's answer for `claim_1`, `claim_11` and `claim_12` of the table fixture. */
-const ANSWER = { claims: [CLAIM_1, CLAIM_11, CLAIM_12] };
+const ANSWER = { claims: [ANSWERED_1, ANSWERED_11, ANSWERED_12] };
 const ASKED = ["claim_1", "claim_11", "claim_12"] as const;
 
 describe("matchClaimEvents", () => {
@@ -122,19 +168,36 @@ describe("matchClaimEvents", () => {
   const withClaim = (at: number, claim: unknown) => ({
     claims: ANSWER.claims.map((item, index) => (index === at ? claim : item)),
   });
-  const { certainty: _certainty, ...withoutCertainty } = CLAIM_1;
+  const { certainty: _certainty, ...withoutCertainty } = ANSWERED_1;
+  const withNode = (claim: typeof ANSWERED_1, at: number, node: unknown) => ({
+    ...claim,
+    nodes: claim.nodes.map((item, index) => (index === at ? node : item)),
+  });
+  const [first] = ANSWERED_1.nodes as [ReturnType<typeof answered>];
 
   it.each([
-    ["other IDs", withClaim(1, { ...CLAIM_11, id: "claim_14" })],
-    ["another order", { claims: [CLAIM_11, CLAIM_1, CLAIM_12] }],
-    ["a MatchClaim too few", { claims: [CLAIM_1, CLAIM_11] }],
+    ["other IDs", withClaim(1, { ...ANSWERED_11, id: "claim_14" })],
+    ["another order", { claims: [ANSWERED_11, ANSWERED_1, ANSWERED_12] }],
+    ["a MatchClaim too few", { claims: [ANSWERED_1, ANSWERED_11] }],
     ["a member missing", withClaim(0, withoutCertainty)],
-    ["an unknown member", withClaim(0, { ...CLAIM_1, is_explicit: true })],
-    ["a side's Projection", withClaim(0, { ...CLAIM_1, event_a_projection: null })],
-    ["an event ID that is a number", withClaim(0, { ...CLAIM_1, event_a_id: 1 })],
-    ["an event ID that is null", withClaim(2, { ...CLAIM_12, event_b_id: null })],
-    ["a synchrony that is null", withClaim(0, { ...CLAIM_1, is_synchronous: null })],
-    ["a certainty that is text", withClaim(0, { ...CLAIM_1, certainty: "1" })],
+    ["an unknown member", withClaim(0, { ...ANSWERED_1, is_explicit: true })],
+    ["the former two sides' members", withClaim(0, { ...ANSWERED_1, timeline_a_id: "clt_1" })],
+    ["one node", withClaim(0, { ...ANSWERED_1, nodes: [first] })],
+    [
+      "a node's unknown member",
+      withClaim(0, withNode(ANSWERED_1, 0, { ...first, projection: null })),
+    ],
+    [
+      "an event ID that is a number",
+      withClaim(0, withNode(ANSWERED_1, 0, { ...first, event_id: 1 })),
+    ],
+    [
+      "an event ID that is null",
+      withClaim(2, withNode(ANSWERED_12, 1, { ...first, event_id: null })),
+    ],
+    ["a start that is a number", withClaim(0, withNode(ANSWERED_1, 0, { ...first, start: 0 }))],
+    ["a synchrony that is null", withClaim(0, { ...ANSWERED_1, is_synchronous: null })],
+    ["a certainty that is text", withClaim(0, { ...ANSWERED_1, certainty: "1" })],
   ])("rejects an answer with %s", async (_case, body) => {
     stubFetch(async () => Response.json(body));
     const error = await rejection(call());

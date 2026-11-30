@@ -35,6 +35,7 @@ import {
   MatchClaimTables,
   NO_MATCHES,
   namedTable,
+  notShownMessage,
 } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";
@@ -372,6 +373,40 @@ describe("the table a manifest names", () => {
     expect(requests.map(([, sent]) => sent)).toEqual([[MATCH_CLAIMS]]);
     expect(requests[0]?.[0]).toContain('"#resource_1"');
     expect(tables.of("b")?.name).toBe("match_claims.parquet");
+  });
+
+  it("reports the MatchClaims the server lists as not shown, each with its reason", async () => {
+    const notShown = [
+      { id: "claim_19", reason: "3 nodes" },
+      { id: "claim_20", reason: "two nodes on one timeline" },
+    ];
+    const { server } = serving({ ...matchTable(), notShown });
+    const tables = answered(
+      server,
+      answering(null).ask,
+      inFolder({ "match_claims.parquet": MATCH_CLAIMS }),
+    );
+    expect(await tables.loadNamed("b", NAMED)).toEqual({
+      informed: [
+        "Loaded the MatchClaims of match_claims.parquet.",
+        "2 MatchClaims of match_claims.parquet not shown: claim_19 (3 nodes), claim_20 (two nodes on one timeline).",
+      ],
+      failed: [],
+    });
+    expect(tables.of("b")?.table.columns.rows).toBe(5);
+  });
+
+  it("words one MatchClaim not shown in the singular, and none as no message", () => {
+    const loaded = { name: "t.parquet", table: matchTable(), files: [], changed: false };
+    expect(notShownMessage(loaded)).toBe(null);
+    expect(notShownMessage(null)).toBe(null);
+    const one = {
+      ...loaded,
+      table: { ...matchTable(), notShown: [{ id: "c", reason: "an end on one node only" }] },
+    };
+    expect(notShownMessage(one)).toBe(
+      "1 MatchClaim of t.parquet not shown: c (an end on one node only).",
+    );
   });
 
   it("is asked for once where the folder lacks it, a file picked taken", async () => {
@@ -921,12 +956,10 @@ describe("a manifest in no folder", () => {
 describe("events on demand", () => {
   const CLAIM_1: ClaimEvents = {
     id: "claim_1",
-    timeline_a_id: "clt_1",
-    event_a_id: "note_1",
-    event_a_name: "C4",
-    timeline_b_id: "dpt_1",
-    event_b_id: "projection_1",
-    event_b_name: null,
+    nodes: [
+      { timeline_id: "clt_1", event_id: "note_1", event_name: "C4", parse_id: null },
+      { timeline_id: "dpt_1", event_id: "projection_1", event_name: null, parse_id: null },
+    ],
     certainty: 1,
     is_synchronous: true,
   };

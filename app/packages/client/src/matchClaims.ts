@@ -16,10 +16,25 @@ import {
   type ValueColumn,
 } from "@timetoalign/tilie-core";
 
-/** A MatchClaim table as the server answers it: the anchor index's columns and the beliefs. */
+/**
+ * A MatchClaim the two-sided columns do not hold (three or more nodes, two
+ * nodes on one timeline, an anchor on one node only), with the server's
+ * reason, so that the editor reports it rather than dropping it.
+ */
+export interface NotShownClaim {
+  readonly id: string;
+  readonly reason: string;
+}
+
+/**
+ * A MatchClaim table as the server answers it: the anchor index's columns,
+ * the beliefs, and the MatchClaims the columns do not hold, in the table's
+ * order.
+ */
 export interface MatchClaimTable {
   readonly columns: MatchClaimColumns;
   readonly beliefs: ClaimBeliefs;
+  readonly notShown: readonly NotShownClaim[];
 }
 
 /** The answer's `format` and `version`. */
@@ -118,6 +133,17 @@ function timelinesOf(value: unknown): readonly ClaimTimeline[] {
   });
 }
 
+function notShownOf(value: unknown): readonly NotShownClaim[] {
+  if (!Array.isArray(value)) malformed();
+  return value.map((entry: unknown): NotShownClaim => {
+    if (!isRecord(entry)) malformed();
+    const id = member(entry, "id");
+    const reason = member(entry, "reason");
+    if (typeof id !== "string" || typeof reason !== "string") malformed();
+    return { id, reason };
+  });
+}
+
 /**
  * The table an answer's bytes hold, every array a view into `buffer`.
  *
@@ -154,6 +180,7 @@ function decoded(buffer: ArrayBuffer): MatchClaimTable {
   const timelines = timelinesOf(member(header, "timelines"));
   const actors = strings(member(header, "actors"));
   const words = strings(member(header, "beliefs"));
+  const notShown = notShownOf(member(header, "not_shown"));
   if (words.length !== BELIEFS.length || words.some((w, i) => w !== BELIEFS[i])) {
     malformed();
   }
@@ -211,5 +238,5 @@ function decoded(buffer: ArrayBuffer): MatchClaimTable {
     if ((actor[index] as number) >= actors.length) malformed();
     if ((word[index] as number) >= BELIEFS.length) malformed();
   }
-  return { columns, beliefs: { actors, offsets, actor, word } };
+  return { columns, beliefs: { actors, offsets, actor, word }, notShown };
 }
