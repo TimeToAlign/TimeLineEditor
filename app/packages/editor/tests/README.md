@@ -1753,9 +1753,11 @@ the card's geometry exactly, with the block the block's; the band's block
 is the selected block, and a second block makes none. In the component the
 band's panel holds one description list and nothing that edits but the
 band list of its timeline ("The band list" below: every input
-lies in it), and the Manifest tab shows the block's text; with the card
+lies in it but its timeline's Line thickness field, "A timeline's line
+thickness" below), and the Manifest tab shows the block's text; with the card
 the form is exactly the card's, without the card's name field and Locked
-checkbox (two things are inspected, one of them no timeline); two bands
+checkbox (two things are inspected, one of them no timeline), the Line
+thickness field after it; two bands
 show the geometry hint and the band list. A band is addressed `{block, id: T, facet}`, so a facet word is no
 reserved ID; an ID is unique across the manifest: the map `tempo` renamed
 `phrase` in the text is refused, listed as `schema_violation` `'phrase' is
@@ -2808,6 +2810,54 @@ are the fixtures' own speaking ones.
    child's, a box reading checked while the map's own rule hides it, or a
    root's content rule naming its maps by address because its children
    inherit them.
+
+## A timeline's line thickness (`inspector-line-width.test.ts`)
+
+A selected timeline (its line, its card or one of its bands, every
+timeline alike) shows a Line thickness field in the Properties tab: the
+`stroke-width` its line is drawn with, read from the block's drawing as
+the canvas shows it, and written by one `style` whose rule addresses that
+line alone. The line of a timeline `T` has the address `{id: T}`
+(TimeToShare's `docs/drawing.md`, section 2.2), so the selector
+`{addresses: [{id: T}]}` matches the line of `T` and nothing else
+(section 2.3: never its bands, cards or wedges). The expected widths are
+derived from the specification: the defaults layer sets `stroke-width` 3
+on every `timeline` and `child` element (section 4), the manifest
+`bundles/bundle_ungrouped` holds no rule, so every line there is drawn 3
+wide; a rule naming `addresses` outranks the defaults' (section 2.5). Its
+three ungrouped roots are `pages`, `recording` and `score`. The manifest
+`nested` holds the root `clt_1` with the children `clt_2` and `clt_3`,
+siblings drawn as `child` lines in the card of `clt_1`, all 3 wide.
+
+1. **Shown.** Selecting the line of `score`, its card `{id: score, part:
+   [card]}` or its band `{id: score, facet: markers}` shows one field
+   labelled "Line thickness", `step` 0.5, `min` 0, reading `3`, and no
+   Default button; the child `clt_2` of `nested` reads `3` too. Two timelines selected together (`score` and
+   `recording`), the bundle, and nothing selected show no field.
+   What would be wrong: the field reading the initial value 1 the defaults
+   override, or a field for a selection naming several timelines.
+2. **Set.** Changing the field of `score` to `5` journals exactly one
+   command, `{type: "style", select: {addresses: [{id: "score"}]}, set:
+   {"stroke-width": 5}, blocks: [A]}`; then the block's drawing draws the
+   `timeline` element `{id: score}` 5 wide, while `recording` and `pages`
+   stay 3; the field reads `5` and Default is offered. Changing it to
+   `2.5` gives 2.5 exactly (a half step). In `nested`, setting `5` on the
+   child `clt_2` journals `{type: "style", select: {addresses: [{id:
+   "clt_2"}]}, set: {"stroke-width": 5}, blocks: [A]}` and draws the
+   `child` line of `clt_2` 5 wide, its sibling `clt_3` and its parent
+   `clt_1` staying 3.
+   What would be wrong: a rule reaching other timelines (`element:
+   timeline`, `within`), a width rounded to the step, or several commands.
+3. **Reset.** Default journals `{type: "style", select: {addresses:
+   [{id: "score"}]}, set: {"stroke-width": null}, blocks: [A]}`; the
+   manifest then holds no rule with that selector, the line is drawn 3
+   wide again, the field reads `3` and Default is gone. Emptying the field
+   sends the same command.
+4. **Undo.** After setting 5, the store's undo draws `score` 3 wide again
+   and the field reads `3`; redo draws it 5 wide.
+5. **Refused input.** A negative width (`-1`) journals nothing and the
+   field reads `3` again; so does a value equal to the drawn one, which
+   would state nothing new.
 
 ## The element index of the Properties tab (`inspector-element-index.test.ts`)
 

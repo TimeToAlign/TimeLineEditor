@@ -732,6 +732,7 @@ describe("the Properties form", () => {
       ["margin", false],
       ["container width", false],
       ["container height", false],
+      ["Line thickness", false],
     ]);
   });
 

@@ -500,7 +500,7 @@ describe("the Properties panel of a band", () => {
     flushSync();
   }
 
-  it("shows the three rows of a band and nothing to edit but its card's band list", () => {
+  it("shows the three rows of a band and nothing to edit but its timeline's line and band list", () => {
     const store = storeOf();
     show(store, [bandOf(A, "melody", "markers")]);
     expect(panel().querySelectorAll("dl")).toHaveLength(1);
@@ -516,7 +516,7 @@ describe("the Properties panel of a band", () => {
       [...panel().querySelectorAll("input")].map((input) =>
         input.closest("[data-testid]")?.getAttribute("data-testid"),
       ),
-    ).toEqual(Array.from({ length: 10 }, () => "band-list"));
+    ).toEqual(["line-width", ...Array.from({ length: 10 }, () => "band-list")]);
     expect(panel().querySelector(".hint")).toBe(null);
 
     openTab("Manifest");
@@ -556,7 +556,17 @@ describe("the Properties panel of a band", () => {
       [...panel().querySelectorAll<HTMLInputElement>("input[type=number]")].map(
         (input) => input.name,
       ),
-    ).toEqual(["x", "y", "length", "scale", "spacing", "margin", "width", "height"]);
+    ).toEqual([
+      "x",
+      "y",
+      "length",
+      "scale",
+      "spacing",
+      "margin",
+      "width",
+      "height",
+      "stroke-width",
+    ]);
     expect(
       panel().querySelectorAll('input[type=checkbox]:not([name^="band-visible"])'),
     ).toHaveLength(0);

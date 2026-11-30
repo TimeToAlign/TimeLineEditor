@@ -41,7 +41,7 @@ function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
 }
 </script>
 
-<div class="line-width">
+<div class="line-width" data-testid="line-width">
   <label for="{uid}-width">Line thickness</label>
   <input
     id="{uid}-width"

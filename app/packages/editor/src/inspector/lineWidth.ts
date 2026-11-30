@@ -59,7 +59,7 @@ function statedWidth(block: Block, id: string): number | undefined {
  * `drawing` draws as the canvas shows it; `null` otherwise. Its value is
  * the `stroke-width` of its first line in drawing order (its own drawing
  * before an ancestor line's); while no line of it is drawn, the one the
- * cascade gives its line.
+ * cascade gives its line; `null` where its manifest holds no line of it.
  */
 export function lineWidthOf(
   view: View,
@@ -76,16 +76,16 @@ export function lineWidthOf(
       (element) => element.type === type && sameAddress(element.address, address),
     ),
   ).find((element) => element !== undefined);
-  return {
-    block,
-    timeline,
-    value: drawn?.style["stroke-width"] ?? cascadeWidth(view, block, timeline),
-    stated: statedWidth(block, timeline) !== undefined,
-  };
+  const value = drawn?.style["stroke-width"] ?? cascadeWidth(view, block, timeline);
+  if (value === null) return null;
+  return { block, timeline, value, stated: statedWidth(block, timeline) !== undefined };
 }
 
-/** The `stroke-width` the cascade gives the line of `timeline` in `block`, read without a drawing. */
-function cascadeWidth(view: View, block: Block, timeline: string): number {
+/**
+ * The `stroke-width` the cascade gives the line of `timeline` in `block`,
+ * read without a drawing; `null` where its manifest holds no line of it.
+ */
+function cascadeWidth(view: View, block: Block, timeline: string): number | null {
   const index = indexOf(block.manifest);
   const cascade = new Cascade(
     styleLayers(view.graphical, block.manifest),
@@ -95,8 +95,7 @@ function cascadeWidth(view: View, block: Block, timeline: string): number {
   const [key] = elementIndexOf(block.manifest)
     .at(addressKey({ id: timeline }))
     .filter((item) => LINE_TYPES.includes(item.type));
-  if (key === undefined) throw new Error(`no line of ${timeline}`);
-  return cascade.resolve(key, undefined)["stroke-width"];
+  return key === undefined ? null : cascade.resolve(key, undefined)["stroke-width"];
 }
 
 /**
