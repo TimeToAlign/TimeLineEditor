@@ -30,7 +30,7 @@ import {
   shownBlocksInOrder,
   withoutHidden,
 } from "@timetoalign/tilie-arranger";
-import type { FileServer, Server } from "@timetoalign/tilie-client";
+import type { FileServer, NeededFile, Server } from "@timetoalign/tilie-client";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
   Address,
@@ -1492,9 +1492,11 @@ export class WorkspaceSession {
    * The zip the server answers is saved (`saveFile`) as `<workspace
    * name>.zip`, or for a selection `<first manifest's file name>.zip`
    * without `.tts.yaml` or `.tts.json`. A server naming files the request
-   * lacks (the source files of parses, which the editor cannot read off
-   * their table) is asked once more with them (`exportRequest` given them
-   * `needed`). A refusal, the editor's or the server's (each problem of the
+   * lacks (the tables a registry locates, the source files of parses: the
+   * editor cannot read them off their tables) is asked again with every
+   * file it named so far (`exportRequest` given them `needed`), as long as
+   * it names new ones; one naming only files named before is refused. A
+   * refusal, the editor's or the server's (each problem of the
    * package check with its file, `exportFailure`), is posted as an error.
    * Nothing without a server exporting packages.
    */
@@ -1518,23 +1520,25 @@ export class WorkspaceSession {
     const offered = zipFileName(whole ? view.name : fileStem(first));
     const name = whole && view.name !== UNTITLED_WORKSPACE ? view.name : null;
     try {
-      let request = await exportRequest(blocks, name);
-      if ("refused" in request) {
-        this.#options.post("error", request.refused);
-        return;
-      }
-      let zip: Blob;
-      try {
-        zip = await server.exportPackage(request.header, request.parts);
-      } catch (error) {
-        const needed = error instanceof ServerError ? (error.refusal?.needed ?? []) : [];
-        if (needed.length === 0) throw error;
-        request = await exportRequest(blocks, name, needed);
+      const needed: NeededFile[] = [];
+      let zip: Blob | null = null;
+      while (zip === null) {
+        const request = await exportRequest(blocks, name, needed);
         if ("refused" in request) {
           this.#options.post("error", request.refused);
           return;
         }
-        zip = await server.exportPackage(request.header, request.parts);
+        try {
+          zip = await server.exportPackage(request.header, request.parts);
+        } catch (error) {
+          const named = error instanceof ServerError ? (error.refusal?.needed ?? []) : [];
+          const fresh = named.filter(
+            (file) =>
+              !needed.some((sent) => sent.source === file.source && sent.path === file.path),
+          );
+          if (fresh.length === 0) throw error;
+          needed.push(...fresh);
+        }
       }
       await saveFile(zip, ZIP_FILE, offered);
     } catch (error) {

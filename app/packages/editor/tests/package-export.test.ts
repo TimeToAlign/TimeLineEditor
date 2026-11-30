@@ -442,6 +442,127 @@ describe("the files the server needs", () => {
   });
 });
 
+/**
+ * `nested`: the fixture's files but `package.yaml`, the registry in
+ * `tables/`, Bach at the top and Handel in `manifests/`, each naming the
+ * tables from its place; Handel given the recording at `url` where one is
+ * given, with the files `extra`.
+ */
+function nestedFolder(url?: string, extra: Record<string, Blob> = {}): FolderSource {
+  const files: Record<string, Blob> = {};
+  for (const relative of SHARED_FILES) {
+    files[relative] = new Blob([readFileSync(path.join(SHARED, relative))]);
+  }
+  delete files["package.yaml"];
+  files["tables/registry.parquet"] = files["registry.parquet"] ?? new Blob();
+  delete files["registry.parquet"];
+  files["bach.tts.yaml"] = new Blob([
+    sharedText("bach.tts.yaml").replace(
+      "url: registry.parquet\n",
+      "url: tables/registry.parquet\n",
+    ),
+  ]);
+  delete files["handel.tts.yaml"];
+  files["manifests/handel.tts.yaml"] = new Blob([
+    sharedText("handel.tts.yaml")
+      .replace("url: registry.parquet\n", "url: ../tables/registry.parquet\n")
+      .replace("url: tables/MatchClaim/\n", "url: ../tables/MatchClaim/\n")
+      .replace(
+        "\ntimelines:\n",
+        `\n${url === undefined ? "" : recording(url, "dpt_2")}timelines:\n`,
+      ),
+  ]);
+  return heldFolder("nested", { ...files, ...extra });
+}
+
+describe("a folder without package.yaml", () => {
+  it("sends the tables its registry locates once the server needs them", async () => {
+    const posted: Posted = [];
+    const asked: Asked[] = [];
+    let calls = 0;
+    const session = sessionOf(posted, asked, async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw neededRefusal(
+          ["tables/ScoreNote/", "tables/MidiNote/", "tables/parses.parquet", "tables/Gone/"].map(
+            (table) => ({ source: 0, path: table }),
+          ),
+        );
+      }
+      if (calls === 2) throw neededRefusal([{ source: 0, path: "bach/alignment.csv" }]);
+      return new Blob([ZIP]);
+    });
+    const folder = nestedFolder();
+    await imported(session, [folder]);
+    await session.exportPackage("workspace");
+    expect(posted).toEqual([]);
+    expect(asked).toHaveLength(3);
+    const manifests = [
+      { file: "bach.tts.yaml", text: 1, source: 0, path: "bach.tts.yaml" },
+      { file: "handel.tts.yaml", text: 2, source: 0, path: "manifests/handel.tts.yaml" },
+    ];
+    const tables = (first: number) =>
+      Object.fromEntries(
+        [
+          "tables/MatchClaim/part_a.parquet",
+          "tables/MidiNote/part_a.parquet",
+          "tables/ScoreNote/part_a.parquet",
+          "tables/ScoreNote/part_b.parquet",
+          "tables/parses.parquet",
+          "tables/registry.parquet",
+        ].map((file, at) => [file, first + at]),
+      );
+    expect(asked.map(({ header }) => header)).toEqual([
+      {
+        name: null,
+        manifests,
+        sources: [
+          { files: { "tables/MatchClaim/part_a.parquet": 3, "tables/registry.parquet": 4 } },
+        ],
+      },
+      { name: null, manifests, sources: [{ files: tables(3), absent: ["tables/Gone/"] }] },
+      {
+        name: null,
+        manifests,
+        sources: [{ files: { "bach/alignment.csv": 3, ...tables(4) }, absent: ["tables/Gone/"] }],
+      },
+    ]);
+    const bytes = new Map<string, Uint8Array>();
+    for (const file of await folder.files())
+      bytes.set(file, await bytesOf((await folder.read(file)) ?? undefined));
+    for (const request of asked) {
+      expect(await bytesOf(request.parts[0])).toEqual(bytes.get("bach.tts.yaml"));
+      expect(await bytesOf(request.parts[1])).toEqual(bytes.get("manifests/handel.tts.yaml"));
+      expect(request.parts).toHaveLength(
+        2 + Object.keys(request.header.sources[0]?.files ?? {}).length,
+      );
+      await expectFiles(request, 0, (file) => bytes.get(file) ?? new Uint8Array());
+    }
+    expect(saved.written).toHaveLength(1);
+  });
+
+  it("sends a file a manifest in a subfolder names beside the tables' folder", async () => {
+    const posted: Posted = [];
+    const asked: Asked[] = [];
+    const session = sessionOf(posted, asked);
+    await imported(session, [
+      nestedFolder("../take.flac", { "take.flac": new Blob(["fLaC take"]) }),
+    ]);
+    await session.exportPackage("workspace");
+    expect(posted).toEqual([]);
+    expect(asked[0]?.header.sources).toEqual([
+      {
+        files: {
+          "tables/MatchClaim/part_a.parquet": 3,
+          "tables/registry.parquet": 4,
+          "take.flac": 5,
+        },
+      },
+    ]);
+    expect(await textOf(asked[0]?.parts[4])).toBe("fLaC take");
+  });
+});
+
 describe("the files a manifest names", () => {
   const take = () => new Blob(["fLaC take"]);
 

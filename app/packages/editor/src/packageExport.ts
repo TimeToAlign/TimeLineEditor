@@ -24,9 +24,11 @@
  * Parquet file directly in its folder whose name starts with neither `.`
  * nor `_`. No hidden file (a segment starting with `.`) is sent. A MatchClaim table holding beliefs not
  * saved yet is sent as the file the block holds, in the place of the
- * folder's. The source files of parses lie in tables the editor cannot
- * read; the files the server names as needed are sent with a second
- * request, each the folder holds, and the others stated absent.
+ * folder's. The tables a registry locates (from a folder without
+ * `package.yaml`) and the source files of parses are named in tables the
+ * editor cannot read; the files and table folders the server names as
+ * needed are sent with a further request, each the folder holds (a table
+ * folder's files as above), and the others stated absent.
  */
 
 import type { NeededFile, PackageHeader } from "@timetoalign/tilie-client";
@@ -232,6 +234,43 @@ async function packageOf(
 }
 
 /**
+ * The root of the package of the manifest at `path` that no `package.yaml`
+ * lists, as the format finds it: the nearest folder holding the manifest
+ * and every file or folder its table resources name, so that a manifest in
+ * `manifests/` naming `../tables/registry.parquet` lies in the top folder's
+ * package, and one with its tables beside it in its own folder. A resource
+ * whose URL is remote or leads out of the folder moves the root nowhere.
+ */
+function loneRoot(path: string, manifest: Manifest): string {
+  const segments = (folder: string) => (folder === "" ? [] : folder.split("/"));
+  let common = segments(folderOf(path));
+  for (const resource of manifest.resources ?? []) {
+    if (!isTableResource(resource)) continue;
+    const target = resolveIn(path, resource.url);
+    if (target === null) continue;
+    // A file or a folder is held by the folder it lies in.
+    const held = segments(folderOf(target));
+    let kept = 0;
+    while (kept < Math.min(common.length, held.length) && common[kept] === held[kept]) kept += 1;
+    common = common.slice(0, kept);
+  }
+  return common.join("/");
+}
+
+/**
+ * The files of a folder holding `held` that the needed path `path` stands
+ * for: the file, or the files of a table folder (`path` ending in `/`) as
+ * `tablePaths` takes them; none where the folder holds none, or the path is
+ * hidden.
+ */
+function neededFiles(held: ReadonlySet<string>, path: string): string[] {
+  if (isHidden(path)) return [];
+  if (!path.endsWith("/")) return held.has(path) ? [path] : [];
+  const folder = path.slice(0, -1);
+  return [...held].filter((file) => folderOf(file) === folder && isTablePart(baseName(file)));
+}
+
+/**
  * The text a block's manifest is sent as, in its file's form (`file`): the
  * bytes of its file where its content equals the file's; else, where the
  * file is the one it was read from (read again from its folder, its digest
@@ -313,13 +352,14 @@ function refusalOf(sentences: readonly string[]): ExportRefusal {
  * the names they want (`wantedFileName`), the
  * texts by `manifestText`, then each folder's files (by the order the
  * blocks first name the folder) as the module's comment says, with the
- * files the server named `needed` (each by the index of its folder in the
- * request), those a folder does not hold stated `absent`. Refused where a
- * block of no folder names a table or a local file, since none of them can
- * be sent; where a manifest names a local file its folder does not hold
- * (the zip would point at nothing), one leading outside its package (the
- * folder of its `package.yaml`, or its own folder for a manifest of no
- * package, as the server finds the root) or a hidden one; where a file the
+ * files and table folders the server named `needed` (each by the index of
+ * its folder in the request, `neededFiles`), those a folder does not hold
+ * stated `absent`. Refused where a block of no folder names a table or a
+ * local file, since none of them can be sent; where a manifest names a
+ * local file its folder does not hold (the zip would point at nothing), one
+ * leading outside its package (the folder of its `package.yaml`, or
+ * `loneRoot` for a manifest of no package, as the server finds the root) or
+ * a hidden one; where a file the
  * folder lists cannot be read from it; and where two blocks hold different
  * unsaved beliefs in one MatchClaim table.
  */
@@ -371,7 +411,7 @@ export async function exportRequest(
         for (const each of tablePaths(listed, found.path, url)) reading.paths.add(each);
       }
     }
-    const root = folderOf(found?.path ?? path);
+    const root = found === null ? loneRoot(path, block.manifest) : folderOf(found.path);
     const named: Lacking = { missing: [], outside: [], hidden: [] };
     for (const resource of block.manifest.resources ?? []) {
       if (isTableResource(resource)) {
@@ -419,8 +459,9 @@ export async function exportRequest(
     const absent: string[] = [];
     for (const file of needed) {
       if (file.source !== index) continue;
-      if (held.has(file.path) && !isHidden(file.path)) reading?.paths.add(file.path);
-      else if (!absent.includes(file.path)) absent.push(file.path);
+      const found = neededFiles(held, file.path);
+      for (const each of found) reading?.paths.add(each);
+      if (found.length === 0 && !absent.includes(file.path)) absent.push(file.path);
     }
     const entries: [string, number][] = [];
     const failed: string[] = [];

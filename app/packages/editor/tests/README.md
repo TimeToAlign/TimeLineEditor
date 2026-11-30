@@ -882,13 +882,45 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    first's but its source `{files: {"bach/alignment.csv": 3, then the seven
    of item 1 from 4}, absent: ["bach/gone.csv"]}` (the folder holds the one
    file and not the other), ten parts each the bytes of its file; the zip
-   saved once, nothing posted. A route naming files needed in its answer to
-   the second request too posts "The package was not exported: <its
-   message>" after two requests, and nothing is saved. A needed file the
+   saved once, nothing posted. A route naming in its answer to the second
+   request only files it named before posts "The package was not exported:
+   <its message>" after two requests, and nothing is saved; one naming new
+   files is asked again with them (below). A needed file the
    folder lists but cannot read (`shared` whose `read` answers nothing for
    `bach/alignment.csv`) is never dropped: after the one request the error
    is "The package was not exported: bach/alignment.csv could not be read
    from the folder shared.", and nothing is saved.
+   **A folder without `package.yaml`.** A folder `nested` held in memory
+   with the fixture's files but `package.yaml`: its registry's bytes at
+   `tables/registry.parquet`, `bach.tts.yaml` at the top with its Registry
+   URL `tables/registry.parquet`, and `manifests/handel.tts.yaml`, Handel's
+   file with its URLs `../tables/registry.parquet` and
+   `../tables/MatchClaim/`. Handel's root is the top folder (the nearest one
+   holding the manifest and every table it names, as the server finds it),
+   so nothing it names leads outside its package. The route refuses the
+   first request with `needed` `tables/ScoreNote/`, `tables/MidiNote/`,
+   `tables/parses.parquet` and `tables/Gone/` (tables the registry locates,
+   folders ending in `/`, which the editor, reading no Parquet, cannot
+   know), the second with `needed` `bach/alignment.csv`, and answers the
+   third. Three requests, each header's manifests `[{file:
+   "bach.tts.yaml", text: 1, source: 0, path: "bach.tts.yaml"}, {file:
+   "handel.tts.yaml", text: 2, source: 0, path:
+   "manifests/handel.tts.yaml"}]`; the first's source `{files:
+   {"tables/MatchClaim/part_a.parquet": 3, "tables/registry.parquet": 4}}`
+   (the tables the manifests' resources name); the second's `{files:
+   {"tables/MatchClaim/part_a.parquet": 3, "tables/MidiNote/part_a.parquet":
+   4, "tables/ScoreNote/part_a.parquet": 5,
+   "tables/ScoreNote/part_b.parquet": 6, "tables/parses.parquet": 7,
+   "tables/registry.parquet": 8}, absent: ["tables/Gone/"]}` (a needed
+   folder sends its table files, one holding none is stated absent); the
+   third's the same with `"bach/alignment.csv": 3` first and the others
+   from 4; every part the bytes of its file in `nested` (the manifests
+   unchanged, so their files' bytes); the zip saved once, nothing posted.
+   Handel in `nested` given the recording with the URL `../take.flac` (its
+   timeline `dpt_2`) and the folder holding `take.flac` (`fLaC take`), the
+   route answering at once: the source lists `take.flac` after the two
+   tables, as part 5 `fLaC take`, nothing posted; with Handel's own folder
+   as its root, as before, the URL would lead outside its package.
    **The files a manifest names.** `shared` held in memory with Bach's
    file given a recording, a resource `{id: "#resource_3", media_type:
    audio/flac, timelines: ["#dpt_1"], type: Audio, url: take.flac}`, and
