@@ -25,7 +25,7 @@ export interface ExportedManifest {
 export interface ExportSource {
   /** Each file's body part, by the file's path in the source. */
   readonly files: Readonly<Record<string, number>>;
-  /** The paths of files the server needed that the source does not hold; absent where none. */
+  /** The paths of files and table folders (ending in `/`) the server needed that the source does not hold; absent where none. */
   readonly absent?: readonly string[];
 }
 

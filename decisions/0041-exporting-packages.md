@@ -91,7 +91,7 @@ TimeToShare's readers and writers and answers it as a zip.
   text. Only `resources` are rewritten: every relative URL to name the same
   file from the root (the folder a manifest lay in may differ), and in a
   composed package the registry and the MatchClaim table to name the new
-  package's (`registry.parquet`, `tables/MatchClaim/`, without `size` and
+  package's (`tables/registry.parquet`, `tables/MatchClaim/`, without `size` and
   `integrity`). A manifest whose resources need no change is the posted
   text byte for byte; one that changed is written by TimeToShare's writer
   in the serialization the posted text is in, every other member as it
@@ -109,8 +109,9 @@ TimeToShare's readers and writers and answers it as a zip.
   or a local file of a manifest of no source, is refused, naming the
   resource and the path, and the editor refuses it first, naming the
   files the folder lacks, those leading outside the package's root (the
-  folder of its `package.yaml`, or the manifest's own folder where no
-  `package.yaml` lists it, as the server finds the root) and the hidden
+  folder of its `package.yaml`, or, where no `package.yaml` lists it, the
+  nearest folder holding the manifest and every file or folder its table
+  resources name, as the server finds the root) and the hidden
   ones; a file the folder lists but cannot read refuses the export too,
   naming it. A resource whose URL is absolute names a file of
   no package and stays as it is. The editor reads no Parquet, so it cannot
@@ -126,6 +127,15 @@ TimeToShare's readers and writers and answers it as a zip.
   named needed, since no request carries it. Two
   sources carrying one path with equal bytes give one file; with different
   bytes the export is refused.
+- **A folder without `package.yaml`** is composed. The editor sends the
+  tables the manifests' resources name, not those only the registry
+  locates (an event's pre-parsed table, a Parse table), which it cannot
+  read; the server meets them in the registry and adds each to `needed`
+  instead of refusing, a folder table by its path ending in `/`. The
+  editor sends a needed folder's table files (or the file), states one it
+  does not hold `absent`, and asks again as long as the server names new
+  files, since the parses' source files are known only after the Parse
+  table was read.
 - **One whole source package.** When every manifest comes from one source
   package and that package's manifests are exactly those exported, the
   package is copied: every posted file of it at its own path, byte for
@@ -213,7 +223,8 @@ TimeToShare's readers and writers and answers it as a zip.
 - A package exported from a selection, or composed of several sources,
   stands alone: it carries every local file its manifests and its parses
   name. An export of a package holding parse source files takes two
-  requests, the first answered with the files needed.
+  requests, the first answered with the files needed; one of a folder
+  without `package.yaml` whose registry locates tables takes three.
 - A composed package rewrites its tables: their rows equal the sources'
   rows, but their files are new, and `git diff` shows them changed.
 - ID clashes between merged packages are not resolved: the package check

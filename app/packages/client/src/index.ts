@@ -157,7 +157,7 @@ export interface TableProblem {
   readonly message: string;
 }
 
-/** A file an export needs and did not send: the index of its source and its path there. */
+/** A file or table folder an export needs and did not send: the index of its source and its path there, a folder's ending in `/`. */
 export interface NeededFile {
   readonly source: number;
   readonly path: string;
