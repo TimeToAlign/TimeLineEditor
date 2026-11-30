@@ -396,12 +396,13 @@ export function plainGraphical(graphical: Lossless<Styling>): Styling | Problem 
 const COMPLETER: Completer = createCompleter();
 
 /**
- * `manifest` in canonical order (`canonicalOrder(manifest)`, by `COMPLETER`;
- * a manifest is complete, so completing it adds nothing): a manifest core
- * holds is in canonical order already, and its parts read before are given
- * back as themselves, never copied or ordered again.
+ * `manifest` completed and put in canonical order by `COMPLETER`
+ * (`canonicalOrder(completeManifest(manifest))`; a manifest core holds is
+ * complete and in canonical order already, so neither step changes it): its
+ * parts read before are given back as themselves, never copied, completed or
+ * ordered again.
  */
-export function canonicalManifest(manifest: Manifest): Manifest {
+export function completeAndOrderManifest(manifest: Manifest): Manifest {
   return COMPLETER.completeOrdered(manifest);
 }
 
