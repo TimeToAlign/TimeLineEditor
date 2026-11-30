@@ -80,18 +80,16 @@ describe("blockMotion between one under another and side by side", () => {
     expect(holder?.key).toBe(placeKeyText({ item: "group_2" }));
   });
 
-  it("draws the shared roots once in both, keyed by the first column hanging on each", () => {
+  it("draws the shared roots once, keyed by the first column hanging on each, session not one under another", () => {
     const onceKeys = (drawing: Drawing) =>
       drawing.boxes
         .filter((box) => (box.ancestor?.groups.length ?? 0) > 1 && box.key !== null)
         .map((box) => placeKeyText(box.key ?? { item: "" }))
         .sort();
-    expect(onceKeys(VERTICAL.drawing)).toEqual(
-      [
-        placeKeyText({ item: "group_1", member: "session" }),
-        placeKeyText({ item: "group_2", member: "score" }),
-      ].sort(),
-    );
+    // One under another `session`, in seconds, lies at one scale behind each frame hanging on it.
+    expect(onceKeys(VERTICAL.drawing)).toEqual([
+      placeKeyText({ item: "group_2", member: "score" }),
+    ]);
     expect(onceKeys(HORIZONTAL.drawing)).toEqual(
       [
         placeKeyText({ item: "group_1", member: "score" }),

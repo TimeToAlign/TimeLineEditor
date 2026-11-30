@@ -2505,13 +2505,13 @@ the old, never negated), at 1 at rest; an item drawn at
 the same place moves nothing. An ancestor card behind one frame alone
 travels by its frame's travel, never by the change of its own place: its
 own elisions switched (Elided and Full, "Elisions moving") give it no item
-motion, so its sideways motion is the one it takes. Both arrangements draw
-`score` and `session` once (one under another the three groups stand in
-one column, laid out as a row of that column alone), each once card keyed
-by the first column's group hanging on its root: Vertical `{item: group_2,
-member: score}` ("Development" first) and `{item: group_1, member:
-session}`, Horizontal `{item: group_1, member: score}` and `{item:
-group_1, member: session}`. `blockMotion` from Vertical to Horizontal:
+motion, so its sideways motion is the one it takes. Horizontal draws
+`score` and `session` once, each once card keyed by the first column's
+group hanging on its root, `{item: group_1, member: score}` and `{item:
+group_1, member: session}`; Vertical draws `score` once (the three groups
+stand in one column, laid out as a row of that column alone), keyed
+`{item: group_2, member: score}` ("Development" first), and `session`,
+in seconds, at one scale behind each frame hanging on it, never once. `blockMotion` from Vertical to Horizontal:
 the item motions come first, so a member card of a moving frame takes the
 frame's motion. One under another, the groups below the column's anchor
 keep their own cards of the roots they hang on (Exposition's of `score`,
