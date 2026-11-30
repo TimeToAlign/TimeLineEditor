@@ -645,6 +645,44 @@ def test_a_table_the_registry_locates_stated_absent_is_refused(
     )
 
 
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [
+        (
+            "tables/ScoreNote/",
+            "the event 'note_1' of source 0 names its content at "
+            "'tables/ScoreNote/', a table the source does not hold",
+        ),
+        (
+            "tables/parses.parquet",
+            "the events of source 0 name the parse 'parse_3', which no Parse "
+            "table of the source holds",
+        ),
+    ],
+    ids=["content", "parses"],
+)
+def test_a_listed_manifest_is_not_asked_for_a_table_package_yaml_lists_not(
+    client: TestClient, table: str, message: str
+) -> None:
+    files = {
+        path: data
+        for path, data in shared_files().items()
+        if not path.startswith(table)
+    }
+    entry = (
+        "  -\n"
+        "    media_type: application/vnd.apache.parquet\n"
+        f"    type: {'ScoreNote' if table.endswith('/') else 'Parse'}\n"
+        f"    url: {table}\n"
+    ).encode()
+    assert files["package.yaml"].count(entry) == 1
+    files["package.yaml"] = files["package.yaml"].replace(entry, b"")
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(alone(), [files])
+    )
+    refused(response, [], message)
+
+
 def test_a_package_failing_the_check_is_refused_with_its_problems(
     client: TestClient,
 ) -> None:
@@ -665,6 +703,36 @@ def test_a_package_failing_the_check_is_refused_with_its_problems(
     assert set(first) == {"code", "file", "row", "column", "message"}
     assert (first["code"], first["file"]) == ("duplicate_id", REGISTRY)
     assert detail["message"] == f"{REGISTRY}: {first['message']}"
+
+
+@pytest.mark.parametrize(
+    ("url", "root"),
+    [
+        ("/data/t.parquet", "top/sub"),
+        ("https://example.org/t.parquet", "top/sub"),
+        ("../t.parquet?v=2", "top/sub"),
+        ("../../../t.parquet", "top/sub"),
+        ("./", "top/sub"),
+        ("../", "top"),
+        ("../t.parquet#part", "top"),
+        ("../../t.parquet", ""),
+    ],
+    ids=[
+        "absolute",
+        "uri",
+        "query",
+        "above",
+        "own_folder",
+        "folder_above",
+        "fragment",
+        "top",
+    ],
+)
+def test_the_urls_a_manifest_alone_is_rooted_by(url: str, root: str) -> None:
+    from tilie_server.routers.packages import lone_root
+
+    manifest = {"resources": [{"id": "#resource_1", "type": "Parse", "url": url}]}
+    assert lone_root("top/sub/m.tts.yaml", manifest) == root
 
 
 # ------------------------------------------------------------- carried files

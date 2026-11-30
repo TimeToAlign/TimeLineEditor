@@ -179,12 +179,18 @@ class Source:
         timetoalign finds it."""
         folder = posixpath.dirname(path)
         while True:
-            listing = self.listing(folder)
-            if listing is not None and path in listed_manifests(folder, listing):
+            if self.lists(folder, path):
                 return folder
             if not folder:
                 return lone_root(path, manifest)
             folder = posixpath.dirname(folder)
+
+    def lists(self, root: str, path: str) -> bool:
+        """Whether a ``package.yaml`` lying at ``root`` lists the manifest at
+        ``path``; for the root :meth:`root_of` found, whether the manifest
+        lies in a package rather than alone."""
+        listing = self.listing(root)
+        return listing is not None and path in listed_manifests(root, listing)
 
     def holds_table(self, target: str) -> bool:
         """Whether the source holds the table at ``target``: the file, or a
@@ -235,9 +241,11 @@ def lone_root(path: str, manifest: Mapping[str, Any] | None) -> str:
     the nearest folder holding it and every file or folder its table
     resources name, so that a manifest in ``manifests/`` naming
     ``../tables/registry.parquet`` has the top folder as its root, and one
-    with its tables beside it its own folder. A resource whose URL is
-    absolute, or leads above the source's top, moves the root nowhere; where
-    it is read, it is refused."""
+    with its tables beside it its own folder, as TimeToShare's
+    ``package_root_of`` finds it: a file names the file, a folder the
+    folder itself, a fragment no part of the path. A resource whose URL has
+    a scheme, a host, a query or a path from ``/``, or leads above the
+    source's top, moves the root nowhere; where it is read, it is refused."""
     from timetoshare.tables import is_table_resource
 
     folder = posixpath.dirname(path)
@@ -247,14 +255,15 @@ def lone_root(path: str, manifest: Mapping[str, Any] | None) -> str:
         if (
             not isinstance(resource, dict)
             or not isinstance(resource.get("url"), str)
+            or not isinstance(resource.get("type"), str)
             or not is_table_resource(resource)
         ):
             continue
-        target = resolved(folder, resource["url"])
+        url = resource["url"]
+        target = None if urlsplit(url).query else resolved(folder, url)
         if target is None:
             continue
-        # A file or a folder is held by the folder it lies in.
-        held = target.rstrip("/").split("/")[:-1]
+        held = [segment for segment in target.rstrip("/").split("/") if segment]
         kept = 0
         while kept < min(len(common), len(held)) and common[kept] == held[kept]:
             kept += 1
@@ -703,11 +712,13 @@ def copied_package(
 @dataclass
 class Reads:
     """What a composed package reads from its sources: by source and table
-    path, the timelines whose rows it keeps; for each source, its roots."""
+    path, the timelines whose rows it keeps; for each source, its roots,
+    and the tables a manifest a ``package.yaml`` lists names."""
 
     registries: dict[tuple[int, str], set[str]] = field(default_factory=dict)
     claims: dict[tuple[int, str], set[str]] = field(default_factory=dict)
     roots: dict[tuple[int, str], str] = field(default_factory=dict)
+    listed: set[tuple[int, str]] = field(default_factory=set)
     external: list[dict[str, Any]] = field(default_factory=list)
 
     def add(self, kind: str, key: tuple[int, str], timelines: Iterable[str]) -> None:
@@ -830,6 +841,8 @@ def composed_resources(
         timelines = [bare(timeline) for timeline in resource.get("timelines") or ()]
         reads.add(kind, (entry.source, target), timelines)
         reads.roots[(entry.source, target)] = root
+        if source.lists(root, entry.path or ""):
+            reads.listed.add((entry.source, target))
         new = {
             key: value
             for key, value in resource.items()
@@ -970,6 +983,9 @@ def composed_package(
     for (index, target), kept in reads.registries.items():
         source = sources[index]
         root = reads.roots[(index, target)]
+        # Only for a manifest no package.yaml lists may the request lack a
+        # table its registry locates: a package.yaml lists every table.
+        asks = None if (index, target) in reads.listed else lacking
         rows = event_rows(pyarrow, compute, tables, source, index, target, kept)
         locations = rows.column("location").to_pylist()
         kinds = rows.column("kind").to_pylist()
@@ -989,7 +1005,7 @@ def composed_package(
             place = resolved(root, location)
             if place is None or (
                 not source.holds_table(place)
-                and not need(source, index, place, lacking)
+                and (asks is None or not need(source, index, place, asks))
             ):
                 raise Refusal(
                     [],
@@ -1011,7 +1027,7 @@ def composed_package(
         )
         registry_parts.append(rows)
         named = strings(rows, "parse_id")
-        found = parse_rows(tables, index, source, target, root, named, lacking)
+        found = parse_rows(tables, index, source, target, root, named, asks)
         if found is not None:
             parses.append(found)
             for place, path in carried_sources(
@@ -1163,13 +1179,13 @@ def parse_rows(
     registry: str,
     root: str,
     named: list[str],
-    lacking: list[dict[str, Any]],
+    lacking: list[dict[str, Any]] | None,
 ) -> Any:
     """The rows of the parses ``named``, read where the source registry's
     non-event rows locate them, and in the Parse table its ``package.yaml``
-    lists (:func:`parse_places`); None where none is named, or a table the
-    registry locates is added to the tables ``lacking``, the request lacking
-    it.
+    lists (:func:`parse_places`); None where none is named, or, given
+    ``lacking``, a table the registry locates is added to the tables
+    ``lacking``, the request lacking it.
 
     Raises:
         Refusal: 422, if a parse is found in none of them.
