@@ -762,10 +762,13 @@ function sharedAnchors(manifest: Manifest): readonly Anchor[] {
  * (`graphical.stacks` absent): two items are **claim-linked** when one
  * MatchClaim has nodes on timelines drawn in both, a timeline drawn in an
  * item being the item's root or a member of its group, or any timeline below
- * either. Each connected component of claim-linked items holding two or more
- * items is one stack: its items that hang on a root first, then the others,
- * each part in drawing order (`itemOrder` of `[]`); the stacks in the drawing
- * order of their first items. A timeline drawn in no item links nothing.
+ * either, or an ancestor of a member of that group and of no member of
+ * another group (its ancestor card stands behind that group's frame alone).
+ * An ancestor of members of two or more groups is drawn in none. Each
+ * connected component of claim-linked items holding two or more items is one
+ * stack: its items that hang on a root first, then the others, each part in
+ * drawing order (`itemOrder` of `[]`); the stacks in the drawing order of
+ * their first items. A timeline drawn in no item links nothing.
  */
 export function stacksFromMatchClaims(
   manifest: Manifest,
@@ -774,23 +777,42 @@ export function stacksFromMatchClaims(
   const items = itemOrder(manifest, []);
   const rank = new Map(items.map((id, index) => [id, index]));
   const timelines = new Map<string, TimelineManifest>();
+  const parents = new Map<string, string>();
   const visit = (timeline: TimelineManifest) => {
     timelines.set(timeline.id, timeline);
-    for (const child of timeline.children) visit(child);
+    for (const child of timeline.children) {
+      parents.set(child.id, timeline.id);
+      visit(child);
+    }
   };
   for (const root of manifest.timelines) visit(root);
   // Each timeline's items: those it is drawn in.
   const itemsOn = new Map<string, Set<string>>();
-  const drawnIn = (id: string, item: string) => {
+  const mark = (id: string, item: string) => {
     const known = itemsOn.get(id) ?? new Set<string>();
     known.add(item);
     itemsOn.set(id, known);
+  };
+  const drawnIn = (id: string, item: string) => {
+    mark(id, item);
     for (const child of timelines.get(id)?.children ?? []) drawnIn(child.id, item);
   };
   const groups = new Map(manifest.groups.map((group) => [group.id, group]));
+  // Each group's ancestors of its members, and how many groups each ancestor stands above.
+  const above = new Map<string, Set<string>>();
+  const holders = new Map<string, number>();
+  for (const group of manifest.groups) {
+    const ancestors = new Set<string>();
+    for (const member of group.members) {
+      for (let up = parents.get(member); up !== undefined; up = parents.get(up)) ancestors.add(up);
+    }
+    above.set(group.id, ancestors);
+    for (const id of ancestors) holders.set(id, (holders.get(id) ?? 0) + 1);
+  }
   for (const item of items) {
     const group = groups.get(item);
     for (const id of group === undefined ? [item] : group.members) drawnIn(id, item);
+    for (const id of above.get(item) ?? []) if (holders.get(id) === 1) mark(id, item);
   }
   const head = new Map(items.map((id) => [id, id]));
   const find = (id: string): string => {

@@ -961,7 +961,7 @@ describe("stacks and connected structures", () => {
 });
 
 describe("stacks from MatchClaims", () => {
-  const timelines = ["E", "b", "c", "d", "T"].map((id) => ({
+  const timelines = ["E", "b", "c", "d", "T", "m"].map((id) => ({
     id,
     numberType: "fraction" as const,
   }));
@@ -975,7 +975,28 @@ describe("stacks from MatchClaims", () => {
     expect(stacksFromMatchClaims(TRACK, claims([0, 1], [0, 2]))).toEqual([["A", "B", "C"]]);
     expect(stacksFromMatchClaims(TRACK, claims([1, 2]))).toEqual([["B", "C"]]);
     expect(stacksFromMatchClaims(TRACK, claims())).toEqual([]);
-    expect(stacksFromMatchClaims(TRACK, claims([4, 1]))).toEqual([]);
+    expect(stacksFromMatchClaims(TRACK, claims([4, 1]))).toEqual([["A", "B"]]);
+  });
+
+  it("draws an ancestor card in the one group it stands behind", () => {
+    const midi = built({
+      roots: { T: [["E", 10, 20]], m: [["s", 0, 20]] },
+      groups: { A: ["E", "s"], B: ["b"], C: ["c"], D: ["d"] },
+    });
+    expect(stacksFromMatchClaims(midi, claims([5, 1], [5, 2]))).toEqual([["A", "B", "C"]]);
+  });
+
+  it("draws a root shared by two groups in neither", () => {
+    const shared = built({
+      roots: {
+        T: [
+          ["E", 10, 20],
+          ["F", 0, 10],
+        ],
+      },
+      groups: { A: ["E"], B: ["b", "F"], C: ["c"], D: ["d"] },
+    });
+    expect(stacksFromMatchClaims(shared, claims([4, 2], [4, 3], [4, 1]))).toEqual([]);
   });
 
   const STACKS_AT = [key({ block: A }), "stacks"];

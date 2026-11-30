@@ -4240,7 +4240,17 @@ text does (`5–10 ♩`).
     MatchClaim columns name the timelines `E`, `b`, `c`, `d` by number):
     claims `E ↔ b` and `E ↔ c` give `[[A, B, C]]` (`A` hangs on `T`, so
     first); a claim `b ↔ c` alone gives `[[B, C]]`; no claim gives `[]`; a
-    claim on `T` (drawn in no item, an ancestor card) and `b` gives `[]`.
+    claim on `T` and `b` gives `[[A, B]]` (`T` is an ancestor of `A`'s
+    member `E` and of no member of another group, so its ancestor card
+    stands behind `A`'s frame alone and `T` is drawn in `A`). (h) The shape
+    of a theme group whose MIDI file is no member: shape (a) with the root
+    `m` holding the span child `s` (offset 0, length 20) and `A [E, s]`;
+    `m` is drawn only as an ancestor card behind `A`'s frame, so the claims
+    `m ↔ b` and `m ↔ c` give `[[A, B, C]]`. (i) A shared root links
+    nothing: shape (a) with `T` also holding `F` (offset 0, length 10) and
+    `B [b, F]`; `T` is an ancestor of members of `A` and of `B`, drawn in
+    neither, so the claims `T ↔ c`, `T ↔ d` and `T ↔ b` give `[]`. The
+    cases and values are timetoalign's `record_stacks` on the same shapes.
     The `set` of `{stacks: [[A, B, C]]}` on the block writes
     `graphical.stacks` exactly so, journaled once and undone to a manifest
     without the key; `[[A]]` is refused `invalid_value` "a stack holds at
