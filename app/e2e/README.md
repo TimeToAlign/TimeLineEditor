@@ -1097,15 +1097,16 @@ height. Cases:
    the canvas at zoom 0.5 so that the row lies inside the window,
    `take_b`'s card clicked (its root `session`, 130.0 s, drawn once behind
    `group_1` and `group_3`). The timeline's block offers no mode: no
-   radio, in their place the line "Drawn once behind the groups that share
-   it: its elisions are not drawn while two or more groups share it.",
-   "Gaps between groups" listing `between "Exposition" and
-   "Recapitulation" 33″–44″`. Add stays: the once card is the ancestor
+   radio and no Automatic box, in their place the line "Drawn once behind
+   the groups that share it: the arrangement cuts its line between them,
+   and its stored elisions are not drawn while two or more groups share
+   it.", "Gaps drawn" listing `cut by the arrangement Session 33″–44″
+   between "Exposition" and "Recapitulation"`. Add stays: the once card is the ancestor
    card behind the row's first group, `group_1`, whose anchor `take_a`
    covers 0.0–30.0, so Add is `{start: 63.333333333333336, end:
    96.66666666666667}` into `session`, the middle third of 30.0–130.0 as
    binary64 (`session` is float). Then the summary reads "Drawn once, 1
-   elision", the row carries the note "not drawn while groups share it",
+   elision, 1 gap drawn", the row carries the note "not drawn while groups share it",
    and the drawing holds no element of it. A shared root is drawn once in
    every arrangement, `null` included, so the elision is drawn only where
    `session` is no longer shared: `take_b` taken out of `group_3` by one

@@ -281,13 +281,16 @@ test("a root drawn once offers no mode, keeps its elision undrawn, and draws it 
     into: { block, id: "session" },
     elision: { start: 63.333333333333336, end: 96.66666666666667 },
   });
-  await expect.poll(summary).toBe('Timeline Parent timeline "Session" Drawn once, 1 elision');
+  await expect
+    .poll(summary)
+    .toBe('Timeline Parent timeline "Session" Drawn once, 1 elision, 1 gap drawn');
   await expect(tile.getByRole("radio")).toHaveCount(0);
+  await expect(tile.getByRole("checkbox", { name: "Automatic" })).toHaveCount(0);
   await expect(tile.locator(".once")).toHaveText(
-    "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.",
+    "Drawn once behind the groups that share it: the arrangement cuts its line between them, and its stored elisions are not drawn while two or more groups share it.",
   );
-  await expect(tile.getByTestId("arranged-gaps").locator("li")).toHaveText([
-    'between "Exposition" and "Recapitulation" 33″–44″',
+  await expect(tile.getByTestId("drawn-gaps").locator("li")).toHaveText([
+    /^cut by the arrangement\s+Session\s+33″–44″\s+between "Exposition" and "Recapitulation"$/,
   ]);
   await expect(tile.locator(".rows .note")).toHaveText(["not drawn while groups share it"]);
   await settledDrawing(page, block);

@@ -14,10 +14,15 @@
  * elision shows; under Custom the stored elisions the card draws, a click
  * selecting one, `[×]` deleting it, Add elision and Remove all. A shared
  * root, drawn once behind the groups that hang on it, offers no mode (its
- * card reads none): one line saying it is drawn once and its elisions are
- * not drawn while two or more groups share it, the gaps between two of
- * its groups, read-only, and every stored elision of it, kept and not
- * drawn, each with a note saying so, Add elision and Remove all. The **group's** block
+ * card reads none): one line saying it is drawn once, cut by its
+ * arrangement, and its stored elisions are not drawn while two or more
+ * groups share it, and every stored elision of it, kept and not drawn,
+ * each with a note saying so, Add elision and Remove all. Every root's
+ * block lists, read-only, the gaps its card draws as layout records them,
+ * each with what draws it (stored, derived, carried from its group, cut by
+ * the arrangement), its timeline and its stretch; a card that reads a mode
+ * has the Automatic switch, unticking which keeps the derived gaps as
+ * stored elisions and states Custom. The **group's** block
  * wherever the selection lies in a group's frame, or in its editor: a
  * checkbox drawing the group's elisions, its elisions, Add elision and
  * Remove all. The **elision's** block, the form of one selected elision:
@@ -30,7 +35,8 @@
  * open the block that held the elision, and a close by a timeline's or a
  * group's button holds there too; which blocks are open, the typed text
  * and the refusals are the inspector's `PropertyDrafts`, kept while
- * another tab is shown. Every action is one command. With nothing to
+ * another tab is shown. Every action is one command, but unticking
+ * Automatic: one `add` of the derived gaps, then one `style`. With nothing to
  * configure, one hint line.
  */
 import type { Editing, LivePlacement, Subject } from "@timetoalign/tilie-arranger";
@@ -389,17 +395,39 @@ function toggled(
     {#if shown.shown !== null}
       {@render checkbox(shown.shown, "card-shown", "Draw behind its groups", rootKey)}
     {/if}
+    {#if shown.automatic !== null}
+      {@const automatic = shown.automatic}
+      <label class="check">
+        <input
+          type="checkbox"
+          name="elision-automatic"
+          checked={automatic.checked}
+          onchange={(event) => {
+            event.currentTarget.checked = automatic.checked;
+            send(rootKey, automatic.commands);
+          }}
+        />
+        Automatic
+      </label>
+    {/if}
     {#if shown.mode === "once"}
       <p class="once">{ONCE_LINE}</p>
     {:else if shown.mode !== null}
       {@render modes(shown.options, shown.mode, MODE_WORDS, rootKey)}
     {/if}
-    {#if shown.arranged.length > 0}
-      <div class="arranged" data-testid="arranged-gaps">
-        <span class="label" id="{uid}-arranged">Gaps between groups</span>
-        <ul aria-labelledby="{uid}-arranged">
-          {#each shown.arranged as gap (gap.key)}
-            <li><span>{gap.between}</span> <span>{gap.stretch}</span></li>
+    {#if shown.gaps.length > 0}
+      <div class="drawn" data-testid="drawn-gaps">
+        <span class="label" id="{uid}-drawn">Gaps drawn</span>
+        <ul aria-labelledby="{uid}-drawn">
+          {#each shown.gaps as gap (gap.key)}
+            <li>
+              <span class="origin">{gap.origin}</span>
+              <span>{gap.timeline}</span>
+              <span>{gap.stretch}</span>
+              {#if gap.between !== null}
+                <span>{gap.between}</span>
+              {/if}
+            </li>
           {/each}
         </ul>
       </div>
@@ -671,7 +699,7 @@ function toggled(
 
   .rows,
   .also ul,
-  .arranged ul {
+  .drawn ul {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
@@ -703,6 +731,9 @@ function toggled(
     grid-column: 1 / -1;
     color: #595959;
   }
+  .origin {
+    color: #595959;
+  }
 
   .actions {
     display: flex;
@@ -720,7 +751,7 @@ function toggled(
 
   .stretch,
   .also,
-  .arranged {
+  .drawn {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

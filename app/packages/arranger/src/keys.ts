@@ -315,8 +315,8 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
 
 /**
  * Delete on default gaps (`{id: T, part: ["elision"]}`): an automatic
- * elision is never deleted on its own, its root's Custom mode edits them;
- * refused. `null` when the selection holds none.
+ * elision is never deleted on its own; the Elisions tab's Automatic switch
+ * keeps them as stored elisions, which are; refused, naming the switch. `null` when the selection holds none.
  */
 function deleteDefaultGaps(context: KeyContext): boolean | null {
   const defaults = [...context.selection.values()].filter((address) => {
@@ -324,7 +324,9 @@ function deleteDefaultGaps(context: KeyContext): boolean | null {
     return element !== null && isDefaultGap(element);
   });
   if (defaults.length === 0) return null;
-  context.refuse("Automatic elisions are not deleted one by one: choose Custom to edit them.");
+  context.refuse(
+    "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.",
+  );
   return true;
 }
 

@@ -5733,8 +5733,10 @@ The keys (`gap-keys.test.ts`, the arranger's rules, the default
 granularity, grid 50):
 
 17. Delete on `{block: A, id: elision_5}` removes it; on a default gap it
-   refuses, "Automatic elisions are not deleted one by one: choose Custom
-   to edit them.", and dispatches nothing.
+   refuses, "Automatic elisions are not deleted one by one: untick
+   Automatic in the Elisions tab to keep them as stored elisions, then
+   delete them.", naming the switch that makes them deletable, and
+   dispatches nothing.
 18. `]` then Right on `elision_5` sets its end to 49; `[` then Left its
    start to 31, each one `set`; `[` and `]` are read by the character
    typed (`event.key`), never the physical key; with nothing selected they

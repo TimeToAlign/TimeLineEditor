@@ -119,7 +119,15 @@ export const MODE_WORDS: { readonly [mode in RootDrawn]: string } = {
 
 /** The line a root's block shows for a card drawn once, in place of the modes. */
 export const ONCE_LINE =
-  "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.";
+  "Drawn once behind the groups that share it: the arrangement cuts its line between them, and its stored elisions are not drawn while two or more groups share it.";
+
+/** What each origin of a drawn gap is called in the root's list (drawing.md sections 8.8 and 8.9). */
+export const GAP_WORDS: { readonly [origin in ExposedGap["origin"]]: string } = {
+  stored: "stored",
+  default: "derived",
+  carried: "carried from its group",
+  arrangement: "cut by the arrangement",
+};
 
 /** What a timeline's block summarises where its ancestor cards are hidden. */
 export const HIDDEN_WORD = "Hidden";
@@ -184,16 +192,35 @@ export interface ElisionRow {
 }
 
 /**
- * A gap a root drawn once cuts between two columns hanging on it
- * (section 8.8, Drawn once): read-only, no card elision.
+ * One gap the root's card draws, as layout records it (`ElisionExposure.gaps`):
+ * a stored card elision's, a derived one's, a group elision's carried into an
+ * ancestor card, or one the arrangement cuts in a card drawn once (section
+ * 8.8, Drawn once; a seam is none).
  */
-export interface ArrangedGap {
-  /** The two groups' IDs, joined: the pair is one per root. */
+export interface DrawnGap {
+  /** Its place in the card's list, from the left, with its origin: one per gap. */
   readonly key: string;
-  /** `between "G1" and "G2"`, the groups by name, else by ID, left to right. */
-  readonly between: string;
+  /** What draws it (`GAP_WORDS`). */
+  readonly origin: string;
+  /** The name of the timeline it lies on, else that timeline's ID. */
+  readonly timeline: string;
   /** Its elided stretch, `start–end` with the unit. */
   readonly stretch: string;
+  /**
+   * For a gap the arrangement cuts, the groups it lies between, `between
+   * "G1" and "G2"`, or `before "G"` / `after "G"` beyond the outer ones;
+   * `null` for any other gap.
+   */
+  readonly between: string | null;
+}
+
+/**
+ * The switch out of automatic elisions: ticked where the root's cascaded
+ * `elision-mode` is `auto`; its click sends `commands` in order.
+ */
+export interface AutomaticSwitch {
+  readonly checked: boolean;
+  readonly commands: readonly Command[];
 }
 
 /** One depth of the root's Rows: the timelines at that depth, and whether it is chosen. */
@@ -227,8 +254,10 @@ export interface RootElisions {
   readonly shown: Toggle | null;
   /** Full, Proportional, Custom for an ancestor card; Full and Custom for an ungrouped root; none while hidden or drawn once. */
   readonly options: readonly ModeOption<RootMode>[];
-  /** The gaps between the groups of a row it is drawn behind once, left to right; none elsewhere. */
-  readonly arranged: readonly ArrangedGap[];
+  /** Every gap the card draws, from the left, as layout records it; none while hidden. */
+  readonly gaps: readonly DrawnGap[];
+  /** The switch out of automatic elisions; `null` while hidden or drawn once, which read no mode. */
+  readonly automatic: AutomaticSwitch | null;
   /** What Proportional shows; `null` in any other mode. */
   readonly proportional: {
     /** Whether `elision-proportion` is `auto`. */
@@ -357,6 +386,9 @@ const nameOf = (timeline: TimelineManifest): string => timeline.name ?? timeline
 
 /** "1 elision", "2 elisions". */
 const counted = (n: number): string => (n === 1 ? "1 elision" : `${n} elisions`);
+
+/** "1 gap drawn", "2 gaps drawn". */
+const gapsDrawn = (n: number): string => (n === 1 ? "1 gap drawn" : `${n} gaps drawn`);
 
 /**
  * The middle third of the stretch `[from, to]` of `timeline`'s own axis, as
@@ -849,56 +881,100 @@ function groupName(manifest: Manifest, id: string): string {
 }
 
 /**
- * The gaps the arrangement cuts in a root's card drawn once
- * (exposure origin `arrangement`; a seam is none), left to right, each named
- * by the two groups whose anchors' stretches it separates on the root's
- * axis: the group whose anchor ends last at or before the gap's start, and
- * the one whose anchor starts first at or after its end, among the groups
- * the card lies behind. Pairing by stretch, never by position in the list,
- * keeps a gap with its groups where touching anchors (a seam) come before it.
+ * The groups a gap the arrangement cuts in a root's card drawn once lies
+ * between, named by the anchors' stretches on the root's axis among the
+ * groups the card lies behind: the group whose anchor ends last at or
+ * before the gap's start, and the one whose anchor starts first at or after
+ * its end; beyond the outer anchors only one of them. Pairing by stretch,
+ * never by position in the list, keeps a gap with its groups where touching
+ * anchors (a seam) come before it.
  */
-function arrangedGaps(
+function betweenOf(manifest: Manifest, of: RootOf, gap: ExposedGap): string | null {
+  const anchors = anchorsOf(manifest).filter(
+    (anchor) => anchor.root === of.root.id && of.groups.includes(anchor.group),
+  );
+  const start = toRational(gap.start);
+  const end = toRational(gap.end);
+  let left: { group: string; end: Rational } | undefined;
+  let right: { group: string; start: Rational } | undefined;
+  for (const anchor of anchors) {
+    const from = toRational(anchor.start);
+    const to = toRational(anchor.end);
+    if (to.compare(start) <= 0 && (left === undefined || to.compare(left.end) > 0)) {
+      left = { group: anchor.group, end: to };
+    }
+    if (from.compare(end) >= 0 && (right === undefined || from.compare(right.start) < 0)) {
+      right = { group: anchor.group, start: from };
+    }
+  }
+  const named = (group: string) => `"${groupName(manifest, group)}"`;
+  if (left !== undefined && right !== undefined) {
+    return `between ${named(left.group)} and ${named(right.group)}`;
+  }
+  if (left !== undefined) return `after ${named(left.group)}`;
+  if (right !== undefined) return `before ${named(right.group)}`;
+  return null;
+}
+
+/**
+ * Every gap the root's card draws, from the left, read from the exposure
+ * layout gives of it, never computed again: each with its origin, its
+ * timeline and its elided stretch, a gap the arrangement cuts also with the
+ * groups it lies between.
+ */
+function drawnGaps(
   manifest: Manifest,
   of: RootOf,
   exposure: ElisionExposure | undefined,
-): ArrangedGap[] {
-  const gaps = exposure?.gaps.filter((gap) => gap.origin === "arrangement") ?? [];
-  if (gaps.length === 0) return [];
-  const anchors = anchorsOf(manifest)
-    .filter((anchor) => anchor.root === of.root.id && of.groups.includes(anchor.group))
-    .map((anchor) => ({
-      group: anchor.group,
-      start: toRational(anchor.start),
-      end: toRational(anchor.end),
-    }));
-  return gaps.flatMap((gap) => {
-    const start = toRational(gap.start);
-    const end = toRational(gap.end);
-    let left: (typeof anchors)[number] | undefined;
-    let right: (typeof anchors)[number] | undefined;
-    for (const anchor of anchors) {
-      if (
-        anchor.end.compare(start) <= 0 &&
-        (left === undefined || anchor.end.compare(left.end) > 0)
-      ) {
-        left = anchor;
-      }
-      if (
-        anchor.start.compare(end) >= 0 &&
-        (right === undefined || anchor.start.compare(right.start) < 0)
-      ) {
-        right = anchor;
-      }
-    }
-    if (left === undefined || right === undefined) return [];
+): DrawnGap[] {
+  return (exposure?.gaps ?? []).flatMap((gap, index) => {
+    const timeline = timelineIn(manifest, gap.timeline);
+    if (timeline === undefined) return [];
     return [
       {
-        key: JSON.stringify([left.group, right.group]),
-        between: `between "${groupName(manifest, left.group)}" and "${groupName(manifest, right.group)}"`,
-        stretch: stretchText(of.root, gap.start, gap.end),
+        key: JSON.stringify([index, gap.origin]),
+        origin: GAP_WORDS[gap.origin],
+        timeline: nameOf(timeline),
+        stretch: stretchText(timeline, gap.start, gap.end),
+        between: gap.origin === "arrangement" ? betweenOf(manifest, of, gap) : null,
       },
     ];
   });
+}
+
+/**
+ * The switch out of automatic elisions of a root's cards (drawing.md
+ * section 8.9, Modes): ticked where the cascaded `elision-mode` is `auto`.
+ * Unticking stores the elisions the card derives as card elisions of the
+ * root (one `add`, its IDs minted by the store) where it draws Proportional,
+ * then states `custom` on the root's rule, so that the card draws what it
+ * drew and each gap is a stored elision to select and delete; ticking
+ * states `auto` again, which draws the stored elisions as long as one is
+ * kept (Remove all gives the derived ones back). `null` while the card is
+ * hidden or drawn once, which reads no mode.
+ */
+function automaticSwitch(
+  view: View,
+  block: Block,
+  drawing: Drawing,
+  of: RootOf,
+  exposure: ElisionExposure | undefined,
+): AutomaticSwitch | null {
+  if (exposure === undefined || exposure.drawn === "once") return null;
+  const select = rootSelector(of.root.id);
+  if (exposure.mode !== "auto") {
+    return {
+      checked: false,
+      commands: [styleCommand(block.id, select, { "elision-mode": "auto" })],
+    };
+  }
+  const stored =
+    exposure.drawn === "proportional" ? defaultsStored(view, block.id, drawing, of.key) : null;
+  const defaults = stored === null || "refused" in stored ? [] : [stored];
+  return {
+    checked: true,
+    commands: [...defaults, styleCommand(block.id, select, { "elision-mode": "custom" })],
+  };
 }
 
 /**
@@ -964,7 +1040,8 @@ export function rootElisionsOf(
     mode,
     shown,
     options: rootOptions(view, block, drawing, of, mode, exposure),
-    arranged: arrangedGaps(manifest, of, exposure),
+    gaps: drawnGaps(manifest, of, exposure),
+    automatic: automaticSwitch(view, block, drawing, of, exposure),
     proportional,
     custom,
   };
@@ -1327,7 +1404,10 @@ const stretchOf = (form: ElisionForm): string =>
  * one); the block holding it and the form's own block are open without a
  * click, every other block is collapsed. An action taken in a block opens
  * it under its own key (`keeps`), so that it stays open once the selection
- * leaves it.
+ * leaves it. A root's summary names its mode, under Custom and Drawn once
+ * the count of its listed elisions, and under Proportional and Drawn once
+ * the count of the gaps its card draws, which no row lists there (derived
+ * gaps, the arrangement's cuts).
  */
 export function blocksOf(
   root: RootElisions | null,
@@ -1340,6 +1420,10 @@ export function blocksOf(
   const inRoot = selected !== null && !inGroup && root !== null;
   const custom = root?.custom ?? null;
   const rootCount = custom === null ? "" : `, ${counted(custom.rows.length)}`;
+  const rootGaps =
+    root?.mode === "proportional" || root?.mode === "once"
+      ? `, ${gapsDrawn(root.gaps.length)}`
+      : "";
   const rootOwn = root === null ? "" : addressKey(root.address);
   const frame = group === null ? null : inBlock(group.block, idAddress(group.group));
   const groupOwn = frame === null ? "" : addressKey(frame);
@@ -1350,7 +1434,8 @@ export function blocksOf(
         : {
             kind: "timeline",
             title: root.title,
-            summary: root.mode === null ? HIDDEN_WORD : `${MODE_WORDS[root.mode]}${rootCount}`,
+            summary:
+              root.mode === null ? HIDDEN_WORD : `${MODE_WORDS[root.mode]}${rootCount}${rootGaps}`,
             key: blockKey(root.address, inRoot ? selected : null),
             keeps: rootOwn,
             opened: inRoot,

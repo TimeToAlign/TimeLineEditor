@@ -244,6 +244,54 @@ describe("what the blocks read", () => {
     });
   });
 
+  it("lists the gaps a card draws, each by what draws it, as layout records them", () => {
+    const gapRows = (root: RootElisions | null) =>
+      root?.gaps.map((gap) => [gap.origin, gap.timeline, gap.stretch, gap.between]);
+    const stored = opened(STORED);
+    expect(gapRows(rootOf(stored, { id: "score" }))).toEqual([
+      ["stored", "Score", "0–16 ♩", null],
+      ["carried from its group", "Recording", "0″–2″", null],
+      ["stored", "Score", "32–48 ♩", null],
+      ["stored", "Score", "48–56 ♩", null],
+    ]);
+    const inside = opened(INSIDE);
+    const derived = rootOf(inside, { id: "piece" });
+    expect(gapRows(derived)).toEqual([
+      ["derived", "First", "0–8 ♩", null],
+      ["derived", "First", "16–32 ♩", null],
+      ["derived", "Second", "1–31 ♩", null],
+    ]);
+    expect(derived?.gaps.length).toBe(pieceExposure(drawn(inside)).gaps.length);
+    const members = rootOf(opened(MEMBERS), { id: "piece" })?.gaps.map((gap) => gap.origin);
+    expect([...(members ?? [])].sort()).toEqual([
+      "carried from its group",
+      "carried from its group",
+      "derived",
+      "derived",
+    ]);
+  });
+
+  it("reads the Automatic switch from the cascaded mode", () => {
+    const inside = opened(INSIDE);
+    const piece = rootOf(inside, { id: "piece" })?.automatic;
+    const [add, custom] = piece?.commands ?? [];
+    expect([piece?.checked, (add as { type?: string } | undefined)?.type, custom]).toEqual([
+      true,
+      "add",
+      rootStyle("piece", { "elision-mode": "custom" }),
+    ]);
+    expect(piece?.commands.length).toBe(2);
+    const stored = opened(STORED);
+    expect(rootOf(stored, { id: "score" })?.automatic).toEqual({
+      checked: true,
+      commands: [rootStyle("score", { "elision-mode": "custom" })],
+    });
+    expect(rootOf(stored, { id: "session" })?.automatic).toEqual({
+      checked: false,
+      commands: [rootStyle("session", { "elision-mode": "auto" })],
+    });
+  });
+
   it("reads session Full and page Custom", () => {
     const store = opened(STORED);
     expect(rootOf(store, { id: "session" })?.mode).toBe("full");
@@ -517,7 +565,7 @@ describe("the Elisions tab", () => {
   it("tells a timeline's block from a group's by their names, both collapsed", () => {
     show(opened(MEMBERS), [{ id: "excerpt" }]);
     expect(blocks()).toEqual([
-      ["elisions", 'Timeline Parent timeline "Piece" Proportional', "false", true],
+      ["elisions", 'Timeline Parent timeline "Piece" Proportional, 4 gaps drawn', "false", true],
       ["group-elisions", 'Group Elisions in group "Theme" Custom, 2 elisions', "false", true],
     ]);
   });
@@ -554,7 +602,7 @@ describe("the Elisions tab", () => {
       INSIDE,
       { id: "second", part: ["elision"] },
       [
-        ["elisions", 'Timeline Parent timeline "Piece" Proportional', "true", false],
+        ["elisions", 'Timeline Parent timeline "Piece" Proportional, 3 gaps drawn', "true", false],
         ["elision-form", 'Elision Elision on "Second" 1–31 ♩, automatic', "true", false],
       ],
     ],
@@ -614,7 +662,7 @@ describe("the Elisions tab", () => {
         type: "remove",
         targets: [at("elision_1"), at("elision_4"), at("elision_5"), at("elision_6")],
       },
-      "Proportional",
+      "Proportional, 3 gaps drawn",
     ],
   ])("keeps the block that held elision_5 open after %s", (_, control, command, summary) => {
     const store = opened(STORED);
@@ -640,7 +688,7 @@ describe("the Elisions tab", () => {
     hide();
     show(store, [{ id: "excerpt" }], null, null, drafts);
     expect(blocks()).toEqual([
-      ["elisions", 'Timeline Parent timeline "Piece" Proportional', "false", true],
+      ["elisions", 'Timeline Parent timeline "Piece" Proportional, 2 gaps drawn', "false", true],
       ["group-elisions", 'Group Elisions in group "Theme" Custom, 0 elisions', "true", false],
     ]);
   });
@@ -912,6 +960,62 @@ describe("the Elisions tab", () => {
     expect(part("elisions")?.querySelectorAll(".rows li")).toHaveLength(3);
   });
 
+  it("unticks Automatic: the drawn gaps stored where they are drawn, Custom stated, undone in two", () => {
+    const store = opened(INSIDE);
+    const before = gapEdges(drawn(store));
+    const stretches = rootOf(store, { id: "piece" })?.gaps.map((gap) => [
+      gap.timeline,
+      gap.stretch,
+    ]);
+    show(store, [{ id: "piece" }]);
+    const automatic = () => input("elision-automatic", part("elisions"));
+    expect(automatic()?.checked).toBe(true);
+    const ids = storeMints("elision", "elision", "elision");
+    click(automatic());
+    expect(store.journal.length - base).toBe(2);
+    const [add, custom] = commands(store).slice(base);
+    expect([(add as { type?: string; ids?: unknown } | undefined)?.ids, custom]).toEqual([
+      ids,
+      rootStyle("piece", { "elision-mode": "custom" }),
+    ]);
+    expect([automatic()?.checked, checked("elisions")]).toEqual([false, ["custom"]]);
+    const after = rootOf(store, { id: "piece" });
+    expect(after?.gaps.map((gap) => [gap.origin, gap.timeline, gap.stretch])).toEqual(
+      (stretches ?? []).map(([timeline, stretch]) => ["stored", timeline, stretch]),
+    );
+    expect(rowsOf(after?.custom?.rows ?? [])).toEqual(
+      (stretches ?? []).map(([timeline, stretch]) => ["—", timeline, stretch]),
+    );
+    expect(gapEdges(drawn(store)).map(([, x1, x2]) => [x1, x2])).toEqual(
+      before.map(([, x1, x2]) => [x1, x2]),
+    );
+    click(part("elisions")?.querySelectorAll<HTMLButtonElement>(".rows .delete")[0]);
+    expect(last(store)).toEqual({ type: "remove", targets: [at(ids[0] ?? "")] });
+    expect(part("elisions")?.querySelectorAll(".rows li")).toHaveLength(2);
+    store.undo();
+    store.undo();
+    store.undo();
+    flushSync();
+    expect([automatic()?.checked, checked("elisions")]).toEqual([true, ["proportional"]]);
+    expect(rootOf(store, { id: "piece" })?.gaps.map((gap) => gap.origin)).toEqual([
+      "derived",
+      "derived",
+      "derived",
+    ]);
+  });
+
+  it("ticks Automatic again by stating auto, one entry", () => {
+    const store = opened(STORED);
+    show(store, [{ id: "session" }]);
+    const automatic = () => input("elision-automatic", part("elisions"));
+    expect(automatic()?.checked).toBe(false);
+    const at0 = store.journal.length;
+    click(automatic());
+    expect(store.journal.length - at0).toBe(1);
+    expect(last(store)).toEqual(rootStyle("session", { "elision-mode": "auto" }));
+    expect(automatic()?.checked).toBe(true);
+  });
+
   it("switches whether a frame draws its elisions", () => {
     const store = storeOf(STORED);
     show(store, [{ id: "theme" }]);
@@ -1153,7 +1257,9 @@ describe("a shared root drawn once", () => {
   };
 
   const arrangedOf = (root: RootElisions | null) =>
-    root?.arranged.map((gap) => [gap.between, gap.stretch]);
+    root?.gaps.flatMap((gap) =>
+      gap.origin === "cut by the arrangement" ? [[gap.between, gap.stretch]] : [],
+    );
 
   it("records one card per root, under the first group's key, behind every group", () => {
     const cards = sideBySide(opened(ARRANGED)).boxes.flatMap((box) =>
@@ -1272,15 +1378,16 @@ describe("a shared root drawn once", () => {
       const section = document.querySelector('[data-testid="elisions"]');
       const heading = section?.querySelector('[data-testid="elisions-expand"]')?.textContent;
       expect(heading?.replace(/\s+/g, " ").trim()).toBe(
-        'Timeline Parent timeline "Session" Drawn once, 1 elision',
+        'Timeline Parent timeline "Session" Drawn once, 1 elision, 1 gap drawn',
       );
       expect(section?.querySelectorAll('input[type="radio"]').length).toBe(0);
       expect(section?.querySelector(".once")?.textContent).toBe(
-        "Drawn once behind the groups that share it: its elisions are not drawn while two or more groups share it.",
+        "Drawn once behind the groups that share it: the arrangement cuts its line between them, and its stored elisions are not drawn while two or more groups share it.",
       );
-      const gaps = [...(section?.querySelectorAll('[data-testid="arranged-gaps"] li') ?? [])];
-      expect(gaps.map((gap) => gap.textContent)).toEqual([
-        'between "Exposition" and "Recapitulation" 33″–44″',
+      expect(section?.querySelector('input[name="elision-automatic"]')).toBe(null);
+      const gaps = [...(section?.querySelectorAll('[data-testid="drawn-gaps"] li') ?? [])];
+      expect(gaps.map((gap) => gap.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+        'cut by the arrangement Session 33″–44″ between "Exposition" and "Recapitulation"',
       ]);
       expect(section?.querySelector(".count")?.textContent).toBe("1 elision");
       expect(section?.querySelector(".rows .note")?.textContent).toBe(

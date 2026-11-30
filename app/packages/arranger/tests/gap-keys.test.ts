@@ -108,7 +108,9 @@ describe("Delete on gaps", () => {
     const pressed = press(INSIDE, [automatic("first")], ["Delete"]);
     expect([pressed.taken, pressed.refused, pressed.dispatched]).toEqual([
       [true],
-      ["Automatic elisions are not deleted one by one: choose Custom to edit them."],
+      [
+        "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.",
+      ],
       [],
     ]);
   });

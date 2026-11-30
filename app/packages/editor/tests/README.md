@@ -3103,8 +3103,9 @@ block open by the selection alone, each of the form's Delete elision, the
 `×` of `elision_5`'s row and the timeline's Remove all sends its one
 `remove` and leaves the block open: `score` selected afterwards shows
 `Timeline Parent timeline "Score" Custom, 2 elisions` (after Remove all,
-which leaves nothing stored, `… Proportional`, the mode the card falls
-back to) with `aria-expanded` "true" and its region shown, where without
+which leaves nothing stored, `… Proportional, 3 gaps drawn`, the mode the
+card falls back to and the three gaps it then derives, which no row lists
+(see "What the card draws" below)) with `aria-expanded` "true" and its region shown, where without
 the action it shows collapsed. A block never acted in stays as its own
 key says: in `group_elided_members`, `elision_1` (a group elision of
 `excerpt`) selected, its group's Remove all sent, then `excerpt` selected
@@ -3158,6 +3159,56 @@ elision", one row "—" Recording "0″–2″", Remove all one `remove` of
 of `group_elided_members` from the frame: "2 elisions", rows
 "Development" Excerpt "2–8 ♩" and "—" Phrase "2–6 ♩", Add into the first
 member `excerpt` `{start: [16, 3], end: [32, 3]}`.
+
+**What the card draws** (drawing.md §§8.8, 8.9; read from layout's
+exposure of the card, `Drawing.elisions`, never computed again). The
+root's block lists every gap its card draws, from the left, each with
+what draws it ("stored", "derived", "carried from its group", "cut by the
+arrangement"), its timeline's name and its elided stretch, and, for a cut,
+the groups it lies between (`between "G1" and "G2"`, `before "G"` or
+`after "G"` beyond the outer anchors). What proves it, unmounted:
+- `score` (stored, Custom): stored "Score" "0–16 ♩"; carried from its
+  group "Recording" "0″–2″" (`elision_3`, `group_1`'s group elision on
+  `recording` 0.0–2.0, carried into the ancestor card behind its frame);
+  stored "32–48 ♩"; stored "48–56 ♩" (`elision_1` on the hidden `coda` is
+  drawn nowhere, so not listed). A list of the stored elisions alone
+  would miss the carried gap.
+- `piece` (inside, `auto` resolving to Proportional): derived "First"
+  "0–8 ♩", derived "First" "16–32 ♩", derived "Second" "1–31 ♩" (the
+  three gaps the Custom switch below stores), as many as layout's
+  exposure of the card holds.
+- `session` drawn once (Drawn once, below): one cut, "Session" "33″–44″"
+  `between "Exposition" and "Recapitulation"`.
+The summary counts the gaps where no row lists them: under Proportional
+and Drawn once it reads `…, N gaps drawn`: `piece` (inside) `Proportional,
+3 gaps drawn`; `piece` (members) `Proportional, 4 gaps drawn` (two
+derived, the two group elisions carried), `…, 2 gaps drawn` once the
+group's Remove all removed them; `session` drawn once `Drawn once, 1
+elision, 1 gap drawn` (the one cut; the stored elision is counted and
+kept, not drawn). Where every drawn gap were left out of the summary, a
+card drawing gaps would read as eliding nothing, which is the defect this
+proves fixed.
+
+**Automatic** (drawing.md §8.9, Modes: `auto` is `custom` where a stored
+card elision lies on the root or below it, else `proportional`). A card
+that reads a mode (neither hidden nor drawn once) has the checkbox
+"Automatic", ticked where the cascaded `elision-mode` is `auto`. Read:
+`piece` (inside) ticked, its click sending one `add` of the derived gaps
+then `style` `{elision-mode: custom}` on `{id: piece, part: [card]}`;
+`score` (stored, `auto` resolving to Custom) ticked, its click sending the
+`style` alone (nothing derived to store); `session` (stored, its rule
+Full) unticked, its click sending `{elision-mode: auto}`, one entry, after
+which it is ticked. Mounted, on `piece` (inside): unticking adds two
+journal entries, the `add` with the IDs the store's seeded minter gives
+(`storeMints`) and the `style`; the box is unticked and the mode reads
+Custom; the drawn gaps now all read "stored" with the stretches they had as
+derived, the Custom rows list the same three, and every gap's edges `x1`,
+`x2` in the drawing equal those before (the view does not jump). The `×`
+of the first row then sends one `remove` of the first minted ID, leaving
+two rows. Three undos give Automatic ticked, Proportional and three
+derived gaps back. A drawn-once card has no switch: its line says the
+arrangement cuts its line between the groups, and its cuts are listed,
+never stored (see Drawn once).
 
 **Switch** (drawing.md §8.9, Modes; each one command, one entry,
 mounted). On `piece` (inside): Full sends `{type: style, select:
@@ -3279,12 +3330,13 @@ elisions on a card behind one frame). What proves the reading:
   would give: nothing recorded there). `{id: take_b}` shows `session` the
   same way. Drawn once, the block offers no mode (no option, so no radio a
   click could not change anything by) and no Proportional settings.
-- **The arrangement's gaps, read-only.** `score`'s block lists nothing
-  under "Gaps between groups": its anchors' stretches touch at 16 and 32 ♩, so its
+- **The arrangement's gaps, read-only.** `score`'s block lists no cut
+  under "Gaps drawn": its anchors' stretches touch at 16 and 32 ♩, so its
   axis has seams there and no gap, and a seam leaves out nothing, is no gap
   and is not exposed (drawing.md section 3.2, Seams); `session`'s lists
   `between "Exposition" and "Recapitulation"` with its elided stretch as
-  layout exposes it, "33″–44″". They are not card elisions: the count and
+  layout exposes it, "33″–44″", under "Gaps drawn" with the word "cut by
+  the arrangement". They are not card elisions: the count and
   the rows hold none of them; the default elision `{id: score, part:
   [elision]}`, which is their address, has no form (only a gap of origin
   `default` has), and with no mode offered nothing stores them. In the
@@ -3310,12 +3362,14 @@ elisions on a card behind one frame). What proves the reading:
   63.333333333333336, end: 96.66666666666667}` (an elision drawn there once
   `session` is no longer shared). Mounted (the tab, the block's
   `arrangement` stated by one `set` so that the arranger's drawing is the
-  one in that order): the summary reads "Drawn once, 1 elision", no mode
-  radio is rendered, the line "Drawn once behind the groups that share it:
-  its elisions are not drawn while two or more groups share it." stands in their
-  place, "Gaps between groups" holds the one item `between "Exposition"
-  and "Recapitulation" 33″–44″`, the count reads "1 elision", and the row
-  carries the note.
+  one in that order): the summary reads "Drawn once, 1 elision, 1 gap
+  drawn", no mode radio and no Automatic box is rendered, the line "Drawn
+  once behind the groups that share it: the arrangement cuts its line
+  between them, and its stored elisions are not drawn while two or more
+  groups share it." stands in their place, "Gaps drawn" holds the one item
+  `cut by the arrangement Session 33″–44″ between "Exposition" and
+  "Recapitulation"`, the count reads "1 elision", and the row carries the
+  note.
 - **No proportion where drawn once.** With a group elision on
   `development` 4–12, the block's own drawing exposes ONE ancestor card of
   `score`, under `group_1`'s key, drawn `once` with the proportion 1
