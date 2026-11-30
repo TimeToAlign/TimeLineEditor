@@ -23,9 +23,8 @@ import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { NumberType } from "@timetoalign/timetoshare";
 import { packed } from "../arrangement.ts";
 import type { DrawnAxis } from "../boxes.ts";
-import { CARD_SPACING, K, P, SHADOW_OFFSET, STANDARD_GAP } from "../constants.ts";
+import { CARD_SPACING, COMMON_UNIT, K, P, SHADOW_OFFSET, STANDARD_GAP } from "../constants.ts";
 import type { DrawnElement } from "../elements.ts";
-import type { AncestorElisions } from "../elisions.ts";
 import {
   arrangementSource,
   carriedGaps,
@@ -54,6 +53,7 @@ import {
   frameRoom,
   type LaidAncestorCard,
   lineAt,
+  protectedSpan,
   reachesOf,
 } from "./ancestors.ts";
 import { axesOf } from "./axes.ts";
@@ -131,28 +131,35 @@ interface OnceCard {
   readonly drawn: boolean;
 }
 
-/** An ancestor card at its block's shared scale (section 8.8, One scale). */
+/** An ancestor card at its block's one scale (section 8.8, One scale). */
 interface Uniform {
-  /** The card with `LA` its root's shared length and `xs` its root's start in its frame. */
+  /** The card with `LA` its root's length at the one scale. */
   readonly at: Behind;
-  /** Its root laid out alone at that length, without any gap. */
+  /** Its root laid out alone at that length, without any gap, and on its cut axis. */
   readonly first: MemberLayout;
-  /** The zero of its root's axis. */
-  readonly zero: Real;
+  readonly layout: MemberLayout;
+  readonly axis: CardAxis | undefined;
+  /** The position of a value of its root's axis from the one start `X0`, in place coordinates. */
+  readonly X: (t: Real) => number;
+  /** Its root is cut between and beyond its frames' stretches (its mode `auto` or `proportional`). */
+  readonly cut: boolean;
   /** The start `s0'` of its root's line in that layout. */
   readonly s0: number;
 }
 
-/** The elisions of a card drawn at its block's shared scale: none, every mode drawing it whole. */
-function noElisions(at: Behind): AncestorElisions {
-  return {
-    mode: "full",
-    proportion: 1,
-    automatic: false,
-    depths: [],
-    display: derivedDisplay(at.style),
-    axis: undefined,
-  };
+/** A gap a root of the common unit is cut by at the one scale: from `s` to `e` on its own axis. */
+interface Cut {
+  readonly s: Real;
+  readonly e: Real;
+}
+
+/** Where a root is cut at the one scale, and where its values lie from `X0`. */
+interface Cuts {
+  readonly gaps: readonly Cut[];
+  readonly cut: boolean;
+  readonly X: (t: Real) => number;
+  /** The natural width `along(e − s)` of a stretch, in place coordinates. */
+  readonly natural: (s: Real, e: Real) => number;
 }
 
 /** How far a frame's displayed kept ancestor cards reach beyond it. */
@@ -198,7 +205,34 @@ export function rowLayout(
   const shared = new Set(rows.flatMap((row) => row.roots));
   // The once cards are found on the items as first laid out: what they read of the row, its
   // frames' places, widths and heights and the block's columns, no ancestor row moves.
-  const placed = placeItems(context, block, top, new Map(), [], { order });
+  // One scale (section 8.8): in a block arranged one under another, every root of the common unit
+  // drawn as an ancestor card, once or kept, and every frame hanging on one are drawn at one scale,
+  // `L` canvas units for `Umax`, the longest of those roots' covered stretches: a root's line and
+  // the line of a frame's anchor below it give one second one length, so the frames lie over their
+  // stretches of the roots behind them.
+  const arrangedVertically =
+    stacked && placement.arrangement !== null && placement.arrangement !== undefined;
+  const common = (at: Behind) =>
+    arrangedVertically && at.ancestor.root.timeline.unit === COMMON_UNIT;
+  const firstPlaced = placeItems(context, block, top, new Map(), [], { order });
+  const firstAts = behind(
+    context,
+    block,
+    firstPlaced,
+    laidOut(context, firstPlaced, measure).horizontal.s0,
+  );
+  const scaled = oneScale(firstAts.filter(common), placement.length);
+  const lengths = new Map<string, number>();
+  if (scaled !== undefined) {
+    for (const [id, at] of firstAnchors(firstAts.filter(common), rows)) {
+      lengths.set(id, scaled.along(at.lambda) / at.item.scale);
+    }
+  }
+  const arranged = { order, lengths };
+  // The once cards are found on the items as first laid out: what they read of the row, its
+  // frames' places, widths and heights and the block's columns, no ancestor row moves.
+  const placed =
+    lengths.size === 0 ? firstPlaced : placeItems(context, block, top, new Map(), [], arranged);
   const before = laidOut(context, placed, measure);
   const { horizontal } = before;
   const s0 = horizontal.s0;
@@ -222,106 +256,139 @@ export function rowLayout(
   const ats = new Map(
     behind(context, block, placed, s0).map((at) => [placeKeyText(at.key), at] as const),
   );
-
-  // One scale (section 8.8): in a block arranged one under another, every root drawn as an
-  // ancestor card, once or kept, whose unit is that of a shared root is drawn whole at one scale
-  // for its unit, the longest of them taking the block's graphical length, so that those roots
-  // stand in true proportion.
-  const arrangedVertically =
-    stacked && placement.arrangement !== null && placement.arrangement !== undefined;
-  const sharedUnits = new Set(
-    [...ats.values()]
-      .filter((at) => shared.has(at.ancestor.root.timeline.id))
-      .map((at) => at.ancestor.root.timeline.unit),
+  const atShared = (at: Behind) => scaled !== undefined && common(at);
+  // A shared root of the common unit is drawn behind each group hanging on it, not once.
+  const commonRoots = new Set(
+    [...ats.values()].filter(atShared).map((at) => at.ancestor.root.timeline.id),
   );
-  const atShared = (at: Behind) =>
-    arrangedVertically && sharedUnits.has(at.ancestor.root.timeline.unit);
-  const longest = new Map<string, Real>();
-  for (const at of ats.values()) {
-    if (!atShared(at)) continue;
-    const unit = at.ancestor.root.timeline.unit;
-    const lambdaR = add(at.te, negate(at.ts));
-    const known = longest.get(unit);
-    if (known === undefined || compareReal(lambdaR, known) > 0) longest.set(unit, lambdaR);
-  }
-  /** The length in place coordinates of the stretch `t` of the axis of `at`'s root, at the shared scale. */
-  const alongShared = (at: Behind, t: Real): number =>
-    placement.length * proportion(t, known(longest, at.ancestor.root.timeline.unit));
+  // Where each root of the common unit is cut, the same behind every frame: by the mode of its first card.
+  const cutsFound = new Map<string, Cuts>();
+  const cutsOf = (at: Behind, first: MemberLayout): Cuts => {
+    const id = at.ancestor.root.timeline.id;
+    const found = cutsFound.get(id);
+    if (found !== undefined) return found;
+    const cards = [...ats.values()].filter(
+      (each) => atShared(each) && each.ancestor.root.timeline.id === id,
+    );
+    const head = nth(cards, 0);
+    const made = cutsAlong(first.scope, cards.map(protectedSpan), oneScaleCuts(head.style), (t) =>
+      scaled === undefined ? 0 : scaled.along(t),
+    );
+    cutsFound.set(id, made);
+    return made;
+  };
   const uniformFound = new Map<string, Uniform>();
-  /** The ancestor card `at` at the shared scale: its root laid out alone at its shared length. */
+  /**
+   * The ancestor card `at` at the one scale: its root laid out alone at its length there, on its
+   * cut axis, `X` the position of a value of its axis from the one start `X0`.
+   */
   const uniformOf = (at: Behind): Uniform => {
     const key = placeKeyText(at.key);
     const found = uniformFound.get(key);
     if (found !== undefined) return found;
     const scale = at.item.scale;
-    const LA = alongShared(at, add(at.te, negate(at.ts))) / scale;
+    const lambdaR = add(at.te, negate(at.ts));
+    const LA = (scaled === undefined ? 0 : scaled.along(lambdaR)) / scale;
     const first = alone(context, block, { ...at, LA });
-    const zero = first.scope.rootEntry.start;
-    // `R`'s start lies left of `M`'s start at `s0` by `M`'s offset on `R` at the shared scale.
-    const xs = s0 - alongShared(at, add(at.below, negate(zero))) / scale;
+    const cuts = cutsOf(at, first);
+    const scope = first.scope;
+    const local = (t: Real) => cuts.X(t) / scale;
+    const gaps: PlacedGap[] = cuts.gaps.map(({ s, e }) => ({
+      source: arrangementSource(scope, at.style, s, e, (scope.u(s) + scope.u(e)) / 2),
+      a: s,
+      b: e,
+      n: cuts.natural(s, e) / scale,
+      g: STANDARD_GAP / scale,
+      left: local(s),
+      right: local(e),
+      entry: scope.rootEntry,
+    }));
+    const axis = gaps.length === 0 ? undefined : placedAxis(scope, gaps, [], local);
+    const layout =
+      axis === undefined ? first : layoutScope(withAxis(scope, axis), at.key, undefined);
     const made: Uniform = {
-      at: { ...at, LA, xs },
+      at: { ...at, LA },
       first,
-      zero,
+      layout,
+      axis,
+      X: cuts.X,
+      cut: cuts.cut,
       s0: columnsOf([aloneItem({ at: { ...at, LA } }, first)]).s0,
     };
     uniformFound.set(key, made);
     return made;
   };
-  /**
-   * The top, in its frame's item coordinates, of the card `at` at the shared scale: a group's such
-   * cards stand one under another above its frame in the order of its ancestor cards, the lowest
-   * the block's spacing above the frame's top and each the spacing above the next.
-   */
-  const topAbove = (at: Behind): number => {
-    const own = [...ats.values()].filter((each) => each.key.item === at.key.item && atShared(each));
-    const index = own.findIndex((each) => placeKeyText(each.key) === placeKeyText(at.key));
-    const gap = spacing / at.item.scale;
-    let top = 0;
-    for (const each of own.slice(index).reverse()) top = top - gap - uniformOf(each).first.height;
-    return top;
-  };
+  const atOf = (group: string, root: string) =>
+    ats.get(placeKeyText({ item: group, member: root }));
+  // At the one scale every item hanging on a root of the common unit stands where its first
+  // anchor's start lies on that root, every such root starting at one abscissa `X0`: `uniformX`
+  // holds its x less `X0`. Its first anchor: on a shared root, as core lists them, else its first
+  // ancestor card of the common unit.
+  const uniformX = new Map<string, number>();
+  const stacks = stacksOf(manifest);
+  const uniform = commonRoots.size > 0;
+  if (uniform) {
+    const anchors = firstAnchors([...ats.values()].filter(atShared), rows);
+    for (const item of placed) {
+      const at = anchors.get(item.key.item);
+      if (at !== undefined)
+        uniformX.set(item.key.item, uniformOf(at).X(at.below) - item.scale * s0);
+    }
+    // An item of a stack placed by no root stands at the x of the first of its stack's items that is.
+    for (const item of placed) {
+      const id = item.key.item;
+      if (uniformX.has(id)) continue;
+      const by = stacks.find((each) => each.includes(id))?.find((each) => uniformX.has(each));
+      if (by !== undefined) uniformX.set(id, known(uniformX, by));
+    }
+  }
   const uniformRoots = new Map<string, ElidedRoot>();
-  /** What a kept card at the shared scale draws: its root alone, without any elision, above its frame. */
+  /**
+   * What a card at the one scale draws: its root alone on its cut axis, behind its frame, its start
+   * at `X0`, `xs` so that it lies there after the shrinks of the cuts left of its member's span.
+   */
   const uniformRoot = (at: Behind): ElidedRoot => {
     const key = placeKeyText(at.key);
     const found = uniformRoots.get(key);
     if (found !== undefined) return found;
-    const { at: placedAt, first } = uniformOf(at);
+    const { at: placedAt, first, layout, axis, cut } = uniformOf(at);
+    const DL = axis === undefined ? 0 : axis.shrinkBefore(at.below);
+    const x = uniformX.get(at.key.item) ?? 0;
     const made: ElidedRoot = {
       first,
-      elisions: noElisions(at),
-      layout: first,
-      placed: { xs: placedAt.xs, LA: placedAt.LA, top: topAbove(at) },
+      elisions: {
+        mode: cut ? "proportional" : "full",
+        proportion: 1,
+        automatic: at.style["elision-mode"] === "auto",
+        depths: [],
+        display: derivedDisplay(at.style),
+        axis,
+      },
+      layout,
+      placed: { xs: -x / at.item.scale - DL, LA: placedAt.LA },
     };
     uniformRoots.set(key, made);
     return made;
   };
   const ownRoot = (at: Behind): ElidedRoot | undefined => {
+    if (atShared(at)) return uniformRoot(at);
     if (shared.has(at.ancestor.root.timeline.id) && onLine.has(placeKeyText(at.key))) {
       return undefined;
     }
-    return atShared(at) ? uniformRoot(at) : elided(at);
+    return elided(at);
   };
   const ownCards = (laid: LaidOut) =>
     ancestorCards(context, block, laid.items, laid.drawings, laid.horizontal, measure, ownRoot);
   const overhangs = overhangsOf(before, ownCards(before));
   const gap = Math.max(spacing, LEAST_ROW_GAP);
 
-  const atOf = (group: string, root: string) =>
-    ats.get(placeKeyText({ item: group, member: root }));
   // Each anchor's root laid out alone once (section 8.8, step 1), however often a row reads it.
   const anchoredFound = new Map<string, Anchored | undefined>();
   const anchoredOf = (anchor: Anchor): Anchored | undefined => {
     const key = placeKeyText({ item: anchor.group, member: anchor.root });
     if (anchoredFound.has(key)) return anchoredFound.get(key);
     const at = atOf(anchor.group, anchor.root);
-    const found =
-      at === undefined
-        ? undefined
-        : atShared(at)
-          ? { anchor, at: uniformOf(at).at, first: uniformOf(at).first }
-          : { anchor, at, first: alone(context, block, at) };
+    const found = at === undefined ? undefined : { anchor, at, first: alone(context, block, at) };
     anchoredFound.set(key, found);
     return found;
   };
@@ -334,33 +401,6 @@ export function rowLayout(
   // group hangs on, on the first such root in name order, its stretch starting where the run of
   // the first group placed on that root puts its start.
   const inColumn = new Map<string, number>();
-  const stacks = stacksOf(manifest);
-  // At the shared scale every item hanging on a root stands where its first anchor's start lies on
-  // that root, every root starting at one abscissa `X0`: `uniformX` holds its x less `X0`. Its
-  // first anchor: on a shared root, as core lists them, else its first ancestor card.
-  const uniformX = new Map<string, number>();
-  const uniform = [...ats.values()].some(atShared);
-  if (uniform) {
-    const sharedAnchors = rows.flatMap((row) => row.anchors);
-    for (const item of placed) {
-      const id = item.key.item;
-      const anchor = sharedAnchors.find((each) => each.group === id);
-      const at =
-        anchor === undefined
-          ? [...ats.values()].find((each) => each.key.item === id && atShared(each))
-          : atOf(anchor.group, anchor.root);
-      if (at === undefined || !atShared(at)) continue;
-      const { zero } = uniformOf(at);
-      uniformX.set(id, alongShared(at, add(at.below, negate(zero))) - item.scale * s0);
-    }
-    // An item of a stack placed by no root stands at the x of the first of its stack's items that is.
-    for (const item of placed) {
-      const id = item.key.item;
-      if (uniformX.has(id)) continue;
-      const by = stacks.find((each) => each.includes(id))?.find((each) => uniformX.has(each));
-      if (by !== undefined) uniformX.set(id, known(uniformX, by));
-    }
-  }
   // `X0`: the least abscissa at which no root's card and no frame placed by a root lies left of `P`.
   const X0 = !uniform
     ? 0
@@ -465,13 +505,10 @@ export function rowLayout(
     };
     const onceAt = (found: ReadonlyMap<string, number>) =>
       row.roots.flatMap((root) => {
+        if (commonRoots.has(root)) return [];
         const anchors = columnAnchors(row, root, found);
         if (anchors.length === 0) return [];
-        const { at } = nth(anchors, 0).anchored;
-        const zero = atShared(at) ? uniformOf(at).zero : undefined;
-        const run =
-          zero === undefined ? undefined : (t: Real) => X0 + alongShared(at, add(t, negate(zero)));
-        return [onceCard(anchors, found, frames, horizontal, measure, run)];
+        return [onceCard(anchors, found, frames, horizontal, measure)];
       });
     const columnAnchors = (
       at: Row,
@@ -527,23 +564,15 @@ export function rowLayout(
     (at) => onceRows.get(placeKeyText(at.key)) ?? ownRoot(at)?.layout,
   );
   const items =
-    aligned.size === 0 ? placed : placeItems(context, block, top, aligned, placed, { order });
+    aligned.size === 0 ? placed : placeItems(context, block, top, aligned, placed, arranged);
   const first = aligned.size === 0 ? before : laidOut(context, items, measure);
 
   // The ordinate `yM` of each column's anchors in their cards.
-  // At the shared scale the root's line lies above its anchor's frame, its once card where the
-  // group's cards stand one under another above it (`topAbove`).
   const yM = new Map<Anchored, number>();
   for (const card of onces.flat()) {
     for (const { anchored } of card.anchors) {
       const line = anchorLine(first.drawings, anchored);
-      if (line === undefined) continue;
-      yM.set(
-        anchored,
-        atShared(anchored.at) && card.yR !== null
-          ? topAbove(anchored.at) + (card.scale / anchored.at.item.scale) * card.yR
-          : line,
-      );
+      if (line !== undefined) yM.set(anchored, line);
     }
   }
   const anchoredByKey = new Map(
@@ -677,7 +706,7 @@ export function rowLayout(
   const padded =
     padding.size === 0
       ? items
-      : placeItems(context, block, top, aligned, items, { order, padding });
+      : placeItems(context, block, top, aligned, items, { ...arranged, padding });
   const paddedLaid = padding.size === 0 ? first : laidOut(context, padded, measure);
   const own = ownCards(paddedLaid);
   const reaches = reachesOf(own);
@@ -878,7 +907,6 @@ function onceCard(
   frames: readonly { readonly x: number; readonly width: number; readonly height: number }[],
   horizontal: Horizontal,
   measure: TextMeasure,
-  shared?: (t: Real) => number,
 ): OnceCard {
   const head = nth(anchors, 0).anchored;
   const last = nth(anchors, anchors.length - 1).anchored;
@@ -889,13 +917,9 @@ function onceCard(
   const s0 = horizontal.s0;
   const s1 = head.at.item.scale;
   // `XM(t)` of each column's anchor's run: where `R`'s ancestor line in `M`'s card puts `t`, continued.
-  // At the block's shared scale (section 8.8, One scale) `R` lies on one run, whole, without a gap
-  // or a seam.
-  const runs = anchors.map(({ anchored: { at } }) =>
-    shared === undefined ? runOf(at, s0, known(xs, at.key.item)) : shared,
-  );
+  const runs = anchors.map(({ anchored: { at } }) => runOf(at, s0, known(xs, at.key.item)));
   // The room right of each column: the mean of its largest right edge and the next column's least left.
-  const between = (shared === undefined ? anchors.slice(1) : []).map((after, index) => {
+  const between = anchors.slice(1).map((after, index) => {
     const before = nth(anchors, index);
     const XA = nth(runs, index);
     const XB = nth(runs, index + 1);
@@ -917,8 +941,8 @@ function onceCard(
   // (section 8.8, step 2), the widths of the card's seams at the ends of its stretches.
   const roomOf = ({ at }: Anchored) =>
     frameRoom(nth(frames, at.frameAt), s0, at.item.length - at.item.DG);
-  const OL = shared === undefined ? s1 * roomOf(head).left : 0;
-  const OR = shared === undefined ? sN * roomOf(last).right : 0;
+  const OL = s1 * roomOf(head).left;
+  const OR = sN * roomOf(last).right;
   const XM1 = nth(runs, 0);
   const XN = nth(runs, runs.length - 1);
   // `XO(t)`: left of the first stretch `R` runs on outwards from the first frame's left edge `xl`,
@@ -932,13 +956,13 @@ function onceCard(
   // The start gap and the end gap: where more than the standard gap of `R` lies beyond the whole
   // unit within 8 of the outer frame's edge, it is cut there, the gap 32 wide.
   let startGap: OuterGap | undefined;
-  if (shared === undefined && compareReal(start, protectedStart) < 0) {
+  if (compareReal(start, protectedStart) < 0) {
     const e =
       smallestWhole(protectedStart, numberType, (t) => XO(t) >= xl - OUTER_REACH) ?? protectedStart;
     if (compareReal(start, e) < 0 && XO(e) - XO(start) > STANDARD_GAP) startGap = { s: start, e };
   }
   let endGap: OuterGap | undefined;
-  if (shared === undefined && compareReal(protectedEnd, end) < 0) {
+  if (compareReal(protectedEnd, end) < 0) {
     const s =
       largestWhole(protectedEnd, numberType, (t) => XO(t) <= xr + OUTER_REACH) ?? protectedEnd;
     if (compareReal(s, end) < 0 && XO(end) - XO(s) > STANDARD_GAP) endGap = { s, e: end };
@@ -992,7 +1016,7 @@ function onceCard(
   const seams: PlacedSeam[] = [];
   anchors.forEach(({ anchored: { at } }, index) => {
     const scale = at.item.scale;
-    const frameGaps = shared === undefined ? at.item.elisions : undefined;
+    const frameGaps = at.item.elisions;
     for (const carried of carriedGaps(frameGaps, at.ts, at.lambda, numberType)) {
       gaps.push({
         source: carried.gap.source,
@@ -1024,12 +1048,10 @@ function onceCard(
     });
   });
   if (endGap !== undefined) gaps.push(outer(endGap, XO(endGap.s)));
-  if (shared === undefined) {
-    seams.push(
-      { at: protectedStart, inclusive: true, startsRight: false },
-      { at: protectedEnd, inclusive: false, startsRight: false },
-    );
-  }
+  seams.push(
+    { at: protectedStart, inclusive: true, startsRight: false },
+    { at: protectedEnd, inclusive: false, startsRight: false },
+  );
   const axis = placedAxis(scope, gaps, seams, local);
   const layout = layoutScope(withAxis(scope, axis), head.at.key, undefined);
   const columns = columnsOf([aloneItem(head, layout)]);
@@ -1226,4 +1248,142 @@ function smallestWhole(
     else low = middle;
   }
   return at(high);
+}
+
+/**
+ * The one scale of a block arranged one under another (section 8.8, One scale), `cards` its
+ * ancestor cards of the common unit: `along(t)`, the length in place coordinates of a stretch `t`,
+ * `L × (t / Umax)`, `Umax` the longest stretch of one root that the members of the frames hanging
+ * on it cover, overlapping spans counted once; the longest root where every such stretch is
+ * without length; undefined where there is no card or every root is without length.
+ */
+function oneScale(
+  cards: readonly Behind[],
+  L: number,
+): { readonly along: (t: Real) => number } | undefined {
+  let longest: Real | undefined;
+  const longer = (value: Real) => {
+    if (
+      compareReal(value, zero(value)) > 0 &&
+      (longest === undefined || compareReal(value, longest) > 0)
+    ) {
+      longest = value;
+    }
+  };
+  const byRoot = new Map<string, Behind[]>();
+  for (const at of cards) {
+    const id = at.ancestor.root.timeline.id;
+    byRoot.set(id, [...(byRoot.get(id) ?? []), at]);
+  }
+  for (const own of byRoot.values()) {
+    let covered: Real | undefined;
+    for (const [a, b] of merged(own.map(protectedSpan))) {
+      const length = add(b, negate(a));
+      covered = covered === undefined ? length : add(covered, length);
+    }
+    if (covered !== undefined) longer(covered);
+  }
+  if (longest === undefined) for (const at of cards) longer(add(at.te, negate(at.ts)));
+  const Umax = longest;
+  if (Umax === undefined) return undefined;
+  return { along: (t: Real) => L * proportion(t, Umax) };
+}
+
+/** The zero of the number type of `value`'s axis, as a value of it. */
+function zero(value: Real): Real {
+  return add(value, negate(value));
+}
+
+/** `spans` sorted by their starts, those that overlap or touch merged into one. */
+function merged(spans: readonly (readonly [Real, Real])[]): [Real, Real][] {
+  const sorted = [...spans].sort(
+    ([a1, b1], [a2, b2]) => compareReal(a1, a2) || compareReal(b1, b2),
+  );
+  const found: [Real, Real][] = [];
+  for (const [a, b] of sorted) {
+    const last = found[found.length - 1];
+    if (last !== undefined && compareReal(a, last[1]) <= 0) {
+      if (compareReal(b, last[1]) > 0) last[1] = b;
+    } else {
+      found.push([a, b]);
+    }
+  }
+  return found;
+}
+
+/**
+ * The first anchor of each item hanging on a root of `cards` (section 8.8, One scale): its anchor
+ * on a shared root that comes first in core's order of the anchors of `rows` and has a card among
+ * `cards`, else its first card among them; by item ID.
+ */
+function firstAnchors(cards: readonly Behind[], rows: readonly Row[]): Map<string, Behind> {
+  const byKey = new Map(cards.map((at) => [placeKeyText(at.key), at] as const));
+  const found = new Map<string, Behind>();
+  for (const anchor of rows.flatMap((row) => row.anchors)) {
+    const at = byKey.get(placeKeyText({ item: anchor.group, member: anchor.root }));
+    if (at !== undefined && !found.has(anchor.group)) found.set(anchor.group, at);
+  }
+  for (const at of cards) if (!found.has(at.key.item)) found.set(at.key.item, at);
+  return found;
+}
+
+/** A root of the common unit is cut at the one scale where its card's mode is `auto` or `proportional`. */
+function oneScaleCuts(style: Behind["style"]): boolean {
+  const mode = style["elision-mode"];
+  return mode === "auto" || mode === "proportional";
+}
+
+/**
+ * Where the root of `scope` is cut at the one scale (section 8.8, One scale), `spans` the stretches
+ * on its axis of the members of the frames hanging on it and `along` the one scale: where `cut`
+ * holds, each stretch the merged spans leave free, before the first, between two and after the
+ * last, from the largest whole unit `s` within 8 after the span before it (the root's start
+ * before the first) to the smallest whole unit `e` within 8 before the span after it (the root's
+ * end after the last), where `along(e − s)` exceeds the standard gap, drawn the standard gap of 32
+ * wide; `X(t)` the position of `t` from the root's start, `along(t − z)` less the shrinks of the
+ * gaps before it, in proportion across the gap it lies in.
+ */
+function cutsAlong(
+  scope: MemberLayout["scope"],
+  spans: readonly (readonly [Real, Real])[],
+  cut: boolean,
+  along: (t: Real) => number,
+): Cuts {
+  const numberType = scope.rootEntry.manifest.number_type;
+  const start = scope.rootEntry.start;
+  const end = add(start, scope.lambda);
+  const width = (s: Real, e: Real) => along(add(e, negate(s)));
+  const covered = merged(spans);
+  const gaps: Cut[] = [];
+  const first = covered[0];
+  const last = covered[covered.length - 1];
+  if (cut && first !== undefined && last !== undefined) {
+    const free: (readonly [Real, Real, boolean, boolean])[] = [[start, first[0], true, false]];
+    covered.slice(1).forEach(([a], index) => {
+      free.push([nth(covered, index)[1], a, false, false]);
+    });
+    free.push([last[1], end, false, true]);
+    for (const [p, q, atStart, atEnd] of free) {
+      if (compareReal(p, q) >= 0) continue;
+      const s = atStart ? p : (largestWhole(p, numberType, (t) => width(p, t) <= OUTER_REACH) ?? p);
+      const e = atEnd ? q : (smallestWhole(q, numberType, (t) => width(t, q) <= OUTER_REACH) ?? q);
+      if (compareReal(s, e) < 0 && width(s, e) > STANDARD_GAP) gaps.push({ s, e });
+    }
+  }
+  const X = (t: Real): number => {
+    let shrink = 0;
+    for (const { s, e } of gaps) {
+      if (compareReal(t, e) >= 0) {
+        shrink = shrink + (width(s, e) - STANDARD_GAP);
+      } else {
+        if (compareReal(t, s) > 0) {
+          const within = proportion(add(t, negate(s)), add(e, negate(s)));
+          return width(start, s) - shrink + STANDARD_GAP * within;
+        }
+        break;
+      }
+    }
+    return width(start, t) - shrink;
+  };
+  return { gaps, cut, X, natural: width };
 }

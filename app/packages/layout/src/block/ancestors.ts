@@ -227,10 +227,10 @@ export interface ElidedRoot {
   readonly layout: MemberLayout;
   /**
    * Where `R`'s start lies in its frame's item coordinates and the graphical length it is laid out
-   * at, where they are not the card's `xs` and `LA`, and its top, the block's spacing above its
-   * frame: a root drawn at its block's shared scale (section 8.8, One scale).
+   * at, where they are not the card's `xs` and `LA`: a root drawn at its block's one scale
+   * (section 8.8, One scale), behind its frame as every ancestor card.
    */
-  readonly placed?: { readonly xs: number; readonly LA: number; readonly top: number };
+  readonly placed?: { readonly xs: number; readonly LA: number };
 }
 
 /**
@@ -479,7 +479,7 @@ export function ancestorCards(
     // `R`'s line starts at `xs` plus the shrinks of the gaps left of `M`'s span.
     const DL = elided === undefined ? 0 : elided.shrinkBefore(below);
     const dx = xs + DL - columns.s0;
-    const dy = elidedRoot.placed?.top ?? target - line;
+    const dy = target - line;
     const rectangle: DrawnElement = {
       type: "ancestor_card",
       address,

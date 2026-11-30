@@ -148,6 +148,8 @@ export type AlignedRows = ReadonlyMap<string, ReadonlyMap<string, number>>;
 export interface Arranged {
   readonly order?: readonly string[];
   readonly padding?: ReadonlyMap<string, number>;
+  /** The graphical length of each item drawn at its block's one scale (section 8.8), by item ID. */
+  readonly lengths?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -390,7 +392,7 @@ export function placeItems(
     content: (L: number, spacing: number, margin: number) => Content,
   ): Item => {
     const stated = statedOf(context, key);
-    const length = stated.length ?? placement.length;
+    const length = arranged.lengths?.get(key.item) ?? stated.length ?? placement.length;
     const scale = stated.scale ?? 1;
     const spacing = stated.spacing ?? (frame === null ? CARD_SPACING : FRAME_SPACING);
     const margin = stated.margin ?? 0;

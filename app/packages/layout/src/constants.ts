@@ -71,3 +71,9 @@ export const ELLIPSIS_SPACING = 6;
 export const ELLIPSIS_GAP = 20;
 /** The stroke of a FlowMap's gap line (section 6.6, Gap lines): fixed, never the line's own. */
 export const GAP_LINE_STROKE = "#9CA3AF";
+
+/**
+ * The unit whose timelines a block arranged one under another draws at one scale (section 8.8,
+ * One scale): every root of it drawn as an ancestor card and every frame hanging on one.
+ */
+export const COMMON_UNIT = "seconds";
