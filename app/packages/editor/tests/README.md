@@ -1781,7 +1781,7 @@ arranger's README, "Ancestor cards"). The rows are "Scale" (its frame's),
 drawn size over that scale, the item coordinates a card's size is shown
 in, two decimals as every field), followed by the note "An ancestor
 card's size follows its frame and the block's scale. The manifest stores
-nothing of it, so it is not resized on its own." The store holds
+nothing of it, so it is not resized on its own." Its only number field is the line thickness of the timeline it names ("A timeline's line thickness"). The store holds
 `groups/group_parent_both`, whose worked example in section 8.8 writes
 `piece`'s card behind `group_1`'s frame 1013.0391 wide and 63.3789 high
 at the length 400 and scale 1:

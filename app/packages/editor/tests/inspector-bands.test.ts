@@ -863,6 +863,10 @@ describe("the Properties panel of an ancestor card", () => {
       ANCESTOR_CARD_NOTE,
     );
     expect(panel.textContent).not.toContain(GEOMETRY_HINT);
-    expect(panel.querySelectorAll('input[type="number"]')).toHaveLength(0);
+    // No geometry field: the only number field is the timeline's line thickness, which a
+    // card names as it names its timeline.
+    expect(
+      [...panel.querySelectorAll<HTMLInputElement>('input[type="number"]')].map((i) => i.name),
+    ).toEqual(["stroke-width"]);
   });
 });
