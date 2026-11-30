@@ -5174,9 +5174,7 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      failed: []}` and the table is held with its five rows, so nothing is
      dropped silently. `notShownMessage` gives `null` for a table listing
      none and for no table, and words one in the singular: "1 MatchClaim
-     of t.parquet not shown: c (an end on one node only)." A table file
-     picked with manifests (`readTables`) posts the same message as
-     information.
+     of t.parquet not shown: c (an end on one node only)."
 
 9e. **No server can read a table** (`matchclaims-loading.test.ts`, the
    server stubbed as above, the user's answer stubbed as a function
