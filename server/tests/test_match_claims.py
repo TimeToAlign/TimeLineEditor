@@ -155,12 +155,17 @@ FIXTURE_HEADER = {
     ],
     "actors": [B, A],
     "beliefs": ["true", "false", "unlikely"],
+    "not_shown": [
+        {"id": "claim_19", "reason": "3 nodes"},
+        {"id": "claim_20", "reason": "two nodes on one timeline"},
+    ],
 }
+"""The fixture's header: ``claim_19`` and ``claim_20`` are not shown."""
 
 FIXTURE_ARRAYS: dict[str, Any] = {
     "claim_ids": "\n".join(f"claim_{row}" for row in range(1, 19)),
-    "a.timeline": [0, 0, 0, 3, 0, 3, 0, 0, 0, 0, 3, 0, 0, 0, 1, 2, 0, 3],
-    "b.timeline": [3, 3, 3, 0, 3, 2, 2, 2, 2, 2, 2, 3, 3, 2, 3, 0, 2, 0],
+    "a.timeline": [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0],
+    "b.timeline": [3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 3, 2, 3, 2, 2, 3],
     "start_present": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0],
     "end_present": [0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     "belief_offsets": [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 5, 6, 6, 6, 6, 6],
@@ -173,19 +178,19 @@ FIXTURE_VALUES = {
         exact(0),
         exact(1),
         exact(3),
-        exact(132300),
+        exact(3),
         exact(4),
-        exact(176400),
+        real(4.0),
         exact(5),
         exact(5),
         exact(6),
         exact(15, 2),
-        exact(441000),
+        real(10.0),
         NONE,
         exact(10),
         NONE,
         exact(1),
-        real(1.0),
+        exact(1),
         exact(45, 4),
         NONE,
     ],
@@ -193,19 +198,19 @@ FIXTURE_VALUES = {
         exact(0),
         exact(44100),
         exact(132300),
-        exact(3),
+        exact(132300),
         exact(176400),
-        real(4.0),
+        exact(176400),
         real(5.0),
         real(5.25),
         real(6.0),
         real(7.5),
-        real(10.0),
+        exact(441000),
         NONE,
         exact(441000),
         NONE,
         exact(396900),
-        exact(1),
+        real(1.0),
         real(11.25),
         NONE,
     ],
@@ -367,21 +372,40 @@ def test_an_actor_whose_prefix_is_undeclared_is_answered_as_written(
     assert arrays["belief_words"] == FIXTURE_ARRAYS["belief_words"]
 
 
-def claim(
-    claim_id: str,
-    a: tuple[str, str, dict[str, Any]],
-    b: tuple[str, str, dict[str, Any]],
+THREE_AXES = {
+    "timetoshare": "0.2.0",
+    "timelines": [
+        {"id": "#clt", "unit": "quarters", "length": None},
+        {"id": "#cpt", "unit": "seconds", "length": None},
+        {"id": "#dpt", "unit": "samples", "length": None},
+    ],
+}
+"""A manifest of three timelines, one on each number type."""
+
+
+def node(
+    timeline: str, event: str, start: dict | None = None, end: dict | None = None
 ) -> dict[str, Any]:
-    """A synchronous MatchClaim row of two events with one start anchor."""
+    """A node of a MatchClaim row: its timeline, event, start and end."""
+    return {
+        "timeline_id": timeline,
+        "event_id": event,
+        "event_name": None,
+        "start": start,
+        "end": end,
+        "parse_id": None,
+    }
+
+
+def claim(
+    claim_id: str, *nodes: tuple[str, str, dict[str, Any]], synchronous: bool = True
+) -> dict[str, Any]:
+    """A MatchClaim row of ``nodes``, each (timeline, event, start)."""
     row: dict[str, Any] = dict.fromkeys(MATCH_CLAIM_SCHEMA.names)
     row.update(
         id=claim_id,
-        is_synchronous=True,
-        timeline_a_id=a[0],
-        event_a_id=a[1],
-        timeline_b_id=b[0],
-        event_b_id=b[1],
-        start_anchor={"coordinate_a": a[2], "coordinate_b": b[2]},
+        is_synchronous=synchronous,
+        nodes=[node(*n) for n in nodes],
     )
     return row
 
@@ -415,16 +439,8 @@ def test_values_keep_their_axis_exactly(server: TestClient) -> None:
             ("cpt", "e4", negative_zero),
         ),
     ]
-    manifest = {
-        "timetoshare": "0.2.0",
-        "timelines": [
-            {"id": "#clt", "unit": "quarters", "length": None},
-            {"id": "#cpt", "unit": "seconds", "length": None},
-            {"id": "#dpt", "unit": "samples", "length": None},
-        ],
-    }
     table = pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
-    response = post(server, body(dumps(manifest).encode(), parquet(table)))
+    response = post(server, body(dumps(THREE_AXES).encode(), parquet(table)))
     assert response.status_code == 200
     header, arrays = decoded(response.content)
     assert header["timelines"] == [
@@ -432,16 +448,55 @@ def test_values_keep_their_axis_exactly(server: TestClient) -> None:
         {"id": "cpt", "number_type": "float"},
         {"id": "dpt", "number_type": "int"},
     ]
-    assert arrays["a.timeline"] == [2, 0]
-    assert arrays["b.timeline"] == [0, 1]
+    assert arrays["a.timeline"] == [0, 0]
+    assert arrays["b.timeline"] == [2, 1]
     assert values(arrays, "a.start") == [
-        (9007199254740992.0, big, 1),
+        (0.5, 1, 2),
         (float(Fraction(huge, 3)), huge, 3),
     ]
-    assert values(arrays, "b.start") == [(0.5, 1, 2), (0.0, 0, 0)]
+    assert values(arrays, "b.start") == [(9007199254740992.0, big, 1), (0.0, 0, 0)]
     assert math.copysign(1.0, arrays["b.start.position"][1]) == 1.0
     assert header["actors"] == []
     assert arrays["belief_offsets"] == [0, 0, 0]
+
+
+def test_claims_the_two_sided_columns_cannot_hold_are_listed(
+    server: TestClient,
+) -> None:
+    q = cell("quarters", "fraction", 1)
+    sec = cell("seconds", "float", 2.0)
+    rows = [
+        claim("shown", ("dpt", "e1", cell("samples", "int", 7)), ("clt", "e2", q)),
+        claim("three", ("clt", "e3", q), ("cpt", "e4", sec), ("dpt", "e5", None)),
+        claim("one_timeline", ("clt", "e6", q), ("clt", "e7", q), synchronous=False),
+        claim("one_start", ("clt", "e8", q), ("cpt", "e9", None), synchronous=False),
+        claim("no_starts", ("cpt", "e10", None), ("clt", "e11", None), synchronous=False),
+        claim("both_starts", ("cpt", "e12", sec), ("clt", "e13", q), synchronous=False),
+    ]
+    rows[1]["is_synchronous"] = False
+    ended = claim("one_end", ("clt", "e14", None), ("cpt", "e15", None), synchronous=False)
+    ended["nodes"][1]["start"] = sec
+    ended["nodes"][1]["end"] = cell("seconds", "float", 3.0)
+    ended["nodes"][0]["start"] = q
+    rows.append(ended)
+    table = pa.Table.from_pylist(rows, schema=MATCH_CLAIM_SCHEMA)
+    response = post(server, body(dumps(THREE_AXES).encode(), parquet(table)))
+    assert response.status_code == 200, response.text
+    header, arrays = decoded(response.content)
+    assert header["not_shown"] == [
+        {"id": "three", "reason": "3 nodes"},
+        {"id": "one_timeline", "reason": "two nodes on one timeline"},
+        {"id": "one_start", "reason": "a start on one node only"},
+        {"id": "one_end", "reason": "an end on one node only"},
+    ]
+    assert header["rows"] == 3
+    assert arrays["claim_ids"] == "shown\nno_starts\nboth_starts"
+    assert arrays["a.timeline"] == [0, 0, 0]
+    assert arrays["b.timeline"] == [2, 1, 1]
+    assert arrays["start_present"] == [1, 0, 0]
+    assert arrays["end_present"] == [0, 0, 0]
+    assert values(arrays, "a.start") == [exact(1), NONE, NONE]
+    assert values(arrays, "b.start") == [exact(7), NONE, NONE]
 
 
 def test_a_table_the_checks_refuse_answers_every_problem(server: TestClient) -> None:
@@ -573,21 +628,21 @@ def folder(server: TestClient, *tables: pa.Table) -> Any:
 def test_two_files_of_the_fixtures_rows_are_the_fixtures_table(
     server: TestClient,
 ) -> None:
-    response = folder(server, rows(0, 9), rows(9, 18))
+    response = folder(server, rows(0, 9), rows(9, 20))
     assert response.status_code == 200
     assert response.content == fixture_answer(server)
 
 
 def test_eleven_files_are_read_in_the_order_posted(server: TestClient) -> None:
-    files = [rows(index, index + 1) for index in range(10)] + [rows(10, 18)]
+    files = [rows(index, index + 1) for index in range(10)] + [rows(10, 20)]
     response = folder(server, *files)
     assert response.status_code == 200
     assert response.content == fixture_answer(server)
 
 
 def test_the_rows_come_in_the_order_of_the_files(server: TestClient) -> None:
-    response = folder(server, rows(9, 18), rows(0, 9))
-    reordered = pa.concat_tables([rows(9, 18), rows(0, 9)])
+    response = folder(server, rows(9, 20), rows(0, 9))
+    reordered = pa.concat_tables([rows(9, 20), rows(0, 9)])
     one = post(server, body(fixture_manifest(), parquet(reordered)))
     assert (response.status_code, one.status_code) == (200, 200)
     assert response.content == one.content
@@ -614,7 +669,7 @@ def without_row_provenance(table: pa.Table) -> pa.Table:
 
 def test_a_files_metadata_gives_its_rows_no_provenance(server: TestClient) -> None:
     first = with_provenance_key(without_row_provenance(rows(0, 9)), SHARED_B_FALSE)
-    response = folder(server, first, rows(9, 18))
+    response = folder(server, first, rows(9, 20))
     assert response.status_code == 200
     header, arrays = decoded(response.content)
     fixture_header, fixture_arrays = decoded(fixture_answer(server))
@@ -632,16 +687,16 @@ def test_a_files_metadata_states_no_provenance_beside_its_rows(
     server: TestClient,
 ) -> None:
     response = folder(
-        server, rows(0, 9), with_provenance_key(rows(9, 18), SHARED_B_FALSE)
+        server, rows(0, 9), with_provenance_key(rows(9, 20), SHARED_B_FALSE)
     )
     assert response.status_code == 200
     assert response.content == fixture_answer(server)
 
 
 def test_one_column_of_two_types_in_two_files_is_refused(server: TestClient) -> None:
-    second = rows(9, 18)
+    second = rows(9, 20)
     index = second.schema.get_field_index("certainty")
-    second = second.set_column(index, "certainty", pa.array(["1.0"] * 9))
+    second = second.set_column(index, "certainty", pa.array(["1.0"] * 11))
     response = folder(server, rows(0, 9), second)
     assert_refused_in_timetoshares_words(
         response,
@@ -669,7 +724,7 @@ def test_the_files_are_read_in_a_temporary_folder_then_removed(
         return read(path, **options)
 
     monkeypatch.setattr(timetoshare.tables, "read_table", reading)
-    response = folder(server, rows(0, 9), rows(9, 18))
+    response = folder(server, rows(0, 9), rows(9, 20))
     assert response.status_code == 200
     assert given == [(temporary, ["0.parquet", "1.parquet"])]
     assert list(temporary.iterdir()) == []
