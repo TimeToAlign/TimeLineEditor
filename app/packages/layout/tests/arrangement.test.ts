@@ -101,23 +101,26 @@ describe("vertical, in columns", () => {
     ...arranged("vertical"),
     places: { group_1: { x: 500, y: 300 } },
   });
-  // The column of the three groups, each placed on `score` by Recapitulation's run (25 a quarter):
-  // Exposition 800 left of it, Development 400; packed again from `P + δx` so that `session`'s
-  // once card, the leftmost, starts at `P`.
-  const x1 = 639.5862630208335;
+  /** The `x` at which the drawn line of `id` in the card behind `group` starts, and where it ends. */
+  const lineOf = (id: string, group: string) => {
+    const axis = drawing.axes.find(
+      (each) => each.address.id === id && each.ancestor?.group === group,
+    );
+    if (axis === undefined) throw new Error(`no line of ${id} behind ${group}`);
+    return axis;
+  };
+  /** Where the line of the member `id` starts in its frame. */
+  const memberStart = (id: string) =>
+    drawing.axes.find((each) => each.address.id === id && each.ancestor === undefined)?.xStart;
   it("stands page alone at its default place and the groups in one column below it", () => {
     const items = itemBoxes(drawing);
     expect(items.map((box) => box.key?.item)).toEqual(STORED);
-    expect(items.map((box) => [box.x, box.y])).toEqual([
-      [8, 28.8046875],
-      [x1 + 800, 86.18359375],
-      [x1, 327.125],
-      [x1 + 400, 510.6875],
-    ]);
+    expect(nth(items, 0).x).toBe(8);
+    expect(nth(items, 0).y).toBe(28.8046875);
     expect(items[2]?.item?.stated).toEqual({ x: 500, y: 300 });
     expect(drawing.origin).toEqual({ x: 0, y: 0 });
   });
-  it("states the columns and draws each shared root once, behind Recapitulation", () => {
+  it("states the columns and draws each shared root once, above Recapitulation", () => {
     expect(drawing.arrangement).toEqual({
       direction: "vertical",
       columns: [["page"], ["group_3", "group_1", "group_2"]],
@@ -129,41 +132,106 @@ describe("vertical, in columns", () => {
     ).toEqual([
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
       ["session", "group_3", ["group_3", "group_1"]],
-      // Exposition and Development stand below the column's anchor: each keeps its own card of
-      // every root it hangs on behind its frame, at its own offset.
       ["score", "group_1", ["group_1"]],
       ["session", "group_1", ["group_1"]],
       ["score", "group_2", ["group_2"]],
     ]);
-    expect(Math.min(...cards.map((box) => box.x))).toBe(8);
-    // A kept card of `score` lies as far below its frame's top as the once card below
-    // Recapitulation's, and starts where the once card starts: its frame stands where its stretch
-    // lies on the once card.
+  });
+  it("draws both roots at the shared scale of their units, from one start", () => {
+    // `score` is the one root of quarters with a card, `session` the one of seconds: each the
+    // longest of its unit, each 400 long; every line of either starts at one `X0`.
+    const X0 = lineOf("score", "group_3").xStart;
+    for (const [id, group] of [
+      ["score", "group_3"],
+      ["session", "group_3"],
+      ["score", "group_1"],
+      ["session", "group_1"],
+      ["score", "group_2"],
+    ] as const) {
+      expect([lineOf(id, group).xStart, lineOf(id, group).xEnd]).toEqual([X0, X0 + 400]);
+    }
+    // Each group where its first anchor, its movement on `score`, starts there: 400 / 48 a quarter.
+    expect(memberStart("exposition")).toBe(X0);
+    expect(memberStart("development")).toBe(X0 + 400 * (16 / 48));
+    expect(memberStart("recapitulation")).toBe(X0 + 400 * (32 / 48));
+  });
+  it("stands each group's cards one under another above its frame", () => {
     const items = itemBoxes(drawing);
     const top = (id: string) => items.find((box) => box.key?.item === id)?.y ?? Number.NaN;
-    const scoreCards = cards.filter((box) => box.key?.member === "score");
-    expect(new Set(scoreCards.map((box) => box.x))).toEqual(new Set([467.5183919270835]));
-    expect(
-      scoreCards.map((box, index) => box.y - top(["group_3", "group_1", "group_2"][index] ?? "")),
-    ).toEqual([17.73046875, 17.73046875, 17.73046875]);
-    // The ancestor lines of `session` in the frames, Recapitulation's then Exposition's.
-    const sessionAncestors = drawing.elements.flatMap((element) =>
-      element.type === "ancestor" && element.address.id === "session" ? [element.y] : [],
+    const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);
+    const [score3, session3, score1, session1, score2] = cards as [
+      DrawnBox,
+      DrawnBox,
+      DrawnBox,
+      DrawnBox,
+      DrawnBox,
+    ];
+    expect(session3.y + session3.height).toBe(top("group_3") - 8);
+    expect(score3.y + score3.height).toBe(session3.y - 8);
+    expect(session1.y + session1.height).toBe(top("group_1") - 8);
+    expect(score1.y + score1.height).toBe(session1.y - 8);
+    expect(score2.y + score2.height).toBe(top("group_2") - 8);
+  });
+});
+
+describe("vertical, one scale for the roots", () => {
+  // Four roots of quarters: A (100) holds `a1` 0–10 and `a2` 40–50, B (25) `b1` 2–7, C (80) `c1`
+  // 10–20 and `c2` 50–60, D (60) `d1` 5–15 and `d2` 30–40, each excerpt the one member of a group:
+  // A, C and D are shared, B has one group hanging on it.
+  const tracks = () =>
+    builtManifest(
+      [
+        quarters("A", 100, { children: [quarters("a1", 10, at(0)), quarters("a2", 10, at(40))] }),
+        quarters("B", 25, { children: [quarters("b1", 5, at(2))] }),
+        quarters("C", 80, {
+          children: [quarters("c1", 10, at(10)), quarters("c2", 10, at(50))],
+        }),
+        quarters("D", 60, { children: [quarters("d1", 10, at(5)), quarters("d2", 10, at(30))] }),
+      ],
+      { GA1: ["a1"], GA2: ["a2"], GB: ["b1"], GC1: ["c1"], GC2: ["c2"], GD1: ["d1"], GD2: ["d2"] },
     );
-    const lines = drawing.elements.flatMap((element) =>
-      element.type === "timeline" && element.address.part === undefined
-        ? [[element.address.id, element.y]]
-        : [],
-    );
-    // The once cards' lines, then each kept card's, on the ancestor line of its root in its anchor's
-    // card: Exposition's and Development's tops less Recapitulation's below `score`'s line.
-    expect(lines.filter(([id]) => id === "score" || id === "session")).toEqual([
-      ["score", 163.3671875],
-      ["session", 296.125],
-      ["score", 163.3671875 + (327.125 - 86.18359375)],
-      ["session", nth(sessionAncestors, 1)],
-      ["score", 163.3671875 + (510.6875 - 86.18359375)],
-    ]);
+  const drawing = drawnManifest(tracks(), { arrangement: { direction: "vertical", order: [] } });
+  const linesOf = (id: string) =>
+    drawing.axes.filter((each) => each.address.id === id && each.ancestor !== undefined);
+  const memberStart = (id: string) =>
+    drawing.axes.find((each) => each.address.id === id && each.ancestor === undefined)?.xStart;
+
+  it("states one column for each root", () => {
+    expect(drawing.arrangement).toEqual({
+      direction: "vertical",
+      columns: [["GA1", "GA2"], ["GB"], ["GC1", "GC2"], ["GD1", "GD2"]],
+      roots: ["A", "C", "D"],
+    });
+  });
+  it("draws every root at 4 canvas units a quarter, every line from one start", () => {
+    // The longest, A, takes the graphical length 400: 400 / 100 = 4 a quarter.
+    const X0 = nth(linesOf("A"), 0).xStart;
+    const lengths = { A: 100, B: 25, C: 80, D: 60 };
+    for (const [id, length] of Object.entries(lengths)) {
+      const lines = linesOf(id);
+      // A, C and D: the once card and the kept card of the second group; B: its one group's card.
+      expect(lines).toHaveLength(id === "B" ? 1 : 2);
+      for (const line of lines) {
+        expect([line.xStart, line.xEnd]).toEqual([X0, X0 + 400 * (length / 100)]);
+      }
+    }
+    // `X0` is the least start at which no frame lies left of `P`: GA1's, its excerpt at 0.
+    const ga1 = itemBoxes(drawing).find((box) => box.key?.item === "GA1");
+    expect(ga1?.x).toBe(8);
+  });
+  it("stands every group where its excerpt starts on its root", () => {
+    const X0 = nth(linesOf("A"), 0).xStart;
+    const offsets = { a1: 0, a2: 40, b1: 2, c1: 10, c2: 50, d1: 5, d2: 30 };
+    for (const [id, offset] of Object.entries(offsets)) {
+      expect(memberStart(id)).toBe(X0 + 400 * (offset / 100));
+    }
+  });
+  it("stands each group's card of its root the spacing above its frame", () => {
+    const items = itemBoxes(drawing);
+    for (const card of drawing.boxes.filter((box) => box.ancestor !== undefined)) {
+      const frame = items.find((box) => box.key?.item === card.ancestor?.group);
+      expect(card.y + card.height).toBe((frame?.y ?? Number.NaN) - 8);
+    }
   });
 });
 
@@ -341,7 +409,12 @@ describe("a refused horizontal arrangement", () => {
         reason: 'on "R" "G1" comes first, on "S" "G2"',
       },
     });
-    const { arrangement, ...rest } = refused;
+    // Asked side by side and refused, it is drawn as asked one under another, at one scale; the
+    // arrangement `null` draws its refused structure one under another at its frames' scales.
+    const { arrangement, ...rest } = drawnManifest(cycle, {
+      arrangement: { direction: "horizontal", order: [] },
+    });
+    expect(arrangement).toEqual({ ...refused.arrangement, columns: [["G1", "G2"]] });
     const { arrangement: stacked, ...vertical } = drawnManifest(cycle, {
       arrangement: { direction: "vertical", order: [] },
     });
@@ -838,6 +911,9 @@ const quarters = (id: string, length: number, extra: object = {}) => ({
   ...extra,
 });
 
+/** The member `offset` of a child at `quarters` quarters. */
+const at = (quarters: number) => ({ offset: [quarters, 1] });
+
 /** A root `id` of 100 quarters holding the children `[id, offset, length]`. */
 const track = (id: string, children: readonly (readonly [string, number, number])[]) =>
   quarters(id, 100, {
@@ -1057,7 +1133,7 @@ describe("every group over its track, every stack in its group's column", () => 
     ).toEqual(byDefault);
   });
 
-  it("vertical: one column, B and C each over their own card of T, each stack under its group", () => {
+  it("vertical: one column, A, B and C each under their own card of T, each stack under its group", () => {
     const drawing = drawnManifest(manifest(), {
       arrangement: { direction: "vertical", order: [] },
     });
@@ -1076,15 +1152,18 @@ describe("every group over its track, every stack in its group's column", () => 
     const [a, sa, b, sb, c, sc] = ["A", "SA", "B", "SB", "C", "SC"].map((id) =>
       boxOf(drawing, id),
     ) as [DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox, DrawnBox];
-    expect([b.x, c.x]).toEqual([a.x + 40 * 4, a.x + 40 * 60]);
+    // `T` alone is shared, 100 quarters at the graphical length 400: 4 a quarter.
+    expect([b.x, c.x]).toEqual([a.x + 4 * 4, a.x + 4 * 60]);
     expect([sa.x, sb.x, sc.x]).toEqual([a.x, b.x, c.x]);
+    // Each card of `T` stands the spacing above its frame, and clears the items above it.
     const [once, keptB, keptC] = cards as [DrawnBox, DrawnBox, DrawnBox];
+    expect(once.y + once.height).toBe(a.y - 8);
     expect(sa.y).toBe(a.y + a.height + 8);
-    expect(b.y).toBe(sa.y + sa.height + 8);
-    expect(keptB.y - b.y).toBe(once.y - a.y);
+    expect(keptB.y).toBe(sa.y + sa.height + 8);
+    expect(b.y).toBe(keptB.y + keptB.height + 8);
     expect(sb.y).toBe(b.y + b.height + 8);
-    expect(c.y).toBe(sb.y + sb.height + 8);
-    expect(keptC.y - c.y).toBe(once.y - a.y);
+    expect(keptC.y).toBe(sb.y + sb.height + 8);
+    expect(c.y).toBe(keptC.y + keptC.height + 8);
     expect(sc.y).toBe(c.y + c.height + 8);
   });
 });

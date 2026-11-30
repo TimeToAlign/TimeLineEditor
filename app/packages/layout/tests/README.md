@@ -2613,51 +2613,49 @@ specification orders the operations.
    at 1 and 15 and the rows at 1, 18 and 28: `(1, 1)`, `(15, 1)`, `(1,
    18)`, `(15, 18)`, `(1, 28)`. A matrix of 0 or 1.5 columns is a
    `RangeError`. Nothing contents: no offsets.
-2. **Vertical in columns**: `bundle_arranged_roots` with `{direction:
-   vertical, order: [page, group_3, group_1, group_2]}` and a place stating
-   `group_1` at `x` 500, `y` 300 (kept in the record's `stated`, not used).
-   `page` hangs on nothing and stands alone, at its default place `(P,
-   28.8046875)`; the three groups hang on `score` and stand in one column
-   below it in the item order, Recapitulation, Exposition, Development, laid
-   out as a row of that column alone. The drawing states `{direction:
-   vertical, columns: [[page], [group_3, group_1, group_2]], roots: [score,
-   session]}`, and the once cards of `score` and `session` both lie behind
-   Recapitulation, the column's first group on each, `groups` `[group_3,
-   group_1, group_2]` and `[group_3, group_1]`; then the kept cards of the
-   groups below that anchor, Exposition's of `score` and of `session` and
-   Development's of `score`, each at its frame's offset (`score`'s kept
-   cards start where its once card starts, 17.73046875 below their frames'
-   tops as the once card below Recapitulation's; their lines on the
-   ancestor lines of their anchors' cards). They lie within their frames'
-   heights, so no ordinate below moves.
-   - Abscissas: Recapitulation at 0 in the column; Exposition, the next in
-     the item order on a placed root, on `score`, the first in name order,
-     where Recapitulation's run (`x + s0 + 400 × (t − 32) / 16`, 25 a
-     quarter) puts its start 0, `−800`; Development where it puts 16,
-     `−400`. The column's row extent starts at Exposition. `session`'s
-     once card lies on Recapitulation's run of `take_b`, `XB(t) = x3 + s0 +
-     400 × (t − 100.0) / 30.0`; its stretch in the column starts at 0.0,
-     so its left edge is `XB(0.0) − OL − s0'` with `OL = s0 =
-     127.39013671875` and `s0' = 98.2529296875`: packed from `P`, Exposition
-     at 8 and Recapitulation at 808, it lies at `808 + (127.39013671875 +
-     400 × (−10/3)) − 127.39013671875 − 98.2529296875 =
-     −623.5862630208335`, left of `score`'s, so the column is packed again
-     from `P + (P + 623.5862630208335) = 639.5862630208335`: Exposition at
-     that `x1`, Development at `x1 + 400`, Recapitulation at `x1 + 800`,
-     and `session`'s card's left edge at exactly `P`.
-   - Ordinates: only Recapitulation's anchors are the column's, so
-     `session`'s line lies 132.7578125 below `score`'s (point 3, set by
-     Recapitulation) and no card is padded; in the column Recapitulation
-     (232.94140625 high, point 3) lies at 0, Exposition (unpadded,
-     `232.94140625 − 57.37890625 = 175.5625`) at `232.94140625 + 8 =
-     240.94140625`, Development at `240.94140625 + 175.5625 + 8 =
-     424.50390625`; the column's top is `0 − 77.18359375`, the highest of
-     its frames and once cards (−59.453125 and 83.78125), so it moves to
-     the spacing below `page`'s bottom, `28.8046875 + 49.37890625 + 8 =
-     86.18359375`: Recapitulation at 86.18359375, Exposition at 327.125,
-     Development at 510.6875, `score`'s line at `86.18359375 +
-     77.18359375 = 163.3671875` and `session`'s at 296.125; the block's
-     origin `(0, 0)`.
+2. **Vertical in columns** (section 8.8, Drawn once and One scale):
+   `bundle_arranged_roots` with `{direction: vertical, order: [page,
+   group_3, group_1, group_2]}` and a place stating `group_1` at `x` 500,
+   `y` 300 (kept in the record's `stated`, not used). `page` hangs on
+   nothing and stands alone, at its default place `(P, 28.8046875)`; the
+   three groups hang on `score` and stand in one column below it in the
+   item order, Recapitulation, Exposition, Development. The drawing states
+   `{direction: vertical, columns: [[page], [group_3, group_1, group_2]],
+   roots: [score, session]}`; the cards recorded are the once cards of
+   `score` and `session`, both of Recapitulation, the column's first group
+   on each, `groups` `[group_3, group_1, group_2]` and `[group_3,
+   group_1]`, then the kept cards of Exposition (`score`, `session`) and
+   Development (`score`).
+   - One scale: `score` is the one root of quarters with a card and
+     `session` the one of seconds, so each is the longest of its unit and
+     every one of their lines, once or kept, runs from one `X0` to `X0 +
+     400`, compared exactly.
+   - Each group stands where its first anchor, its movement on `score`,
+     starts on it, 400 / 48 a quarter: the line of `exposition` starts at
+     `X0`, `development`'s at `X0 + 400 × (16 / 48)`, `recapitulation`'s at
+     `X0 + 400 × (32 / 48)` (binary64, the quotient formed first as section
+     3.2 forms a proportion).
+   - Each group's cards stand above its frame in the order of its ancestor
+     cards, `score`'s above `session`'s: the lowest card's bottom the
+     spacing 8 above the frame's top, the other's bottom 8 above the
+     lowest's top (Recapitulation and Exposition two cards, Development
+     one).
+2a. **One scale for the roots** (section 8.8, One scale), on a manifest
+   built in the test: four roots of quarters, A (100) holding `a1` 0–10 and
+   `a2` 40–50, B (25) `b1` 2–7, C (80) `c1` 10–20 and `c2` 50–60, D (60)
+   `d1` 5–15 and `d2` 30–40, each excerpt the one member of a group; A, C
+   and D are shared, one group hangs on B. Arranged `vertical` it states
+   one column per root `[[GA1, GA2], [GB], [GC1, GC2], [GD1, GD2]]` and the
+   roots `[A, C, D]`. What proves the rule: A, the longest, takes the
+   graphical length 400, 4 a quarter, so every line of a root's card (two
+   for A, C and D, the once card and the second group's kept card, one for
+   B) runs from one `X0` to `X0 + 400 × (λ / 100)`, 400, 100, 320 and 240
+   long; `X0` is the least at which no frame lies left of `P`, so GA1,
+   whose excerpt starts at A's start, lies at `x` 8; every excerpt's line
+   in its frame starts at `X0 + 400 × (offset / 100)`; every card's bottom
+   lies the spacing 8 above its group's frame's top. Before this rule B's
+   card was drawn at its group's frame scale, 400 / 5 = 80 a quarter, 2000
+   long beside the others.
 3. **Horizontal, the worked example** (`bundle_arranged_roots` with
    `{direction: horizontal, order: [page, group_3, group_1, group_2]}`): the
    drawing states the columns `[[page], [group_1], [group_2], [group_3]]`,
@@ -2732,9 +2730,12 @@ specification orders the operations.
    two columns in a cycle: drawn by default it states `{direction:
    horizontal, columns: [[G1, G2]], roots: [R, S], refused: {groups: [G1,
    G2], roots: [R, S], reason: "on \"R\" \"G1\" comes first, on \"S\"
-   \"G2\""}}`, and everything else of it equals the drawing with
+   \"G2\""}}`. Asked `{direction: horizontal, order: []}` it states the
+   same refusal, and everything else of it equals the drawing with
    `{direction: vertical, order: []}`, which states `{direction: vertical,
-   columns: [[G1, G2]], roots: [R, S]}`: one column, both roots drawn once.
+   columns: [[G1, G2]], roots: [R, S]}`: one column, both roots drawn once,
+   at one scale (point 2a). The arrangement `null` draws its refused
+   structure one under another at its frames' scales, not at one scale.
 6. **Side by side with nothing to hang on** (section 8.8, Vertically, step
    3: every item that hangs on nothing has its top at the row's top `T0`,
    and everything moves so that the highest item lies where the first item
@@ -2959,10 +2960,13 @@ specification orders the operations.
       the once card below A's.
     - `horizontal` with an empty order: the whole drawing equals `null`'s.
     - `vertical`: one column `[[A, SA, B, SB, C, SC]]`, the root `[T]`; the
-      cards recorded: the once card behind A, B's and C's kept cards, all
-      three starting at one `x`; C at `A.x + 40 × 60`, SC at C's `x`; each
-      item's top the spacing below the item above as in `null`, C below SB,
-      C's kept card as far below C's top as the once card below A's.
+      cards recorded: A's once card, B's and C's kept cards, all three
+      starting at one `x`; at one scale (point 2a) `T` alone is shared, 100
+      quarters at 400, 4 a quarter, so B at `A.x + 4 × 4` and C at `A.x + 4
+      × 60`, SA, SB, SC at their groups' `x`; every card of `T` stands the
+      spacing above its frame: A's once card's bottom 8 above A, SA 8 below
+      A, B's card 8 below SA and B 8 below its card, SB 8 below B, C's card
+      8 below SB, C 8 below it, SC 8 below C.
     Before this rule the stack's lower items stood at the column's `x` 0,
     piled at the start of the track, and B and C had no card of `T`.
 
