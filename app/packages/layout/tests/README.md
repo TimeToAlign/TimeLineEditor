@@ -558,28 +558,31 @@ own maps and those it inherits (section 6.4, Conversion maps, a row of one
 line): `map`'s `phrase`, its `ticks` and `melody`'s `tempo`, two keys,
 reaches 11.5 above; its width and the line's reach come from those slots,
 never from the band before them.
-The conversion maps band is the line's stack only at level ±1. A segment
-line's boundaries are ticks off its line (section 6.6, Boundaries), and
-the line reaches its tick reach `k` on each side where a boundary ticks,
-`w / 2 + l` (`w` 3, `l` the `tick-length`), 0 elsewhere; its segment
-labels lie above only, beyond the ticks above. What proves it is `b`
-(segment_line, laid out alone at `y` 100, its one boundary `b2` at `x`
+The conversion maps band is the line's stack only at level ±1; a segment
+line with boundaries reaches `k` both ways, its segment labels above only
+(`b`: 20.4765625 above, 8 below), whatever its boundaries' ticks. A
+boundary is a tick off its line inside that reserved half-height (section
+6.6, Boundaries), from `y ∓ w / 2` to `y ∓ (w / 2 + l)` (`w` 3, `l` the
+`tick-length`); its side and length move nothing else. What proves it is
+`b` (segment_line, laid out alone at `y` 100, its one boundary `b2` at `x`
 175 = 400 × 14/32, its labels `b1` and `b2` in one tier, `h(9)` =
 10.4765625, `d(9)` = 2.12255859375):
 
 | rule on `{"element": "boundary"}` | ticks `[y1, y2]` | reach above, below | label baseline |
 |---|---|---|---|
-| none (the defaults: 4, `above`) | [94.5, 98.5] | 5.5 + 2 + h(9) = 17.9765625, 0 | 100 − 7.5 − d(9) = 90.37744140625 |
-| `tick-side: both` | [94.5, 98.5], [101.5, 105.5] | 17.9765625, 5.5 | 90.37744140625 |
-| `tick-side: below` | [101.5, 105.5] | 0 + 2 + h(9) = 12.4765625, 5.5 | 100 − 2 − d(9) = 95.87744140625 |
-| `tick-length: 10` | [88.5, 98.5] | 11.5 + 2 + h(9) = 23.9765625, 0 | 100 − 13.5 − d(9) = 84.37744140625 |
+| none (the defaults: 4, `above`) | [94.5, 98.5] | 8 + 2 + h(9) = 20.4765625, 8 | 100 − 10 − d(9) = 87.87744140625 |
+| `tick-side: both` | [94.5, 98.5], [101.5, 105.5] | 20.4765625, 8 | 87.87744140625 |
+| `tick-side: below` | [101.5, 105.5] | 20.4765625, 8 | 87.87744140625 |
+| `tick-length: 6` | [92.5, 98.5] | 20.4765625, 8 | 87.87744140625 |
 
 A segment line of four segments draws three ticks: `page_1` of
 segment_pages_accolades (accolades of 400, 450, 452 and 452 of the root's
 7016 pixels) laid out alone draws its boundaries at `400 × u`, `u` each
 of 400/7016, 850/7016 and 1302/7016 rounded once to a double, each the
 default tick [94.5, 98.5], none over the line (every tick ends 1.5 from
-`y`, the half stroke width). Segments without a line join their
+`y`, the half stroke width). In a whole drawing every boundary's ticks are
+those of its line's `y`: the default tick from `y − 5.5` to `y − 1.5` on a
+line of width 3, where the boundary's rule was from `y − 8` to `y + 8`. Segments without a line join their
 displayed bands to their segment line's, after its own, in its band order.
 An open end runs on `9.5w`; an extent holds the drawn labels and the
 breaks' points. In `flow_control` the flow control band's extents are the

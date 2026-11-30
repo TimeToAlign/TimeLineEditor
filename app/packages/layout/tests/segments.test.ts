@@ -49,7 +49,7 @@ const segmentLabels = (drawing: Drawing) =>
       : [],
   );
 
-/** The boundaries, as `[address, x, y1, y2]`. */
+/** The boundaries, as `[address, x, y1, y2]` of each tick. */
 const boundaries = (drawing: Drawing) =>
   ofType(drawing, "boundary").flatMap((item) =>
     item.type === "boundary" ? [[item.address, item.x, ...ticksOf(item)]] : [],
@@ -105,12 +105,12 @@ describe("segment_line", () => {
 
   it("draws each boundary on its segment line's line", () => {
     expect(boundaries(drawing)).toEqual([
-      [at("b", "start"), 152.294921875, 60.953125, 76.953125],
-      [at("b2", "start"), 227.294921875, 28.4765625, 44.4765625],
-      [at("c", "start"), 302.294921875, 60.953125, 76.953125],
+      [at("b", "start"), 152.294921875, 63.453125, 67.453125],
+      [at("b2", "start"), 227.294921875, 30.9765625, 34.9765625],
+      [at("c", "start"), 302.294921875, 63.453125, 67.453125],
     ]);
     expect(element(drawing, at("b2", "start")).style).toMatchObject({
-      stroke: "#000000",
+      stroke: "#B0B0B0",
       "stroke-width": 1,
       "stroke-dasharray": "none",
     });
@@ -149,8 +149,8 @@ describe("segment_pages_accolades", () => {
   });
 
   it("draws the boundaries in the traversal order of their segments", () => {
-    const page = (x: number) => [x, 28.4765625, 44.4765625];
-    const root = (x: number) => [x, 60.953125, 76.953125];
+    const page = (x: number) => [x, 30.9765625, 34.9765625];
+    const root = (x: number) => [x, 63.453125, 67.453125];
     expect(boundaries(drawing)).toEqual([
       [at("page_1_accolade_2", "start"), ...page(79.65999757251282)],
       [at("page_1_accolade_3", "start"), ...page(105.315641814246)],
@@ -226,10 +226,10 @@ describe("segment lines among ordinary children (segment_children)", () => {
 
   it("draws only the boundaries and labels of their segments, on their own lines", () => {
     expect(boundaries(drawing)).toEqual([
-      [at("i2", "start"), 147.408203125, 56.953125, 72.953125],
-      [at("t2", "start"), 209.908203125, 28.4765625, 44.4765625],
-      [at("t3", "start"), 259.908203125, 28.4765625, 44.4765625],
-      [at("c2", "start"), 422.408203125, 56.953125, 72.953125],
+      [at("i2", "start"), 147.408203125, 59.453125, 63.453125],
+      [at("t2", "start"), 209.908203125, 30.9765625, 34.9765625],
+      [at("t3", "start"), 259.908203125, 30.9765625, 34.9765625],
+      [at("c2", "start"), 422.408203125, 59.453125, 63.453125],
     ]);
     expect(segmentLabels(drawing)).toEqual([
       [at("i1", "label"), 128.658203125, 52.83056640625],
@@ -251,9 +251,9 @@ describe("a segment line whose segments are no lines", () => {
       [at("pages"), "timeline", 56.85498046875, 456.85498046875, 36.4765625, "open"],
     ]);
     expect(boundaries(drawing)).toEqual([
-      [at("page_2", "start"), 156.85498046875, 28.4765625, 44.4765625],
-      [at("page_3", "start"), 256.85498046875, 28.4765625, 44.4765625],
-      [at("page_4", "start"), 356.85498046875, 28.4765625, 44.4765625],
+      [at("page_2", "start"), 156.85498046875, 30.9765625, 34.9765625],
+      [at("page_3", "start"), 256.85498046875, 30.9765625, 34.9765625],
+      [at("page_4", "start"), 356.85498046875, 30.9765625, 34.9765625],
     ]);
     expect(segmentLabels(drawing)).toEqual([
       [at("page_1", "label"), 106.85498046875, 24.35400390625],
@@ -291,8 +291,8 @@ describe("a line's reach", () => {
     ]);
     expect(drawing.height).toBe(104.9296875);
     expect(boundaries(drawing)).toEqual([
-      [at("b", "start"), 152.294921875, 51.953125, 67.953125],
-      [at("c", "start"), 302.294921875, 51.953125, 67.953125],
+      [at("b", "start"), 152.294921875, 54.453125, 58.453125],
+      [at("c", "start"), 302.294921875, 54.453125, 58.453125],
     ]);
     expect(element(drawing, at("b"))).toMatchObject({ y: 28.4765625 });
     expect(segmentLabels(drawing)).toEqual([
@@ -315,8 +315,8 @@ describe("a line's reach", () => {
       [at("c"), "child", 302.294921875, 452.294921875, 23, "diamond"],
     ]);
     expect(boundaries(drawing)).toEqual([
-      [at("b", "start"), 152.294921875, 46.4765625, 62.4765625],
-      [at("c", "start"), 302.294921875, 46.4765625, 62.4765625],
+      [at("b", "start"), 152.294921875, 48.9765625, 52.9765625],
+      [at("c", "start"), 302.294921875, 48.9765625, 52.9765625],
     ]);
     expect(segmentLabels(drawing)).toEqual([
       [at("a", "label"), 102.294921875, 42.35400390625],
@@ -351,7 +351,9 @@ describe("a line's reach", () => {
       yc: 29.4765625,
     });
     expect(element(drawing, at("b1", "label"))).toMatchObject({ baseline: 24.35400390625 });
-    expect(element(drawing, at("b2", "start"))).toMatchObject({ y1: 31.9765625, y2: 47.9765625 });
+    expect(element(drawing, at("b2", "start"))).toMatchObject({
+      ticks: [{ y1: 34.4765625, y2: 38.4765625 }],
+    });
   });
 
   it("keeps segment labels above a line below the root", () => {
@@ -366,7 +368,9 @@ describe("a line's reach", () => {
     expect(element(drawing, at("form"))).toMatchObject({ y: 36.4765625 });
     expect(element(drawing, at("b"))).toMatchObject({ y: 87.9296875 });
     expect(element(drawing, at("b1", "label"))).toMatchObject({ baseline: 75.80712890625 });
-    expect(element(drawing, at("b2", "start"))).toMatchObject({ y1: 79.9296875, y2: 95.9296875 });
+    expect(element(drawing, at("b2", "start"))).toMatchObject({
+      ticks: [{ y1: 82.4296875, y2: 86.4296875 }],
+    });
     expect(element(drawing, at("a", "label"))).toMatchObject({ baseline: 24.35400390625 });
   });
 
@@ -376,8 +380,12 @@ describe("a line's reach", () => {
     expect(drawing.height).toBe(118.9296875);
     expect(element(drawing, at("form"))).toMatchObject({ y: 73.953125 });
     expect(element(drawing, at("b"))).toMatchObject({ y: 36.4765625 });
-    expect(element(drawing, at("b", "start"))).toMatchObject({ y1: 65.953125, y2: 81.953125 });
-    expect(element(drawing, at("b2", "start"))).toMatchObject({ y1: 28.4765625, y2: 44.4765625 });
+    expect(element(drawing, at("b", "start"))).toMatchObject({
+      ticks: [{ y1: 68.453125, y2: 72.453125 }],
+    });
+    expect(element(drawing, at("b2", "start"))).toMatchObject({
+      ticks: [{ y1: 30.9765625, y2: 34.9765625 }],
+    });
   });
 });
 
@@ -471,7 +479,9 @@ describe("a markers band at level 1 above a segment line", () => {
     expect(element(drawing, at("timestamp_2", "coordinate"))).toMatchObject({
       baseline: 36.83056640625,
     });
-    expect(element(drawing, at("page_2", "start"))).toMatchObject({ y1: 47.453125, y2: 63.453125 });
+    expect(element(drawing, at("page_2", "start"))).toMatchObject({
+      ticks: [{ y1: 49.953125, y2: 53.953125 }],
+    });
   });
 });
 

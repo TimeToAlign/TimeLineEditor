@@ -170,11 +170,12 @@ describe("a segment label in tier 2", () => {
     expect(leaders.map((leader) => leader.address)).toEqual([at("b2", "leader")]);
     const [leader] = leaders;
     if (leader === undefined) throw new Error("no leader");
-    const boundary = drawing.elements.find(
-      (element) => element.type === "boundary" && sameAddress(element.address, at("b2", "start")),
+    const line = drawing.elements.find(
+      (element) => element.type === "child" && sameAddress(element.address, at("b")),
     );
     expect([leader.x1, leader.x2]).toEqual([second.x, second.x]);
-    expect(boundary?.type === "boundary" && boundary.ticks[0]?.y1).toBe(leader.y1);
+    // The leader starts at the boundary's reserved half-height k = 8 above the line.
+    expect(line?.type === "child" && line.y - 8).toBe(leader.y1);
     expect(leader.y1 - leader.y2).toBe(2 + H9);
     expect(leader.y2).toBe(second.baseline + D9);
   });

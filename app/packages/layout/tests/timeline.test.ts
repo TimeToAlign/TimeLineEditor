@@ -380,37 +380,37 @@ describe("level 0", () => {
     { select: { element: "boundary" as const }, set: declaration },
   ];
 
-  it("ticks above the line by default and puts segment labels beyond the tick", () => {
+  it("ticks above the line by default, inside k, and keeps k both ways", () => {
     expect(ticked()).toEqual({
-      reach: { above: 17.9765625, below: 0 },
+      reach: { above: 20.4765625, below: 8 },
       line: [["child", at("b"), 100, "diamond"]],
       boundaries: [[at("b2", "start"), 175, 94.5, 98.5]],
       labels: [
-        [at("b1", "label"), 137.5, 90.37744140625],
-        [at("b2", "label"), 212.5, 90.37744140625],
+        [at("b1", "label"), 137.5, 87.87744140625],
+        [at("b2", "label"), 212.5, 87.87744140625],
       ],
     });
   });
 
   it("ticks on both sides, off the line, for tick-side both", () => {
     const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-side": "both" }));
-    expect(reach).toEqual({ above: 17.9765625, below: 5.5 });
+    expect(reach).toEqual({ above: 20.4765625, below: 8 });
     expect(boundaries).toEqual([[at("b2", "start"), 175, 94.5, 98.5, 101.5, 105.5]]);
-    expect(labels.map((label) => label[2])).toEqual([90.37744140625, 90.37744140625]);
+    expect(labels.map((label) => label[2])).toEqual([87.87744140625, 87.87744140625]);
   });
 
-  it("ticks below for tick-side below, the labels then against the line", () => {
+  it("ticks below for tick-side below, the labels where they were", () => {
     const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-side": "below" }));
-    expect(reach).toEqual({ above: 12.4765625, below: 5.5 });
+    expect(reach).toEqual({ above: 20.4765625, below: 8 });
     expect(boundaries).toEqual([[at("b2", "start"), 175, 101.5, 105.5]]);
-    expect(labels.map((label) => label[2])).toEqual([95.87744140625, 95.87744140625]);
+    expect(labels.map((label) => label[2])).toEqual([87.87744140625, 87.87744140625]);
   });
 
-  it("draws a tick of a rule's tick-length, the labels beyond it", () => {
-    const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-length": 10 }));
-    expect(reach).toEqual({ above: 23.9765625, below: 0 });
-    expect(boundaries).toEqual([[at("b2", "start"), 175, 88.5, 98.5]]);
-    expect(labels.map((label) => label[2])).toEqual([84.37744140625, 84.37744140625]);
+  it("draws a tick of a rule's tick-length, the labels where they were", () => {
+    const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-length": 6 }));
+    expect(reach).toEqual({ above: 20.4765625, below: 8 });
+    expect(boundaries).toEqual([[at("b2", "start"), 175, 92.5, 98.5]]);
+    expect(labels.map((label) => label[2])).toEqual([87.87744140625, 87.87744140625]);
   });
 
   it("draws three ticks for a segment line of four segments, none over the line", () => {
