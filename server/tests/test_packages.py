@@ -514,6 +514,137 @@ def test_a_source_without_package_yaml_is_composed_with_every_table_in_tables(
         assert {row["id"]: row for row in written} == source, table
 
 
+def nested_folder(tmp_path: Path) -> tuple[list[Manifest], dict[str, bytes]]:
+    """A folder with no ``package.yaml``: ``bach.tts.yaml`` at the top,
+    ``handel.tts.yaml`` in ``manifests/``, every table in ``tables/``, each
+    manifest naming the registry and the MatchClaim table from its place;
+    its manifests and every file of it, by path."""
+    rows = read_table(SHARED / "registry.parquet")
+    moved = pc.if_else(
+        pc.equal(rows.column("location"), "handel.tts.yaml"),
+        "manifests/handel.tts.yaml",
+        rows.column("location"),
+    )
+    rows = rows.set_column(rows.column_names.index("location"), "location", moved)
+    write_registry(rows, tmp_path / "registry.parquet")
+    files = {path: fixture(path) for path in SOURCE_FILES if path != "package.yaml"}
+    del files["registry.parquet"]
+    files[REGISTRY] = (tmp_path / "registry.parquet").read_bytes()
+    handel = (
+        fixture("handel.tts.yaml")
+        .replace(b"url: registry.parquet\n", b"url: ../tables/registry.parquet\n")
+        .replace(b"url: tables/MatchClaim/\n", b"url: ../tables/MatchClaim/\n")
+    )
+    manifests: list[Manifest] = [
+        ("bach.tts.yaml", composed_text(fixture("bach.tts.yaml")), 0, "bach.tts.yaml"),
+        ("handel.tts.yaml", handel, 0, "manifests/handel.tts.yaml"),
+    ]
+    return manifests, files
+
+
+def test_a_folder_without_package_yaml_sends_the_tables_its_registry_locates(
+    client: TestClient, tmp_path: Path
+) -> None:
+    from timetoshare import loads
+
+    manifests, files = nested_folder(tmp_path)
+    named = (REGISTRY, "tables/MatchClaim/part_a.parquet")
+    first = {path: files[path] for path in named}
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [first])
+    )
+    tables = ["tables/ScoreNote/", "tables/MidiNote/", "tables/parses.parquet"]
+    assert (response.status_code, response.json()) == (
+        422,
+        {
+            "detail": {
+                "path": ["sources"],
+                "message": "the registries locate tables the request does not "
+                "carry: " + ", ".join(f"'{table}' of source 0" for table in tables),
+                "needed": [{"source": 0, "path": table} for table in tables],
+            }
+        },
+    )
+    second = {path: data for path, data in files.items() if path != PARSE_SOURCE}
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(manifests, [second])
+    )
+    assert (response.status_code, response.json()) == (
+        422,
+        {
+            "detail": {
+                "path": ["sources"],
+                "message": "the parses name source files the request does not "
+                "carry: 'bach/alignment.csv' of source 0",
+                "needed": [{"source": 0, "path": PARSE_SOURCE}],
+            }
+        },
+    )
+    archive = exported(client, body(manifests, [files]))
+    names = archive.namelist()
+    assert names[:4] == [
+        "package.yaml",
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+        PARSE_SOURCE,
+    ]
+    for at, kind in zip(
+        (4, 5, 6), ("MatchClaim", "MidiNote", "ScoreNote"), strict=True
+    ):
+        assert PART_NAME.fullmatch(names[at].removeprefix(f"tables/{kind}/"))
+    assert names[7:] == ["tables/parses.parquet", REGISTRY]
+    assert archive.read("bach.tts.yaml") == manifests[0][1]
+    assert archive.read("handel.tts.yaml") == composed_text(fixture("handel.tts.yaml"))
+    listing = loads(archive.read("package.yaml").decode())
+    assert [entry["url"] for entry in listing["manifests"]] == [
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+    ]
+    assert [(entry["type"], entry["url"]) for entry in listing["tables"]] == [
+        ("Registry", REGISTRY),
+        ("Parse", "tables/parses.parquet"),
+        ("MatchClaim", "tables/MatchClaim/"),
+        ("MidiNote", "tables/MidiNote/"),
+        ("ScoreNote", "tables/ScoreNote/"),
+    ]
+    folder = unpacked(archive, tmp_path / "out")
+    registry = rows(folder / REGISTRY)
+    assert len(registry) == 33
+    assert keyed(registry) == keyed(rows(SHARED / "registry.parquet"))
+    for table, count in (
+        ("tables/parses.parquet", 3),
+        ("tables/MatchClaim/", 5),
+        ("tables/ScoreNote/", 4),
+        ("tables/MidiNote/", 3),
+    ):
+        written = rows(folder / table)
+        assert len(written) == count, table
+        source = {row["id"]: row for row in rows(SHARED / table)}
+        assert {row["id"]: row for row in written} == source, table
+
+
+def test_a_table_the_registry_locates_stated_absent_is_refused(
+    client: TestClient, tmp_path: Path
+) -> None:
+    manifests, files = nested_folder(tmp_path)
+    second = {
+        path: data
+        for path, data in files.items()
+        if not path.startswith("tables/MidiNote/")
+    }
+    response = client.post(
+        "/api/packages",
+        headers=AUTH,
+        content=body(manifests, [second], absent={0: ["tables/MidiNote/"]}),
+    )
+    refused(
+        response,
+        [],
+        "the event 'note_5' of source 0 names its content at 'tables/MidiNote/', "
+        "a table the source does not hold",
+    )
+
+
 def test_a_package_failing_the_check_is_refused_with_its_problems(
     client: TestClient,
 ) -> None:
