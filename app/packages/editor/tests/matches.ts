@@ -47,6 +47,17 @@ export function tableManifest(): Manifest {
   return manifest;
 }
 
+/** The stacks the table's MatchClaims give its manifest: its three roots, each pair claim-linked (README, item 14). */
+export const TABLE_STACKS: readonly (readonly string[])[] = [["clt_1", "cpt_1", "dpt_1"]];
+
+/** `manifest` stating the stacks `stacks` (by default the table's), set on the manifest as read. */
+export function withTableStacks(
+  manifest: Manifest,
+  stacks: readonly (readonly string[])[] = TABLE_STACKS,
+): Manifest {
+  return { ...manifest, graphical: { ...manifest.graphical, stacks } };
+}
+
 /** The editor's default user, as the belief filter's believer. */
 export const ME = statedBy(DEFAULT_USER);
 export const OTHER = "tag:example.org,2026:other";

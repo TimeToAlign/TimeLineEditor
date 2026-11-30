@@ -39,6 +39,7 @@ import {
   SHARED,
   sharedFolder,
   tableManifest,
+  withTableStacks,
 } from "./matches.ts";
 import {
   answer,
@@ -572,7 +573,8 @@ describe("an unsaved table", () => {
       author: () => DEFAULT_USER.name,
       matchClaims: serving().server,
     });
-    expect(session.open(workspaceOf(tableManifest()))).toBe(null);
+    // The manifest states the stacks the table gives, so holding it records nothing (README, item 14).
+    expect(session.open(workspaceOf(withTableStacks(tableManifest())))).toBe(null);
     session.tables.hold(A, { name: NAME, table: matchTable(), files: [PICKED], changed: false });
     if (changed)
       session.tables.hold(A, { name: NAME, table: matchTable(), files: [ANSWERED], changed });
@@ -811,8 +813,10 @@ describe("a table two blocks share", () => {
       return saveManifest(manifest);
     };
     const { tables } = session;
+    // Each table is read against its manifest as it was before loading recorded its stacks.
+    const sent = [textOf(bach), textOf(handel)];
     await session.loadNamedTables();
-    expect(calls.tables.map(([text]) => text)).toEqual([textOf(bach), textOf(handel)]);
+    expect(calls.tables.map(([text]) => text)).toEqual(sent);
     expect(await bytesOf(calls.tables[0]?.[1])).toEqual([[...PART]]);
     expect(calls.tables[1]?.[1]).toBe(tables.of(bach)?.files);
 

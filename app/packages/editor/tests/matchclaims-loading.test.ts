@@ -7,6 +7,7 @@ import {
   emptyWorkspace,
   isLoadError,
   loadManifest,
+  matchClaimColumns,
   saveManifest,
 } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
@@ -40,7 +41,15 @@ import {
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
-import { heldFolder, matchTable, TABLE_MANIFEST_TEXT, tableManifest } from "./matches.ts";
+import {
+  heldFolder,
+  matchTable,
+  TABLE_MANIFEST_TEXT,
+  TABLE_STACKS,
+  TIMELINES,
+  tableManifest,
+  withTableStacks,
+} from "./matches.ts";
 import { fixtureText, importedAs, workspaceOf } from "./support.ts";
 
 /** The short sentence, written out (README 9e). */
@@ -220,7 +229,7 @@ describe("opening", () => {
   it("opens the workspace picked with a table, the table its only block's", async () => {
     const { server, requests } = serving();
     const opened = session(server);
-    const text = workspaceOf(tableManifest());
+    const text = workspaceOf(withTableStacks(tableManifest()));
     const file = new File([PARQUET], "match_claims.parquet");
     expect(
       await opened.openPicked([
@@ -298,7 +307,60 @@ describe("the manifest naming the tables", () => {
       ["MatchClaim", "match_claims.parquet"],
       ["Registry", "registry.parquet"],
     ]);
-    expect(saveManifest(block.manifest)).toBe(saveManifest(importedAs(read, block.manifest)));
+    // Loading the table recorded the stacks it gives (README, item 14).
+    expect(saveManifest(block.manifest)).toBe(
+      saveManifest(withTableStacks(importedAs(read, block.manifest))),
+    );
+  });
+});
+
+describe("stacks recorded when a table is loaded", () => {
+  const held = (session: WorkspaceSession, table: MatchClaimTable = matchTable()) =>
+    session.tables.hold("0000000000", { name: "t.parquet", table, files: [], changed: false });
+  const manifestOf = (session: WorkspaceSession) => {
+    const block = session.store.view.blocks["0000000000"];
+    if (block === undefined) throw new Error("no block");
+    return block.manifest;
+  };
+
+  it("records the stacks the MatchClaims give by one set, undoable", () => {
+    const opened = session(serving().server);
+    expect(opened.open(workspaceOf(tableManifest()))).toBe(null);
+    const before = opened.store.journal.length;
+    expect(opened.dirty).toBe(false);
+    held(opened);
+    expect(manifestOf(opened).graphical?.stacks).toEqual(TABLE_STACKS);
+    expect(opened.store.journal.length).toBe(before + 1);
+    expect(opened.store.journal.at(-1)).toMatchObject({
+      command: {
+        type: "set",
+        changes: [{ target: { block: "0000000000" }, values: { stacks: TABLE_STACKS } }],
+      },
+    });
+    expect(opened.dirty).toBe(true);
+    held(opened);
+    expect(opened.store.journal.length).toBe(before + 1);
+    opened.store.undo();
+    expect(Object.hasOwn(manifestOf(opened).graphical ?? {}, "stacks")).toBe(false);
+  });
+
+  it("keeps stacks the manifest states and records none where no two items are linked", () => {
+    for (const stated of [[], [["cpt_1", "dpt_1"]]]) {
+      const opened = session(serving().server);
+      expect(opened.open(workspaceOf(withTableStacks(tableManifest(), stated)))).toBe(null);
+      const before = opened.store.journal.length;
+      held(opened);
+      expect([opened.store.journal.length, manifestOf(opened).graphical?.stacks]).toEqual([
+        before,
+        stated,
+      ]);
+    }
+    const lone = session(serving().server);
+    expect(lone.open(workspaceOf(tableManifest()))).toBe(null);
+    const before = lone.store.journal.length;
+    held(lone, { ...matchTable([]), columns: matchClaimColumns(TIMELINES, []) });
+    expect(lone.store.journal.length).toBe(before);
+    expect(Object.hasOwn(manifestOf(lone).graphical ?? {}, "stacks")).toBe(false);
   });
 });
 
@@ -941,7 +1003,7 @@ describe("a manifest in no folder", () => {
       askTables: ask,
       computes: () => true,
     });
-    expect(opened.open(workspaceOf(tableManifest()))).toBe(null);
+    expect(opened.open(workspaceOf(withTableStacks(tableManifest())))).toBe(null);
     const before = opened.text();
     await opened.loadNamedTables();
     expect(questions.map(({ question }) => question)).toEqual([TABLE]);

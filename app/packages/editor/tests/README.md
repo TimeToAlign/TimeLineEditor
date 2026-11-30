@@ -5490,6 +5490,21 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
     which carries both beliefs. Saving Bach's table writes F2 and leaves
     neither table changed.
 
+14. **Stacks recorded when a table is loaded** (`matchclaims-loading.test.ts`).
+    Every pair of the fixture's three roots is linked by a claim (`claim_1`,
+    `claim_2`, `claim_5`), none hangs on a root, so the stacks the table
+    gives (core's `stacksFromMatchClaims`, whose rule core proves) are
+    `[[clt_1, cpt_1, dpt_1]]`, the roots in drawing order. Holding the
+    table for a block whose manifest states no `stacks` sends one `set` of
+    the block's `stacks` with exactly that value: the manifest then states
+    them, the journal holds one entry more, the workspace is unsaved, and
+    undo leaves the manifest without the key. Holding a table again, or for
+    a manifest stating stacks (`[]` included), sends nothing: the stated
+    stacks stay as stated. A table whose claims link no two items sends
+    nothing either. The other loading and table cases open the manifest
+    with these stacks stated, so that what they prove (the text unchanged,
+    nothing unsaved) is not about the stacks.
+
 The Timestamp tab lists, for a match timestamp, the MatchStamps naming it
 in a list "MatchStamps" ("Downbeat" and the MatchStamp's ID for its match
 timestamp on `clt_1`); an

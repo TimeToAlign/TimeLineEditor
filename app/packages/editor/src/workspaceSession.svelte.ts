@@ -61,6 +61,7 @@ import {
   WORKSPACE,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
+import { stacksFromMatchClaims, statesStacks } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
 import { SvelteMap } from "svelte/reactivity";
@@ -92,6 +93,7 @@ import {
   type BlockPlace,
   fileNameOf,
   HOW_TO_START_A_SERVER,
+  type LoadedTable,
   type MatchClaimServer,
   MatchClaimTables,
   NO_MATCHES,
@@ -481,6 +483,7 @@ export class WorkspaceSession {
       grant: (source, name) => this.grant(source, name),
       failure: options.healthFailure,
       manifestOf: (block) => this.store.view.blocks[block]?.manifest,
+      held: (block, loaded) => this.#recordStacks(block, loaded),
     });
     this.store.setAuthor(options.author());
     this.#unsubscribe = this.store.subscribe(() => this.#changed());
@@ -767,6 +770,22 @@ export class WorkspaceSession {
     const command = nameCommand(field, name);
     if (command === null) return null;
     return this.store.dispatch(command)?.message ?? null;
+  }
+
+  /**
+   * Record on block `block`'s manifest the stacks its MatchClaims `loaded`
+   * give (core's `stacksFromMatchClaims`), by one `set` of the block's
+   * `stacks`, journaled and undoable, so that the drawing keeps them
+   * without the table: only where the manifest states no stacks
+   * (`statesStacks`; stated ones are kept as stated, never computed again)
+   * and the MatchClaims give any.
+   */
+  #recordStacks(block: string, loaded: LoadedTable): void {
+    const manifest = this.store.view.blocks[block]?.manifest;
+    if (manifest === undefined || statesStacks(manifest)) return;
+    const stacks = stacksFromMatchClaims(manifest, loaded.table.columns);
+    if (stacks.length === 0) return;
+    this.store.dispatch({ type: "set", changes: [{ target: { block }, values: { stacks } }] });
   }
 
   /** The open workspace as Save writes it. */

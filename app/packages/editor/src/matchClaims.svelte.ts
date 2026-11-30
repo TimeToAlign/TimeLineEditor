@@ -370,6 +370,12 @@ export interface TablesOptions {
    * it no other block's table is read again.
    */
   readonly manifestOf?: ((block: string) => Manifest | undefined) | undefined;
+  /**
+   * Block `block`'s table was loaded and is now held (`hold`): what follows
+   * from it, the stacks it gives the block's manifest
+   * (`WorkspaceSession`). Without it, nothing.
+   */
+  readonly held?: ((block: string, loaded: LoadedTable) => void) | undefined;
 }
 
 /** The MatchClaim tables held for the open workspace's blocks, one per block, read through a server. */
@@ -395,6 +401,7 @@ export class MatchClaimTables {
   readonly #grant: (source: FolderSource, name: string) => void;
   readonly #failure: () => string | null;
   readonly #manifestOf: (block: string) => Manifest | undefined;
+  readonly #held: (block: string, loaded: LoadedTable) => void;
 
   /**
    * The tables read through `server` (`null`: no server, so no table is
@@ -410,6 +417,7 @@ export class MatchClaimTables {
     this.#grant = options.grant ?? (() => undefined);
     this.#failure = options.failure ?? (() => null);
     this.#manifestOf = options.manifestOf ?? (() => undefined);
+    this.#held = options.held ?? (() => undefined);
   }
 
   /**
@@ -461,10 +469,11 @@ export class MatchClaimTables {
       .map(([block, loaded]) => ({ block, loaded }));
   }
 
-  /** Hold `loaded` as the table of block `block`, replacing any held. */
+  /** Hold `loaded` as the table of block `block`, replacing any held; then tell `held`. */
   hold(block: string, loaded: LoadedTable): void {
     this.#tables.delete(block);
     this.#tables.set(block, loaded);
+    this.#held(block, loaded);
   }
 
   /** The question for a table that is missing from no place: its file, picked in the browser's picker. */
