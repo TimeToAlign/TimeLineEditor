@@ -1779,7 +1779,8 @@ form and never the hint, and the arranger offers it no resize mode (the
 arranger's README, "Ancestor cards"). The rows are "Scale" (its frame's),
 "Spacing" 4, "Margin" 0, "Container width" and "Container height" (its
 drawn size over that scale, the item coordinates a card's size is shown
-in, two decimals as every field), followed by the note "An ancestor
+in, two decimals as every field) and "Drawn behind", the number of frames
+it lies behind, followed by the note "An ancestor
 card's size follows its frame and the block's scale. The manifest stores
 nothing of it, so it is not resized on its own." Its only number field is the line thickness of the timeline it names ("A timeline's line thickness"). The store holds
 `groups/group_parent_both`, whose worked example in section 8.8 writes
@@ -1788,16 +1789,28 @@ at the length 400 and scale 1:
 
 1. `{id: "piece", part: ["card"]}`, `{id: "piece"}`, and both together
    show `Scale 1`, `Spacing 4`, `Margin 0`, `Container width 1013.04`,
-   `Container height 63.38`; the form's geometry is none for each.
+   `Container height 63.38`, `Drawn behind 1`; the form's geometry is none
+   for each.
 2. After stating `group_1`'s place `{scale: 1.5}`, the card is drawn 1.5
    times larger and the rows show `Scale 1.5` and the same width and
    height, 1013.04 and 63.38.
 3. None for `middle`'s card (a card its frame holds, which has the form),
    for `piece`'s card with `group_1` selected too, and for `group_1`.
-4. Mounted with `piece`'s card selected, the Properties tab shows the five
+4. Mounted with `piece`'s card selected, the Properties tab shows the six
    rows (`data-testid="ancestor-card-rows"`) and the note, no number
    field, and not "Select a block, a frame or a card to edit its
    geometry."
+5. A root behind several frames. In `bundles/bundle_arranged_roots`
+   `session` hangs under `group_1` and `group_3`. One under another it is
+   drawn behind each of them, two drawings under one address, each
+   981.9196 wide and 63.3789 high at scale 1; side by side once behind
+   both, 1873.4233 wide and 83.9531 high. Its card shows `Scale 1`,
+   `Spacing 4`, `Margin 0`, `Container width 981.92`, `Container height
+   63.38`, `Drawn behind 2` one under another, and the same with `1873.42`
+   and `83.95` side by side. After stating `group_3`'s place `{scale: 1.5}`
+   one under another, the first drawing's rows stand (`group_1`'s scale 1)
+   and "Drawn behind" reads `2, each at its own scale`. None for
+   `session`'s card with `score`'s card or with `group_1` selected too.
 
 **A selected region** (`regionRows`, `inspector-bands.test.ts`). A region
 alone, itself or by its label, shows three read-only rows instead of the

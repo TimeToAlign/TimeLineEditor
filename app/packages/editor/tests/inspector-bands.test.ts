@@ -789,6 +789,7 @@ describe("ancestorCardRows", () => {
     ["Margin", "0"],
     ["Container width", "1013.04"],
     ["Container height", "63.38"],
+    ["Drawn behind", "1"],
   ];
 
   it("shows the card's geometry as the worked example draws it, and no form", () => {
@@ -819,6 +820,60 @@ describe("ancestorCardRows", () => {
     expect(ancestorRows(store, [card("middle")])).toBe(null);
     expect(ancestorRows(store, [card("piece"), at(A, { id: "group_1" })])).toBe(null);
     expect(ancestorRows(store, [at(A, { id: "group_1" })])).toBe(null);
+  });
+
+  describe("of a root behind several frames", () => {
+    /** `session` under `group_1` and `group_3`, arranged in `direction`. */
+    function arrangedStore(direction: "vertical" | "horizontal"): Store {
+      const store = storeOfFixtures("bundles/bundle_arranged_roots");
+      const refusal = store.dispatch({
+        type: "set",
+        changes: [{ target: at(A), values: { arrangement: { direction, order: [] } } }],
+      });
+      expect(refusal).toBe(null);
+      return store;
+    }
+
+    const rowsOf = (width: string, height: string, behind: string): [string, string][] => [
+      ["Scale", "1"],
+      ["Spacing", "4"],
+      ["Margin", "0"],
+      ["Container width", width],
+      ["Container height", height],
+      ["Drawn behind", behind],
+    ];
+
+    it("shows one set of rows for the drawings behind each frame, one under another", () => {
+      const store = arrangedStore("vertical");
+      const drawings = stored(store.view, A).drawing.boxes.filter(
+        (box) => box.ancestor !== undefined && box.address.id === "session",
+      );
+      expect(drawings.map((box) => box.ancestor?.group)).toEqual(["group_1", "group_3"]);
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "63.38", "2"));
+    });
+
+    it("shows the rows of the card drawn once behind both, side by side", () => {
+      const store = arrangedStore("horizontal");
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("1873.42", "83.95", "2"));
+    });
+
+    it("shows the first drawing's rows and says the frames' scales differ", () => {
+      const store = arrangedStore("vertical");
+      const refusal = store.dispatch({
+        type: "set",
+        changes: [{ target: at(A, { id: "group_3" }), values: { place: { scale: 1.5 } } }],
+      });
+      expect(refusal).toBe(null);
+      expect(ancestorRows(store, [card("session")])).toEqual(
+        rowsOf("981.92", "63.38", "2, each at its own scale"),
+      );
+    });
+
+    it("is none for a selection naming another root or a frame too", () => {
+      const store = arrangedStore("vertical");
+      expect(ancestorRows(store, [card("session"), card("score")])).toBe(null);
+      expect(ancestorRows(store, [card("session"), at(A, { id: "group_1" })])).toBe(null);
+    });
   });
 });
 
@@ -851,6 +906,7 @@ describe("the Properties panel of an ancestor card", () => {
       "Margin",
       "Container width",
       "Container height",
+      "Drawn behind",
     ]);
     expect([...(rows?.querySelectorAll("dd") ?? [])].map((dd) => dd.textContent)).toEqual([
       "1",
@@ -858,6 +914,7 @@ describe("the Properties panel of an ancestor card", () => {
       "0",
       "1013.04",
       "63.38",
+      "1",
     ]);
     expect([...panel.querySelectorAll(".hint")].map((hint) => hint.textContent)).toContain(
       ANCESTOR_CARD_NOTE,

@@ -74,7 +74,6 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate, subtractCoordinates } from "@timetoalign/tilie-core/numbers";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "../ConfirmDialog.svelte";
 import type { Result } from "./problems.ts";
@@ -281,35 +280,57 @@ const ANCESTOR_CARD_SPACING = 4;
 const ANCESTOR_CARD_MARGIN = 0;
 
 /**
- * The read-only geometry of the one ancestor card the subjects name (one or
- * several addresses of it), read as `shown` draws it: "Scale", its frame's
- * (the first group's for a root drawn once behind several); "Spacing" and
- * "Margin", the 4 and 0 it is laid out with; and its "Container width" and
- * "Container height" in its frame's item coordinates, its drawn size over
- * that scale, as a card's size is shown. `null` for any other selection,
- * and where `shown` draws no such card.
+ * The read-only geometry of the ancestor cards of the one root the subjects
+ * name (one or several addresses of it, its card or the timeline), read as
+ * `shown` draws them. A root drawn behind several frames has several
+ * drawings under one address (one under another, one behind each frame
+ * hanging on it; side by side, one drawn once behind them all), and every
+ * drawing of it counts. The rows: "Scale", the first drawing's frame's;
+ * "Spacing" and "Margin", the 4 and 0 it is laid out with; its "Container
+ * width" and "Container height" in that frame's item coordinates, the first
+ * drawing's size over that scale, as a card's size is shown; and "Drawn
+ * behind", the number of frames it lies behind, followed by ", each at its
+ * own scale" where the frames' scales differ (the first drawing's rows are
+ * then shown). `null` for any other selection, for a root also drawn as a
+ * card a frame holds, and where `shown` draws no such card.
  */
 export function ancestorCardRows(
   subjects: readonly Subject[],
   shown: Shown,
 ): readonly PropertyRow[] | null {
-  const [first, ...others] = subjects.map((subject) => subject.box);
-  const named = first?.ancestor;
-  if (first === null || first === undefined || named === undefined) return null;
-  const same = (box: DrawnBox | null) =>
-    box?.ancestor?.group === named.group && box.address.id === first.address.id;
-  if (!others.every(same)) return null;
-  const card = shown.drawing.boxes.find((box) => isAncestorCard(box) && same(box));
-  const frame = keyedBox(shown.drawing, { item: named.group });
-  if (card === undefined || frame === undefined || !isItem(frame)) return null;
-  const { scale } = frame.item.place;
+  const id = subjects[0]?.address.id;
+  if (id === undefined) return null;
+  const names = ({ address, box, resolved }: Subject) =>
+    address.id === id &&
+    (box === null ? namesTimeline(resolved) : box.ancestor !== undefined && box.address.id === id);
+  if (!subjects.every(names)) return null;
+  const cards = shown.drawing.boxes.filter(
+    (box) => box.address.id === id && box.kind !== "frame" && box.address.facet === undefined,
+  );
+  if (cards.length === 0 || !cards.every(isAncestorCard)) return null;
+  const scaled = cards.map((card) => {
+    const frame = keyedBox(shown.drawing, { item: card.ancestor?.group ?? "" });
+    return frame !== undefined && isItem(frame) ? { card, scale: frame.item.place.scale } : null;
+  });
+  const [first] = scaled;
+  if (first === null || first === undefined || scaled.includes(null)) return null;
+  const { card, scale } = first;
+  const frames = new Set(cards.flatMap((drawn) => drawn.ancestor?.groups ?? [])).size;
+  const own = scaled.some((drawn) => drawn?.scale !== scale) ? ", each at its own scale" : "";
   return [
     { label: "Scale", value: shownValue(scale) },
     { label: "Spacing", value: shownValue(ANCESTOR_CARD_SPACING) },
     { label: "Margin", value: shownValue(ANCESTOR_CARD_MARGIN) },
     { label: "Container width", value: shownValue(card.width / scale) },
     { label: "Container height", value: shownValue(card.height / scale) },
+    { label: "Drawn behind", value: `${frames}${own}` },
   ];
+}
+
+/** Whether `resolved` names a timeline: itself, its card, or a part of either. */
+function namesTimeline(resolved: ResolvedAddress): boolean {
+  if (resolved.kind === "part") return namesTimeline(resolved.owner);
+  return resolved.kind === "timeline" || resolved.kind === "card";
 }
 
 /** The region `resolved` names: itself, or the region a part (its label) belongs to. */
