@@ -2744,7 +2744,7 @@ specification orders the operations.
    120.7265625` high, every number finite (the defect this case guards:
    the smallest of no tops is infinite and put every ordinate at `NaN`).
    With the manifest's item order `[recording]` (the ID `sketches` given,
-   the entry set on the manifest as read) and the stored order `[score]`,
+   the entry written and read back) and the stored order `[score]`,
    the stored order still leads and the item left out follows the
    manifest's order: the columns `[[score], [recording], [pages]]`, the
    cards at `x` 8, 565.3271484375 and 1122.654296875 in that order, the
@@ -4665,8 +4665,8 @@ the order of the sums apart.
   595.3271484375`, `H = 338.5390625`; the other items keep their default
   places.
 - **The manifest's item order** (section 8.1): `bundle_ungrouped` given
-  the ID `sketches` and the item order `[score]` under it, set on the
-  manifest as read: the items are `score`, `pages`, `recording`, in that
+  the ID `sketches` and the item order `[score]` under it, written and
+  read back: the items are `score`, `pages`, `recording`, in that
   order, `score` at the first item's default top 28.8046875, `pages` at
   `28.8046875 + Hs + 8` and `recording` at that plus 63.453125 + 8, `Hs`
   the height of `score`'s card drawn without an item order (the cards
