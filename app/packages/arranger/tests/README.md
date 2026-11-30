@@ -5736,7 +5736,14 @@ granularity, grid 50):
    refuses, "Automatic elisions are not deleted one by one: untick
    Automatic in the Elisions tab to keep them as stored elisions, then
    delete them.", naming the switch that makes them deletable, and
-   dispatches nothing.
+   dispatches nothing. On `bundles/bundle_arranged_roots` (arranged side
+   by side by default, `session` drawn once with the one gap the
+   arrangement cuts between `take_a` and `take_b`), Delete on `{block: A,
+   id: session, part: [elision]}`, whose every piece layout exposes with
+   the origin `arrangement`, refuses "The arrangement cuts this root
+   between the groups that share it: its gaps follow the groups and are
+   not deleted." (no switch stores a cut, so naming one would mislead),
+   and dispatches nothing.
 18. `]` then Right on `elision_5` sets its end to 49; `[` then Left its
    start to 31, each one `set`; `[` and `]` are read by the character
    typed (`event.key`), never the physical key; with nothing selected they

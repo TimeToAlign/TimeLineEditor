@@ -17,6 +17,7 @@ import { A, metrics, storeOf, viewOf, withGrid } from "./support.ts";
 
 const STORED = withGrid(viewOf({ id: A, fixture: "bundles/bundle_elisions_stored" }), 50, false);
 const INSIDE = viewOf({ id: A, fixture: "groups/group_elided_inside" });
+const ARRANGED = viewOf({ id: A, fixture: "bundles/bundle_arranged_roots" });
 
 /** What the keys did: whether each was taken, the refusals, the commands, the modes and edge after. */
 interface Pressed {
@@ -110,6 +111,17 @@ describe("Delete on gaps", () => {
       [true],
       [
         "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.",
+      ],
+      [],
+    ]);
+  });
+
+  it("refuses a gap the arrangement cuts in a root drawn once, saying it follows the groups", () => {
+    const pressed = press(ARRANGED, [automatic("session")], ["Delete"]);
+    expect([pressed.taken, pressed.refused, pressed.dispatched]).toEqual([
+      [true],
+      [
+        "The arrangement cuts this root between the groups that share it: its gaps follow the groups and are not deleted.",
       ],
       [],
     ]);

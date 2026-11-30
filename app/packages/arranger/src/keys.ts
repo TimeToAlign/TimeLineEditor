@@ -7,6 +7,7 @@
 import type {
   Address,
   Command,
+  ElementAddress,
   Granularity,
   RemoveCommand,
   SetCommand,
@@ -313,20 +314,49 @@ function arrangedArrow(context: KeyContext, event: KeyboardEvent): boolean | nul
   return true;
 }
 
+/** The refusal of Delete on a derived elision, naming the switch that stores them. */
+const AUTOMATIC_REFUSAL =
+  "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.";
+
+/** The refusal of Delete on a gap the arrangement cuts in a root drawn once (drawing.md section 8.8). */
+const CUT_REFUSAL =
+  "The arrangement cuts this root between the groups that share it: its gaps follow the groups and are not deleted.";
+
+/**
+ * Whether every gap the drawing draws at the default-gap address `element`
+ * of block `id` is one the arrangement cuts in a root drawn once (layout's
+ * exposure origin `arrangement`).
+ */
+function cutOnly(context: KeyContext, id: string, element: ElementAddress): boolean {
+  const block = context.view.blocks[id];
+  if (block === undefined) return false;
+  const drawing = drawingOf(
+    block,
+    context.view.graphical,
+    context.metrics,
+    undefined,
+    context.pane,
+  );
+  const pieces = piecesOf(drawing, element);
+  return pieces.length > 0 && pieces.every((piece) => piece.gap.origin === "arrangement");
+}
+
 /**
  * Delete on default gaps (`{id: T, part: ["elision"]}`): an automatic
  * elision is never deleted on its own; the Elisions tab's Automatic switch
- * keeps them as stored elisions, which are; refused, naming the switch. `null` when the selection holds none.
+ * keeps a card's derived elisions as stored elisions, which are. Refused,
+ * naming the switch, or, where every selected one is a gap the arrangement
+ * cuts in a root drawn once, which no switch stores, saying so. `null` when
+ * the selection holds none.
  */
 function deleteDefaultGaps(context: KeyContext): boolean | null {
-  const defaults = [...context.selection.values()].filter((address) => {
-    const { element } = addressParts(address);
-    return element !== null && isDefaultGap(element);
+  const defaults = [...context.selection.values()].flatMap((address) => {
+    const { block, element } = addressParts(address);
+    return element !== null && isDefaultGap(element) ? [{ block, element }] : [];
   });
   if (defaults.length === 0) return null;
-  context.refuse(
-    "Automatic elisions are not deleted one by one: untick Automatic in the Elisions tab to keep them as stored elisions, then delete them.",
-  );
+  const cuts = defaults.every(({ block, element }) => cutOnly(context, block, element));
+  context.refuse(cuts ? CUT_REFUSAL : AUTOMATIC_REFUSAL);
   return true;
 }
 
