@@ -298,9 +298,10 @@ def test_the_events_route_answers_the_manifests_rows(
 def passed_over(claim: str) -> str:
     """The refusal of an ID the table holds in a row Bach passes over."""
     return (
-        f"the MatchClaim '{claim}' is no MatchClaim of the manifest: "
-        "its MatchClaim resource lists neither two of its timelines nor "
-        "the one all its nodes lie on"
+        f"the MatchClaim '{claim}' is no MatchClaim of the manifest; a "
+        "MatchClaim belongs to a manifest whose MatchClaim resource lists "
+        "at least two of its timelines or the one timeline all its nodes "
+        "lie on"
     )
 
 

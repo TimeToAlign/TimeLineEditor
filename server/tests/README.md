@@ -1062,8 +1062,7 @@ order, each node of exactly its six members, `event_name` and `parse_id`
 `null`; against Handel, `["claim_3",
 "claim_4"]` answers rows 2 and 3. Against Bach, `["claim_3"]` answers 422
 `{"detail": {"path": ["claims", 0], "message": "the MatchClaim 'claim_3'
-is no MatchClaim of the manifest: its MatchClaim resource lists neither
-two of its timelines nor the one all its nodes lie on"}}`: a row passed over is no row of the table the manifest
+is no MatchClaim of the manifest; a MatchClaim belongs to a manifest whose MatchClaim resource lists at least two of its timelines or the one timeline all its nodes lie on"}}`: a row passed over is no row of the table the manifest
 reads, and the refusal says so, apart from an ID the table lacks:
 `["claim_99"]` answers 422 at `["claims", 0]` with `the MatchClaim table
 has no MatchClaim 'claim_99'`.
@@ -1074,8 +1073,7 @@ has no MatchClaim 'claim_99'`.
 "https://example.org/aligner"}`, the absent members left out); against
 Handel, `["claim_3", "claim_4"]` likewise; against Bach, `["claim_4"]`
 answers 422 at `["claims", 0]` with `the MatchClaim 'claim_4' is no
-MatchClaim of the manifest: its MatchClaim resource lists neither two of
-its timelines nor the one all its nodes lie on`, and `["claim_99"]` with `the MatchClaim table has no
+MatchClaim of the manifest; a MatchClaim belongs to a manifest whose MatchClaim resource lists at least two of its timelines or the one timeline all its nodes lie on`, and `["claim_99"]` with `the MatchClaim table has no
 MatchClaim 'claim_99'`.
 
 **The belief route** writes the whole table: the rows it passed over
@@ -1097,8 +1095,7 @@ file; with `bach.tts.yaml`, it is the Bach answer above but `actors` `[A]`,
 
 Against Bach, A's `true` in
 `claim_3` answers 422 at `["claim"]`, `the MatchClaim 'claim_3' is no
-MatchClaim of the manifest: its MatchClaim resource lists neither two of
-its timelines nor the one all its nodes lie on`; in `claim_99`, `the MatchClaim table has no MatchClaim
+MatchClaim of the manifest; a MatchClaim belongs to a manifest whose MatchClaim resource lists at least two of its timelines or the one timeline all its nodes lie on`; in `claim_99`, `the MatchClaim table has no MatchClaim
 'claim_99'`.
 
 **A MatchClaim belonging to no manifest.** The fixture's file with a sixth
