@@ -328,6 +328,11 @@ export function withItemOrder(manifest: Manifest, id: string, items: readonly st
   return result;
 }
 
+/** `manifest` with the stacks `stacks` in `graphical.stacks` (section 8.1), set on the manifest as read. */
+export function withStacks(manifest: Manifest, stacks: readonly (readonly string[])[]): Manifest {
+  return { ...manifest, graphical: { ...manifest.graphical, stacks } };
+}
+
 /** The containers of one kind a drawing records, in drawing order. */
 export function boxesOf(drawing: Drawing, kind: ContainerKind): DrawnBox[] {
   return drawing.boxes.filter((box) => box.kind === kind);

@@ -2887,6 +2887,39 @@ specification orders the operations.
    lines, lower: its conversion maps add bands to the cards, which this
    shape leaves out.
 
+10. **Stacks and connected structures** (built in the test: quarter
+    timelines, fraction, roots of 100; stacks set on the manifest as read,
+    as the item order is; the arrangement is the default one, none stated).
+    Two items are connected when they hang on a common root or lie in one
+    stack; each connected structure is arranged on its own and the
+    structures stand one under another, so what is proven is the drawn
+    order, the column (one `x`) and each item's top the block's spacing 8
+    below the bottom edge above it; the abscissas are the default ones
+    (section 8.6), which these shapes do not derive again:
+    - **A track with its excerpt** (`T` holding `E` at 10 for 20; `A [E]`
+      hangs on `T`, `AB`, `B`, `C` hold roots of their own of 50), stacks
+      `[[A, B, C]]`: drawn `A, B, C, AB` where the manifest without stacks
+      draws `A, AB, B, C` (name order), the drawing stating the columns
+      `[[A, B, C], [AB]]` and no root; all at one `x`, A at the default top
+      8, each next `y` its predecessor's `y + height + 8`: 92.20703125,
+      161.81640625, 231.42578125 (A's frame 76.20703125 high, holding its
+      ancestor card of `T` within it, the others 61.609375).
+    - **Two unconnected tracks** (`R1 [r1]`, `R2 [r2]`, `G1 [r1]`,
+      `G2 [r2]`, `H1 [h1]`, `H2 [h2]`), stacks `[[G1, H1], [G2, H2]]`: the
+      columns `[[G1, H1], [G2, H2]]`, one under another at one `x`, tops 8,
+      92.20703125, 161.81640625, 246.0234375. Without stacks, two tracks
+      with a shared root each (`S1` with `P1 [0, 20)`, `Q1 [10, 30)`, `S2`
+      alike with `P2`, `Q2`): two rows, `[[P1, Q1]]` on `S1` and
+      `[[P2, Q2]]` on `S2`, not one row; the second row's highest edge, P2's
+      frame, lies the spacing 8 below the first row's lowest, Q1's bottom
+      `92.20703125 + 76.20703125`: at 176.4140625.
+    - **A stack along a shared root** (`S` with `A1 [0, 10)` and
+      `A2 [20, 30)`, `X` holding a root of its own), stacks `[[A1, X]]`:
+      one structure side by side, the columns `[[A1, X], [A2]]` and the
+      root `S`; X at A1's `x` 58.4716796875 and at `8 + 76.20703125 + 8 =
+      92.20703125`, A2 the row gap 48 right of A1's right edge
+      (`58.4716796875 + 501.7392578125 + 48 = 608.2109375`) at the top 8.
+
 ## Labels in tiers and leader lines (`labels.test.ts`)
 
 Sections 6.4 (Regions, Segment lines), 6.6 (Regions, Leaders), 2.3 (the

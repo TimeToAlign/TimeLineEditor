@@ -23,7 +23,7 @@ import {
   type Placement,
 } from "../src/index.ts";
 import { nth } from "../src/traversal.ts";
-import { edit, loadFile, metrics, set, withItemOrder } from "./support.ts";
+import { edit, loadFile, metrics, set, withItemOrder, withStacks } from "./support.ts";
 
 /** A bundle fixture drawn under the defaults with `placement`'s members over the default ones. */
 function drawn(name: string, placement: Partial<Placement> = {}): Drawing {
@@ -761,5 +761,185 @@ describe("two columns side by side by default, an unconnected item under them: t
     }
     // Each once card's left edge `xG − s0'` (README): the recordings' at exactly `P`.
     expect(cards.map((box) => box.x)).toEqual([8, 9.482421875]);
+  });
+});
+
+// ---------------------------------------------------------------- stacks and connected structures
+
+/** A manifest of quarter timelines read from `timelines` and `groups`, display orders as listed. */
+function builtManifest(
+  timelines: readonly object[],
+  groups: { readonly [id: string]: readonly string[] },
+): Manifest {
+  const value = {
+    timetoshare: "0.2.0",
+    timelines,
+    groups: Object.entries(groups).map(([id, members]) => ({ id, members })),
+    graphical: { order: groups },
+  };
+  const manifest = loadManifest(dumps(withFileIds(value)));
+  if (isLoadError(manifest)) throw new Error(JSON.stringify(manifest.problems));
+  return manifest;
+}
+
+/** A quarter timeline `id` of `length` quarters with `extra` members. */
+const quarters = (id: string, length: number, extra: object = {}) => ({
+  id,
+  unit: "quarters",
+  number_type: "fraction",
+  length: [length, 1],
+  ...extra,
+});
+
+/** A root `id` of 100 quarters holding the children `[id, offset, length]`. */
+const track = (id: string, children: readonly (readonly [string, number, number])[]) =>
+  quarters(id, 100, {
+    children: children.map(([child, offset, length]) =>
+      quarters(child, length, { offset: [offset, 1] }),
+    ),
+  });
+
+describe("stacks and connected structures", () => {
+  const boxOf = (drawing: Drawing, id: string) => {
+    const found = itemBoxes(drawing).find((box) => box.key?.item === id);
+    if (found === undefined) throw new Error(`no item ${id}`);
+    return found;
+  };
+  const geometry = (drawing: Drawing) =>
+    itemBoxes(drawing).map((box) => [box.key?.item, box.x, box.y, box.width, box.height]);
+
+  const TRACK_TIMELINES = [
+    track("T", [["E", 10, 20]]),
+    quarters("ab", 50),
+    quarters("b", 50),
+    quarters("c", 50),
+  ];
+  const TRACK_GROUPS = { A: ["E"], AB: ["ab"], B: ["b"], C: ["c"] };
+  /** Each item's `x`, `y` and height, in record order. */
+  const placesOf = (drawing: Drawing) =>
+    itemBoxes(drawing).map((box) => [box.key?.item, box.x, box.y, box.height]);
+
+  it("gathers a stack at its earliest item, one column, each item the spacing below the last", () => {
+    const plain = drawnManifest(builtManifest(TRACK_TIMELINES, TRACK_GROUPS));
+    const drawing = drawnManifest(
+      withStacks(builtManifest(TRACK_TIMELINES, TRACK_GROUPS), [["A", "B", "C"]]),
+    );
+    expect(drawing.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["A", "B", "C"], ["AB"]],
+      roots: [],
+    });
+    const x = 230.9501953125;
+    expect(placesOf(plain).map(([id]) => id)).toEqual(["A", "AB", "B", "C"]);
+    expect(placesOf(drawing)).toEqual([
+      ["A", x, 8, 76.20703125],
+      ["B", x, 92.20703125, 61.609375],
+      ["C", x, 161.81640625, 61.609375],
+      ["AB", x, 231.42578125, 61.609375],
+    ]);
+    for (const [upper, lower] of [
+      ["A", "B"],
+      ["B", "C"],
+      ["C", "AB"],
+    ] as const) {
+      expect(boxOf(drawing, lower).y).toBe(
+        boxOf(drawing, upper).y + boxOf(drawing, upper).height + 8,
+      );
+    }
+  });
+
+  it("stands unconnected tracks one under another, never in one row", () => {
+    const tracks = drawnManifest(
+      withStacks(
+        builtManifest(
+          [
+            track("R1", [["r1", 0, 20]]),
+            track("R2", [["r2", 0, 20]]),
+            quarters("h1", 50),
+            quarters("h2", 50),
+          ],
+          { G1: ["r1"], G2: ["r2"], H1: ["h1"], H2: ["h2"] },
+        ),
+        [
+          ["G1", "H1"],
+          ["G2", "H2"],
+        ],
+      ),
+    );
+    expect(tracks.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [
+        ["G1", "H1"],
+        ["G2", "H2"],
+      ],
+      roots: [],
+    });
+    const x = 38.6416015625;
+    expect(placesOf(tracks)).toEqual([
+      ["G1", x, 8, 76.20703125],
+      ["H1", x, 92.20703125, 61.609375],
+      ["G2", x, 161.81640625, 76.20703125],
+      ["H2", x, 246.0234375, 61.609375],
+    ]);
+    // Without stacks, two structures with a shared root each: one row each, the second the
+    // block's spacing below the lowest bottom edge of the first.
+    const shared = drawnManifest(
+      builtManifest(
+        [
+          track("S1", [
+            ["s1a", 0, 20],
+            ["s1b", 10, 20],
+          ]),
+          track("S2", [
+            ["s2a", 0, 20],
+            ["s2b", 10, 20],
+          ]),
+        ],
+        { P1: ["s1a"], Q1: ["s1b"], P2: ["s2a"], Q2: ["s2b"] },
+      ),
+    );
+    expect(shared.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [
+        ["P1", "Q1"],
+        ["P2", "Q2"],
+      ],
+      roots: ["S1", "S2"],
+    });
+    expect(placesOf(shared)).toEqual([
+      ["P1", 43.7119140625, 8, 76.20703125],
+      ["Q1", 243.7119140625, 92.20703125, 76.20703125],
+      ["P2", 43.7119140625, 176.4140625, 76.20703125],
+      ["Q2", 243.7119140625, 260.62109375, 76.20703125],
+    ]);
+    expect(boxOf(shared, "P2").y).toBe(boxOf(shared, "Q1").y + boxOf(shared, "Q1").height + 8);
+  });
+
+  it("stands a stack's loose item directly under its hanging item, side by side along the root", () => {
+    const drawing = drawnManifest(
+      withStacks(
+        builtManifest(
+          [
+            track("S", [
+              ["a1", 0, 10],
+              ["a2", 20, 10],
+            ]),
+            quarters("x", 50),
+          ],
+          { A1: ["a1"], A2: ["a2"], X: ["x"] },
+        ),
+        [["A1", "X"]],
+      ),
+    );
+    expect(drawing.arrangement).toEqual({
+      direction: "horizontal",
+      columns: [["A1", "X"], ["A2"]],
+      roots: ["S"],
+    });
+    const [a1, x, a2] = [boxOf(drawing, "A1"), boxOf(drawing, "X"), boxOf(drawing, "A2")];
+    expect([a1.x, x.x, a2.x]).toEqual([58.4716796875, 58.4716796875, 608.2109375]);
+    expect([a1.y, x.y, a2.y]).toEqual([8, 92.20703125, 8]);
+    expect(x.y).toBe(a1.y + a1.height + 8);
+    expect(a2.x).toBe(a1.x + a1.width + 48);
   });
 });
