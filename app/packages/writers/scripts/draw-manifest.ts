@@ -3,13 +3,15 @@
  * cases draw a manifest fixture: the defaults and the manifest's own layer,
  * the default placement (its length replaced when `--length` is given), the
  * schema package's font metrics, the drawing placed at `(0, 0)` with the
- * scale. Writes `<stem>.svg` and the standalone TikZ document `<stem>.tex`
+ * scale, and the arrangement `--arrangement` names (`horizontal` or
+ * `vertical`, in the drawing order) where it is given. Writes `<stem>.svg` and the standalone TikZ document `<stem>.tex`
  * into the output directory, the stem defaulting to the file's name without
  * its extension (and without `.tts` before it: `op106.tts.yaml` gives
  * `op106`), and prints both paths and the drawing's size.
  *
  * Usage, from `app/packages/writers/`:
- * `pnpm draw <manifest> --out <directory> [--name <stem>] [--length <n>] [--scale <s>]`.
+ * `pnpm draw <manifest> --out <directory> [--name <stem>] [--length <n>] [--scale <s>]
+ * [--arrangement horizontal|vertical]`.
  * Exits with status 2 on a wrong command line and 1 when the file cannot be
  * read or holds no manifest the schema admits; nothing is written then.
  */
@@ -24,7 +26,7 @@ import { formatNumber } from "../src/index.ts";
 import { drawManifest, figures } from "./review-cases.ts";
 
 const USAGE =
-  "usage: pnpm draw <manifest> --out <directory> [--name <stem>] [--length <n>] [--scale <s>]";
+  "usage: pnpm draw <manifest> --out <directory> [--name <stem>] [--length <n>] [--scale <s>] [--arrangement horizontal|vertical]";
 
 /** A wrong command line: reported with the usage, exit status 2. */
 class UsageError extends Error {}
@@ -37,6 +39,12 @@ function positive(name: string, text: string | undefined): number | undefined {
     throw new UsageError(`--${name} takes a positive number, not '${text}'`);
   }
   return value;
+}
+
+/** The direction `--arrangement` names, if given. */
+function directionOf(text: string | undefined): "horizontal" | "vertical" | undefined {
+  if (text === undefined || text === "horizontal" || text === "vertical") return text;
+  throw new UsageError(`--arrangement takes horizontal or vertical, not '${text}'`);
 }
 
 /** The file's name without its last extension, and without `.tts` before it. */
@@ -57,6 +65,7 @@ function main(args: readonly string[]): number {
     name: string;
     length: number | undefined;
     scale: number;
+    arrangement: "horizontal" | "vertical" | undefined;
   };
   try {
     const { values, positionals } = parseArgs({
@@ -67,6 +76,7 @@ function main(args: readonly string[]): number {
         name: { type: "string" },
         length: { type: "string" },
         scale: { type: "string" },
+        arrangement: { type: "string" },
       },
     });
     const [file, ...rest] = positionals;
@@ -81,6 +91,7 @@ function main(args: readonly string[]): number {
       name: values.name ?? stemOf(file),
       length: positive("length", values.length),
       scale: positive("scale", values.scale) ?? 1,
+      arrangement: directionOf(values.arrangement),
     };
   } catch (error) {
     if (!(error instanceof UsageError) && !(error instanceof TypeError)) throw error;
@@ -105,10 +116,13 @@ function main(args: readonly string[]): number {
     return 1;
   }
 
-  const placement =
-    options.length === undefined
-      ? DEFAULT_PLACEMENT
-      : { ...DEFAULT_PLACEMENT, length: options.length };
+  const placement = {
+    ...DEFAULT_PLACEMENT,
+    ...(options.length === undefined ? {} : { length: options.length }),
+    ...(options.arrangement === undefined
+      ? {}
+      : { arrangement: { direction: options.arrangement, order: [] } }),
+  };
   const drawing = drawManifest(manifest, placement);
   const { svg, tex } = figures(drawing, options.scale);
   mkdirSync(options.out, { recursive: true });
