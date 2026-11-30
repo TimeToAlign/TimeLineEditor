@@ -3364,6 +3364,15 @@ span, and no element of V's card carries a facet but the bands' records.
    (section 8.1): `allegro_default` ("Allegro, default"), `allegro_by_hand`
    ("Allegro, practice"), `allegro_single` ("Allegro, single"); each card is
    `{id: V, part: ["card"]}`.
+   A listed virtual timeline that `places` does not hold is passed over:
+   with the manifest's item order `[allegro_single, allegro_default,
+   allegro]` (the ID `cards` given, the entry written and read back) and
+   only `allegro_by_hand` and `allegro_single` placed (`{}` each), the
+   items are `allegro_single`, `allegro`, `allegro_by_hand` in that order,
+   at the default tops 28.8046875, then `28.8046875 + Hs + 8`, then that
+   plus `Ha + 8` (`Hs`, `Ha` the heights of `allegro_single`'s and
+   `allegro`'s cards drawn without an item order), and no element of
+   `allegro_default` is drawn.
 2. **The line.** Each virtual card's line is a `timeline` element at
    `{id: V}`, starting in a circle and ending in the end circle of a
    locked root at `x(λ)`: `x0 + 400` for `allegro_default` and

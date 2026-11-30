@@ -33,11 +33,13 @@ import {
   drawFixture,
   edit,
   element,
+  itemsOf,
   linearMap,
   loadFile,
   metrics,
   quarters,
   target,
+  withItemOrder,
 } from "./support.ts";
 
 const L = 400;
@@ -127,6 +129,34 @@ describe("placed virtual timelines", () => {
         part: ["card"],
       })),
     );
+  });
+
+  it("pass over a listed virtual timeline that places does not hold", () => {
+    const placement = { ...DEFAULT_PLACEMENT, places: { allegro_by_hand: {}, allegro_single: {} } };
+    const heights = new Map(
+      itemsOf(drawFixture("flow/virtual_cards", [], placement)).map((item) => [
+        JSON.stringify(item.key),
+        item.height,
+      ]),
+    );
+    const height = (id: string): number => {
+      const found = heights.get(JSON.stringify({ item: id }));
+      if (found === undefined) throw new Error(`no item '${id}'`);
+      return found;
+    };
+    const manifest = withItemOrder(loadFile("flow/virtual_cards"), "cards", [
+      "allegro_single",
+      "allegro_default",
+      "allegro",
+    ]);
+    const drawing = draw(manifest, placement, [DEFAULT_LAYER, manifestLayer(manifest)], metrics);
+    const second = 28.8046875 + height("allegro_single") + 8;
+    expect(itemsOf(drawing).map((item) => [item.key, item.item?.place.y])).toEqual([
+      [{ item: "allegro_single" }, 28.8046875],
+      [{ item: "allegro" }, second],
+      [{ item: "allegro_by_hand" }, second + height("allegro") + 8],
+    ]);
+    expect(drawing.elements.filter((item) => item.address.id === "allegro_default")).toEqual([]);
   });
 
   it("draw a locked root's line, green as their unit's", () => {
