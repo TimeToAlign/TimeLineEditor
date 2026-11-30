@@ -1,7 +1,8 @@
 /**
  * The layout's timing budgets on the synthetic edition skeleton (core's
  * `tests/skeleton.ts`, about 5,000 timelines): a first `draw` and a redraw
- * at another length. Derived in `README.md` ("Budgets"); run alone
+ * at another length; and 400 groups on one root of 4,238 children (`shared-root.ts`), in
+ * `vertical` and in the default arrangement. Derived in `README.md` ("Budgets"); run alone
  * (`vitest.budget.config.ts`), never in the default run.
  */
 
@@ -9,6 +10,7 @@ import { isLoadError, loadManifest, type Manifest } from "@timetoalign/tilie-cor
 import { describe, expect, it } from "vitest";
 import { SKELETON_TIMELINES, skeletonText } from "../../core/tests/skeleton.ts";
 import { DEFAULT_LAYER, DEFAULT_PLACEMENT, draw, manifestLayer } from "../src/index.ts";
+import { sharedRoot } from "./shared-root.ts";
 import { metrics } from "./support.ts";
 
 /** How many runs each figure takes the shortest of, after one warm-up run. */
@@ -74,5 +76,36 @@ describe("budgets on the edition skeleton", () => {
     );
     expect.soft(first, `draw took ${first} ms`).toBeLessThanOrEqual(DRAW_MS);
     expect.soft(redraw, `a redraw took ${redraw} ms`).toBeLessThanOrEqual(REDRAW_MS);
+  });
+});
+
+/** The budget of each drawing of 400 groups on one root, in milliseconds. */
+const SHARED_ROOT_MS = 2_000;
+
+describe("budgets on a root shared by 400 groups", () => {
+  it(`draws 400 groups on a root of 4,238 children within ${SHARED_ROOT_MS} ms, vertical and by default`, {
+    timeout: 300_000,
+  }, () => {
+    // One run each: on code drawing the root behind every group, one vertical draw took a minute.
+    const manifest = sharedRoot(400, 4238, "ordinals");
+    const layers = [DEFAULT_LAYER, manifestLayer(manifest)];
+    const timed = (placement: typeof DEFAULT_PLACEMENT): number => {
+      const start = performance.now();
+      draw(manifest, placement, layers, metrics);
+      return performance.now() - start;
+    };
+    const vertical = timed({
+      ...DEFAULT_PLACEMENT,
+      arrangement: { direction: "vertical", order: [] },
+    });
+    const arranged = timed(DEFAULT_PLACEMENT);
+    console.info(
+      `400 groups on a root of 4,238 children: vertical ${vertical.toFixed(1)} ms, ` +
+        `default arrangement ${arranged.toFixed(1)} ms`,
+    );
+    expect.soft(vertical, `vertical took ${vertical} ms`).toBeLessThanOrEqual(SHARED_ROOT_MS);
+    expect
+      .soft(arranged, `the default arrangement took ${arranged} ms`)
+      .toBeLessThanOrEqual(SHARED_ROOT_MS);
   });
 });

@@ -5498,6 +5498,43 @@ request (`null`, `null`) gives the content's drawing itself. Every fixture
 is drawn seven times (2.6 s measured), so the test's timeout is 20 s, as
 the other fixture-wide tests' under load.
 
+## A root shared by many groups (`shared-root-scale.test.ts`)
+
+An edition's skeleton, or a long recording, with every piece's group hanging on it: one root
+shared by hundreds of groups is drawn once, behind all of them (section 8.8, Drawn once), never
+once behind each. A drawing that repeats the root behind every group grows with groups × the
+root's children and exhausts the memory of the editor and the static drawer long before 400
+groups on a 4,238-measure skeleton.
+
+The manifest is generated in memory (`shared-root.ts`, `sharedRoot(n, measures, unit)`): one
+segment-line root `skeleton` holding `measures` children one after another from 0, each 1
+ordinal long (`ordinals`) or 2 seconds long (`seconds`), and `n` groups, the `k`-th holding the
+child `⌊k × measures / n⌋` of that root and a root of its own of the same length and unit, in
+that display order. It is written to a file and read back, so the schema and the reading
+validator admit it. Here `n` = `measures` = 400, so the groups' stretches on the root follow one
+another and touch without overlapping; each unit is drawn in the default arrangement and in
+`vertical`, at the default placement, with the default layer and the manifest's own.
+
+- **One card.** The drawing records exactly one ancestor card whose address is the root's
+  (`{id: skeleton, part: [card]}`), and that card lies behind all 400 groups: the groups it
+  records as drawn behind are `group_1` to `group_400`, in that order (the arrangement's order is
+  the drawing order here). In `vertical` the card spans the column: its top lies at or above the
+  first frame's top, its bottom at or below the last frame's bottom.
+- **Each group at its offset.** The `k`-th group's anchor, its child of the root, starts on the
+  root's card exactly where its own line starts in its frame. In `vertical` with `seconds` the
+  one-scale rule (section 8.8, One scale) gives that x: `X0 + along(a)`, `X0` the start of the
+  root's line in the card, `a` = `2k` the anchor's start, `along(t) = L × (t / Umax)` with `L` =
+  400 and `Umax` = 800 seconds, the union of the 400 touching stretches, so the anchor's line
+  starts at `X0 + k`. Everywhere else the root's line on the card is drawn in runs (Drawn once,
+  The axis of a once card), and the expected x is the abscissa of `a` on the run whose stretch
+  holds it (from its start, up to and without its end), `abscissaOf` of that line: a run starts
+  at its anchor's start, so the abscissa is that run's start.
+
+The default arrangement already draws the root once; the two `vertical` drawings do not (today
+one card per group: a once card and 399 kept cards for `ordinals`, 400 cards behind their own
+frames for `seconds`). Each drawing takes 4 to 7 s on that code (measured), so each test's
+timeout is 120 s.
+
 ## Budgets (`budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite: `pnpm test` excludes the
@@ -5521,6 +5558,14 @@ names.
   again: what a resize's exact relayout pays. At most **150 ms**. Measured 54.8 and 59.0 ms in
   the same runs; the budget is about 2.5 times that. The goal, 50 ms, is missed by a few
   milliseconds.
+
+- **A root shared by 400 groups**: `sharedRoot(400, 4238, "ordinals")` (README, "A root shared
+  by many groups"), the 400 groups spread over a skeleton of 4,238 measures as an edition's
+  pieces are, drawn once in `vertical` and once in the default arrangement, each a single run:
+  at most **2,000 ms** each. Measured on the code drawing the root behind every group in
+  `vertical`: 63.5 s for `vertical` (3,395,185 drawn elements) and 12.2 s for the default
+  arrangement (6,403 elements), one draw each, so the figure is a single run rather than the
+  shortest of 5.
 
 A budget that fails is reported (each figure is a soft expectation, so both are printed); it
 is raised only where the cost is inherent to what the code now does, never to hide an
