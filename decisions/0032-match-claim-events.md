@@ -118,6 +118,15 @@ event ID or synchrony as malformed. The Matchstamp tab reads a reserved
 string as its sentinel, never as an event, and shows CHUNK or NOMATCH with
 its meaning as a tooltip, where it showed "no event".
 
+Amended 2026-11-30: a MatchClaim is a list of nodes. The answer gives each
+MatchClaim as `{"id", "nodes", "certainty", "is_synchronous"}`, its nodes in
+the table's order, each `{"timeline_id", "event_id", "event_name", "start",
+"end", "parse_id"}`, so a MatchClaim of three nodes or of two nodes on one
+timeline reads back whole, although the table route lists it as not shown
+(decision 0030). The client keeps each node's timeline, event, name and
+parse and checks its coordinates for form; the Matchstamp tab shows one line
+per node.
+
 ## Maintenance and dependencies
 
 No dependency enters: `struct`, `json`, pyarrow (which timetoalign

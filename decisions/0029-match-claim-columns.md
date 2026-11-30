@@ -107,6 +107,17 @@ exact value, and holds every part (coordinates, anchors with their claim
 rows, neighbours, potential MatchStamps, matched spans) as typed arrays of
 integer references.
 
+Amended 2026-11-30: a MatchClaim of the table is a list of nodes, each a
+timeline, an event and its coordinates, and may hold more than two nodes or
+two nodes on one timeline. The columns stay two-sided until the editor's
+core encodes nodes. The server writes a MatchClaim of exactly two nodes on
+two distinct timelines, each of whose anchors (start, end) both nodes state
+or neither does, as a row: side A is the node whose timeline ID sorts first
+by code point, side B the other, and an anchor is present where the
+MatchClaim is synchronous and both nodes state it. Every other MatchClaim is
+no row; the answer lists it with the reason (decision 0030), and the editor
+reports it, so that none is dropped silently.
+
 ## Maintenance and dependencies
 
 No dependency enters: typed arrays, `BigInt64Array` among them, and their

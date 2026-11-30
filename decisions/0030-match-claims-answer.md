@@ -163,6 +163,21 @@ travels as one or more parts behind their own lengths, and the server reads
 several as TimeToShare reads a folder. One file posted as one part answers
 exactly as before.
 
+Amended 2026-11-30: the header holds one more member, `not_shown`, the
+MatchClaims of the manifest that decision 0029's two-sided columns do not
+hold, in the table's order, each `{"id", "reason"}`, the reason `"<n>
+nodes"`, `"two nodes on one timeline"`, `"a start on one node only"` or
+`"an end on one node only"`; `rows` and every array count the other
+MatchClaims alone. For TimeToShare's table fixture it is `[{"id":
+"claim_19", "reason": "3 nodes"}, {"id": "claim_20", "reason": "two nodes
+on one timeline"}]`. The layout and `version` 1 are unchanged; the client
+refuses an answer without the member, since the server and the editor ship
+together. A manifest reading a shared table keeps the MatchClaims belonging
+to it: at least two of their distinct timelines, or the one timeline all
+their nodes lie on, are among those its `MatchClaim` resource lists; one
+reaching another manifest without belonging to this one is passed over,
+no longer refused.
+
 ## Maintenance and dependencies
 
 No dependency enters: `struct`, `json`, `tempfile` and numpy (which timetoalign
