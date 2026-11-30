@@ -695,7 +695,7 @@ function bwv846Shaped(): Manifest {
   return manifest;
 }
 
-describe("two columns side by side by default: the shape of BWV 846", () => {
+describe("two columns side by side by default, an unconnected item under them: the shape of BWV 846", () => {
   const drawing = drawnManifest(bwv846Shaped());
   const items = itemBoxes(drawing);
   const itemOf = (id: string) => {
@@ -703,18 +703,19 @@ describe("two columns side by side by default: the shape of BWV 846", () => {
     if (found === undefined) throw new Error(`no item ${id}`);
     return found;
   };
-  it("stands each recording's two groups in one column, the original MIDI files beside them", () => {
+  it("stands each recording's two groups in one column, the original MIDI files under them", () => {
     expect(drawing.arrangement).toEqual({
       direction: "horizontal",
       columns: [["midi_a_group", "notes_a"], ["midi_b_group", "notes_b"], ["original"]],
       roots: ["recordings", "aligned"],
     });
     const [c1, c2, original] = [itemOf("midi_a_group"), itemOf("midi_b_group"), itemOf("original")];
-    expect([c1.x, c2.x, original.x]).toEqual([182.18408203125, 882.25830078125, 1582.33251953125]);
+    // The original MIDI files hang on no root the groups share: a structure of their own, under
+    // the recordings' at `P`, the block's spacing below the lowest bottom edge above them.
+    expect([c1.x, c2.x, original.x]).toEqual([182.18408203125, 882.25830078125, 8]);
     expect(itemOf("notes_a").x).toBe(c1.x);
     expect(itemOf("notes_b").x).toBe(c2.x);
     expect(c2.x).toBe(c1.x + c1.width + 48);
-    expect(original.x).toBe(c2.x + c2.width + 48);
     for (const [upper, lower] of [
       ["midi_a_group", "notes_a"],
       ["midi_b_group", "notes_b"],
@@ -723,7 +724,9 @@ describe("two columns side by side by default: the shape of BWV 846", () => {
       expect(itemOf(lower).y).toBe(218.94140625);
       expect(itemOf(lower).y).toBe(itemOf(upper).y + itemOf(upper).height + 8);
     }
-    expect([c1.y, c2.y, original.y]).toEqual([28.8046875, 28.8046875, 28.8046875]);
+    expect([c1.y, c2.y]).toEqual([28.8046875, 28.8046875]);
+    expect(original.y).toBe(itemOf("notes_a").y + itemOf("notes_a").height + 8);
+    expect(original.y).toBe(375.52734375);
   });
   it("draws each shared root once, behind the first column's aligned-MIDI group", () => {
     const cards = drawing.boxes.filter((box) => box.ancestor !== undefined);

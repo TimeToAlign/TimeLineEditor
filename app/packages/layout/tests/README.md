@@ -2801,7 +2801,8 @@ specification orders the operations.
      edge. The gaps between the anchors (`track_1` 11–18 and 31–38,
      `track_2` 41–58) keep their rule.
 
-9. **Two columns by default: the shape of BWV 846** (built in the test:
+9. **Two columns by default, an unconnected item under them: the shape of
+   BWV 846** (built in the test:
    the RWC manifest of BWV 846's timelines, names, lengths, offsets,
    regions, groups and display orders, without its conversion maps,
    statements and provenance, none of which moves an abscissa). The
@@ -2811,9 +2812,12 @@ specification orders the operations.
    the aligned MIDI files A (0, 69101) and B (69101, 53761). Each "recording
    and aligned MIDI" group lists its span first, then its aligned MIDI file;
    each "recording and its annotations" group its recording, then a structure
-   root. No arrangement is stated, and two roots are shared, so the block is
-   side by side in drawing order (name order: A's aligned, A's annotations,
-   B's aligned, B's annotations, then the original MIDI files' card). On
+   root. No arrangement is stated, and two roots are shared, so each
+   connected structure is arranged on its own in drawing order (name order:
+   A's aligned, A's annotations, B's aligned, B's annotations, then the
+   original MIDI files' card): the four groups side by side along their
+   shared roots, and the original MIDI files' card, which hangs on no root
+   they share, a structure of its own one under them. On
    the recordings root A's two groups overlap (0–5320862 and 0–5369311), as
    B's do, so the drawing states the columns `[[A aligned, A annotations],
    [B aligned, B annotations], [original]]` and the roots `[recordings,
@@ -2845,11 +2849,12 @@ specification orders the operations.
      again from `P + δx = 8 + 174.18408203125 = 182.18408203125`, the
      first column's `x` (the recordings' card at exactly `P`, the aligned
      MIDI root's at `182.18408203125 − 172.70166015625 = 9.482421875`);
-     each next item lies the row gap 48 right of the previous one's right
+     the next column lies the row gap 48 right of the first one's right
      edge, the frames 652.07421875 wide: `182.18408203125 + 652.07421875
-     + 48 = 882.25830078125`, then the card at `882.25830078125 +
-     652.07421875 + 48 = 1582.33251953125`. Both groups of a column start
-     at its stretch's start, so they stand at one `x`.
+     + 48 = 882.25830078125`. Both groups of a column start at its
+     stretch's start, so they stand at one `x`. The card of the original
+     MIDI files, a row of its own hanging on no shared root, lies at `P` =
+     8.
    - **Lines** (Vertically, steps 1 and 2): the recordings take the first
      line, at 0; the aligned MIDI root, below it by the column's anchors,
      the next, at the larger of `(0 + 38.4765625) + 8 + 28.4765625 =
@@ -2864,13 +2869,15 @@ specification orders the operations.
    - **Tops** (step 4): each column's top is `0 − 84.18359375`, its first
      anchor's line less `ŷM`; the once cards' tops are `0 − 46.4765625`
      and `74.953125 − 28.4765625 = 46.4765625`, so `T` = `T0` =
-     −84.18359375, the original MIDI files' card (hanging on nothing) at
-     `T0`, and everything moves by `Y − T = 28.8046875 + 84.18359375 =
-     112.98828125`: the upper frames and the card at 28.8046875, the lower
+     −84.18359375, and everything moves by `Y − T = 28.8046875 +
+     84.18359375 = 112.98828125`: the upper frames at 28.8046875, the lower
      frames at `28.8046875 + 190.13671875 = 218.94140625` (the upper
      frame's bottom plus the spacing 8), the recordings' line at
      112.98828125 and the aligned MIDI root's at `112.98828125 + 74.953125
-     = 187.94140625`.
+     = 187.94140625`. The original MIDI files' card lies the block's
+     spacing 8 below the lowest bottom edge above it, the lower frames'
+     (`218.94140625 + 148.5859375 = 367.52734375`, below both once cards):
+     at 375.52734375.
    Two once cards are recorded, the
    recordings' and the aligned MIDI root's, both behind A aligned, with the
    groups `[A aligned, A annotations, B aligned, B annotations]` and `[A

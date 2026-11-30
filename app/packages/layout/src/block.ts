@@ -22,6 +22,7 @@ import {
   type Row,
   rowOf,
   stackOf,
+  structuresOf,
 } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
 import { anchorElements } from "./anchors.ts";
@@ -223,9 +224,11 @@ function cascadeOf(
 
 /**
  * The arrangement in effect in a block of `manifest` (sections 1 and 8.6,
- * core's `arrangementInEffect`: the one `placement` states, else side by side
- * in drawing order where a root is shared): none, or what the drawing states
- * of it, its columns, and the rows that lay it out. Side by side, the one row
+ * core's `arrangementInEffect`: the one `placement` states, else the default
+ * where a root is shared or a stack stated): none, or what the drawing states
+ * of it, its columns, and the rows that lay it out. The default, the rows of
+ * core's `structuresOf`, one per connected structure (one under another where
+ * there are several, a refusal stated as such). Side by side, the one row
  * core's `rowOf` gives; one under another, and side by side where `rowOf`
  * refuses the row, which the drawing states, a row of one column for each
  * column core's `stackOf` gives, in the item order. The shared roots it states
@@ -245,6 +248,20 @@ function arranged(
   const columnsOf = (rows: readonly Row[]) =>
     rows.flatMap((row) => row.columns.map((column) => column.items));
   const rootsOf = (rows: readonly Row[]) => rows.flatMap((row) => row.roots);
+  if (placement.arrangement === null || placement.arrangement === undefined) {
+    // The default: each connected structure on its own, the structures one under another.
+    const { rows, refused } = structuresOf(manifest);
+    return {
+      arrangement: {
+        direction,
+        columns: columnsOf(rows),
+        roots: rootsOf(rows),
+        ...(refused === undefined ? {} : { refused }),
+      },
+      rows,
+      stacked: rows.length > 1,
+    };
+  }
   const found: Row | ArrangementConflict | null =
     direction === "horizontal" ? rowOf(manifest, order) : null;
   if (found !== null && !isArrangementConflict(found)) {

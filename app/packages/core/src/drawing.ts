@@ -15,6 +15,7 @@ export type {
   Column,
   ColumnStretch,
   Row,
+  Structures,
 } from "./manifest/arrangement.ts";
 export {
   anchorsOf,
@@ -24,6 +25,7 @@ export {
   itemOrder,
   rowOf,
   stackOf,
+  structuresOf,
 } from "./manifest/arrangement.ts";
 export type {
   CardStamp,

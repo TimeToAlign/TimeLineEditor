@@ -27,8 +27,18 @@
  * cycle; otherwise side by side is refused, naming the groups and roots in
  * conflict. One under another is never refused.
  *
- * A block arranged `null` in which a root is shared is arranged side by side
- * in drawing order (`arrangementInEffect`).
+ * The manifest's graphics may hold **stacks** (`graphical.stacks`): lists
+ * of item IDs, top to bottom. A stack's items are drawn consecutively at the
+ * place of its earliest item in the item order, and stand in one column, in
+ * the stack's order; a stacked item that hangs on nothing takes its stack's
+ * column and no anchor.
+ *
+ * Two items are **connected** when they hang on a common root or lie in one
+ * stack; a **connected structure** is a maximal set of items so connected. A
+ * block arranged `null` in which a root is shared arranges each connected
+ * structure on its own (`arrangementInEffect`, `structuresOf`): side by side
+ * along its shared roots where it has one, one under another otherwise, and
+ * the structures one under another in the drawing order of their first items.
  */
 
 import type { Real } from "../number/real.ts";
@@ -130,13 +140,89 @@ function listedFirst(items: readonly string[], order: readonly string[]): readon
   return [...listed, ...items.filter((id) => !listed.has(id))];
 }
 
+const foundStacks = new WeakMap<Manifest, readonly (readonly string[])[]>();
+
+/**
+ * The stacks of a bundle (`graphical.stacks`), each a list of item IDs top to
+ * bottom, absent = none. An ID naming no item, or an item an earlier stack
+ * already holds, is passed over, and so is a stack left with fewer than two
+ * items. Memoised by manifest.
+ */
+export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
+  const known = foundStacks.get(manifest);
+  if (known !== undefined) return known;
+  const items = new Set(bundleItems(manifest));
+  const taken = new Set<string>();
+  const stacks: string[][] = [];
+  for (const stated of statedStacks(manifest)) {
+    const stack = [...new Set(stated)].filter((id) => items.has(id) && !taken.has(id));
+    if (stack.length < 2) continue;
+    for (const id of stack) taken.add(id);
+    stacks.push(stack);
+  }
+  foundStacks.set(manifest, stacks);
+  return stacks;
+}
+
+/** The stacks `graphical.stacks` states, as read: lists of strings; any other value states none. */
+function statedStacks(manifest: Manifest): readonly (readonly string[])[] {
+  const graphical: object = manifest.graphical ?? {};
+  if (!("stacks" in graphical) || !Array.isArray(graphical.stacks)) return [];
+  const stated: readonly unknown[] = graphical.stacks;
+  return stated.flatMap((stack): (readonly string[])[] => {
+    if (!Array.isArray(stack)) return [];
+    const ids: readonly unknown[] = stack;
+    return [ids.filter((id): id is string => typeof id === "string")];
+  });
+}
+
+/** Whether the manifest's graphics state stacks at all (`graphical.stacks` present, `[]` included). */
+export function statesStacks(manifest: Manifest): boolean {
+  const graphical: object = manifest.graphical ?? {};
+  return "stacks" in graphical;
+}
+
+/**
+ * `items` with every stack of `stacks` gathered at the place of its earliest
+ * item: its items there, consecutively, in the stack's order; every other
+ * item at its place.
+ */
+function gathered(
+  items: readonly string[],
+  stacks: readonly (readonly string[])[],
+): readonly string[] {
+  const present = new Set(items);
+  const stackOfItem = new Map(stacks.flatMap((stack) => stack.map((id) => [id, stack] as const)));
+  const done = new Set<string>();
+  const out: string[] = [];
+  for (const id of items) {
+    if (done.has(id)) continue;
+    const stack = stackOfItem.get(id);
+    for (const each of stack === undefined ? [id] : stack.filter((one) => present.has(one))) {
+      done.add(each);
+      out.push(each);
+    }
+  }
+  return out;
+}
+
 const foundItems = new WeakMap<Manifest, readonly string[]>();
 
-/** The IDs of a bundle's items in drawing order (`bundleItems`), memoised by manifest. */
+/**
+ * The IDs of a bundle's items in drawing order (sections 8.1 and 8.10): the
+ * items its stated item order lists (`statedItemOrder`), in that order, then
+ * every other item: its groups, its ungrouped roots, then its virtual
+ * timelines in no group, each in name order (`compareByName`), a virtual
+ * timeline the item of its block-held card, which the block draws where its
+ * `places` holds the ID (core's `containersOf` lists those cards alike); then
+ * each stack (`stacksOf`) gathered at the place of its earliest item. A
+ * listed ID that is no item is passed over; a drawing passes over the items
+ * it does not draw. Memoised by manifest.
+ */
 function itemsOf(manifest: Manifest): readonly string[] {
   const known = foundItems.get(manifest);
   if (known !== undefined) return known;
-  const items = bundleItems(manifest);
+  const items = gathered(bundleItems(manifest), stacksOf(manifest));
   foundItems.set(manifest, items);
   return items;
 }
@@ -144,11 +230,15 @@ function itemsOf(manifest: Manifest): readonly string[] {
 /**
  * The order of a bundle's items an arrangement's stored `order` gives: the
  * items it names, each at its first mention, then every item it leaves out
- * in drawing order (`itemsOf`, which follows the manifest's item order). An
- * ID naming no item is passed over. Of `[]`, the drawing order itself.
+ * in drawing order (`itemsOf`, which follows the manifest's item order); each
+ * stack then gathered at the place of its earliest item, so that its items
+ * stay consecutive. An ID naming no item is passed over. Of `[]`, the drawing
+ * order itself.
  */
 export function itemOrder(manifest: Manifest, order: readonly string[]): readonly string[] {
-  return listedFirst(itemsOf(manifest), order);
+  return order.length === 0
+    ? itemsOf(manifest)
+    : gathered(listedFirst(itemsOf(manifest), order), stacksOf(manifest));
 }
 
 const foundAnchors = new WeakMap<Manifest, readonly Anchor[]>();
@@ -271,7 +361,7 @@ function sorted(
   return { cycle: [...cycle.slice(first), ...cycle.slice(0, first)] };
 }
 
-/** Side by side in the item order, every root shared or not drawn once: `null` stated where a root is shared. */
+/** Side by side in the item order, every root shared or not drawn once: `null` stated where a root is shared or a stack stated. */
 const BY_DEFAULT: ItemArrangement = { direction: "horizontal", order: [] };
 
 /** Whether two or more groups of `manifest` hang on one of its roots: whether it has a shared root. */
@@ -282,18 +372,103 @@ export function hasSharedRoot(manifest: Manifest): boolean {
 /**
  * The arrangement in effect in a block of `manifest` that states
  * `arrangement` (sections 1 and 8.6): the one stated, `vertical` included;
- * where none is (`null` or absent), side by side in drawing order
- * (`{direction: "horizontal", order: []}`) when a root is shared
- * (`hasSharedRoot`), else none, every item at its place. Every reader of a
+ * where none is (`null` or absent), the default (`{direction: "horizontal",
+ * order: []}`, each connected structure arranged on its own, `structuresOf`)
+ * when a root is shared (`hasSharedRoot`) or the manifest has a stack
+ * (`stacksOf`), else none, every item at its place. Every reader of a
  * block's arrangement, the drawing, the commands and the canvas, decides by
- * this function alone.
+ * this function alone; a reader that lays the default out reads
+ * `structuresOf`.
  */
 export function arrangementInEffect(
   manifest: Manifest,
   arrangement: ItemArrangement | null | undefined,
 ): ItemArrangement | null {
   if (arrangement !== null && arrangement !== undefined) return arrangement;
-  return hasSharedRoot(manifest) ? BY_DEFAULT : null;
+  return hasSharedRoot(manifest) || stacksOf(manifest).length > 0 ? BY_DEFAULT : null;
+}
+
+/** A block's default arrangement: one row per connected structure, or per column of a refused one. */
+export interface Structures {
+  /**
+   * The rows, one under another: each connected structure in the drawing order of its first item,
+   * side by side as one row where it has a shared root, else one row of one column; a structure
+   * whose row is refused, one row for each of its columns one under another (`stackOf`'s).
+   */
+  readonly rows: readonly Row[];
+  /** The first refusal of a structure's row, if any. */
+  readonly refused?: ArrangementConflict;
+}
+
+const foundStructures = new WeakMap<Manifest, Structures>();
+
+/**
+ * The connected structures of a bundle's items in drawing order (`itemOrder`
+ * of `[]`), each the items in drawing order: two items are connected when they
+ * hang on a common shared root or lie in one stack.
+ */
+export function connectedStructures(manifest: Manifest): readonly (readonly string[])[] {
+  const items = itemOrder(manifest, []);
+  const head = new Map(items.map((id) => [id, id]));
+  const find = (id: string): string => {
+    const up = present(head.get(id), `item '${id}'`);
+    return up === id ? id : find(up);
+  };
+  const join = (left: string, right: string) => {
+    if (!head.has(left) || !head.has(right)) return;
+    head.set(find(right), find(left));
+  };
+  const anchors = sharedAnchors(manifest);
+  for (const root of new Set(anchors.map((anchor) => anchor.root))) {
+    const on = anchors.filter((anchor) => anchor.root === root);
+    for (const anchor of on.slice(1)) join(nth(on, 0).group, anchor.group);
+  }
+  for (const stack of stacksOf(manifest)) {
+    for (const id of stack.slice(1)) join(nth(stack, 0), id);
+  }
+  const structures = new Map<string, string[]>();
+  for (const id of items) {
+    const key = find(id);
+    const known = structures.get(key) ?? [];
+    known.push(id);
+    structures.set(key, known);
+  }
+  return [...structures.values()];
+}
+
+/**
+ * The default arrangement of a bundle (a block arranged `null` in which a root
+ * is shared or a stack stated, `arrangementInEffect`): each connected
+ * structure (`connectedStructures`) on its own, side by side along its shared
+ * roots where it has one, one under another otherwise, the structures one
+ * under another in the drawing order of their first items. A structure whose
+ * row the rules refuse stands column under column, and the first refusal is
+ * stated. Memoised by manifest.
+ */
+export function structuresOf(manifest: Manifest): Structures {
+  const known = foundStructures.get(manifest);
+  if (known !== undefined) return known;
+  const rows: Row[] = [];
+  let refused: ArrangementConflict | undefined;
+  for (const items of connectedStructures(manifest)) {
+    const found = arranged(manifest, columnsIn(manifest, items, "horizontal"));
+    if (!isArrangementConflict(found)) {
+      rows.push(found);
+      continue;
+    }
+    refused ??= found;
+    rows.push(...columnsIn(manifest, items, "vertical").map((column) => alone(manifest, column)));
+  }
+  const structures = refused === undefined ? { rows } : { rows, refused };
+  foundStructures.set(manifest, structures);
+  return structures;
+}
+
+/** The row of the one column `column`, which the rules never refuse. */
+function alone(manifest: Manifest, column: Column): Row {
+  const found = arranged(manifest, [column]);
+  if (isArrangementConflict(found)) throw new Error(`a column was refused: ${found.reason}`);
+  return found;
 }
 
 /**
@@ -338,40 +513,41 @@ export function rowOf(manifest: Manifest, order: readonly string[]): Row | Arran
   return rows(manifest, order);
 }
 
-const stacks = byManifestAndOrder((manifest, order): readonly Row[] =>
-  columnsIn(manifest, itemOrder(manifest, order), "vertical").map((column) => {
-    const found = arranged(manifest, [column]);
-    if (isArrangementConflict(found)) throw new Error(`a column was refused: ${found.reason}`);
-    return found;
-  }),
+const columnRows = byManifestAndOrder((manifest, order): readonly Row[] =>
+  columnsIn(manifest, itemOrder(manifest, order), "vertical").map((column) =>
+    alone(manifest, column),
+  ),
 );
 
 /**
  * A bundle's items one under another, starting from the stored order `order`
  * (`itemOrder`): its columns in the item order, every group linked to another
- * through a shared root in one column with it, every other item alone in one,
+ * through a shared root in one column with it, every stack's items in one
+ * column with each other, every other item alone in one,
  * each column as the row of that column alone (sections 8.6 and 8.8). Never
  * refused: no two columns share a shared root, and the anchors of one name
  * each root once. Memoised by manifest and order.
  */
 export function stackOf(manifest: Manifest, order: readonly string[]): readonly Row[] {
-  return stacks(manifest, order);
+  return columnRows(manifest, order);
 }
 
 /**
  * The columns of the items `items` in the item order (section 8.8, Columns):
  * `horizontal`, two groups whose stretches overlap on a shared root in one,
  * and so, again and again, two columns whose stretches overlap on one;
- * `vertical`, two groups hanging on one shared root in one. Each column's
- * items in the item order, the columns where their first items stand.
+ * `vertical`, two groups hanging on one shared root in one; either way the
+ * items of a stack in one, so that a stack moves as one unit. Each column's
+ * items in the item order (a stack's consecutive, in its order), the columns
+ * where their first items stand. Only the anchors of the items `items` count.
  */
 function columnsIn(
   manifest: Manifest,
   items: readonly string[],
   direction: ItemArrangement["direction"],
 ): readonly Column[] {
-  const anchors = sharedAnchors(manifest);
   const place = new Map(items.map((id, index) => [id, index]));
+  const anchors = sharedAnchors(manifest).filter((anchor) => place.has(anchor.group));
   const rank = (id: string) => present(place.get(id), `item '${id}'`);
   // Each item's column, named by its first item.
   const head = new Map(items.map((id) => [id, id]));
@@ -388,6 +564,10 @@ function columnsIn(
     return true;
   };
   const shared = sharedRootsOf(manifest, anchors);
+  for (const stack of stacksOf(manifest)) {
+    const inItems = stack.filter((id) => place.has(id));
+    for (const id of inItems.slice(1)) join(nth(inItems, 0), id);
+  }
   if (direction === "vertical") {
     for (const root of shared) {
       const on = anchors.filter((anchor) => anchor.root === root);
