@@ -2,9 +2,9 @@
 /**
  * The Matchstamp tab's MatchClaims: each MatchClaim behind the MatchStamp
  * shown, collapsed to its ID. Expanded, it shows what matters of it: the
- * events on both sides (each side's timeline, its event's ID or the
- * sentinel CHUNK or NOMATCH where it names no event, and the side's name, a
- * CHUNK side's the position it states), read through the
+ * events of its nodes (each node's timeline, its event's ID or the
+ * sentinel CHUNK or NOMATCH where it names no event, and the node's name, a
+ * CHUNK node's the position it states), read through the
  * server once a MatchClaim is expanded; its certainty; every actor's belief and the user's own (true, unlikely, false, recorded
  * through the server, which answers the new table); and a Provenance
  * button that alone opens how it was made (the paradata, as the Metadata
@@ -22,7 +22,7 @@ import { postOf } from "../../messages.svelte.ts";
 import { userOf } from "../../user.svelte.ts";
 import { claimEntryLine, entryOf, followedMatch } from "../claimProvenance.ts";
 import DisclosureButton from "../DisclosureButton.svelte";
-import type { ClaimLine, MatchIndexes, ShownStamp, SideLine } from "../matchstamps.ts";
+import type { ClaimLine, MatchIndexes, NodeLine, ShownStamp } from "../matchstamps.ts";
 import { claimDetails, SENTINEL_TITLES } from "../matchstamps.ts";
 import { dayOf } from "../metadata/edits.ts";
 import Provenance from "../Provenance.svelte";
@@ -182,12 +182,12 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
 }
 </script>
 
-{#snippet event(side: SideLine)}
-  {#if side.event === null}
-    <span class="hint" title={SENTINEL_TITLES[side.sentinel]}>{side.sentinel}</span>
+{#snippet event(node: NodeLine)}
+  {#if node.event === null}
+    <span class="hint" title={SENTINEL_TITLES[node.sentinel]}>{node.sentinel}</span>
   {:else}
-    <code class="stamp-code">{side.event}</code>
-  {/if}{side.name === null ? "" : ` “${side.name}”`}
+    <code class="stamp-code">{node.event}</code>
+  {/if}{node.name === null ? "" : ` “${node.name}”`}
 {/snippet}
 
 {#snippet entry(claim: ClaimLine, read: ClaimProvenanceEntry | null | undefined, waiting: string)}
@@ -243,9 +243,9 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
               {@const details = claimDetails(eventsRead.value, claim.id, manifest)}
               {#if details !== null}
                 <dl class="events" data-testid="matchclaim-events">
-                  {#each details.sides as side, at (at)}
-                    <dt title={side.timeline}>{side.timelineName}</dt>
-                    <dd>{@render event(side)}</dd>
+                  {#each details.nodes as node, at (at)}
+                    <dt title={node.timeline}>{node.timelineName}</dt>
+                    <dd>{@render event(node)}</dd>
                   {/each}
                   {#if details.certainty !== null}
                     <dt>certainty</dt>

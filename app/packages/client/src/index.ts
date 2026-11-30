@@ -270,7 +270,7 @@ export interface Server extends FileServer {
    */
   believeMatchClaim(manifest: string, table: readonly Blob[], belief: StatedBelief): Promise<Blob>;
   /**
-   * The events on both sides of the MatchClaims `claims` of a package's
+   * The events of the nodes of the MatchClaims `claims` of a package's
    * table, in that order: one request for them, the manifest's text and the
    * MatchClaim table's files, the table checked by the server against the
    * manifest as `matchClaims` has it checked. Rejects with a `ServerError`,

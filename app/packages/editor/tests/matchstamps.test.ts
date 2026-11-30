@@ -442,14 +442,14 @@ describe("a MatchClaim's events", () => {
       ]),
     ];
     expect(claimDetails(read, "claim_1", manifest)).toEqual({
-      sides: [
+      nodes: [
         { timeline: "clt_1", timelineName: "clt_1", event: "note_1", name: "C4" },
         { timeline: "dpt_1", timelineName: "dpt_1", event: "onset_1", name: null },
       ],
       certainty: 0.75,
     });
     expect(claimDetails(read, "claim_2", manifest)).toEqual({
-      sides: [
+      nodes: [
         { timeline: "clt_1", timelineName: "clt_1", event: "note_1", name: "C4" },
         {
           timeline: "cpt_1",
@@ -462,14 +462,14 @@ describe("a MatchClaim's events", () => {
       certainty: null,
     });
     expect(claimDetails(read, "claim_3", manifest)).toEqual({
-      sides: [
+      nodes: [
         { timeline: "clt_1", timelineName: "clt_1", event: "note_1", name: "C4" },
         { timeline: "dpt_1", timelineName: "dpt_1", event: null, sentinel: "NOMATCH", name: null },
       ],
       certainty: null,
     });
     expect(claimDetails(read, "claim_5", manifest)).toEqual({
-      sides: [
+      nodes: [
         { timeline: "cpt_1", timelineName: "cpt_1", event: "onset_6", name: null },
         { timeline: "clt_1", timelineName: "clt_1", event: "note_15", name: "D6" },
         { timeline: "dpt_1", timelineName: "dpt_1", event: null, sentinel: "CHUNK", name: null },

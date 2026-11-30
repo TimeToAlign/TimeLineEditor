@@ -605,7 +605,7 @@ export const SENTINEL_TITLES: Readonly<Record<Sentinel, string>> = {
  * where it names no event, and the node's name (`null` for none; a CHUNK
  * node may name the position it states, a NOMATCH node has none).
  */
-export type SideLine = {
+export type NodeLine = {
   readonly timeline: string;
   readonly timelineName: string;
   readonly name: string | null;
@@ -617,7 +617,7 @@ export type SideLine = {
  * timelines; two nodes may lie on one timeline), and its certainty.
  */
 export interface ClaimDetails {
-  readonly sides: readonly SideLine[];
+  readonly nodes: readonly NodeLine[];
   /** The certainty the table states; `null` for none. */
   readonly certainty: number | null;
 }
@@ -639,18 +639,18 @@ export function claimDetails(
 ): ClaimDetails | null {
   const events = read.find((item) => item.id === id);
   if (events === undefined) return null;
-  const side = ({
+  const line = ({
     timeline_id: timeline,
     event_id: event,
     event_name: name,
-  }: ClaimNode): SideLine => {
+  }: ClaimNode): NodeLine => {
     const timelineName = timelineNameOf(manifest, timeline);
     const sentinel = SENTINELS.get(event);
     return sentinel === undefined
       ? { timeline, timelineName, event, name }
       : { timeline, timelineName, event: null, sentinel, name };
   };
-  return { sides: events.nodes.map(side), certainty: events.certainty };
+  return { nodes: events.nodes.map(line), certainty: events.certainty };
 }
 
 // --- What differs ------------------------------------------------------------

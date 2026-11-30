@@ -923,13 +923,13 @@ order, each node exactly `{"timeline_id", "event_id", "event_name",
 `null`. `claim_19` answers its three nodes (`cpt_1` `onset_6` 12.0, `clt_1`
 `note_15` `D6` 12, `dpt_1` CHUNK 529200), `claim_20` its two nodes on
 `clt_1` (`note_18` `E6` 13, `note_19` `E6` 15), as the table holds them,
-although the table route lists both as not shown. An event ID is never null: a side naming no event holds the
+although the table route lists both as not shown. An event ID is never null: a node naming no event holds the
 table's reserved string, answered as written, `NOMATCH_SENTINEL` on a
 MatchClaim that is not synchronous (`claim_12`, and `claim_18`, stated from
 `inserted_1`, a Projection of no event the package holds) and `CHUNK_SENTINEL` on a
-synchronous one, on both sides (`claim_11`) or on one (`claim_16`). A
-CHUNK side may carry a name, the position it states (`claim_11`'s side A
-`downbeat 3`), answered as written; a NOMATCH side has none. The
+synchronous one, on both nodes (`claim_11`) or on one (`claim_16`). A
+CHUNK node may carry a name, the position it states (`claim_11`'s first
+node `downbeat 3`), answered as written; a NOMATCH node has none. The
 table is posted as the fixture has it, never edited for a sentinel. The sentinels are written in the test as
 the strings they are, never read from a package. The route reads no table but the MatchClaim table: the request
 leaves no place for another, so a body that once carried a second table
@@ -939,7 +939,7 @@ manifest's length and refused by the table route's own split.
 | Request | Answer |
 | --- | --- |
 | `claims` `["claim_1", "claim_4", "claim_7", "claim_11", "claim_12", "claim_15"]` | 200, the six rows above in that order, each of exactly the four members |
-| `claims` `["claim_16", "claim_11", "claim_12", "claim_18"]` | 200, those four rows above in that order: a CHUNK on side A beside an event, a CHUNK on both sides (side A named), a NOMATCH beside an event, a NOMATCH beside a Projection without a source |
+| `claims` `["claim_16", "claim_11", "claim_12", "claim_18"]` | 200, those four rows above in that order: a CHUNK on the first node beside an event, a CHUNK on both nodes (the first named), a NOMATCH beside an event, a NOMATCH beside a Projection without a source |
 | `claims` `[]` | 200 `{"claims": []}` |
 | `claims` `["claim_1", "claim_99"]` | 422 `{"detail": {"path": ["claims", 1], "message": "the MatchClaim table has no MatchClaim 'claim_99'"}}` |
 | `claims` `"claim_1"` | 422 at `["claims"]`, `the parameter 'claims' is no list of MatchClaim IDs` |
@@ -953,7 +953,7 @@ manifest's length and refused by the table route's own split.
 A node of a MatchClaim may name a virtual timeline of the manifest, read on
 its own axis: the unit and number type its `virtual_timelines` entry
 states (TimeToShare's table checks read a node so). What proves that the
-MatchClaim routes read such a side is a table no real timeline could
+MatchClaim routes read such a node is a table no real timeline could
 stand in for: each of its two rows has one node on a virtual timeline, so
 a route that looked a node up among the real timelines alone would find
 neither row's timeline. The manifest is TimeToShare's fixture

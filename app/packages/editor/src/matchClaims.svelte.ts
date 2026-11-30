@@ -14,7 +14,7 @@
  * holding the same table (`TablePlace`: the manifests of a package may
  * share one), each reading its own rows of it. Whatever replaces a
  * changed table asks first (`unsavedQuestion`). The server reads the
- * events on both sides of given MatchClaims of the file too (`events`;
+ * events of the nodes of given MatchClaims of the file too (`events`;
  * `decisions/0032-match-claim-events.md`).
  *
  * The MatchClaim table a manifest names is loaded from the folder the
