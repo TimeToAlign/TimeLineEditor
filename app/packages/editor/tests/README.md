@@ -1767,6 +1767,36 @@ showing every arc, the key Display beside Arcs (pressed) and Symbols, and
 Labels beside Name, ID and Label, a press journaling one `style`; a
 markers band none.
 
+**A selected ancestor card** (`ancestorCardRows`, `inspector-bands.test.ts`).
+An ancestor card (TimeToShare's `docs/drawing.md`, section 8.8) is laid
+out at its frame's length with the card spacing 4 and the card margin 0,
+and drawn at its frame's place and scale (the first group's for a root
+drawn once); `places` states nothing of it (Nothing else). So no `set`
+can resize it on its own: selected, it shows read-only rows, never the
+form and never the hint, and the arranger offers it no resize mode (the
+arranger's README, "Ancestor cards"). The rows are "Scale" (its frame's),
+"Spacing" 4, "Margin" 0, "Container width" and "Container height" (its
+drawn size over that scale, the item coordinates a card's size is shown
+in, two decimals as every field), followed by the note "An ancestor
+card's size follows its frame and the block's scale. The manifest stores
+nothing of it, so it is not resized on its own." The store holds
+`groups/group_parent_both`, whose worked example in section 8.8 writes
+`piece`'s card behind `group_1`'s frame 1013.0391 wide and 63.3789 high
+at the length 400 and scale 1:
+
+1. `{id: "piece", part: ["card"]}`, `{id: "piece"}`, and both together
+   show `Scale 1`, `Spacing 4`, `Margin 0`, `Container width 1013.04`,
+   `Container height 63.38`; the form's geometry is none for each.
+2. After stating `group_1`'s place `{scale: 1.5}`, the card is drawn 1.5
+   times larger and the rows show `Scale 1.5` and the same width and
+   height, 1013.04 and 63.38.
+3. None for `middle`'s card (a card its frame holds, which has the form),
+   for `piece`'s card with `group_1` selected too, and for `group_1`.
+4. Mounted with `piece`'s card selected, the Properties tab shows the five
+   rows (`data-testid="ancestor-card-rows"`) and the note, no number
+   field, and not "Select a block, a frame or a card to edit its
+   geometry."
+
 **A selected region** (`regionRows`, `inspector-bands.test.ts`). A region
 alone, itself or by its label, shows three read-only rows instead of the
 geometry hint, on its timeline's axis in pretty text: "Start", "End" and

@@ -4,8 +4,9 @@
  * selected, the workspace's at the top level, the edited element's in an
  * editor), and the Edit button opening the editor a double-click on the
  * one selected address opens (`EditButton`). Then, for a selection in one block, the read-only rows of
- * one band, or the form of the selected containers' geometry, or the hint
- * that the selection has none; the stored lock of the inspected timelines
+ * one band, the read-only geometry of one ancestor card with why it has
+ * no fields and no resize handles (`ancestorCardRows`), or the form of the
+ * selected containers' geometry, or the hint that the selection has none; the stored lock of the inspected timelines
  * stands right of the container size, read-only. Typed text is the
  * inspector's `PropertyDrafts`; a commit or a step is one `set`. Below, the
  * group memberships of the selected timelines or group, and the New group
@@ -65,6 +66,8 @@ import { groupsOf, membersOf, newGroupOf } from "./groups.ts";
 import { indeterminate } from "./indeterminate.ts";
 import type { Geometry, NameField, Shown } from "./properties.ts";
 import {
+  ANCESTOR_CARD_NOTE,
+  ancestorCardRows,
   askDeletion,
   bandRows,
   chunkRows,
@@ -142,6 +145,9 @@ const shown: Shown | null = $derived(block === null ? null : shownOf(view, block
 const geometry = $derived(
   block === null || shown === null ? null : geometryOf(block, inspected, shown, editing, pane),
 );
+
+/** The read-only geometry of the one ancestor card selected, which has no fields; else `null`. */
+const ancestorCard = $derived(shown === null ? null : ancestorCardRows(inspected, shown));
 
 /** The read-only rows of the one band selected; else `null`. */
 const band = $derived(shown === null ? null : bandRows(inspected, shown));
@@ -396,6 +402,10 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
     selected={subjects.map((subject) => subject.address)}
     {onselect}
   />
+{:else if ancestorCard !== null}
+  {@render rows(ancestorCard, "ancestor-card-rows")}
+  <p class="hint">{ANCESTOR_CARD_NOTE}</p>
+  {@render locked()}
 {:else if geometry === null}
   <p class="hint">{GEOMETRY_HINT}</p>
   {@render locked()}

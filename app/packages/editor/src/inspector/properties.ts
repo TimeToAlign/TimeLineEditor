@@ -30,6 +30,7 @@ import {
   drawingOf,
   editedSelection,
   fieldsOf,
+  isAncestorCard,
   isHeld,
   isItem,
   keyedBox,
@@ -73,6 +74,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate, subtractCoordinates } from "@timetoalign/tilie-core/numbers";
+import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "../ConfirmDialog.svelte";
 import type { Result } from "./problems.ts";
@@ -261,6 +263,52 @@ export function bandRows(
     { label: "Band", value: bandWord(facet) },
     { label: "Level", value: level < 0 ? `−${-level}` : String(level) },
     { label: "Elements", value: String(elements) },
+  ];
+}
+
+/**
+ * Why a selected ancestor card shows rows and no fields, and has no resize
+ * handles: TimeToShare's `docs/drawing.md`, section 8.8 (Geometry, Nothing
+ * else), lays it out at its frame's length and draws it at its frame's
+ * place and scale, and `places` states nothing of it.
+ */
+export const ANCESTOR_CARD_NOTE =
+  "An ancestor card's size follows its frame and the block's scale. " +
+  "The manifest stores nothing of it, so it is not resized on its own.";
+
+/** The card spacing and margin every ancestor card is laid out with (section 8.8, Geometry, step 1). */
+const ANCESTOR_CARD_SPACING = 4;
+const ANCESTOR_CARD_MARGIN = 0;
+
+/**
+ * The read-only geometry of the one ancestor card the subjects name (one or
+ * several addresses of it), read as `shown` draws it: "Scale", its frame's
+ * (the first group's for a root drawn once behind several); "Spacing" and
+ * "Margin", the 4 and 0 it is laid out with; and its "Container width" and
+ * "Container height" in its frame's item coordinates, its drawn size over
+ * that scale, as a card's size is shown. `null` for any other selection,
+ * and where `shown` draws no such card.
+ */
+export function ancestorCardRows(
+  subjects: readonly Subject[],
+  shown: Shown,
+): readonly PropertyRow[] | null {
+  const [first, ...others] = subjects.map((subject) => subject.box);
+  const named = first?.ancestor;
+  if (first === null || first === undefined || named === undefined) return null;
+  const same = (box: DrawnBox | null) =>
+    box?.ancestor?.group === named.group && box.address.id === first.address.id;
+  if (!others.every(same)) return null;
+  const card = shown.drawing.boxes.find((box) => isAncestorCard(box) && same(box));
+  const frame = keyedBox(shown.drawing, { item: named.group });
+  if (card === undefined || frame === undefined || !isItem(frame)) return null;
+  const { scale } = frame.item.place;
+  return [
+    { label: "Scale", value: shownValue(scale) },
+    { label: "Spacing", value: shownValue(ANCESTOR_CARD_SPACING) },
+    { label: "Margin", value: shownValue(ANCESTOR_CARD_MARGIN) },
+    { label: "Container width", value: shownValue(card.width / scale) },
+    { label: "Container height", value: shownValue(card.height / scale) },
   ];
 }
 

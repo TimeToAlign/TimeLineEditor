@@ -11,7 +11,7 @@ export type { ArrangeChoice, ArrangeMenuProps } from "./arrangeMenu.ts";
 export { arrangeMenuOf } from "./arrangeMenu.ts";
 export { axisValueAt, typedValue } from "./axisValues.ts";
 export type { CardBox, ItemBox } from "./boxes.ts";
-export { blockBox, boxOf, isHeld, isItem, keyedBox, raisedRoot } from "./boxes.ts";
+export { blockBox, boxOf, isAncestorCard, isHeld, isItem, keyedBox, raisedRoot } from "./boxes.ts";
 export { default as Canvas } from "./Canvas.svelte";
 export type { AxisBase, CardAxis, GapEdge } from "./cardAxis.ts";
 export { cardAxisAt, cardAxisOf, exposureAt, zeroOf } from "./cardAxis.ts";

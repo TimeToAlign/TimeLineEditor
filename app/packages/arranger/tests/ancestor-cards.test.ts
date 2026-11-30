@@ -21,7 +21,7 @@ import {
   raisedRoot,
   workedBox,
 } from "../src/boxes.ts";
-import { fieldsOf, type Level, resizes } from "../src/containers.ts";
+import { fieldsOf, type Level, resizeModes, resizes } from "../src/containers.ts";
 import { descriptorsOf, drawingOf, raisedLayers } from "../src/drawing.ts";
 import type { Editing } from "../src/editing.ts";
 import { editorTargetOf } from "../src/editors.ts";
@@ -61,6 +61,7 @@ describe("an ancestor card's record", () => {
     expect(keyedBox(drawing, { item: "group_1", member: "piece" })).toBeUndefined();
     for (const level of LEVELS) {
       expect(resizes(card, level, true), level).toBe(false);
+      expect(resizeModes(card, level), level).toEqual([]);
       expect(fieldsOf(card, level), level).toEqual([]);
     }
   });

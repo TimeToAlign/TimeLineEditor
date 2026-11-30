@@ -28,6 +28,8 @@ import Inspector from "../src/inspector/Inspector.svelte";
 import { manifestOf, manifestText } from "../src/inspector/manifestText.ts";
 import type { Shown } from "../src/inspector/properties.ts";
 import {
+  ANCESTOR_CARD_NOTE,
+  ancestorCardRows,
   askDeletion,
   bandRows,
   chunkRows,
@@ -758,4 +760,99 @@ describe("the Properties panel of a virtual timeline", () => {
       ).toEqual(stored);
     },
   );
+});
+
+describe("ancestorCardRows", () => {
+  /** `piece` behind `group_1`'s frame, aligned to `middle` (drawing.md section 8.8). */
+  const ancestorStore = () => storeOfFixtures("groups/group_parent_both");
+  const card = (id: string) => at(A, { id, part: ["card"] });
+
+  function ancestorRows(store: Store, selection: readonly Address[]): [string, string][] | null {
+    const subjects = subjectsOf(store.view, selection);
+    const found = ancestorCardRows(subjects, stored(store.view, A));
+    return found?.map(({ label, value }) => [label, value]) ?? null;
+  }
+
+  const rowsAt = (scale: string): [string, string][] => [
+    ["Scale", scale],
+    ["Spacing", "4"],
+    ["Margin", "0"],
+    ["Container width", "1013.04"],
+    ["Container height", "63.38"],
+  ];
+
+  it("shows the card's geometry as the worked example draws it, and no form", () => {
+    const store = ancestorStore();
+    for (const selection of [
+      [card("piece")],
+      [at(A, { id: "piece" })],
+      [card("piece"), at(A, { id: "piece" })],
+    ]) {
+      expect(ancestorRows(store, selection)).toEqual(rowsAt("1"));
+      const subjects = subjectsOf(store.view, selection);
+      expect(geometryOf(blockOf(store.view, A), subjects, stored(store.view, A), null)).toBe(null);
+    }
+  });
+
+  it("reads its scale from its frame and its size in the frame's item coordinates", () => {
+    const store = ancestorStore();
+    const refusal = store.dispatch({
+      type: "set",
+      changes: [{ target: at(A, { id: "group_1" }), values: { place: { scale: 1.5 } } }],
+    });
+    expect(refusal).toBe(null);
+    expect(ancestorRows(store, [card("piece")])).toEqual(rowsAt("1.5"));
+  });
+
+  it("is none for a member's card, a mixed selection and the frame", () => {
+    const store = ancestorStore();
+    expect(ancestorRows(store, [card("middle")])).toBe(null);
+    expect(ancestorRows(store, [card("piece"), at(A, { id: "group_1" })])).toBe(null);
+    expect(ancestorRows(store, [at(A, { id: "group_1" })])).toBe(null);
+  });
+});
+
+describe("the Properties panel of an ancestor card", () => {
+  let app: ReturnType<typeof mount> | undefined;
+
+  afterEach(() => {
+    if (app !== undefined) unmount(app);
+    app = undefined;
+    document.body.innerHTML = "";
+  });
+
+  it("shows its rows and why it has no fields, never the geometry hint", () => {
+    const store = storeOfFixtures("groups/group_parent_both");
+    app = mount(Inspector, {
+      target: document.body,
+      context: posting(),
+      props: {
+        live: liveStore(store),
+        selection: selectionOf([at(A, { id: "piece", part: ["card"] })]),
+      },
+    });
+    flushSync();
+    const tab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const panel = document.getElementById(tab?.getAttribute("aria-controls") ?? "") as HTMLElement;
+    const rows = panel.querySelector('[data-testid="ancestor-card-rows"]');
+    expect([...(rows?.querySelectorAll("dt") ?? [])].map((dt) => dt.textContent)).toEqual([
+      "Scale",
+      "Spacing",
+      "Margin",
+      "Container width",
+      "Container height",
+    ]);
+    expect([...(rows?.querySelectorAll("dd") ?? [])].map((dd) => dd.textContent)).toEqual([
+      "1",
+      "4",
+      "0",
+      "1013.04",
+      "63.38",
+    ]);
+    expect([...panel.querySelectorAll(".hint")].map((hint) => hint.textContent)).toContain(
+      ANCESTOR_CARD_NOTE,
+    );
+    expect(panel.textContent).not.toContain(GEOMETRY_HINT);
+    expect(panel.querySelectorAll('input[type="number"]')).toHaveLength(0);
+  });
 });

@@ -1371,8 +1371,11 @@ layout's README derives the geometry the points below are taken from.
    {group: group_1, member: middle, groups: [group_1]}` (it lies behind
    one frame alone); `isAncestorCard` holds for it and
    for no other record; `isItem`, `isCard` and `isHeld` do not, so it is
-   no key of `keyedBox`. It never resizes (`resizes` false at every level)
-   and has no place fields (`fieldsOf` empty at every level).
+   no key of `keyedBox`. It never resizes (`resizes` false at every level),
+   so the resize toolbar offers it no mode (`resizeModes` empty at every
+   level) and no handle is drawn for it, and it has no place fields
+   (`fieldsOf` empty at every level): section 8.8 (Nothing else) gives it
+   no entry of `places`, its size following its frame's length and scale.
 2. **Hit as a card.** A press on its rectangle at `(20, 40)`, left of the
    frame (which starts at 260.33544921875), hits kind `card` at `{block: A,
    id: piece, part: [card]}` with its record as `box` and `within`; its
