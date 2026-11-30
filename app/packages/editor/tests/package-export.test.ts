@@ -21,6 +21,7 @@ import ExportDialog from "../src/ExportDialog.svelte";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import {
   fileStem,
+  loneRoot,
   numberedFileNames,
   packageFileNames,
   wantedFileName,
@@ -560,6 +561,22 @@ describe("a folder without package.yaml", () => {
       },
     ]);
     expect(await textOf(asked[0]?.parts[4])).toBe("fLaC take");
+  });
+});
+
+describe("the root of a manifest alone", () => {
+  it.each([
+    ["/data/t.parquet", "Parse", "top/sub"],
+    ["https://example.org/t.parquet", "Parse", "top/sub"],
+    ["../t.parquet?v=2", "Parse", "top/sub"],
+    ["../../../t.parquet", "Parse", "top/sub"],
+    ["./", "Parse", "top/sub"],
+    ["../", "Parse", "top"],
+    ["../t.parquet#part", "Parse", "top"],
+    ["../../t.parquet", "Parse", ""],
+    ["../../take.flac", "Audio", "top/sub"],
+  ])("named by %s (%s) is %j", (url, type, root) => {
+    expect(loneRoot("top/sub/m.tts.yaml", [{ type, url }])).toBe(root);
   });
 });
 

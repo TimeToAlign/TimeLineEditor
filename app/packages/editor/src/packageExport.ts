@@ -235,21 +235,30 @@ async function packageOf(
 
 /**
  * The root of the package of the manifest at `path` that no `package.yaml`
- * lists, as the format finds it: the nearest folder holding the manifest
- * and every file or folder its table resources name, so that a manifest in
- * `manifests/` naming `../tables/registry.parquet` lies in the top folder's
- * package, and one with its tables beside it in its own folder. A resource
- * whose URL is remote or leads out of the folder moves the root nowhere.
+ * lists, as the format finds it (TimeToShare's `package_root_of`): the
+ * nearest folder holding the manifest and every file or folder its table
+ * resources (of `resources`) name, so that a manifest in `manifests/`
+ * naming `../tables/registry.parquet` lies in the top folder's package,
+ * and one with its tables beside it in its own folder. A file names the
+ * file, a folder the folder itself; a fragment is no part of the path. A
+ * resource whose URL is remote, has a query, starts with `/` or leads out
+ * of the folder moves the root nowhere.
  */
-function loneRoot(path: string, manifest: Manifest): string {
+export function loneRoot(
+  path: string,
+  resources: readonly {
+    readonly type: string;
+    readonly url: string;
+    readonly media_type?: string;
+  }[],
+): string {
   const segments = (folder: string) => (folder === "" ? [] : folder.split("/"));
   let common = segments(folderOf(path));
-  for (const resource of manifest.resources ?? []) {
-    if (!isTableResource(resource)) continue;
+  for (const resource of resources) {
+    if (!isTableResource(resource) || /^[^#]*\?[^#]/u.test(resource.url)) continue;
     const target = resolveIn(path, resource.url);
     if (target === null) continue;
-    // A file or a folder is held by the folder it lies in.
-    const held = segments(folderOf(target));
+    const held = segments(target);
     let kept = 0;
     while (kept < Math.min(common.length, held.length) && common[kept] === held[kept]) kept += 1;
     common = common.slice(0, kept);
@@ -411,7 +420,8 @@ export async function exportRequest(
         for (const each of tablePaths(listed, found.path, url)) reading.paths.add(each);
       }
     }
-    const root = found === null ? loneRoot(path, block.manifest) : folderOf(found.path);
+    const root =
+      found === null ? loneRoot(path, block.manifest.resources ?? []) : folderOf(found.path);
     const named: Lacking = { missing: [], outside: [], hidden: [] };
     for (const resource of block.manifest.resources ?? []) {
       if (isTableResource(resource)) {

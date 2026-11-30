@@ -921,6 +921,20 @@ Export manifest… names it (`<id or name or "bundle">.tts.yaml` in YAML).
    route answering at once: the source lists `take.flac` after the two
    tables, as part 5 `fLaC take`, nothing posted; with Handel's own folder
    as its root, as before, the URL would lead outside its package.
+   **The root of a manifest alone** (`loneRoot`) is tested on its own,
+   against TimeToShare's `package_root_of`, which defines it, and the
+   server's cases of the same name: the nearest folder holding the
+   manifest and every file or folder its table resources name by a
+   relative URL, a folder URL naming the folder itself (never the folder
+   above it), a fragment no part of the path; a URL with a scheme, a host,
+   a query or a path from `/`, or one leading above the folder's top,
+   moves the root nowhere; a resource no table (a recording) moves it
+   neither. For the manifest `top/sub/m.tts.yaml` with one Parse
+   resource: `/data/t.parquet`, `https://example.org/t.parquet`,
+   `../t.parquet?v=2` and `../../../t.parquet` give `top/sub`; `./` gives
+   `top/sub` (was `top`); `../` and `../t.parquet#part` give `top` (`../`
+   was the folder's top); `../../t.parquet` gives the folder's top; an
+   Audio resource at `../../take.flac` gives `top/sub`.
    **The files a manifest names.** `shared` held in memory with Bach's
    file given a recording, a resource `{id: "#resource_3", media_type:
    audio/flac, timelines: ["#dpt_1"], type: Audio, url: take.flac}`, and
