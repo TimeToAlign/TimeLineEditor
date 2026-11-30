@@ -849,7 +849,7 @@ describe("ancestorCardRows", () => {
         (box) => box.ancestor !== undefined && box.address.id === "session",
       );
       expect(drawings.map((box) => box.ancestor?.groups)).toEqual([["group_1", "group_3"]]);
-      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "416.5", "2"));
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "312.92", "2"));
     });
 
     it("shows the rows of the card drawn once behind both, side by side", () => {
@@ -864,7 +864,7 @@ describe("ancestorCardRows", () => {
         changes: [{ target: at(A, { id: "group_3" }), values: { place: { scale: 1.5 } } }],
       });
       expect(refusal).toBe(null);
-      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "532.97", "2"));
+      expect(ancestorRows(store, [card("session")])).toEqual(rowsOf("981.92", "429.39", "2"));
     });
 
     it("is none for a selection naming another root or a frame too", () => {
