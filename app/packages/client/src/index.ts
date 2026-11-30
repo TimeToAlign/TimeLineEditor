@@ -40,7 +40,7 @@ import {
   ZIP_MEDIA_TYPE,
 } from "./packages.ts";
 
-export type { ClaimEvents } from "./claimEvents.ts";
+export type { ClaimEvents, ClaimNode } from "./claimEvents.ts";
 export type {
   BeliefWord,
   ClaimBelief,

@@ -16,7 +16,7 @@ import type {
   NamedComparison,
 } from "@timetoalign/tilie-arranger";
 import { inScreenOrder, screenOrder, screenPlace } from "@timetoalign/tilie-arranger";
-import type { ClaimEvents, MatchClaimTable } from "@timetoalign/tilie-client";
+import type { ClaimEvents, ClaimNode, MatchClaimTable } from "@timetoalign/tilie-client";
 import type {
   AnchorDisplay,
   AnchorIndex,
@@ -600,10 +600,10 @@ export const SENTINEL_TITLES: Readonly<Record<Sentinel, string>> = {
 };
 
 /**
- * One side of a MatchClaim as the tab shows it expanded: its timeline, its
+ * One node of a MatchClaim as the tab shows it expanded: its timeline, its
  * ID and its name (else the ID), then its event's ID, or the sentinel it is
- * where it names no event, and the side's name (`null` for none; a CHUNK
- * side may name the position it states, a NOMATCH side has none).
+ * where it names no event, and the node's name (`null` for none; a CHUNK
+ * node may name the position it states, a NOMATCH node has none).
  */
 export type SideLine = {
   readonly timeline: string;
@@ -611,9 +611,13 @@ export type SideLine = {
   readonly name: string | null;
 } & ({ readonly event: string } | { readonly event: null; readonly sentinel: Sentinel });
 
-/** What the tab shows of a MatchClaim expanded: its two sides and its certainty. */
+/**
+ * What the tab shows of a MatchClaim expanded: one line per node, in the
+ * table's order (a claim of more than two nodes is one claim joining all its
+ * timelines; two nodes may lie on one timeline), and its certainty.
+ */
 export interface ClaimDetails {
-  readonly sides: readonly [SideLine, SideLine];
+  readonly sides: readonly SideLine[];
   /** The certainty the table states; `null` for none. */
   readonly certainty: number | null;
 }
@@ -635,20 +639,18 @@ export function claimDetails(
 ): ClaimDetails | null {
   const events = read.find((item) => item.id === id);
   if (events === undefined) return null;
-  const side = (timeline: string, event: string, name: string | null): SideLine => {
+  const side = ({
+    timeline_id: timeline,
+    event_id: event,
+    event_name: name,
+  }: ClaimNode): SideLine => {
     const timelineName = timelineNameOf(manifest, timeline);
     const sentinel = SENTINELS.get(event);
     return sentinel === undefined
       ? { timeline, timelineName, event, name }
       : { timeline, timelineName, event: null, sentinel, name };
   };
-  return {
-    sides: [
-      side(events.timeline_a_id, events.event_a_id, events.event_a_name),
-      side(events.timeline_b_id, events.event_b_id, events.event_b_name),
-    ],
-    certainty: events.certainty,
-  };
+  return { sides: events.nodes.map(side), certainty: events.certainty };
 }
 
 // --- What differs ------------------------------------------------------------

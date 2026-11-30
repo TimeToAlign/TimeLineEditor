@@ -725,9 +725,9 @@ export class MatchClaimTables {
   }
 
   /**
-   * The events on both sides of the MatchClaims `claims` of block `block`'s
-   * table, in that order (`ClaimEvents`: each side's timeline, event ID and
-   * name; the certainty; whether it states synchrony), read through the
+   * The nodes of the MatchClaims `claims` of block `block`'s table, in that
+   * order (`ClaimEvents`: each node's timeline, event ID, name and parse;
+   * the certainty; whether it states synchrony), read through the
    * server with `manifest`: asked once per table and list of claims, the
    * promise kept while the table is held (a failed one is let go, so asking
    * again asks the server again; `eventsFailure` words its error). `null`,

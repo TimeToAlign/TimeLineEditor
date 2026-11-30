@@ -9,21 +9,31 @@
 import { isRecord, member, parametersRequest } from "./claimProvenance.ts";
 
 /**
- * The events on the two sides of a MatchClaim, as the MatchClaim table
- * states them: each side's timeline, its event's ID and name (`null` where
- * the event has none); the MatchClaim's certainty and whether it states
- * synchrony. A side naming no event holds one of the table's two reserved
- * strings as its event ID, `NOMATCH_SENTINEL` or `CHUNK_SENTINEL`, and no
- * name; the table's checks allow no null event ID and no null synchrony.
+ * One node of a MatchClaim as the MatchClaim table states it: its timeline,
+ * its event's ID and name (`null` where the event has none) and the parse of
+ * the file it was read from (`null` for a node made by hand). A node naming
+ * no event holds one of the table's two reserved strings as its event ID,
+ * `NOMATCH_SENTINEL` or `CHUNK_SENTINEL`; the table's checks allow no null
+ * event ID. The answer also carries the node's `start` and `end` cells,
+ * which the client checks for form and does not keep: the editor reads
+ * coordinates from the table route's columns.
+ */
+export interface ClaimNode {
+  readonly timeline_id: string;
+  readonly event_id: string;
+  readonly event_name: string | null;
+  readonly parse_id: string | null;
+}
+
+/**
+ * The nodes of a MatchClaim, in the table's order, at least two (a claim of
+ * more joins every timeline its nodes lie on, and two nodes may lie on one
+ * timeline), with the MatchClaim's certainty and whether it states
+ * synchrony; the table's checks allow no null synchrony.
  */
 export interface ClaimEvents {
   readonly id: string;
-  readonly timeline_a_id: string;
-  readonly event_a_id: string;
-  readonly event_a_name: string | null;
-  readonly timeline_b_id: string;
-  readonly event_b_id: string;
-  readonly event_b_name: string | null;
+  readonly nodes: readonly ClaimNode[];
   readonly certainty: number | null;
   readonly is_synchronous: boolean;
 }
@@ -44,16 +54,16 @@ export function eventsRequest(
 }
 
 /** The members of an answered MatchClaim, every one required. */
-const CLAIM_KEYS: readonly string[] = [
-  "id",
-  "timeline_a_id",
-  "event_a_id",
-  "event_a_name",
-  "timeline_b_id",
-  "event_b_id",
-  "event_b_name",
-  "certainty",
-  "is_synchronous",
+const CLAIM_KEYS: readonly string[] = ["id", "nodes", "certainty", "is_synchronous"];
+
+/** The members of an answered node, every one required. */
+const NODE_KEYS: readonly string[] = [
+  "timeline_id",
+  "event_id",
+  "event_name",
+  "start",
+  "end",
+  "parse_id",
 ];
 
 function hasExactly(value: object, keys: readonly string[]): boolean {
@@ -65,42 +75,51 @@ function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 
+/** The node `value` is, or `undefined`: every member of its form, no other. */
+function nodeOf(value: unknown): ClaimNode | undefined {
+  if (!isRecord(value) || !hasExactly(value, NODE_KEYS)) return undefined;
+  const timeline = member(value, "timeline_id");
+  const event = member(value, "event_id");
+  const name = member(value, "event_name");
+  const parse = member(value, "parse_id");
+  const start = member(value, "start");
+  const end = member(value, "end");
+  if (
+    typeof timeline !== "string" ||
+    typeof event !== "string" ||
+    !isStringOrNull(name) ||
+    !isStringOrNull(parse) ||
+    !(start === null || isRecord(start)) ||
+    !(end === null || isRecord(end))
+  ) {
+    return undefined;
+  }
+  return { timeline_id: timeline, event_id: event, event_name: name, parse_id: parse };
+}
+
 /** The MatchClaim `value` is, asked as `id`, or `undefined`: every member of its form, no other. */
 function claimOf(value: unknown, id: string): ClaimEvents | undefined {
   if (!isRecord(value) || !hasExactly(value, CLAIM_KEYS) || member(value, "id") !== id) {
     return undefined;
   }
-  const timelineA = member(value, "timeline_a_id");
-  const timelineB = member(value, "timeline_b_id");
-  const eventA = member(value, "event_a_id");
-  const eventB = member(value, "event_b_id");
-  const nameA = member(value, "event_a_name");
-  const nameB = member(value, "event_b_name");
+  const listed = member(value, "nodes");
   const certainty = member(value, "certainty");
   const synchronous = member(value, "is_synchronous");
   if (
-    typeof timelineA !== "string" ||
-    typeof timelineB !== "string" ||
-    typeof eventA !== "string" ||
-    typeof eventB !== "string" ||
-    !isStringOrNull(nameA) ||
-    !isStringOrNull(nameB) ||
+    !Array.isArray(listed) ||
+    listed.length < 2 ||
     !(certainty === null || typeof certainty === "number") ||
     typeof synchronous !== "boolean"
   ) {
     return undefined;
   }
-  return {
-    id,
-    timeline_a_id: timelineA,
-    event_a_id: eventA,
-    event_a_name: nameA,
-    timeline_b_id: timelineB,
-    event_b_id: eventB,
-    event_b_name: nameB,
-    certainty,
-    is_synchronous: synchronous,
-  };
+  const nodes: ClaimNode[] = [];
+  for (const item of listed) {
+    const node = nodeOf(item);
+    if (node === undefined) return undefined;
+    nodes.push(node);
+  }
+  return { id, nodes, certainty, is_synchronous: synchronous };
 }
 
 /**
