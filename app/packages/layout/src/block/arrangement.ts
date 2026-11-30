@@ -871,16 +871,36 @@ export function rowLayout(
     return { ...card, place, exposure: { ...card.exposure, place } };
   });
   // A root drawn once one under another: its first group's card spans every group hanging on it
-  // and every item of their stacks, which stand in their column, from as far above the highest of
-  // them and below the lowest one as it reaches past its own frame.
+  // and every item of their stacks, which stand in their column, to as far below the lowest of them
+  // as it reaches past its own frame; from as far above the highest of them as it reaches above its
+  // own, unless the card of another root drawn once behind one of those groups lies higher, when it
+  // starts at its own top, so that it hides no line of that card.
   const frameOf = new Map(final.map((item) => [item.key.item, item] as const));
-  const spanned = ownPlaced.map((card): LaidAncestorCard => {
+  const spanning = (card: LaidAncestorCard): readonly string[] | undefined => {
     const root = card.ref.key?.member;
-    if (root === undefined) return card;
+    if (root === undefined) return undefined;
     const groups = groupsOfRoot.get(root);
     const head = headOf.get(root);
-    if (groups === undefined || head === undefined || head.key.item !== card.group) return card;
-    if (groups.length < 2) return card;
+    if (groups === undefined || head === undefined || head.key.item !== card.group)
+      return undefined;
+    return groups.length < 2 ? undefined : groups;
+  };
+  const naturalTop = (card: LaidAncestorCard) => card.place.y + card.place.scale * card.y;
+  const spanningCards = ownPlaced.flatMap((card, index) => {
+    const groups = spanning(card);
+    return groups === undefined ? [] : [{ card, index, groups: new Set(groups) }];
+  });
+  const highest = (card: LaidAncestorCard, index: number, groups: readonly string[]) =>
+    !spanningCards.some(
+      (other) =>
+        other.index !== index &&
+        groups.some((group) => other.groups.has(group)) &&
+        (naturalTop(other.card) < naturalTop(card) ||
+          (naturalTop(other.card) === naturalTop(card) && other.index < index)),
+    );
+  const spanned = ownPlaced.map((card, index): LaidAncestorCard => {
+    const groups = spanning(card);
+    if (groups === undefined) return card;
     // Its groups in the item order, as a once card lists them.
     const ordered = [...groups].sort(
       (left, right) => (indexOf.get(left) ?? Infinity) - (indexOf.get(right) ?? Infinity),
@@ -898,7 +918,9 @@ export function rowLayout(
     const cardBottom = cardTop + scale * card.height;
     const above = Math.max(0, own.y - cardTop);
     const below = Math.max(0, cardBottom - (own.y + own.scale * own.height));
-    const top = Math.min(cardTop, ...frames.map((item) => item.y - above));
+    const top = highest(card, index, groups)
+      ? Math.min(cardTop, ...frames.map((item) => item.y - above))
+      : cardTop;
     const bottom = Math.max(
       cardBottom,
       ...frames.map((item) => item.y + item.scale * item.height + below),

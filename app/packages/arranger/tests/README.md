@@ -2508,24 +2508,22 @@ own elisions switched (Elided and Full, "Elisions moving") give it no item
 motion, so its sideways motion is the one it takes. Horizontal draws
 `score` and `session` once, each once card keyed by the first column's
 group hanging on its root, `{item: group_1, member: score}` and `{item:
-group_1, member: session}`; Vertical draws `score` once (the three groups
-stand in one column, laid out as a row of that column alone), keyed
+group_1, member: session}`; Vertical draws `score` once, one card behind
+the three groups standing in one column, keyed
 `{item: group_2, member: score}` ("Development" first), and `session`,
 in seconds, once at one scale, one card behind both frames hanging on it,
 keyed by the first of them, `{item: group_1, member: session}`. `blockMotion` from Vertical to Horizontal:
 the item motions come first, so a member card of a moving frame takes the
-frame's motion. One under another, the groups below the column's anchor
-keep their own cards of the roots they hang on in quarters (Exposition's
-and Recapitulation's of `score`). From Vertical to Horizontal
-`{item: group_2, member: score}`, the once card, leaves, fading (opacity
-1 at 0, ½ at ½, nothing at 1 as it is gone) where it was, and
-Recapitulation's kept card of `score` leaves fading too, travelling with
-its frame; `session`'s card is drawn under `{item: group_1, member:
-session}` in both and moves; `{item: group_1, member: score}`, Exposition's kept card one under
-another and the once card side by side, is drawn in both and moves
-(opacity 1 at 0): a once card lies behind several frames and unfolds out
-of no member card; back from Horizontal to Vertical nothing leaves and
-`{item: group_2, member: score}` enters fading. A block that starts or
+frame's motion. One under another no group keeps a card of its own of a
+root drawn once. From Vertical to Horizontal
+`{item: group_2, member: score}`, the one card of `score`, alone leaves,
+fading (opacity 1 at 0, ½ at ½, nothing at 1 as it is gone) where it
+was; `session`'s card is drawn under `{item: group_1, member:
+session}` in both and moves; `{item: group_1, member: score}`, the once
+card side by side, is drawn only there and enters fading (opacity 0 at
+0): a once card lies behind several frames and unfolds out of no member
+card; back from Horizontal to Vertical `{item: group_1, member: score}`
+alone leaves and `{item: group_2, member: score}` enters fading. A block that starts or
 stops drawing roots once fades its ancestor cards the same way. The workspace's arrangement of the blocks redraws no block: a block
 drawn before and after it is set is the same drawing.
 

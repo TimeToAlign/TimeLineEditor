@@ -104,18 +104,16 @@ describe("blockMotion between one under another and side by side", () => {
 
   it("fades out the cards under keys side by side no longer draws", () => {
     const motion = blockMotion(VERTICAL, HORIZONTAL, measure);
-    // One under another, Development's once card of `score` and Recapitulation's kept card of
-    // `score` (it stands below the column's anchor); side by side none. `session`'s one card lies
-    // under Exposition's key in both.
+    // One under another, Development's one card of `score`, behind all three groups; side by side
+    // none. `session`'s one card lies under Exposition's key in both.
     expect(motion.leaving.map((card) => card.key)).toEqual([
       placeKeyText({ item: "group_2", member: "score" }),
-      placeKeyText({ item: "group_3", member: "score" }),
     ]);
     const origin = {
       dx: HORIZONTAL.drawing.origin.x - VERTICAL.drawing.origin.x,
       dy: HORIZONTAL.drawing.origin.y - VERTICAL.drawing.origin.y,
     };
-    // The once card stays where it was, the kept cards travel with Recapitulation's frame; all fade.
+    // The one card stays where it was and fades.
     motion.leaving.forEach((card, index) => {
       const [descriptor] = card.descriptors;
       if (descriptor === undefined) throw new Error("a card draws nothing");
@@ -126,17 +124,18 @@ describe("blockMotion between one under another and side by side", () => {
         expect(card.placedAt(descriptor, 0.5)).toEqual({ sx: 1, ...origin, opacity: 0.5 });
       }
     });
-    // Exposition's card of `score`, kept one under another and the once card side by side, is
-    // drawn in both under one key: it moves, never fades in.
-    const moving = keyed(HORIZONTAL.drawing, "group_1", "score");
-    const card = motion.cards.find((candidate) => candidate.holds(moving.range.start));
+    // Exposition's card of `score`, the once card side by side, is drawn there alone: it fades in.
+    const entering = keyed(HORIZONTAL.drawing, "group_1", "score");
+    const card = motion.cards.find((candidate) => candidate.holds(entering.range.start));
     if (card === undefined) throw new Error("the card does not move");
-    expect(placedAt(card.motionOf(moving.range.start), 0).opacity).toBe(1);
+    expect(placedAt(card.motionOf(entering.range.start), 0).opacity).toBe(0);
   });
 
   it("fades the once card in again under its key back one under another", () => {
     const motion = blockMotion(HORIZONTAL, VERTICAL, measure);
-    expect(motion.leaving.map((card) => card.key)).toEqual([]);
+    expect(motion.leaving.map((card) => card.key)).toEqual([
+      placeKeyText({ item: "group_1", member: "score" }),
+    ]);
     const card = keyed(VERTICAL.drawing, "group_2", "score");
     const fading = motion.cards.find((candidate) => candidate.holds(card.range.start));
     if (fading === undefined) throw new Error("the card does not move");

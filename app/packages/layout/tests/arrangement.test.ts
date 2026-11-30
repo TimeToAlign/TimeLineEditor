@@ -51,21 +51,30 @@ const itemBoxes = (drawing: Drawing): DrawnBox[] =>
 
 /**
  * The one card of the root `id` drawn behind its groups: where two or more hang on it, its box
- * contains every frame of the groups it names, from the highest one's top to the lowest one's
- * bottom; one group's card lies behind its frame as it would without an arrangement.
+ * contains every frame of the groups it names after the first, from its top to its bottom, and
+ * reaches the first one's bottom (it starts at the first frame's top, or at its own top where the
+ * card of another root drawn once behind those groups lies higher); one group's card lies behind
+ * its frame as it would without an arrangement.
  */
 const spansItsGroups = (drawing: Drawing, id: string): DrawnBox => {
   const cards = drawing.boxes.filter((box) => box.ancestor !== undefined && box.key?.member === id);
   expect(cards).toHaveLength(1);
   const card = nth(cards, 0);
   const groups = card.ancestor?.groups ?? [];
-  for (const group of groups.length < 2 ? [] : groups) {
+  (groups.length < 2 ? [] : groups).forEach((group, index) => {
     const frame = drawing.boxes.find((box) => box.item !== undefined && box.key?.item === group);
     if (frame === undefined) throw new Error(`no frame ${group}`);
-    expect(card.y).toBeLessThanOrEqual(frame.y);
+    if (index > 0) expect(card.y).toBeLessThanOrEqual(frame.y);
     expect(card.y + card.height).toBeGreaterThanOrEqual(frame.y + frame.height);
-  }
+  });
   return card;
+};
+
+/** The top of the record of the item `id`. */
+const itemTop = (drawing: Drawing, id: string): number => {
+  const frame = drawing.boxes.find((box) => box.item !== undefined && box.key?.item === id);
+  if (frame === undefined) throw new Error(`no frame ${id}`);
+  return frame.y;
 };
 
 describe("packing", () => {
@@ -158,8 +167,12 @@ describe("vertical, in columns", () => {
       ["score", "group_3", ["group_3", "group_1", "group_2"]],
       ["session", "group_3", ["group_3", "group_1"]],
     ]);
-    spansItsGroups(drawing, "score");
-    spansItsGroups(drawing, "session");
+    // `score`'s card, whose line lies higher, starts at Recapitulation's top; `session`'s at its own
+    // top, below `score`'s line, so that it hides none of it.
+    const score = spansItsGroups(drawing, "score");
+    const session = spansItsGroups(drawing, "session");
+    expect(score.y).toBe(itemTop(drawing, "group_3"));
+    expect(session.y).toBeGreaterThan(score.y);
   });
   it("draws session and the takes at one scale, 400 / 60 a second, from one start", () => {
     // `session` is the one root of seconds; its frames cover 0.0–30.0 and 100.0–130.0, 60 seconds.

@@ -2625,11 +2625,14 @@ specification orders the operations.
    it; `score`, which three groups hang on, is drawn once too, laid out
    alone at `L` = 400 as a root no group hangs on. The cards recorded, and
    no other: `score`'s one card, laid out behind Recapitulation, `groups`
-   `[group_3, group_1, group_2]`, its box reaching from Recapitulation's
-   top to Development's bottom at least; `session`'s one card, laid out
-   behind Recapitulation, `groups` `[group_3, group_1]`, its box reaching
-   from Recapitulation's top to Exposition's bottom at least. No frame
-   keeps a card of its own of either root.
+   `[group_3, group_1, group_2]`, its top exactly Recapitulation's top and
+   its bottom at or below every frame's bottom down to Development's;
+   `session`'s one card, laid out behind Recapitulation, `groups`
+   `[group_3, group_1]`, its top its own, lower than `score`'s (its line
+   lies below `score`'s in Recapitulation, so starting at the frame's top
+   it would hide `score`'s line), its box containing Exposition and
+   reaching Recapitulation's bottom. No frame keeps a card of its own of
+   either root.
    - The block grows to the left for a card of `score`: `page` lies at `P`
      in place coordinates (`8 + origin.x`), and the leftmost card or item
      at the block's `P`, 8.
