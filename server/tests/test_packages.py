@@ -461,6 +461,59 @@ def test_two_sources_are_merged_into_one_table_of_each_type(
     assert archive.read(PARSE_SOURCE) == fixture(PARSE_SOURCE)
 
 
+def test_a_source_without_package_yaml_is_composed_with_every_table_in_tables(
+    client: TestClient, tmp_path: Path
+) -> None:
+    files = {path: fixture(path) for path in SOURCE_FILES if path != "package.yaml"}
+    files[REGISTRY] = files.pop("registry.parquet")
+    from timetoshare import loads
+
+    # The manifests as a folder holding every table in tables/ names them.
+    texts = {
+        file: composed_text(fixture(file))
+        for file in ("bach.tts.yaml", "handel.tts.yaml")
+    }
+    manifests: list[Manifest] = [(file, text, 0, file) for file, text in texts.items()]
+    archive = exported(client, body(manifests, [files]))
+    names = archive.namelist()
+    assert names[:4] == [
+        "package.yaml",
+        "bach.tts.yaml",
+        "handel.tts.yaml",
+        PARSE_SOURCE,
+    ]
+    for at, kind in zip(
+        (4, 5, 6), ("MatchClaim", "MidiNote", "ScoreNote"), strict=True
+    ):
+        assert PART_NAME.fullmatch(names[at].removeprefix(f"tables/{kind}/"))
+    assert names[7:] == ["tables/parses.parquet", REGISTRY]
+    for file, text in texts.items():
+        assert archive.read(file) == text
+    listing = loads(archive.read("package.yaml").decode())
+    assert [entry["url"] for entry in listing["manifests"]] == list(texts)
+    assert [(entry["type"], entry["url"]) for entry in listing["tables"]] == [
+        ("Registry", REGISTRY),
+        ("Parse", "tables/parses.parquet"),
+        ("MatchClaim", "tables/MatchClaim/"),
+        ("MidiNote", "tables/MidiNote/"),
+        ("ScoreNote", "tables/ScoreNote/"),
+    ]
+    folder = unpacked(archive, tmp_path / "out")
+    registry = rows(folder / REGISTRY)
+    assert len(registry) == 33
+    assert keyed(registry) == keyed(rows(SHARED / "registry.parquet"))
+    for table, count in (
+        ("tables/parses.parquet", 3),
+        ("tables/MatchClaim/", 5),
+        ("tables/ScoreNote/", 4),
+        ("tables/MidiNote/", 3),
+    ):
+        written = rows(folder / table)
+        assert len(written) == count, table
+        source = {row["id"]: row for row in rows(SHARED / table)}
+        assert {row["id"]: row for row in written} == source, table
+
+
 def test_a_package_failing_the_check_is_refused_with_its_problems(
     client: TestClient,
 ) -> None:
