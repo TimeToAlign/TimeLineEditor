@@ -7,7 +7,7 @@ import {
   memberDrawings,
   timelineAncestry,
 } from "@timetoalign/tilie-core/drawing";
-import type { Address, Graphical } from "@timetoalign/timetoshare";
+import type { Address, Declaration, Graphical } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import {
   Cascade,
@@ -357,22 +357,75 @@ describe("level 0", () => {
     ]);
   });
 
-  it("reaches k both ways with boundaries and puts segment labels above only", () => {
-    const b = prepared(scopeOf(load("segment_line")), "b");
-    expect(reachAlone(b)).toEqual({ above: 20.4765625, below: 8 });
+  /** `b` of segment_line laid out alone with `rules` on its boundaries: ticks, reach and labels. */
+  const ticked = (set: NonNullable<Graphical["rules"]> = []) => {
+    const b = prepared(scopeOf(load("segment_line"), [{ rules: set }]), "b");
     const drawn = alone(b, undefined).elements(PLACE);
-    expect(drawn.line.map((line) => [line.type, line.address, line.y, line.end])).toEqual([
-      ["child", at("b"), 100, "diamond"],
-    ]);
+    return {
+      reach: reachAlone(b),
+      line: drawn.line.map((line) => [line.type, line.address, line.y, line.end]),
+      boundaries: drawn.boundaries.map(({ element }) => [
+        element.address,
+        element.x,
+        ...ticksOf(element),
+      ]),
+      labels: drawn.segmentLabels.map(({ element }) => [
+        element.address,
+        element.x,
+        element.baseline,
+      ]),
+    };
+  };
+  const boundaryRule = (declaration: Declaration) => [
+    { select: { element: "boundary" as const }, set: declaration },
+  ];
+
+  it("ticks above the line by default and puts segment labels beyond the tick", () => {
+    expect(ticked()).toEqual({
+      reach: { above: 17.9765625, below: 0 },
+      line: [["child", at("b"), 100, "diamond"]],
+      boundaries: [[at("b2", "start"), 175, 94.5, 98.5]],
+      labels: [
+        [at("b1", "label"), 137.5, 90.37744140625],
+        [at("b2", "label"), 212.5, 90.37744140625],
+      ],
+    });
+  });
+
+  it("ticks on both sides, off the line, for tick-side both", () => {
+    const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-side": "both" }));
+    expect(reach).toEqual({ above: 17.9765625, below: 5.5 });
+    expect(boundaries).toEqual([[at("b2", "start"), 175, 94.5, 98.5, 101.5, 105.5]]);
+    expect(labels.map((label) => label[2])).toEqual([90.37744140625, 90.37744140625]);
+  });
+
+  it("ticks below for tick-side below, the labels then against the line", () => {
+    const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-side": "below" }));
+    expect(reach).toEqual({ above: 12.4765625, below: 5.5 });
+    expect(boundaries).toEqual([[at("b2", "start"), 175, 101.5, 105.5]]);
+    expect(labels.map((label) => label[2])).toEqual([95.87744140625, 95.87744140625]);
+  });
+
+  it("draws a tick of a rule's tick-length, the labels beyond it", () => {
+    const { reach, boundaries, labels } = ticked(boundaryRule({ "tick-length": 10 }));
+    expect(reach).toEqual({ above: 23.9765625, below: 0 });
+    expect(boundaries).toEqual([[at("b2", "start"), 175, 88.5, 98.5]]);
+    expect(labels.map((label) => label[2])).toEqual([84.37744140625, 84.37744140625]);
+  });
+
+  it("draws three ticks for a segment line of four segments, none over the line", () => {
+    const manifest = load("segment_pages_accolades");
+    const page = prepared(scopeOf(manifest), "page_1");
+    const drawn = alone(page, undefined).elements(PLACE);
     expect(
       drawn.boundaries.map(({ element }) => [element.address, element.x, ...ticksOf(element)]),
-    ).toEqual([[at("b2", "start"), 175, 92, 108]]);
-    expect(
-      drawn.segmentLabels.map(({ element }) => [element.address, element.x, element.baseline]),
-    ).toEqual([
-      [at("b1", "label"), 137.5, 87.87744140625],
-      [at("b2", "label"), 212.5, 87.87744140625],
-    ]);
+    ).toEqual(
+      [
+        ["page_1_accolade_2", 400],
+        ["page_1_accolade_3", 850],
+        ["page_1_accolade_4", 1302],
+      ].map(([id, start]) => [at(String(id), "start"), 400 * (Number(start) / 7016), 94.5, 98.5]),
+    );
   });
 });
 

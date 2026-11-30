@@ -558,9 +558,28 @@ own maps and those it inherits (section 6.4, Conversion maps, a row of one
 line): `map`'s `phrase`, its `ticks` and `melody`'s `tempo`, two keys,
 reaches 11.5 above; its width and the line's reach come from those slots,
 never from the band before them.
-The conversion maps band is the line's stack only at level ±1; a segment
-line with boundaries reaches `k` both ways, its segment labels above only
-(`b`: 20.4765625 above, 8 below). Segments without a line join their
+The conversion maps band is the line's stack only at level ±1. A segment
+line's boundaries are ticks off its line (section 6.6, Boundaries), and
+the line reaches its tick reach `k` on each side where a boundary ticks,
+`w / 2 + l` (`w` 3, `l` the `tick-length`), 0 elsewhere; its segment
+labels lie above only, beyond the ticks above. What proves it is `b`
+(segment_line, laid out alone at `y` 100, its one boundary `b2` at `x`
+175 = 400 × 14/32, its labels `b1` and `b2` in one tier, `h(9)` =
+10.4765625, `d(9)` = 2.12255859375):
+
+| rule on `{"element": "boundary"}` | ticks `[y1, y2]` | reach above, below | label baseline |
+|---|---|---|---|
+| none (the defaults: 4, `above`) | [94.5, 98.5] | 5.5 + 2 + h(9) = 17.9765625, 0 | 100 − 7.5 − d(9) = 90.37744140625 |
+| `tick-side: both` | [94.5, 98.5], [101.5, 105.5] | 17.9765625, 5.5 | 90.37744140625 |
+| `tick-side: below` | [101.5, 105.5] | 0 + 2 + h(9) = 12.4765625, 5.5 | 100 − 2 − d(9) = 95.87744140625 |
+| `tick-length: 10` | [88.5, 98.5] | 11.5 + 2 + h(9) = 23.9765625, 0 | 100 − 13.5 − d(9) = 84.37744140625 |
+
+A segment line of four segments draws three ticks: `page_1` of
+segment_pages_accolades (accolades of 400, 450, 452 and 452 of the root's
+7016 pixels) laid out alone draws its boundaries at `400 × u`, `u` each
+of 400/7016, 850/7016 and 1302/7016 rounded once to a double, each the
+default tick [94.5, 98.5], none over the line (every tick ends 1.5 from
+`y`, the half stroke width). Segments without a line join their
 displayed bands to their segment line's, after its own, in its band order.
 An open end runs on `9.5w`; an extent holds the drawn labels and the
 breaks' points. In `flow_control` the flow control band's extents are the
@@ -3485,8 +3504,11 @@ x below is `x0 + (L × u − D)`, `x0` the start of the card's line as drawn
 virtual length rounded once to a double, `D` 0 before every run gap and
 widened gap; a position at or after the end `b` of a run gap `[a, b]`
 lies at `x0 + (L × u(a) + (L × u − L × u(b) − D))` instead, `D` the
-shrinks of the widened gaps after `b` (section 8.10, Runs); every ordinate
-of a boundary is the line's `y` less and plus `k` = 8. A chunk draws no
+shrinks of the widened gaps after `b` (section 8.10, Runs); every chunk
+boundary is the default tick above its line, from the line's `y` less
+`3 / 2 + 4` to its `y` less `3 / 2` (section 6.6, Boundaries, a line of
+stroke width 3), the same element as a segment's boundary and drawn
+alike. A chunk draws no
 element of its own: the line is a segment line of the chunks, each
 chunk's label `{id: V, part: [k, "label"]}` a segment label above the line
 (its baseline above the line's `y`), centred on the midpoint of its drawn
@@ -3717,7 +3739,8 @@ The pieces of `default` are `[0, 953/2]` at 0, `[953/2, 500]` at 953/2,
 `[0, 953/2]` at 500 and `[500, 1644]` at 1953/2, `Λ` = 4241/2; every x
 below is `x0 + 400 × u`, `x0` the `xs` of the card's first line element,
 `u` the exact quotient of the played position and `Λ` rounded once to a
-double, every ordinate of a boundary the line's `y` less and plus 8. What
+double, every boundary the default tick above the line, from its `y`
+less 5.5 to its `y` less 1.5. What
 proves the switch is that every position is the played one computed from
 the FlowMap alone, every label the written one, and that a rule outside
 the manifest's own layer or with another selector switches nothing.

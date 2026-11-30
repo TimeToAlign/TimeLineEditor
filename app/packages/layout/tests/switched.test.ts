@@ -46,6 +46,7 @@ import {
   loadFile,
   metrics,
   quarters,
+  TICK,
   ticksOf,
 } from "./support.ts";
 
@@ -128,7 +129,7 @@ function labelsAbove(drawing: Drawing, id: string): boolean {
 }
 
 /** The ends of a boundary on a line at the ordinate `y`: `k` = 8 to either side. */
-const ends = (y: number) => [y - 8, y + 8];
+const ends = (y: number) => TICK(y);
 
 /** The IDs of the flow control of `flow/switched_card`. */
 const FLOW_CONTROL = ["volta_jump", "repeat_end", "second_ending", "volta_break"];
@@ -229,7 +230,7 @@ describe("a switched card", () => {
     const starts = [0, 953 / 2, 500, 1953 / 2, 4241 / 2];
     const middle = (k: number) => ((starts[k] ?? 0) + (starts[k + 1] ?? 0)) / 2;
     expect(chunksOf(drawing, "allegro")).toEqual([
-      ...[1, 2, 3].map((k) => ["boundary", [k, "start"], x(starts[k] ?? 0), y - 8, y + 8]),
+      ...[1, 2, 3].map((k) => ["boundary", [k, "start"], x(starts[k] ?? 0), ...TICK(y)]),
       ...["A", "B", "A", "C"].map((text, k) => ["label", [k, "label"], text, x(middle(k))]),
     ]);
     expect(labelsAbove(drawing, "allegro")).toBe(true);

@@ -38,6 +38,7 @@ import {
   loadFile,
   metrics,
   quarters,
+  TICK,
   target,
   ticksOf,
   withItemOrder,
@@ -183,7 +184,7 @@ describe("placed virtual timelines", () => {
     const bounds = [0, 953 / 2, 500, 1953 / 2, 4241 / 2];
     const texts = ["A", "B", "A", "C"];
     expect(chunksOf(drawing, id)).toEqual([
-      ...[1, 2, 3].map((k) => ["boundary", [k, "start"], x(bounds[k] ?? 0), y - 8, y + 8]),
+      ...[1, 2, 3].map((k) => ["boundary", [k, "start"], x(bounds[k] ?? 0), ...TICK(y)]),
       ...texts.map((text, k) => [
         "label",
         [k, "label"],
@@ -199,7 +200,7 @@ describe("placed virtual timelines", () => {
     const { xs: x0, y } = lineOf(drawing, "allegro_single");
     const x = (t: number) => x0 + lx(t, 3241 / 2);
     expect(chunksOf(drawing, "allegro_single")).toEqual([
-      ["boundary", [1, "start"], x(953 / 2), y - 8, y + 8],
+      ["boundary", [1, "start"], x(953 / 2), ...TICK(y)],
       ["label", [0, "label"], "A", x(953 / 4)],
       ["label", [1, "label"], "C", x((953 / 2 + 3241 / 2) / 2)],
     ]);
@@ -214,8 +215,8 @@ describe("placed virtual timelines", () => {
     expect([xe, end]).toEqual([x0 + 244.2462344466274, "circle"]);
     expect(gapLines).toEqual([[x0 + 62.40995415848069, x0 + 94.40995415848069]]);
     expect(chunksOf(drawing, id)).toEqual([
-      ["boundary", [4, "start"], x0 + 62.40995415848069, y - 8, y + 8],
-      ["boundary", [5, "start"], x0 + 94.40995415848069, y - 8, y + 8],
+      ["boundary", [4, "start"], x0 + 62.40995415848069, ...TICK(y)],
+      ["boundary", [5, "start"], x0 + 94.40995415848069, ...TICK(y)],
       ["label", [0, "label"], "A × 4", x0 + 31.204977079240344],
       ["label", [4, "label"], "4 ♩", x0 + 78.40995415848069],
       ["label", [5, "label"], "C", x0 + 169.328094302554],
@@ -298,7 +299,11 @@ describe("virtual members", () => {
     const { xs: x0, y } = lineOf(drawing, id);
     const x = (t: number) => x0 + lx(t, 4241 / 2);
     expect(allAt(drawing, chunk(id, 1, "start"))).toEqual([
-      expect.objectContaining({ type: "boundary", x: x(953 / 2), y1: y - 8, y2: y + 8 }),
+      expect.objectContaining({
+        type: "boundary",
+        x: x(953 / 2),
+        ticks: [{ y1: y - 5.5, y2: y - 1.5 }],
+      }),
     ]);
     expect(allAt(drawing, chunk(id, 3, "label"))).toEqual([
       expect.objectContaining({ type: "label", text: "C", x: x((1953 / 2 + 4241 / 2) / 2) }),
@@ -345,7 +350,7 @@ describe("virtual members", () => {
     expect(gapLines).toEqual([[x(1906), x(1910)]]);
     // In a frame the gap keeps its natural width (section 8.10, Widened gaps).
     expect(chunksOf(drawing, id)).toEqual([
-      ...[1, 2, 3, 4, 5].map((k) => ["boundary", [k, "start"], x(starts[k] ?? 0), y - 8, y + 8]),
+      ...[1, 2, 3, 4, 5].map((k) => ["boundary", [k, "start"], x(starts[k] ?? 0), ...TICK(y)]),
       ...[0, 1, 2, 3, 4, 5].map((k) => [
         "label",
         [k, "label"],
@@ -509,8 +514,8 @@ describe("elisions of a placed virtual card", () => {
     ]);
     // The second `A`, whose midpoint 12 lies in the gap, is not drawn.
     expect(chunksOf(drawing, "virtual_1")).toEqual([
-      ["boundary", [1, "start"], x0 + 133.33333333333331, y - 8, y + 8],
-      ["boundary", [2, "start"], x0 + 231.99999999999997, y - 8, y + 8],
+      ["boundary", [1, "start"], x0 + 133.33333333333331, ...TICK(y)],
+      ["boundary", [2, "start"], x0 + 231.99999999999997, ...TICK(y)],
       ["label", [0, "label"], "A", x0 + 66.66666666666666],
       ["label", [2, "label"], "B", x0 + 298.66666666666674],
     ]);

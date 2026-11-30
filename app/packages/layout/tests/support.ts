@@ -537,6 +537,14 @@ export function childMemberTwice(): { readonly written: Manifest; readonly manif
   return { written, manifest };
 }
 
+/**
+ * The ends `[y1, y2]` of the one default tick of a boundary on a line of stroke width 3 at `y`
+ * (section 6.6, Boundaries): above, from `y − (3 / 2 + 4)` to `y − 3 / 2`.
+ */
+export function TICK(y: number): [number, number] {
+  return [y - (1.5 + 4), y - 1.5];
+}
+
 /** The ends of a boundary's ticks, `[y1, y2]` of each, the one above first. */
 export function ticksOf(boundary: BoundaryElement): number[] {
   return boundary.ticks.flatMap(({ y1, y2 }) => [y1, y2]);
