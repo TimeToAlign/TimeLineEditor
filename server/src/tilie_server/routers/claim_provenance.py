@@ -162,7 +162,8 @@ class ClaimRows:
             raise Refusal(
                 path,
                 f"the MatchClaim '{claim}' is no MatchClaim of the manifest: "
-                "its MatchClaim resource lists neither of its timelines",
+                "its MatchClaim resource lists neither two of its timelines nor "
+                "the one all its nodes lie on",
             )
         shown = claim if isinstance(claim, str) else json.dumps(claim)
         raise Refusal(path, f"the MatchClaim table has no MatchClaim '{shown}'")

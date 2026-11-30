@@ -12,10 +12,10 @@ their encoding, ``decisions/0030-match-claims-answer.md`` the
 bytes of the request and of the answer.
 
 A package's manifests may share one MatchClaim table, so every MatchClaim
-route reads of a posted table the manifest's rows alone, those either of
-whose timelines the manifest's MatchClaim resource lists, and passes over
-the others (:func:`checked_rows`), as TimeToShare's format reads a shared
-table.
+route reads of a posted table the manifest's rows alone, the MatchClaims
+belonging to it (at least two of whose timelines its MatchClaim resource
+lists, or the one timeline all their nodes lie on), and passes over the
+others (:func:`checked_rows`).
 
 Besides the columns the answer holds every row's beliefs, from which the
 editor computes the belief filter's row mask; the route filters no belief.
@@ -438,10 +438,11 @@ def checked_rows(
     TimeToShare's checks accept them.
 
     A package's manifests may share one MatchClaim table: a reader of a
-    manifest keeps the MatchClaims any of whose nodes' timelines its resource
-    lists (:func:`read_timelines`) and passes over the others, as
-    TimeToShare's ``read_table`` with ``timelines`` does; a MatchClaim some
-    of whose nodes' timelines are listed and others not is kept and
+    manifest keeps the MatchClaims belonging to it and passes over the
+    others. A MatchClaim belongs to the manifest where at least two of its
+    distinct timelines are among those its resource lists
+    (:func:`read_timelines`), or the one timeline all its nodes lie on is;
+    its other nodes may lie on timelines another manifest holds, and it is
     checked as a whole. A manifest naming no ``MatchClaim`` resource keeps
     every row, so that a row of a timeline it does not hold is refused; so
     does a table lacking the ``nodes`` column, or holding one of another
@@ -465,11 +466,31 @@ def checked_rows(
     held = None if listed is None else node_timelines(posted)
     if held is not None:
         timelines, parents = held
-        holding = pc.is_in(timelines, value_set=pa.array(listed, pa.string()))
-        rows_holding = pc.filter(parents, pc.fill_null(holding, False))
+        named = pa.table(
+            {
+                "row": parents.cast(pa.int64()),
+                "timeline": timelines,
+                "held": pc.is_in(
+                    timelines, value_set=pa.array(listed, pa.string())
+                ).cast(pa.int64()),
+            }
+        ).filter(pc.is_valid(timelines))
+        counted = (
+            named.group_by(["row", "timeline", "held"])
+            .aggregate([])
+            .group_by("row")
+            .aggregate([("timeline", "count"), ("held", "sum")])
+        )
+        held_count = counted["held_sum"]
+        belonging = pc.or_(
+            pc.greater_equal(held_count, 2),
+            pc.and_(
+                pc.equal(counted["timeline_count"], 1), pc.equal(held_count, 1)
+            ),
+        )
         kept = pc.is_in(
             pa.array(range(posted.num_rows), pa.int64()),
-            value_set=rows_holding.cast(pa.int64()),
+            value_set=counted["row"].filter(belonging).combine_chunks(),
         )
     else:
         kept = pa.repeat(pa.scalar(True), posted.num_rows)
@@ -541,8 +562,9 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     Parquet file of the MatchClaim table, one or more, each part behind its
     length in bytes (a little-endian 32-bit integer); several files are read
     as one table, as a folder is. The answer holds the manifest's
-    MatchClaims, those any of whose nodes' timelines its MatchClaim resource
-    lists (:func:`checked_rows`). A body that cannot be split or read, or a
+    MatchClaims, those belonging to it (:func:`checked_rows`), the ones of
+    two sides in the arrays and the others listed in ``not_shown`` with the
+    reason (:func:`tilie_server.claim_columns.columns_of`). A body that cannot be split or read, or a
     table the checks refuse, is answered 422 with ``{"detail": {"path",
     "message"}}``, a refused table with ``problems`` besides (each ``{code,
     row, column, message}``, the checks' own, ``row`` counted in the table

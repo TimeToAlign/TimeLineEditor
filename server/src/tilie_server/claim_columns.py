@@ -31,17 +31,74 @@ Arrays = list[tuple[str, bytes, int]]
 """Named arrays in the answer's order: name, bytes, number of entries."""
 
 
+Sides = tuple[pa.StructArray, pa.StructArray]
+"""Per row of the two-sided claims the node of side A and of side B."""
+
+
+def two_sided(table: pa.Table) -> tuple[np.ndarray, list[dict[str, str]], Sides]:
+    """Which MatchClaims the two-sided columns hold, and their two sides.
+
+    The columns hold a MatchClaim of exactly two nodes on two distinct
+    timelines, each of whose anchors (start, end) both nodes state or
+    neither does: side A is the node whose timeline ID sorts first, side B
+    the other. Every other MatchClaim is not shown, with the reason.
+
+    Args:
+        table: A checked MatchClaim table, every row holding two nodes or
+            more.
+
+    Returns:
+        Per row whether the columns hold it; the MatchClaims not shown, in
+        the table's order, each ``{"id", "reason"}``; and of the rows shown,
+        in their order, the node of side A and of side B.
+    """
+    nodes = table.column("nodes").combine_chunks()
+    counts = pc.list_value_length(nodes).to_numpy(zero_copy_only=False)
+    first, second = (pc.list_element(nodes, at) for at in (0, 1))
+    timeline = [pc.struct_field(node, "timeline_id") for node in (first, second)]
+    distinct = pc.not_equal(*timeline).to_numpy(zero_copy_only=False)
+    stated = {
+        anchor: [
+            pc.is_valid(pc.struct_field(node, anchor)).to_numpy(zero_copy_only=False)
+            for node in (first, second)
+        ]
+        for anchor in ("start", "end")
+    }
+    one_only = {anchor: a != b for anchor, (a, b) in stated.items()}
+    two = counts == 2
+    shown = two & distinct & ~one_only["start"] & ~one_only["end"]
+    ids = table.column("id").to_pylist()
+    not_shown = []
+    for row in np.flatnonzero(~shown):
+        if not two[row]:
+            reason = f"{counts[row]} nodes"
+        elif not distinct[row]:
+            reason = "two nodes on one timeline"
+        else:
+            anchor = "start" if one_only["start"][row] else "end"
+            reason = f"a{'n' if anchor == 'end' else ''} {anchor} on one node only"
+        not_shown.append({"id": ids[row], "reason": reason})
+    swap = pc.less(timeline[1], timeline[0]).to_numpy(zero_copy_only=False)
+    begin = nodes.offsets.to_numpy()[:-1][shown]
+    offset_a = begin + swap[shown]
+    offset_b = begin + 1 - swap[shown]
+    values = nodes.values
+    sides = (values.take(pa.array(offset_a)), values.take(pa.array(offset_b)))
+    return shown, not_shown, sides
+
+
 def axis_timelines(
-    table: pa.Table, manifest: Mapping[str, Any]
+    sides: Sides, manifest: Mapping[str, Any]
 ) -> tuple[list[dict[str, str]], np.ndarray, np.ndarray]:
-    """The timelines the table names, sorted by ID, and each side's numbers.
+    """The timelines the two-sided claims name, sorted by ID, and each
+    side's numbers.
 
     A side names a timeline of the manifest, at any depth, or one of its
-    virtual timelines, as TimeToShare's checks read a side; a virtual
+    virtual timelines, as TimeToShare's checks read a node; a virtual
     timeline's axis is its own entry's.
 
     Args:
-        table: A MatchClaim table the checks accept against ``manifest``.
+        sides: Per row the node of side A and of side B (:func:`two_sided`).
         manifest: The manifest, IDs bare.
 
     Returns:
@@ -49,8 +106,8 @@ def axis_timelines(
         timeline or virtual timeline (the checks hold every cell to it), and
         per row the index of side A's and of side B's timeline in that list.
     """
-    sides = [table.column(f"timeline_{side}_id").combine_chunks() for side in "ab"]
-    ids = sorted({value for side in sides for value in side.to_pylist()})
+    named = [pc.struct_field(side, "timeline_id") for side in sides]
+    ids = sorted({value for side in named for value in side.to_pylist()})
     known = axes_by_id(manifest)
     timelines = [{"id": i, "number_type": number_type_of(known[i])} for i in ids]
     value_set = pa.array(ids, pa.string())
@@ -58,13 +115,13 @@ def axis_timelines(
         pc.index_in(side, value_set=value_set)
         .to_numpy(zero_copy_only=False)
         .astype("<u4")
-        for side in sides
+        for side in named
     )
     return timelines, a, b
 
 
 def value_column(
-    anchors: pa.StructArray, side: str, number_types: np.ndarray
+    cell: pa.StructArray, present: np.ndarray, number_types: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One value column: per row the position, numerator and denominator.
 
@@ -74,12 +131,10 @@ def value_column(
     over ``0/0``. A row without the anchor holds zeros, which are not read.
 
     Args:
-        anchors: The anchor column (null where a row has no such anchor).
-        side: ``"a"`` or ``"b"``.
+        cell: A side's coordinate cells of one anchor (null where absent).
+        present: Per row whether the row holds the anchor.
         number_types: Per row the number type of the side's timeline.
     """
-    present = anchors.is_valid().to_numpy(zero_copy_only=False)
-    cell = anchors.field(f"coordinate_{side}")
     value = cell.field("value").fill_null(0.0).to_numpy(zero_copy_only=False)
     numerator = cell.field("numerator").fill_null(0).to_numpy(zero_copy_only=False)
     denominator = cell.field("denominator").fill_null(1).to_numpy(zero_copy_only=False)
@@ -184,19 +239,26 @@ def columns_of(
 ) -> tuple[dict[str, Any], Arrays]:
     """The header's members and the arrays of a checked MatchClaim table.
 
+    The arrays hold the MatchClaims of two sides (:func:`two_sided`); a
+    side's anchor is present where the MatchClaim is synchronous and both
+    nodes state it.
+
     Args:
         table: A MatchClaim table the checks accept against ``manifest``.
         manifest: The manifest, IDs bare.
 
     Returns:
-        ``rows``, ``timelines``, ``actors`` (:func:`row_beliefs`) and
-        ``beliefs`` (the belief words, a belief's index naming its word),
-        and the arrays in the answer's order.
+        ``rows``, ``timelines``, ``actors`` (:func:`row_beliefs`),
+        ``beliefs`` (the belief words, a belief's index naming its word) and
+        ``not_shown`` (the MatchClaims the arrays do not hold, each
+        ``{"id", "reason"}``), and the arrays in the answer's order.
 
     Raises:
         Refusal: As :func:`actor_context`.
     """
-    timelines, a_numbers, b_numbers = axis_timelines(table, manifest)
+    shown, not_shown, sides = two_sided(table)
+    table = table.filter(pa.array(shown))
+    timelines, a_numbers, b_numbers = axis_timelines(sides, manifest)
     number_types = np.array([t["number_type"] for t in timelines], "U8")
     rows = table.num_rows
     ids = "\n".join(table.column("id").to_pylist()).encode("utf-8")
@@ -205,25 +267,31 @@ def columns_of(
         ("a.timeline", a_numbers.tobytes(), rows),
         ("b.timeline", b_numbers.tobytes(), rows),
     ]
-    anchors = {
-        anchor: table.column(f"{anchor}_anchor").combine_chunks()
-        for anchor in ("start", "end")
-    }
-    for anchor, column in anchors.items():
+    synchronous = (
+        table.column("is_synchronous").combine_chunks().fill_null(False)
+    ).to_numpy(zero_copy_only=False)
+    present = {}
+    for anchor in ("start", "end"):
+        cells = {
+            side: pc.struct_field(node, anchor) for side, node in zip("ab", sides)
+        }
+        present[anchor] = synchronous & cells["a"].is_valid().to_numpy(
+            zero_copy_only=False
+        )
         for side, numbers in (("a", a_numbers), ("b", b_numbers)):
-            cells = value_column(column, side, number_types[numbers])
+            column = value_column(cells[side], present[anchor], number_types[numbers])
             for part, values in zip(
-                ("position", "numerator", "denominator"), cells, strict=True
+                ("position", "numerator", "denominator"), column, strict=True
             ):
                 arrays.append((f"{side}.{anchor}.{part}", values.tobytes(), rows))
-    for anchor, column in anchors.items():
-        present = column.is_valid().to_numpy(zero_copy_only=False).astype("u1")
-        arrays.append((f"{anchor}_present", present.tobytes(), rows))
+    for anchor in ("start", "end"):
+        arrays.append((f"{anchor}_present", present[anchor].astype("u1").tobytes(), rows))
     actors, beliefs = row_beliefs(table, actor_context(manifest))
     header = {
         "rows": rows,
         "timelines": timelines,
         "actors": actors,
         "beliefs": list(BELIEFS),
+        "not_shown": not_shown,
     }
     return header, arrays + beliefs
