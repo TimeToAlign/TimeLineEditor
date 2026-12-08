@@ -6242,10 +6242,11 @@ default. Without a key, and with a `localStorage` whose every access
 throws, the default is read, `set` holds the user in memory and nothing
 throws; without a key nothing is posted, and with the throwing storage
 (`getItem` throwing `DOMException("refused")`, `setItem` `Error("refused")`)
-the `set` posts exactly the warning "Your name
+the `set` posts exactly the error "Your name
 could not be stored in this browser, so it holds only until the editor is
-closed: refused" (asked for and left undone), the read posting nothing.
-Before, the failed write was swallowed.
+closed: refused" (a failed write of what the user set is an error, as the
+autosave's failure in the same storage is), the read posting nothing.
+Before, the failed write was swallowed, and then posted as a warning.
 
 ## Proposed matches and picking on the canvas (`metadata-proposals.test.ts`)
 
@@ -6897,17 +6898,19 @@ profiles stored in this browser could not be read (<reason>), so none are
 in force; their text was kept aside.", the reason being `parseProfiles`'s
 for that text (that function's, read from it); where the backup write
 throws too (`setItem` refusing `tilie.profiles.unreadable` with
-`Error("denied")`), the one warning is "The type profiles stored in this
+`Error("denied")`), the one message is the error "The type profiles stored in this
 browser could not be read (<reason>), so none are in force, and their
 text could not be kept aside (denied): the next change of the type
-profiles replaces it.". Before, the unreadable text was dropped
+profiles replaces it." (the text is lost at the next change: a failed
+write, so an error; kept aside, nothing is lost, so a warning). Before, the unreadable text was dropped
 without a word and the next change overwrote it. Storage throwing on read
 gives no profiles and posts nothing (nothing was lost); `setItem` throwing
 (`Error("denied")`; a browser's `DOMException` is an `Error` there, not in
 jsdom) leaves the profiles set in memory and posts
-exactly the warning "The type profiles could not be stored in this
-browser, so they hold only until the editor is closed: denied" (asked
-for and left undone: a warning, per the message levels). Without a key
+exactly the error "The type profiles could not be stored in this
+browser, so they hold only until the editor is closed: denied" (a failed
+write of what the user set is an error, per the message levels, as the
+autosave's failure in the same storage is; before, a warning). Without a key
 a state reads and writes no storage at all (`getItem` and `setItem` spied:
 not called), holds what is `set` and posts nothing. An embedded editor with `storage:
 null` whose "Type profiles…" dialog adds a profile and saves calls neither

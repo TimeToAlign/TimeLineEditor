@@ -46,7 +46,7 @@ function stored(key: string, post: Post): Profiles | null {
     );
   } catch (error) {
     post(
-      "warning",
+      "error",
       `The type profiles stored in this browser could not be read (${read}), so none are in force, and their text could not be kept aside (${messageOf(error)}): the next change of the type profiles replaces it.`,
     );
   }
@@ -83,7 +83,7 @@ export class ProfilesState {
       localStorage.setItem(this.#key, profilesText(profiles));
     } catch (error) {
       this.#post(
-        "warning",
+        "error",
         `The type profiles could not be stored in this browser, so they hold only until the editor is closed: ${messageOf(error)}`,
       );
     }

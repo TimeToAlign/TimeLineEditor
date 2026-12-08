@@ -421,7 +421,7 @@ describe("kept where the host says", () => {
     expect(state.profiles).toEqual(NO_PROFILES);
     expect(posted).toEqual([
       [
-        "warning",
+        "error",
         `The type profiles stored in this browser could not be read (${parseProfiles("[]", defaultCatalogue())}), so none are in force, and their text could not be kept aside (denied): the next change of the type profiles replaces it.`,
       ],
     ]);
@@ -438,7 +438,7 @@ describe("kept where the host says", () => {
     expect([read.mock.calls, written.mock.calls]).toEqual([[], []]);
   });
 
-  it("holds the profiles in memory when storage throws, and warns of the failed write", () => {
+  it("holds the profiles in memory when storage throws, and reports the failed write as an error", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");
     });
@@ -455,7 +455,7 @@ describe("kept where the host says", () => {
     expect(stored.profiles).toEqual({ profiles: [LECTURE], services: [] });
     expect(posted).toEqual([
       [
-        "warning",
+        "error",
         "The type profiles could not be stored in this browser, so they hold only until the editor is closed: denied",
       ],
     ]);

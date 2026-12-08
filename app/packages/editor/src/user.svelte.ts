@@ -73,7 +73,7 @@ export class UserState {
       localStorage.setItem(this.#key, JSON.stringify({ name: user.name, orcid: user.orcid }));
     } catch (error) {
       this.#post(
-        "warning",
+        "error",
         `Your name could not be stored in this browser, so it holds only until the editor is closed: ${messageOf(error)}`,
       );
     }

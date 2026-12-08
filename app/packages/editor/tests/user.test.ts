@@ -77,7 +77,7 @@ describe("without a key or storage", () => {
     expect(read(state)).toEqual(["Clara Wieck", ORCID, "https://orcid.org/0000-0002-1825-0097"]);
     expect(posted).toEqual([
       [
-        "warning",
+        "error",
         "Your name could not be stored in this browser, so it holds only until the editor is closed: refused",
       ],
     ]);
