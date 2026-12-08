@@ -688,12 +688,13 @@ const bandMoves = pointerGesture(bandGesture(host), options);
     {#each cardMotions.leaving as card (card.key)}
       <g class="tilie-leaving" data-leaving={card.key} pointer-events="none" aria-hidden="true">
         {#each card.descriptors as descriptor (descriptor)}
+          {@const attributes = ghostAttributesOf(descriptor)}
           <svelte:element
             this={descriptor.tag}
-            {...ghostAttributesOf(descriptor)}
+            {...attributes}
             {...placedAttributes(
               card.placedAt(descriptor, cardMotions.progress),
-              Number(ghostAttributesOf(descriptor).opacity ?? 1),
+              Number(attributes.opacity ?? 1),
             )}>{descriptor.text}</svelte:element
           >
         {/each}
