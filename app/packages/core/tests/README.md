@@ -205,7 +205,7 @@ workspace package does; the editor shell lists the names it links.
    same object), a float as its exact binary value (0.1 →
    3602879701896397/36028797018963968, −2.5 → −5/2).
 
-## Numbers on the canvas (`numbers.test.ts`)
+## Numbers on the canvas (`quantize.test.ts`)
 
 Every stored position and size is a multiple of a step: the grid's size
 when it snaps, else 1/2048, the metrics table's units per em, so text-derived
