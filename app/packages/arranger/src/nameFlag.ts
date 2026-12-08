@@ -188,7 +188,7 @@ export function hoveredNameAt(
 }
 
 /**
- * The drawing of the name the keyboard focus is on (decided reading of "its
+ * The drawing of the name the keyboard focus is on (read as "its
  * element has the keyboard focus", where the canvas is one tab stop and no
  * drawn element takes the focus): with the keyboard holding the focus in
  * the canvas (`focused`; a click focusing it does not count), the first drawing in `drawing` of the cut name of the one

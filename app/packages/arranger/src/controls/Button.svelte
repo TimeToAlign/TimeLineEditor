@@ -73,7 +73,7 @@ let {
     background: var(--tilie-tint, #ececec);
   }
 
-  /* The primary button takes the accent's darker shade, white on it 6.5:1. */
+  /* The primary button takes the accent's darker shade, white on it 6.4:1. */
   .tilie-button.primary {
     border-color: var(--tilie-accent-text, #0b57d0);
     background: var(--tilie-accent-text, #0b57d0);
