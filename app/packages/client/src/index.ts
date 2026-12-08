@@ -4,6 +4,7 @@
  * typed calls.
  */
 
+import type { MeasureKnot, MeasureKnots, QuarterPair } from "@timetoalign/tilie-core";
 import { type ClaimEvents, eventsOf, eventsRequest, MALFORMED_EVENTS } from "./claimEvents.ts";
 import {
   type ClaimProvenance,
@@ -97,47 +98,23 @@ export interface Health {
   readonly files?: boolean;
 }
 
-/** An exact quarter-note value: `[numerator, denominator]`, both safe integers. */
-export type FractionPair = readonly [number, number];
-
 /**
  * One measure of an expanded measure map: every member of a decompressed
- * row of the Measure Map standard, as timetoalign expands it. The four
- * quarter-note values are Fraction pairs, `null` where the map gives none;
- * `next` lists the successors' counts.
+ * row of the Measure Map standard, as timetoalign expands it. It is core's
+ * `MeasureKnot` (the members the measure views read) with the members the
+ * route answers besides, and a `number` the route always states; `next`
+ * lists the successors' counts.
  */
-export interface MeasureRow {
-  readonly ID: string;
-  readonly count: number;
-  readonly qstamp: FractionPair | null;
+export interface MeasureRow extends MeasureKnot {
   readonly number: number;
-  readonly name: string;
   readonly time_signature: string | null;
-  readonly nominal_length: FractionPair | null;
-  readonly actual_length: FractionPair | null;
   readonly start_repeat: boolean;
   readonly end_repeat: boolean;
   readonly next: readonly number[];
-  /**
-   * The pass the measure's volta bracket is played in, counted from 1, or
-   * the distinct passes of a bracket standing for several, as the measure
-   * map writes it (`1` and `[1]` are kept apart); `null` under no bracket.
-   */
-  readonly volta: number | readonly number[] | null;
-  /**
-   * Where the measure's content begins in its bar, `null` where the map
-   * gives no offset; a stated 0 is `[0, 1]`, a statement of its own. A row
-   * that leaves the field out, whether the whole row is omitted or only the
-   * key, takes the default successor's value: it keeps its predecessor's
-   * stated 0, and has none after a nonzero offset or none. A stated `null`
-   * states no offset.
-   */
-  readonly offset_within_measure: FractionPair | null;
 }
 
-/** One entry of a manifest's `measure_maps`, expanded. */
-export interface ExpandedMeasureMap {
-  readonly id: string;
+/** One entry of a manifest's `measure_maps`, expanded: core's `MeasureKnots` with every member of each row. */
+export interface ExpandedMeasureMap extends MeasureKnots {
   readonly rows: readonly MeasureRow[];
 }
 
@@ -331,7 +308,7 @@ function isInteger(value: unknown): value is number {
 }
 
 /** Whether `value` is a Fraction pair of safe integers with a positive denominator. */
-function isFractionPair(value: unknown): value is FractionPair {
+function isQuarterPair(value: unknown): value is QuarterPair {
   return (
     Array.isArray(value) &&
     value.length === 2 &&
@@ -341,8 +318,8 @@ function isFractionPair(value: unknown): value is FractionPair {
   );
 }
 
-function isPairOrNull(value: unknown): value is FractionPair | null {
-  return value === null || isFractionPair(value);
+function isPairOrNull(value: unknown): value is QuarterPair | null {
+  return value === null || isQuarterPair(value);
 }
 
 /** Whether `value` is the number of a pass: a safe integer from 1 on. */

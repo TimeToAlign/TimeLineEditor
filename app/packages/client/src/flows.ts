@@ -6,14 +6,14 @@
  * manifest's text.
  */
 
-import type { FlowReading } from "@timetoalign/tilie-core";
+import type { FlowReading, TimelineManifest } from "@timetoalign/tilie-core";
 import { isRecord, member } from "./claimProvenance.ts";
 
 /** How flow control is played: as written, once through, or the axis as it stands. */
 export type FlowConvention = "default" | "single" | "printed";
 
 /** The number type of a timeline's axis, which says how a value on it is written. */
-export type FlowNumberType = "int" | "float" | "fraction";
+export type FlowNumberType = TimelineManifest["number_type"];
 
 /**
  * A value on the timeline's own axis, written as its manifest writes one: an
