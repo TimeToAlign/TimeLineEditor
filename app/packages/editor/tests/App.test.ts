@@ -63,6 +63,7 @@ describe("App", () => {
       "Export package",
       "Your name",
       "Type profiles",
+      "Keyboard shortcuts",
       "About TimeLineEditor",
     ]);
     expect(document.querySelectorAll("footer").length).toBe(0);

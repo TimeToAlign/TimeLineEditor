@@ -106,7 +106,7 @@ describe("mount", () => {
         element.querySelectorAll('button[aria-haspopup="menu"]'),
         (button) => button.textContent,
       ),
-    ).toEqual(["File"]);
+    ).toEqual(["File", "Edit"]);
     expect(element.querySelector('[data-testid="about-server"]')?.textContent).toBe("no server");
   });
 

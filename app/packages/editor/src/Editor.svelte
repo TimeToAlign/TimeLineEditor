@@ -16,7 +16,7 @@ import type {
   TransientCommand,
   Viewport,
 } from "@timetoalign/tilie-arranger";
-import { Canvas, isTextInput, Pane, selectionOf, within } from "@timetoalign/tilie-arranger";
+import { Canvas, isTextInput, KEYS, Pane, selectionOf, within } from "@timetoalign/tilie-arranger";
 import type { Health, Server } from "@timetoalign/tilie-client";
 import { connect } from "@timetoalign/tilie-client";
 import type { Address, FlowReading, LoadError, Problem, Store } from "@timetoalign/tilie-core";
@@ -31,6 +31,7 @@ import type { Autosaving } from "./autosaving.ts";
 import { startAutosave } from "./autosaving.ts";
 import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
 import ExportDialog from "./ExportDialog.svelte";
+import { editMenuItems } from "./editMenu.ts";
 import type { Example } from "./examples.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { MenuItem } from "./FileMenu.svelte";
@@ -54,6 +55,9 @@ import { providePane } from "./pane.ts";
 import { Picking, providePicking } from "./pick.svelte.ts";
 import ProfilesDialog from "./profiles/ProfilesDialog.svelte";
 import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
+import ShortcutsDialog from "./ShortcutsDialog.svelte";
+import type { ShortcutName } from "./shortcuts.ts";
+import { editorShortcuts, MAC, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
 import { fromDroppedEntries } from "./sources.ts";
 import TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
@@ -113,6 +117,7 @@ let about: ReturnType<typeof AboutDialog> | undefined = $state();
 let drawer: ReturnType<typeof InspectorDrawer> | undefined = $state();
 let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
 let profilesDialog: ReturnType<typeof ProfilesDialog> | undefined = $state();
+let shortcutsDialog: ReturnType<typeof ShortcutsDialog> | undefined = $state();
 
 // --- Messages ---------------------------------------------------------------
 
@@ -547,49 +552,20 @@ async function mayAdd(names: readonly string[]): Promise<boolean> {
 
 // --- Shortcuts --------------------------------------------------------------
 
-const MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
+/** The editor's shortcuts (`editorShortcuts`), labelled for this platform. */
+const SHORTCUTS = editorShortcuts(MAC);
 
-/** A key shortcut: its keys in `aria-keyshortcuts` form, how the menu shows it, and its action. */
-interface Shortcut {
-  readonly keys: string;
-  readonly label: string;
-  /** Whether it applies in a text field, which otherwise keeps the key for itself. */
-  readonly inText: boolean;
-  readonly run: () => void;
-}
+/** What each shortcut does. */
+const ACTIONS: Readonly<Record<ShortcutName, () => void>> = {
+  open: () => void openFromFile(),
+  save: () => void session.save(false),
+  saveAs: () => void session.save(true),
+  undo: () => session.step(true),
+  redo: () => session.step(false),
+};
 
-const SHORTCUTS = {
-  open: {
-    keys: "Control+O Meta+O",
-    label: MAC ? "⌘O" : "Ctrl+O",
-    inText: true,
-    run: () => void openFromFile(),
-  },
-  save: {
-    keys: "Control+S Meta+S",
-    label: MAC ? "⌘S" : "Ctrl+S",
-    inText: true,
-    run: () => void session.save(false),
-  },
-  saveAs: {
-    keys: "Control+Shift+S Meta+Shift+S",
-    label: MAC ? "⇧⌘S" : "Ctrl+Shift+S",
-    inText: true,
-    run: () => void session.save(true),
-  },
-  undo: {
-    keys: "Control+Z Meta+Z",
-    label: MAC ? "⌘Z" : "Ctrl+Z",
-    inText: false,
-    run: () => session.step(true),
-  },
-  redo: {
-    keys: "Control+Shift+Z Meta+Shift+Z Control+Y",
-    label: MAC ? "⇧⌘Z" : "Ctrl+Y",
-    inText: false,
-    run: () => session.step(false),
-  },
-} as const satisfies Record<string, Shortcut>;
+/** The list of shortcuts: the editor's and the canvas's keys, by group. */
+const SHORTCUT_GROUPS = shortcutGroups(SHORTCUTS, KEYS, MAC);
 
 /** Whether `event` presses one of the combinations of `keys`, exactly these modifiers held. */
 function presses(keys: string, event: KeyboardEvent): boolean {
@@ -613,10 +589,10 @@ function presses(keys: string, event: KeyboardEvent): boolean {
 function onkeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
   if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
-  const shortcut = Object.values(SHORTCUTS).find(({ keys }) => presses(keys, event));
-  if (shortcut === undefined || (!shortcut.inText && isTextInput(event.target))) return;
+  const name = SHORTCUT_NAMES.find((each) => presses(SHORTCUTS[each].keys, event));
+  if (name === undefined || (!SHORTCUTS[name].inText && isTextInput(event.target))) return;
   event.preventDefault();
-  shortcut.run();
+  ACTIONS[name]();
 }
 
 /** Listen for the shortcuts on the editor's root, or on the window when the page asks. */
@@ -685,19 +661,19 @@ function listenClicks(element: HTMLElement): () => void {
 
 const fileItems: readonly MenuItem[] = $derived([
   { label: "New workspace", run: newWorkspace },
-  { label: "Open…", shortcut: SHORTCUTS.open.label, keys: SHORTCUTS.open.keys, run: openFromFile },
+  { label: "Open…", shortcut: SHORTCUTS.open.label, keys: SHORTCUTS.open.keys, run: ACTIONS.open },
   { label: "Open folder…", run: () => void openFolder() },
   {
     label: "Save",
     shortcut: SHORTCUTS.save.label,
     keys: SHORTCUTS.save.keys,
-    run: SHORTCUTS.save.run,
+    run: ACTIONS.save,
   },
   {
     label: "Save as…",
     shortcut: SHORTCUTS.saveAs.label,
     keys: SHORTCUTS.saveAs.keys,
-    run: SHORTCUTS.saveAs.run,
+    run: ACTIONS.saveAs,
   },
   {
     label: "Import manifest…",
@@ -719,6 +695,21 @@ const fileItems: readonly MenuItem[] = $derived([
   { label: "Your name…", run: () => void askUser() },
   { label: "Type profiles…", run: () => profilesDialog?.open() },
 ]);
+
+/**
+ * The Edit menu's items, read again after every change of the store: reading
+ * the live store's `editing` subscribes to it (it tells of every command, undo
+ * and redo), and `live` is made anew when the store is replaced.
+ */
+const editItems: readonly MenuItem[] = $derived.by(() => {
+  const { live } = session;
+  const editing = live.editing.length > 0;
+  const { canUndo, canRedo } = live.store;
+  return editMenuItems({ canUndo, canRedo, editing }, SHORTCUTS.undo, SHORTCUTS.redo, {
+    step: (back) => session.step(back),
+    showShortcuts: () => void shortcutsDialog?.open(),
+  });
+});
 
 /**
  * Export package…: ask whether the whole workspace or the selected blocks,
@@ -909,6 +900,7 @@ if (withTestHook) {
   <header>
     {#if title}{@render title()}{:else}<span class="title">TimeLineEditor</span>{/if}
     <FileMenu label="File" items={fileItems} />
+    <FileMenu label="Edit" items={editItems} />
     {#if examples}<FileMenu label="Examples" items={exampleItems} />{/if}
     <WorkspaceTitle
       name={session.live.view.name}
@@ -979,6 +971,7 @@ if (withTestHook) {
   <ExportDialog bind:this={exportDialog} />
   <UserDialog bind:this={userDialog} />
   <ProfilesDialog bind:this={profilesDialog} />
+  <ShortcutsDialog bind:this={shortcutsDialog} groups={SHORTCUT_GROUPS} />
   <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
 
   {#if dragging}

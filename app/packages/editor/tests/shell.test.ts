@@ -724,7 +724,7 @@ describe("manifests", () => {
 
   it("adds the chosen example as one block at the centre of the view, selected", async () => {
     start();
-    expect(menuLabels()).toEqual(["File", "Examples"]);
+    expect(menuLabels()).toEqual(["File", "Edit", "Examples"]);
     const menu = document.getElementById(examplesButton().getAttribute("aria-controls") ?? "");
     expect(
       Array.from(

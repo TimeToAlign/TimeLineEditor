@@ -53,7 +53,8 @@ The page is one caller of the editor: the page's one level-1 heading
 "TimeLineEditor", given to the editor's header as its title, the
 level-2 headings of the drawer, the tables dialog (closed, so naming no
 manifest: "Load the MatchClaim table of "), the import dialog
-("Import manifests"), the export dialog ("Export package"), the "Your name" dialog, the "Type profiles" dialog and About, no
+("Import manifests"), the export dialog ("Export package"), the "Your name" dialog, the "Type profiles" dialog, the
+"Keyboard shortcuts" list and About, no
 footer, and the focused canvas (`application`
 "Arranger"). With `#token=abc` in the address, the one health request is
 `api/health` with `Authorization: Bearer abc`, the fragment is gone from
@@ -241,7 +242,7 @@ roots' default timestamps in a `graphical` of its own. A block no file
 wrote (added by a command) is exported as a new manifest: minimal, with
 its styling, in canonical YAML, under `.yaml`.
 
-The Examples menu, beside File on the standalone page, offers five
+The Examples menu, after File and Edit on the standalone page, offers five
 examples in this order, each declaring how it is read: four manifest
 fixtures of the installed schema version, "Score, performance and
 facsimile" (`bundles/bundle_mixed`), "Sonata in two takes"
@@ -426,6 +427,78 @@ resolved against that path.
 - A write the server refuses (404 "no such folder") leaves the mark and
   the path unchanged and posts the error "The workspace could not be
   saved: no such folder".
+
+## The Edit menu and the keyboard shortcuts (`edit-menu.test.ts`, `shortcuts.test.ts`)
+
+The header's menus are File, Edit and, on the standalone page, Examples,
+in that order. The Edit menu is the File menu's component with other items,
+so the menu button pattern proven for File holds for it unchanged; its
+own tests prove what it holds and when its items act. The two tests that
+listed the header's menus before the Edit menu existed (`["File"]` for an
+embedded editor, `["File", "Examples"]` on the page) now list Edit after
+File.
+
+**The editor's shortcuts are one table** (`editorShortcuts(mac)`, read
+by the keys, the menus and the shortcut list): Open… `Control+O Meta+O`,
+Save `Control+S Meta+S`, Save as… `Control+Shift+S Meta+Shift+S` in the
+group File; Undo `Control+Z Meta+Z` and Redo `Control+Shift+Z
+Meta+Shift+Z Control+Y` in the group Edit. Their labels are `Ctrl+O`,
+`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+Z` and `Ctrl+Y`, and on a Mac `⌘O`, `⌘S`,
+`⇧⌘S`, `⌘Z` and `⇧⌘Z`; their descriptions "Open a workspace or
+manifests", "Save the workspace", "Save the workspace under another
+name", "Undo the last change" and "Redo the last change undone". Only
+Undo and Redo leave a text field to the browser.
+
+**The Edit menu's items** (`editMenuItems`, a pure function of whether the
+innermost level can undo and redo and whether an editor is open) are
+Undo with the label and keys of the table's Undo, Redo likewise, then
+"Keyboard shortcuts…" with neither. Undo is disabled exactly when nothing
+can be undone, Redo exactly when nothing can be redone; never because an
+editor is open (the editing session's rule that no menu item is disabled
+for an open editor). A disabled one states why: "Nothing to undo." and
+"Nothing to redo.", and inside an editor, whose session undoes step by
+step on its own, "Nothing to undo in the open editor." and "Nothing to
+redo in the open editor."; an enabled one carries no reason. Undo runs
+one step back, Redo one forward, the third item opens the list. All four
+combinations of the two availabilities are checked, with and without an
+editor.
+
+**On the page** (`edit-menu.test.ts`, `App` mounted as in `shell.test.ts`):
+
+1. On a new, empty workspace both Undo and Redo are disabled
+   (`aria-disabled="true"`), each described by its reason
+   (`aria-describedby` naming the element showing "Nothing to undo." and
+   "Nothing to redo."), and their text is the greyed `#6b6b6b`
+   (`rgb(107, 107, 107)`) with no fading (`fadingsOf` empty, the menu's
+   own styles added). Choosing the disabled Undo changes nothing: the
+   journal stays empty.
+2. After one `add` (journal 1) Undo is enabled without a reason and Redo
+   still disabled; read again without reopening anything, since the menu
+   follows the store. Undo chosen in the menu leaves the journal empty and
+   enables Redo, disabling Undo; Redo chosen gives the journal its one
+   entry back.
+3. With the editor of block A open over a journal of one `add`, Undo is
+   disabled with "Nothing to undo in the open editor." and Redo with
+   "Nothing to redo in the open editor."; after two changes inside the
+   editor and one Undo from the menu both are enabled while the editor
+   stays open, and the editor holds one change.
+4. Opening a workspace replaces the store, and the menu reads the new
+   one: with Redo enabled after an undo, opening `bundle_mixed` (journal
+   one `add`) enables Undo and disables Redo again.
+5. "Keyboard shortcuts…" opens a modal dialog named "Keyboard shortcuts"
+   with the groups File, Edit and Canvas in that order (`shortcutGroups`):
+   File and Edit list the editor's shortcuts with the labels above (jsdom
+   is no Mac), Canvas the canvas's key table, row for row in its order,
+   with the labels and descriptions the arranger's table states (the
+   arranger's tests prove those labels exactly; here the oracle is that
+   table read through `keyLabels`, so no second list exists). Close
+   closes it, and so does the dialog's own closing (Escape in a browser,
+   `close()` in jsdom); either way the focus returns to the Edit menu's
+   button, where the menu put it when its item was chosen.
+
+`shortcuts.test.ts` proves `editorShortcuts`, `shortcutGroups` (on a Mac
+and elsewhere: titles, every row's labels, keys and description) and
+`editMenuItems` without a page.
 
 ## Folders (`sources.test.ts`)
 
@@ -1338,8 +1411,8 @@ fades it to 0.35.
 `mount` is proven against a host page. The host stays untouched: its body
 margin, title, address and history length are unchanged, no request is
 made and no IndexedDB opened (no `server` and no `storage` given),
-`localStorage` stays empty, there is no test hook, no fixture menu, no Examples menu and no
-level-1 heading, and About says "no server". `text()` gives back the given `workspace` byte for
+`localStorage` stays empty, there is no test hook, no fixture menu, no Examples menu (the
+header's menus are File and Edit) and no level-1 heading, and About says "no server". `text()` gives back the given `workspace` byte for
 byte. `onchange` reports `{fileName: "untitled.tle.json", dirty: false}`
 for it and exactly one `{…, dirty: true}` after a Delete on the canvas.
 Unsaved means a view other in content than the one opened, not another
