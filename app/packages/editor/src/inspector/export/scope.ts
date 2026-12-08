@@ -4,7 +4,6 @@
  * or, with nothing selected, every shown block whole.
  */
 
-import type { Pane } from "@timetoalign/tilie-arranger";
 import type { Block, BlockId, Editing, View } from "@timetoalign/tilie-core";
 import {
   assertNever,
@@ -12,7 +11,7 @@ import {
   selectionOf,
   shownBlocksInOrder,
 } from "@timetoalign/tilie-core";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
+import type { DrawnBox, PaneSource } from "@timetoalign/tilie-layout";
 import type { Cut, Placed, Subject } from "@timetoalign/tilie-writers";
 import { blockPlaces, drawingOf, nodePosition, resolveSelection } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
@@ -28,7 +27,7 @@ export interface ExportScope {
 /** What the canvas draws with: the font metrics, its pane, and the innermost open editor. */
 interface Canvas {
   readonly metrics: FontMetrics;
-  readonly pane: Pane | undefined;
+  readonly pane: PaneSource | undefined;
   readonly editing: Editing | null;
 }
 
@@ -158,7 +157,7 @@ export function exportScope(
   view: View,
   subjects: readonly Subject[],
   metrics: FontMetrics,
-  pane: Pane | undefined,
+  pane: PaneSource | undefined,
   editing: Editing | null = null,
 ): ExportScope | null {
   const canvas: Canvas = { metrics, pane, editing };

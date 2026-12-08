@@ -14,7 +14,6 @@
  * container size the stored lock of the inspected timelines (`lockOf`).
  */
 
-import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -55,7 +54,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate, subtractCoordinates } from "@timetoalign/tilie-core/numbers";
-import type { LivePlacement } from "@timetoalign/tilie-layout";
+import type { LivePlacement, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockBox,
   boxOf,
@@ -147,7 +146,7 @@ export interface Geometry {
   /** Each container once, in selection order. */
   readonly elements: readonly Edited[];
   /** The canvas's pane, which every drawing an edit reads is drawn at; `undefined` for layout's default view. */
-  readonly pane: Pane | undefined;
+  readonly pane: PaneSource | undefined;
 }
 
 /** What the canvas shows of a block: its placement and its drawing, a gesture's while one runs. */
@@ -161,7 +160,7 @@ export function shownOf(
   view: View,
   block: Block,
   placement: LivePlacement | null,
-  pane: Pane | undefined,
+  pane: PaneSource | undefined,
 ): Shown {
   if (placement?.id === block.id) return placement;
   return { ...block, drawing: drawingOf(block, view.graphical, fontMetrics, undefined, pane) };
@@ -180,7 +179,7 @@ export function geometryOf(
   subjects: readonly Subject[],
   shown: Shown,
   editing: Editing | null,
-  pane?: Pane,
+  pane?: PaneSource,
 ): Geometry | null {
   const level = levelOf(editing);
   const found = new Map<string | null, Edited>();
@@ -567,7 +566,7 @@ function minimumOf(
   block: Block,
   element: Edited,
   property: "width" | "height",
-  pane: Pane | undefined,
+  pane: PaneSource | undefined,
 ) {
   const stored = view.blocks[block.id] ?? block;
   if (element.box === null) {

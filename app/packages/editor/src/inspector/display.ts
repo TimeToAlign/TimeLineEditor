@@ -85,7 +85,6 @@
  * Visible when the band is reached and holds a displayed element.
  */
 
-import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Block,
   ElementAddress,
@@ -115,7 +114,13 @@ import {
 } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { axisCoordinate, compareReal, realOf } from "@timetoalign/tilie-core/numbers";
-import type { AncestorBand, Drawing, PresentBands, Style } from "@timetoalign/tilie-layout";
+import type {
+  AncestorBand,
+  Drawing,
+  PaneSource,
+  PresentBands,
+  Style,
+} from "@timetoalign/tilie-layout";
 import { ancestorLineBands, Cascade, presentBands } from "@timetoalign/tilie-layout";
 import type { Subject } from "@timetoalign/tilie-writers";
 import { drawingOf, styleLayers } from "@timetoalign/tilie-writers";
@@ -295,7 +300,7 @@ class Reading {
   readonly manifest: Manifest;
   readonly cascade: Cascade;
   /** The canvas's pane the block is drawn at; `undefined` for layout's default view. */
-  readonly pane: Pane | undefined;
+  readonly pane: PaneSource | undefined;
   /** The manifest's element keys by address, type, timeline, parent and root, once per manifest. */
   readonly index: ElementIndex;
   /** The style of each key read, by key. */
@@ -311,7 +316,7 @@ class Reading {
   /** Whether each band read is shown explicitly, by key. */
   readonly #explicit = new Map<ElementKey, boolean>();
 
-  constructor(view: View, block: Block, pane?: Pane) {
+  constructor(view: View, block: Block, pane?: PaneSource) {
     this.view = view;
     this.block = block;
     this.pane = pane;
@@ -436,8 +441,8 @@ class Reading {
 /** A reading kept, with what it was made for besides its block. */
 interface Kept {
   readonly view: View;
-  readonly pane: Pane | undefined;
-  /** The pane's settled size when it was made (`Pane.view`), which its drawing is fitted to. */
+  readonly pane: PaneSource | undefined;
+  /** The pane's settled size when it was made (`PaneSource.view`), which its drawing is fitted to. */
   readonly settled: unknown;
   readonly reading: Reading;
 }
@@ -455,7 +460,7 @@ const KEPT_READINGS = 4;
  * what a reading caches (styles, bands present, the drawing) holds, and a
  * new selection in the same view reads none of it again.
  */
-function readingOf(view: View, block: Block, pane: Pane | undefined): Reading {
+function readingOf(view: View, block: Block, pane: PaneSource | undefined): Reading {
   const settled = pane?.view;
   const kept = readings.get(block) ?? [];
   const found = kept.find(
@@ -1474,7 +1479,7 @@ export function bandCommands(
   view: View,
   block: Block,
   control: Control,
-  pane?: Pane,
+  pane?: PaneSource,
 ): StyleCommand[] {
   let reading = new Reading(view, block, pane);
   const target = bandTarget(reading, control.select);
@@ -1615,7 +1620,11 @@ function reachControl(reading: Reading, facet: Facet, reaching: Reaching): Contr
  * Every control is pressed while its bands show what they hold, never
  * inert, a press sending `bandCommands`. `null` for any other selection.
  */
-export function bandList(view: View, subjects: readonly Subject[], pane?: Pane): BandRow[] | null {
+export function bandList(
+  view: View,
+  subjects: readonly Subject[],
+  pane?: PaneSource,
+): BandRow[] | null {
   const [first, ...rest] = subjects;
   if (first === undefined) return null;
   if (first.resolved.kind === "block") {

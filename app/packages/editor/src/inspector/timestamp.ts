@@ -10,7 +10,6 @@
  * rotation a wedge is drawn with layout's.
  */
 
-import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   AxisValue,
@@ -58,7 +57,7 @@ import {
   realOf,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
-import type { KnotsOf } from "@timetoalign/tilie-layout";
+import type { KnotsOf, PaneSource } from "@timetoalign/tilie-layout";
 import {
   namedPin,
   raisedRoot,
@@ -325,7 +324,7 @@ export function namedPinOf(
   knotsOf?: KnotsOf,
   editing: Editing | null = null,
   line: string | null = null,
-  pane?: Pane,
+  pane?: PaneSource,
 ): Pin | null {
   const block = address.block === undefined ? undefined : view.blocks[address.block];
   if (block === undefined || address.id === undefined) return null;
@@ -370,7 +369,7 @@ const rereadByPin = new WeakMap<
 >();
 
 /** The size a pane fits drawings to, `undefined` for layout's default view. */
-type PaneView = Pane["view"];
+type PaneView = PaneSource["view"];
 
 /**
  * The unnamed pin `pin`, held since it was read as `readOn` says, as
@@ -393,7 +392,7 @@ export function heldPinOf(
   metrics: FontMetrics,
   editing: Editing | null,
   readOn: ReadOn,
-  pane?: Pane,
+  pane?: PaneSource,
 ): Pin {
   const block = view.blocks[pin.spec.block];
   if (block === undefined) return pin;
@@ -441,7 +440,7 @@ export function boundaryPinOf(
   metrics: FontMetrics,
   knotsOf?: KnotsOf,
   editing: Editing | null = null,
-  pane?: Pane,
+  pane?: PaneSource,
 ): Pin | null {
   const block = address.block === undefined ? undefined : view.blocks[address.block];
   const [word, ...rest] = address.part ?? [];
@@ -676,7 +675,7 @@ export function wedgeRotationOf(
   view: View,
   pin: Pin,
   metrics: FontMetrics,
-  pane?: Pane,
+  pane?: PaneSource,
 ): WedgeRotation {
   const block = view.blocks[pin.spec.block];
   if (block === undefined) return { value: 0, stated: false };

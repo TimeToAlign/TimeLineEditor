@@ -4,10 +4,9 @@
  * the Arrange menu and manifest file that go with them.
  */
 
-import type { Pane } from "@timetoalign/tilie-arranger";
 import type { Block, Command, OpenEditor, Selection, View } from "@timetoalign/tilie-core";
 import { editedSelection, selectionOf } from "@timetoalign/tilie-core";
-import type { ArrangeMenuProps } from "@timetoalign/tilie-layout";
+import type { ArrangeMenuProps, PaneSource } from "@timetoalign/tilie-layout";
 import { arrangeMenuOf } from "@timetoalign/tilie-layout";
 import type { Subject } from "@timetoalign/tilie-writers";
 import { resolveSelection } from "@timetoalign/tilie-writers";
@@ -49,7 +48,7 @@ export function effectiveSelection(
   subjects: readonly Subject[],
   innermost: OpenEditor | undefined,
   metrics: FontMetrics,
-  pane?: Pane,
+  pane?: PaneSource,
 ): EffectiveSelection {
   if (
     innermost === undefined ||
