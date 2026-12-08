@@ -383,6 +383,7 @@ const flowOpened = $derived(flowTarget?.session ?? null);
 
 const flowSession = new FlowEditorSession({
   store: () => store,
+  entryCount: () => live.entries.length,
   dispatch: (command) => dispatch(command),
   refuse: (message) => onrefuse?.(message),
   fail: (message) => onfail?.(message),

@@ -447,6 +447,7 @@ function opened(
   const failed: string[] = [];
   const session = new FlowEditorSession({
     store: () => store,
+    entryCount: () => store.entries.length,
     dispatch(command) {
       sent.push(command);
       const refused = store.dispatch(command);

@@ -50,6 +50,11 @@ export interface FlowServer {
 /** What the flow editor reads from the canvas and does through it. */
 export interface FlowEditorHost {
   store(): Store;
+  /**
+   * How many entries the store's innermost editor session holds (`store().entries.length`),
+   * read live: tracked where an effect or a template reads it.
+   */
+  entryCount(): number;
   /** Runs a command; reports a refusal and answers `false`. */
   dispatch(command: Command): boolean;
   /** Reports a refused change or a notice to the canvas's host. */
@@ -225,6 +230,17 @@ export class FlowEditorSession {
     }
     this.#draft = { ...target, flowMap, mark: this.#host.store().entries.length };
     return true;
+  }
+
+  /**
+   * How many changes the edited row of the open flow editor `target` holds
+   * that its Cancel would undo: the entries the session gained since Add +
+   * or since the row became the edited one (a landed Region and its entry
+   * are two); 0 where it has no edited row. Read live.
+   */
+  changes(target: FlowTarget): number {
+    const draft = this.draftOf(target);
+    return draft === null ? 0 : Math.max(0, this.#host.entryCount() - draft.mark);
   }
 
   /** The edited row's Done: the FlowMap stays as written; the row becomes one of the others; no entry stays chosen. */

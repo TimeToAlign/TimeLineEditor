@@ -627,7 +627,14 @@ function focusInput(element: HTMLInputElement): void {
 </script>
 
 {#snippet editPair()}
-  <EditPair keep="Done" drop="Cancel" size="small" onkeep={() => finish(true)} ondrop={() => finish(false)} />
+  <EditPair
+    keep="Done"
+    drop="Cancel"
+    size="small"
+    changes={session.changes(target)}
+    onkeep={() => finish(true)}
+    ondrop={() => finish(false)}
+  />
 {/snippet}
 
 {#snippet gapControl()}

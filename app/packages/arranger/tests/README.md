@@ -3220,6 +3220,15 @@ released; released, it stores exactly one entry, a `set` of the row's
 chunks with that gap given `[168, 1]`, and the flag goes; Escape during
 the drag stores nothing.
 
+**The edited row says what is not applied.** Its Done and Cancel are the
+shared edit pair, which says how many changes Cancel would undo: the
+entries the store's session gained since Add + (`FlowEditorSession.changes`,
+the session's entry count read live less the row's mark). Add + alone shows
+no line (`not-applied` absent, no change); "+ Gap" (one entry) shows
+exactly "1 change not applied"; `4` and Enter (one more) "2 changes not
+applied", the line following the store with no other prompt; Done, and the
+row gone, no line is left in the pane.
+
 **The wheel over the rows** acts as anywhere else on the canvas. With the
 viewport at `{x: 0, y: 0, zoom: 1}`, a plain wheel (`deltaY` 40) over a
 row's drawing pans the canvas up by `PAN_SPEED × 40 = 20`: `{x: 0, y:

@@ -493,6 +493,25 @@ describe("the flow editor's pane", () => {
     expect(document.querySelector('[data-testid="flow-gap"]')).toBeNull();
   });
 
+  it("says how many changes the edited row holds, none before its first", async () => {
+    await show();
+    const said = () => document.querySelector('[data-testid="not-applied"]')?.textContent ?? null;
+    const before = (manifest().flow_maps ?? []).map((item) => item.id);
+    button("Add +").click();
+    await settle();
+    expect(said()).toBeNull();
+    button("+ Gap", one('[data-testid="flow-draft"]')).click();
+    await settle();
+    expect(said()).toBe("1 change not applied");
+    const F = addedFlowMap(before);
+    typeGap(rowOf(F), "4");
+    await settle();
+    expect(said()).toBe("2 changes not applied");
+    button("Done", rowOf(F)).click();
+    await settle();
+    expect(said()).toBeNull();
+  });
+
   it("changes a gap's length by the handle at its right end, in one change per drag", async () => {
     await show();
     harness().showAt({ x: 0, y: 0, zoom: 1 });
