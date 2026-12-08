@@ -6,8 +6,9 @@
  * (`onclose`). It lies outside the canvas's element, so the canvas's keys
  * and pointer never see its own.
  */
+
+import type { EditorChoice } from "@timetoalign/tilie-layout";
 import type { Attachment } from "svelte/attachments";
-import type { EditorChoice } from "./editors.ts";
 import { listen } from "./gesture.ts";
 
 interface Props {

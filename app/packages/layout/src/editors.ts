@@ -27,7 +27,8 @@ import {
   resolveElement,
   sameAddress,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import type { DrawnBox } from "./boxes.ts";
+import type { Drawing } from "./elements.ts";
 import {
   type BandBox,
   bandUnder,
@@ -36,7 +37,7 @@ import {
   type Hit,
   isAncestorCard,
   isBand,
-} from "@timetoalign/tilie-layout";
+} from "./hits.ts";
 
 /** The facet of the band whose double-click opens the flow-control editor of its root. */
 const FLOW_BAND = "flow_control";

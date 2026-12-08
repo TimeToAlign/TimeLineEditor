@@ -9,6 +9,7 @@ import { cardAddress, idAddress, inBlock } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import {
   boxAt,
+  editorTargetOf,
   isAncestorCard,
   isCard,
   isHeld,
@@ -22,7 +23,6 @@ import type { Descriptor } from "@timetoalign/tilie-writers";
 import { descriptorsOf, drawingOf, hitOf, raisedLayers } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { fieldsOf, type Level, resizeModes, resizes } from "../src/containers.ts";
-import { editorTargetOf } from "../src/editors.ts";
 import { insideOf } from "../src/project.ts";
 import { A, blockIn, metrics, sourceOf, viewOf, withoutAncestorCards } from "./support.ts";
 

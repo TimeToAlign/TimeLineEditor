@@ -6,13 +6,12 @@
  */
 
 import type { PlaceKey, View } from "@timetoalign/tilie-core";
-import { inBlock } from "@timetoalign/tilie-core";
+import { inBlock, sameSequence } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { itemOf } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import type { GestureStrategy, Point } from "../gesture.ts";
-import { sameSequence } from "../numbers.ts";
 import {
   arrangedOrderAt,
   itemArrangementCommand,

@@ -12,16 +12,19 @@ import type {
   SetCommand,
 } from "@timetoalign/tilie-core";
 import {
+  GRID_FREE,
   ITEM_PLACE_MEMBERS,
+  MIN_LENGTH,
+  MIN_SCALE,
   placeChange,
   placeEntries,
+  quantize,
   withPlaceAt,
 } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
 import { blockBox, verticalStretchOf } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
-import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "./numbers.ts";
 
 /** How a resize handle resizes a block: scale the drawing, size the box, or stretch the content. */
 export type ResizeMode = "scale" | "box" | "stretch";

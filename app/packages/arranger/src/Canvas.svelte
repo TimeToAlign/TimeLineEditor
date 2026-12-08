@@ -18,9 +18,16 @@ import { SelectionMode, SvelteFlow } from "@xyflow/svelte";
 import "@xyflow/svelte/dist/style.css";
 import "./canvas.css";
 import type { TransientCommand } from "@timetoalign/tilie-core";
-import { addressParts, type Selection, selectionOf } from "@timetoalign/tilie-core";
-import type { GapEdge, KnotsOf, LivePlacement } from "@timetoalign/tilie-layout";
-import { isGap } from "@timetoalign/tilie-layout";
+import { addressParts, positionStep, type Selection, selectionOf } from "@timetoalign/tilie-core";
+import type {
+  EditorChoice,
+  GapEdge,
+  Guide,
+  KnotsOf,
+  LivePlacement,
+  Opening,
+} from "@timetoalign/tilie-layout";
+import { editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
 import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import { arrangeMenuOf } from "./arrangeMenu.ts";
@@ -36,8 +43,6 @@ import type { MeasureMapsAnswer } from "./coordinates.ts";
 import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";
 import { EditorFocus } from "./editorFocus.svelte.ts";
-import type { EditorChoice, Opening } from "./editors.ts";
-import { editorOf, openedFocus } from "./editors.ts";
 import Flag from "./Flag.svelte";
 import FlowEditorPane from "./FlowEditorPane.svelte";
 import type { FlowServer, FlowTarget } from "./flowEditor.svelte.ts";
@@ -62,7 +67,6 @@ import type { MatchOverlayInput, MatchStampPin } from "./matches.ts";
 import { NO_TABLES } from "./matches.ts";
 import { setNodeActions } from "./nodeActions.ts";
 import { CanvasNodes } from "./nodes.svelte.ts";
-import { positionStep } from "./numbers.ts";
 import { Pane } from "./pane.ts";
 import { pickable } from "./picking.ts";
 import RegionHandles from "./RegionHandles.svelte";
@@ -73,7 +77,6 @@ import type { Pressed } from "./selectionRules.ts";
 import { DONE, editorsAt, hitAt, openable, RECENTRE, resizableOf } from "./selectionRules.ts";
 import { ShowCoordinates } from "./showCoordinates.svelte.ts";
 import { ShowMatches } from "./showMatches.svelte.ts";
-import type { Guide } from "./snap.ts";
 import { flagPlace } from "./viewTransform.ts";
 
 interface Props {

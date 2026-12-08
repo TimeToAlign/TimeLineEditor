@@ -26,9 +26,11 @@ import {
   resolveElement,
   sameAddress,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, Hit } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnBox, EditorChoice, Hit, Opening } from "@timetoalign/tilie-layout";
 import {
   boxOf,
+  editorsUnder,
+  editorTargetOf,
   gapOf,
   hitForAddress,
   isBand,
@@ -40,8 +42,6 @@ import type { CanvasSource } from "@timetoalign/tilie-writers";
 import { hitOf } from "@timetoalign/tilie-writers";
 import type { Level } from "./containers.ts";
 import { resizes } from "./containers.ts";
-import type { EditorChoice, Opening } from "./editors.ts";
-import { editorsUnder, editorTargetOf } from "./editors.ts";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";
 import { insideOf } from "./project.ts";

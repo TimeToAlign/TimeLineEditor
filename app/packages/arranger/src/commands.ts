@@ -20,15 +20,19 @@ import {
   canonicalText,
   type Editing,
   FACETS,
+  GRID_FREE,
   idAddress,
   inBlock,
   indicesBetween,
   isCommandError,
+  positionStep,
   preview,
+  quantize,
   removedBy,
   resolveAddress,
   type Selection,
   sameAddress,
+  sameSequence,
   selectedBand,
   TITLE_ADDRESS,
   WORKSPACE,
@@ -36,7 +40,6 @@ import {
 import type { Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Selector } from "@timetoalign/timetoshare";
-import { GRID_FREE, positionStep, quantize, sameSequence } from "./numbers.ts";
 import { blocksInOrder } from "./project.ts";
 
 /** A block's node position after a gesture, before quantization. */

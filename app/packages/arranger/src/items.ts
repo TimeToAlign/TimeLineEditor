@@ -28,13 +28,17 @@ import {
   addressWords,
   contains,
   ErrorCode,
+  GRID_FREE,
   ITEM_PLACE_MEMBERS,
   inBlock,
   isCommandError,
+  MIN_LENGTH,
+  MIN_SCALE,
   placeAt,
   placeChange,
   placeKeyText,
   preview,
+  quantize,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
@@ -52,7 +56,6 @@ import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Level, PlaceProperty, Resizing } from "./containers.ts";
 import { LEVELS, levelOf, RESIZED_BY, resizingOf, resolveSelection } from "./containers.ts";
-import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "./numbers.ts";
 import type { Delta, Handle, ResizeMode } from "./resize.ts";
 import { ALL_HANDLES, handlesFor, kept, SIDES, solve } from "./resize.ts";
 

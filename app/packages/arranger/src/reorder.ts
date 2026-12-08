@@ -26,6 +26,7 @@ import {
   placedElement,
   placeKeyText,
   samePlaceKey,
+  sameSequence,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { Column } from "@timetoalign/tilie-core/drawing";
@@ -40,7 +41,6 @@ import {
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { CardBox, Drawing } from "@timetoalign/tilie-layout";
 import { isDisplayed, isHeld, isItem, keyedBox } from "@timetoalign/tilie-layout";
-import { sameSequence } from "./numbers.ts";
 
 /** A content of a container where it is drawn: its ID and its rectangle. */
 export interface OrderEntry {

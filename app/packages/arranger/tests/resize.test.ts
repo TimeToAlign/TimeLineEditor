@@ -1,6 +1,7 @@
 import type { Block, View } from "@timetoalign/tilie-core";
 import {
   createView,
+  GRID_FREE,
   idAddress,
   importedManifest,
   inBlock,
@@ -11,7 +12,6 @@ import { keyedBox } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { GRID_FREE } from "../src/numbers.ts";
 import { project } from "../src/project.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
 import {

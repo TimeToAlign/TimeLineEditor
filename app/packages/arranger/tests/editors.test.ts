@@ -12,12 +12,11 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox, Hit } from "@timetoalign/tilie-layout";
-import { boxOf, keyedBox } from "@timetoalign/tilie-layout";
+import { boxOf, editorOf, editorTargetOf, editorWords, keyedBox } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { Level, LevelRules } from "../src/containers.ts";
 import { fieldsOf, LEVELS, resizeModes, resizes, resizingOf, rulesOf } from "../src/containers.ts";
-import { editorOf, editorTargetOf, editorWords } from "../src/editors.ts";
 import { A, B, blockIn, changed, load, metrics, mixedView } from "./support.ts";
 
 const view = changed(mixedView(), {

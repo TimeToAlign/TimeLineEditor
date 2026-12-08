@@ -4,6 +4,7 @@ import type { Block, Editing, ElementAddress, Manifest, View } from "@timetoalig
 import {
   addressKey,
   addressParts,
+  affectedBy,
   contains,
   isSelected,
   type Selection,
@@ -13,7 +14,6 @@ import type { Drawing, LivePlacement, PackedSize, PaneSource } from "@timetoalig
 import { affordancesOf, packed, raisedRoot } from "@timetoalign/tilie-layout";
 import { descriptorsOf, drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { affectedBy } from "./affected.ts";
 import type { Arranged } from "./containers.ts";
 import { arrangedOf } from "./containers.ts";
 import type { BlockNode } from "./node.ts";

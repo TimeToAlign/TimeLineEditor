@@ -1,8 +1,14 @@
 import type { ElementAddress, Part } from "@timetoalign/tilie-core";
-import { addressKey, cardAddress, idAddress, TITLE_ADDRESS } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  affectedBy,
+  cardAddress,
+  idAddress,
+  prepareAffected,
+  TITLE_ADDRESS,
+} from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import { describe, expect, it, vi } from "vitest";
-import { affectedBy, prepareAffected } from "../src/affected.ts";
 import { A, blockIn, CHILD_MEMBER, groupNamed, load, MPM, numbersView } from "./support.ts";
 
 vi.mock("@timetoalign/tilie-core/drawing", async (original) => {

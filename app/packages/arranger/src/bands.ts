@@ -22,13 +22,13 @@ import {
   inheritedBandOrder,
   LINE,
   offersBand,
+  sameSequence,
   selectedBand,
 } from "@timetoalign/tilie-core";
 import type { BandBox, Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import { offeredBands } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { sameSequence } from "./numbers.ts";
 
 /** The direction of a step (`bandStep`): the arrow pressed with Ctrl or Cmd. */
 export type BandDirection = "up" | "down";

@@ -7,8 +7,6 @@
  * (`gestures/region.ts`).
  */
 
-import type { BlockId, Granularity, TimelineManifest } from "@timetoalign/tilie-core";
-import { snapOnRow, timelineAxisOf } from "@timetoalign/tilie-core";
 import {
   axisCoordinate,
   axisValueOf,
@@ -18,6 +16,10 @@ import {
   realOf,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
+import type { TimelineManifest } from "../manifest/types.ts";
+import { snapOnRow, timelineAxisOf } from "../maps/timestamp.ts";
+import type { BlockId } from "../workspace/blocks.ts";
+import type { Granularity } from "../workspace/view.ts";
 
 const ZERO = Rational.fromParts(0n, 1n);
 

@@ -1,5 +1,5 @@
+import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
-import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "../src/numbers.ts";
 
 describe("quantize", () => {
   it.each([

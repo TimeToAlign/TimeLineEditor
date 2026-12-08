@@ -22,6 +22,7 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  affectedBy,
   ancestorMembers,
   DEFAULT_GRANULARITY,
   findTimeline,
@@ -49,7 +50,6 @@ import { drawingOf } from "@timetoalign/tilie-writers";
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";
-import { affectedBy } from "../src/affected.ts";
 import { regionOf } from "../src/gestures/region.ts";
 import {
   A,

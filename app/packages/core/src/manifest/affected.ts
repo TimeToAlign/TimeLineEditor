@@ -1,8 +1,11 @@
 /** What removing a selection takes away besides the selection itself. */
 
-import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
-import { addressKey, idAddress, removedBy, resolveElement } from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
+import { resolveElement } from "../workspace/address.ts";
+import type { ElementAddress } from "./address.ts";
+import { addressKey, idAddress } from "./address.ts";
+import { removedBy } from "./remove.ts";
+import type { Manifest } from "./types.ts";
 
 /**
  * The key (`addressKey`) of an address a drawing may draw, its rank in

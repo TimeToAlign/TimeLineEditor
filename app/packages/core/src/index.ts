@@ -72,6 +72,7 @@ export {
   sameAddress,
   TITLE_ADDRESS,
 } from "./manifest/address.ts";
+export { affectedBy, prepareAffected } from "./manifest/affected.ts";
 export type {
   AncestorCardRef,
   CardPlace,
@@ -311,6 +312,7 @@ export {
   prettyUnit,
   rawText,
 } from "./number/display.ts";
+export { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "./number/edgeValues.ts";
 export { parseAxisValue } from "./number/parse.ts";
 export type { Real } from "./number/real.ts";
 export type {
@@ -357,6 +359,14 @@ export {
 export type { IdMinter, IdMinterOptions } from "./workspace/ids.ts";
 export { createIdMinter, mintBlockId } from "./workspace/ids.ts";
 export { indexBetween, indicesBetween, isIndex } from "./workspace/order.ts";
+export {
+  GRID_FREE,
+  MIN_LENGTH,
+  MIN_SCALE,
+  positionStep,
+  quantize,
+  sameSequence,
+} from "./workspace/quantize.ts";
 export type { SelectedBand, Selection } from "./workspace/selection.ts";
 export {
   blockOf,

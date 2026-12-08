@@ -15,6 +15,7 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  affectedBy,
   BUNDLE_ADDRESS,
   bandAddress,
   bandTimelineOf,
@@ -53,7 +54,6 @@ import {
 } from "@timetoalign/tilie-layout";
 import { descriptorsOf, drawingOf, hitOf, roleOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { affectedBy } from "../src/affected.ts";
 import { removeCommand } from "../src/commands.ts";
 import { levelOf, resolveSelection } from "../src/containers.ts";
 import { itemMoveCommand } from "../src/items.ts";

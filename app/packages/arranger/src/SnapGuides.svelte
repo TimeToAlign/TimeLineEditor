@@ -1,6 +1,6 @@
 <script lang="ts">
+import type { Guide } from "@timetoalign/tilie-layout";
 import { ViewportPortal } from "@xyflow/svelte";
-import type { Guide } from "./snap.ts";
 
 /** The guides of the snap in progress, in canvas units, and the current zoom. */
 let { guides, zoom }: { guides: readonly Guide[]; zoom: number } = $props();

@@ -17,9 +17,11 @@ import type {
 import {
   bandAddress,
   cardAddress,
+  GRID_FREE,
   idAddress,
   inBlock,
   partAddress,
+  quantize,
   type Selection,
   selectionOf,
   TITLE_ADDRESS,
@@ -33,7 +35,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { removeCommand } from "../src/commands.ts";
 import { LONG_PRESS_MS } from "../src/gestures/canvas.ts";
 import { PAN_SPEED } from "../src/gestures/wheel.ts";
-import { GRID_FREE, quantize } from "../src/numbers.ts";
 import { PANE_SETTLE } from "../src/pane.ts";
 import Harness from "./CanvasHarness.svelte";
 import { IDENTITY, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";

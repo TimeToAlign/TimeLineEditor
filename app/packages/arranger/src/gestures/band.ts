@@ -1,14 +1,13 @@
 /** Moving a band of the edited timeline across its bands and its line, in its timeline editor. */
 
 import type { View } from "@timetoalign/tilie-core";
-import { bandOrderOf, inBlock } from "@timetoalign/tilie-core";
+import { bandOrderOf, inBlock, sameSequence } from "@timetoalign/tilie-core";
 import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
 import { isBand } from "@timetoalign/tilie-layout";
 import { hitOf } from "@timetoalign/tilie-writers";
 import { bandDrop, bandMoveCommand } from "../bands.ts";
 import type { GestureStrategy } from "../gesture.ts";
 import { sourceAt } from "../gesture.ts";
-import { sameSequence } from "../numbers.ts";
 import type { NodeHost } from "./host.ts";
 import { previewCommand } from "./host.ts";
 

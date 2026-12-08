@@ -1,7 +1,7 @@
 /** Snapping a moving block to the grid and to other blocks' left edges and plot origins. */
 
 import type { WorkspaceSettings } from "@timetoalign/tilie-core";
-import { GRID_FREE, positionStep, quantize } from "./numbers.ts";
+import { GRID_FREE, positionStep, quantize } from "@timetoalign/tilie-core";
 
 /** A block's box on the canvas. */
 export interface Box {

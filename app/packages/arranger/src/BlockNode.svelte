@@ -1,5 +1,5 @@
 <script lang="ts">
-import { addressKey, addressParts, bandTimelineOf } from "@timetoalign/tilie-core";
+import { addressKey, addressParts, bandTimelineOf, prepareAffected } from "@timetoalign/tilie-core";
 import type { DrawnBox, Hover } from "@timetoalign/tilie-layout";
 import {
   affordancesOf,
@@ -17,7 +17,6 @@ import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
-import { prepareAffected } from "./affected.ts";
 import { CardMotions } from "./animation/cardMotions.svelte.ts";
 import { placedAttributes } from "./animation/elide.ts";
 import type { CardUnfold } from "./animation/raise.ts";

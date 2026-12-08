@@ -50,6 +50,8 @@ export type { Style } from "./cascade.ts";
 export { Cascade, INITIAL_STYLE } from "./cascade.ts";
 export { G, GAP_LINE_STROKE } from "./constants.ts";
 export { DEFAULT_LAYER, manifestLayer } from "./defaults.ts";
+export type { EditorChoice, EditorToOpen, OpenedFocus, Opening, PressedPoint } from "./editors.ts";
+export { editorOf, editorsUnder, editorTargetOf, editorWords, openedFocus } from "./editors.ts";
 export type {
   AnchorElement,
   BlockElement,
@@ -174,4 +176,6 @@ export {
   virtualCards,
 } from "./reading.ts";
 export type { WedgeCorner } from "./rotation.ts";
+export type { Box, Guide } from "./snap.ts";
+export { snap } from "./snap.ts";
 export type { Span } from "./stacks.ts";

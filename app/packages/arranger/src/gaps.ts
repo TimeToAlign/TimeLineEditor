@@ -29,13 +29,19 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  axisValue,
   elisionsUnder,
+  exactOn,
   findTimeline,
   idAddress,
   inBlock,
+  max,
+  min,
   placeKeyText,
   prettyText,
   samePlaceKey,
+  snappedOn,
+  timelineTargets,
 } from "@timetoalign/tilie-core";
 import { anchorsOf } from "@timetoalign/tilie-core/drawing";
 import {
@@ -66,7 +72,6 @@ import {
   widthAs,
   zeroOf,
 } from "@timetoalign/tilie-layout";
-import { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "./edgeValues.ts";
 import type { BlockNode } from "./node.ts";
 
 const ZERO = Rational.fromParts(0n, 1n);

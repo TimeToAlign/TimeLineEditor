@@ -3,6 +3,7 @@ import {
   addressKey,
   cardAddress,
   contains,
+  GRID_FREE,
   idAddress,
   inBlock,
   isCommandError,
@@ -30,7 +31,6 @@ import {
   placeEdit,
   Stretch,
 } from "../src/items.ts";
-import { GRID_FREE } from "../src/numbers.ts";
 import { project } from "../src/project.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
 import {

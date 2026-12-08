@@ -7,7 +7,14 @@
  */
 
 import type { Manifest, Store } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, type Selection, selectionOf } from "@timetoalign/tilie-core";
+import {
+  GRID_FREE,
+  idAddress,
+  inBlock,
+  quantize,
+  type Selection,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
@@ -16,7 +23,6 @@ import type { FlowServer } from "../src/flowEditor.svelte.ts";
 import { flowRows } from "../src/flowEditor.ts";
 import type { FlowPane } from "../src/flowEditorRows.ts";
 import { flowPaneOf, PLACE_GAP, ROW_HEAD, rowPlace } from "../src/flowEditorRows.ts";
-import { GRID_FREE, quantize } from "../src/numbers.ts";
 import Harness from "./CanvasHarness.svelte";
 import { pointer, pressEscape, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";
 import { A, blockIn, metrics, storeOf, viewOf } from "./support.ts";

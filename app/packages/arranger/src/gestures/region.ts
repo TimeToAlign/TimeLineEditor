@@ -28,19 +28,24 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  axisValue,
   contains,
+  exactOn,
   idAddress,
   inBlock,
   isAtomicSection,
+  max,
+  min,
   placeKeyText,
   samePlaceKey,
+  snappedOn,
+  timelineTargets,
 } from "@timetoalign/tilie-core";
 import { windowsOf } from "@timetoalign/tilie-core/drawing";
 import { Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { CardAxis, Drawing, GapEdge, RegionElement } from "@timetoalign/tilie-layout";
 import { cardAxisOf, HIT_TOLERANCE, windowAxis, zeroOf } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
-import { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "../edgeValues.ts";
 import type { Viewport } from "../focus.ts";
 import { stretchText } from "../gaps.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";

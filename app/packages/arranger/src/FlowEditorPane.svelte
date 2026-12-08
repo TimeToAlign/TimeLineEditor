@@ -24,7 +24,7 @@
  * An overlay of the canvas: nothing in it is part of the drawing.
  */
 import type { Block, Granularity } from "@timetoalign/tilie-core";
-import { assertNever, findTimeline } from "@timetoalign/tilie-core";
+import { assertNever, findTimeline, GRID_FREE, quantize } from "@timetoalign/tilie-core";
 import { toFloat } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { isAffordance } from "@timetoalign/tilie-writers";
@@ -70,7 +70,6 @@ import {
   twinOpacity,
   unionRect,
 } from "./gestures/flowDrag.ts";
-import { GRID_FREE, quantize } from "./numbers.ts";
 
 interface Props {
   pane: FlowPane;
