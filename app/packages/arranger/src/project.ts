@@ -1,7 +1,14 @@
 /** The projection of a workspace view onto Svelte Flow nodes: one node per block. */
 
-import type { Block, ElementAddress, Manifest, View } from "@timetoalign/tilie-core";
-import { addressKey, contains } from "@timetoalign/tilie-core";
+import type { Block, Editing, ElementAddress, Manifest, View } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  addressParts,
+  contains,
+  isSelected,
+  type Selection,
+  sameEditing,
+} from "@timetoalign/tilie-core";
 import type { Drawing, PackedSize } from "@timetoalign/tilie-layout";
 import { packed } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
@@ -11,11 +18,8 @@ import type { Arranged } from "./containers.ts";
 import { arrangedOf } from "./containers.ts";
 import { affordancesOf } from "./coordinates.ts";
 import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts, sameEditing } from "./editing.ts";
 import type { BlockNode, LivePlacement } from "./node.ts";
 import type { PaneSource } from "./pane.ts";
-import { isSelected, type Selection } from "./selection.ts";
 
 const NO_ELEMENTS: ReadonlySet<string> = new Set();
 

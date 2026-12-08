@@ -7,10 +7,15 @@
  */
 
 import type { Address } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, partAddress } from "@timetoalign/tilie-core";
+import {
+  idAddress,
+  inBlock,
+  partAddress,
+  type Selection,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Selection, selectionOf } from "../src/selection.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
 import { A, metrics, storeOf, viewOf } from "./support.ts";

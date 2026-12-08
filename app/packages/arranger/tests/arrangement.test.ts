@@ -6,7 +6,7 @@
  * side by side, the scale beside an arrangement gap and the editor's zoom.
  */
 
-import type { Command, View } from "@timetoalign/tilie-core";
+import type { Command, Editing, Selection, View } from "@timetoalign/tilie-core";
 import {
   apply,
   DEFAULT_GRANULARITY,
@@ -14,6 +14,8 @@ import {
   inBlock,
   indexBetween,
   isCommandError,
+  NOTHING_SELECTED,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
@@ -24,7 +26,6 @@ import { cardAxisAt } from "../src/cardAxis.ts";
 import type { Arranged } from "../src/containers.ts";
 import { arrangedOf, LEVELS, rulesOf } from "../src/containers.ts";
 import { drawingOf, nodePosition } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { elidedReach } from "../src/focus.ts";
 import { DEFAULT_GAP_MODES, gapsOf, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";
@@ -36,8 +37,6 @@ import type { BlockNode } from "../src/node.ts";
 import { blocksInOrder, project } from "../src/project.ts";
 import type { OrderEntry } from "../src/reorder.ts";
 import { orderAt, rowRefusal, shownColumns, steppedItems, steppedOrder } from "../src/reorder.ts";
-import type { Selection } from "../src/selection.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import { recordingActions } from "./dom.ts";
 import { A, B, blockIn, C, CHILD_MEMBER, changed, metrics, NUMBERS, viewOf } from "./support.ts";
 

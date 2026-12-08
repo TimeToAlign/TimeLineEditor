@@ -7,7 +7,7 @@
  */
 
 import type { Address, Block, Store } from "@timetoalign/tilie-core";
-import { idAddress, inBlock } from "@timetoalign/tilie-core";
+import { idAddress, inBlock, selectionOf } from "@timetoalign/tilie-core";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { itemOf } from "../src/boxes.ts";
@@ -16,7 +16,6 @@ import { drawingOf } from "../src/drawing.ts";
 import { REST } from "../src/gestures/resize.ts";
 import { liveStore } from "../src/liveStore.svelte.ts";
 import type { LivePlacement } from "../src/node.ts";
-import { selectionOf } from "../src/selection.ts";
 import { IDENTITY, pointer, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";
 import { A, metrics, mixedPlain, storeOf } from "./support.ts";
 

@@ -3,6 +3,7 @@
 import type { Address, EditorKind } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  addressParts,
   contains,
   idAddress,
   inBlock,
@@ -13,7 +14,6 @@ import { boundsOf, TextMeasure } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Viewport } from "@xyflow/svelte";
 import { boxOf, isDisplayed, keyedBox, raisedRoot, stackingOf } from "./boxes.ts";
-import { addressParts } from "./editing.ts";
 import { isContainerAddress, type Rect, rectOnCanvas } from "./marquee.ts";
 import type { BlockNode } from "./node.ts";
 

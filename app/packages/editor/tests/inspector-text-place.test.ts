@@ -5,9 +5,16 @@
  * manifest's text").
  */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, Block, ElementAddress, Json, PathSegment } from "@timetoalign/tilie-core";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import type {
+  Address,
+  Block,
+  ElementAddress,
+  Json,
+  PathSegment,
+  Selection,
+} from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { dumps, fontMetrics, minimal } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

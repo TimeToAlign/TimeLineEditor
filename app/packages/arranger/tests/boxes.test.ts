@@ -6,6 +6,7 @@
 
 import type {
   Address,
+  Editing,
   ElementAddress,
   Facet,
   OwnerAddress,
@@ -16,12 +17,17 @@ import {
   addressKey,
   BUNDLE_ADDRESS,
   bandAddress,
+  bandTimelineOf,
   cardAddress,
+  click,
+  existing,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   partAddress,
   placeKeyText,
   sameAddress,
+  selectionOf,
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
@@ -47,11 +53,8 @@ import { removeCommand } from "../src/commands.ts";
 import { levelOf, resolveSelection } from "../src/containers.ts";
 import { affordancesOf } from "../src/coordinates.ts";
 import { descriptorsOf, drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
-import { bandTimelineOf } from "../src/editing.ts";
 import { itemMoveCommand } from "../src/items.ts";
 import { insideOf, project } from "../src/project.ts";
-import { click, existing, NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import type { Pressed } from "../src/selectionRules.ts";
 import { pressedIn, resizableOf } from "../src/selectionRules.ts";
 import {

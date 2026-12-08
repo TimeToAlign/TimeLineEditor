@@ -12,6 +12,7 @@ import {
   DEFAULT_GRANULARITY,
   isLoadError,
   loadManifest,
+  NOTHING_SELECTED,
   timestampAt,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
@@ -27,7 +28,6 @@ import { axesOf, crossSectionSpec, flagParts, readingAt } from "../src/coordinat
 import type { Point } from "../src/gesture.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import { A, changed, metrics, viewOf } from "./support.ts";
 
 /** The points of a sweep along each line: its ends and the points between, evenly spaced. */

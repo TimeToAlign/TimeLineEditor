@@ -6,8 +6,14 @@
  * node drawing them as an overlay while a chunk is hovered or selected.
  */
 
-import type { ElementAddress, View } from "@timetoalign/tilie-core";
-import { addressKey, idAddress, inBlock } from "@timetoalign/tilie-core";
+import type { ElementAddress, Selection, View } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  idAddress,
+  inBlock,
+  NOTHING_SELECTED,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
 import { flushSync, mount, unmount } from "svelte";
@@ -24,8 +30,6 @@ import {
   NO_LIGHTS,
   ribbonPath,
 } from "../src/ribbons.ts";
-import type { Selection } from "../src/selection.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import {
   IDENTITY,
   pointer,

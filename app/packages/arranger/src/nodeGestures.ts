@@ -1,10 +1,9 @@
-import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
+import type { Editing, ElementAddress, Manifest } from "@timetoalign/tilie-core";
 import { placedElement, placeKeyText, samePlaceKey } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import type { Attachment } from "svelte/attachments";
 import { isHeld, isItem } from "./boxes.ts";
 import { LEVELS } from "./containers.ts";
-import type { Editing } from "./editing.ts";
 import type { GestureOptions } from "./gesture.ts";
 import { pointerGesture } from "./gesture.ts";
 import { heldGesture } from "./gestures/held.ts";

@@ -6,17 +6,15 @@
  * card's band draws it, without addresses, never part of the drawing.
  */
 
-import type { View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock } from "@timetoalign/tilie-core";
+import type { Editing, View } from "@timetoalign/tilie-core";
+import { idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
 import { toDescriptors } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { rulesOf } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { type FlowOverlay, flowOverlays } from "../src/flowOverlay.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import { recordingActions } from "./dom.ts";
 import NodeHarness from "./NodeHarness.svelte";
 import { A, B, blockIn, changed, metrics, viewOf } from "./support.ts";

@@ -1,5 +1,5 @@
 import type { Address } from "@timetoalign/tilie-core";
-import { idAddress, inBlock } from "@timetoalign/tilie-core";
+import { idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
 import { boundsOf, TextMeasure } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import { boxOf, keyedBox } from "../src/boxes.ts";
@@ -13,7 +13,6 @@ import {
 import { rectOnCanvas } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import {
   A,
   changed,

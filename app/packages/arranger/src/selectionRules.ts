@@ -5,12 +5,23 @@
  * selection and the innermost open editor. Nothing here reads the DOM.
  */
 
-import type { Address, ElementAddress, Manifest, View } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  Editing,
+  ElementAddress,
+  Manifest,
+  Selection,
+  View,
+} from "@timetoalign/tilie-core";
 import {
   addressKey,
+  addressParts,
   BUNDLE_ADDRESS,
+  blockOf,
+  click,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   placedElement,
   resolveElement,
   sameAddress,
@@ -28,16 +39,12 @@ import {
 } from "./boxes.ts";
 import type { Level } from "./containers.ts";
 import { resizes } from "./containers.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 import type { EditorChoice, Opening } from "./editors.ts";
 import { editorsUnder, editorTargetOf } from "./editors.ts";
 import { gapOf } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";
 import { insideOf } from "./project.ts";
-import type { Selection } from "./selection.ts";
-import { blockOf, click, NOTHING_SELECTED } from "./selection.ts";
 
 /** What a pointer or key target on the canvas is, read once from its event. */
 export interface Pressed {

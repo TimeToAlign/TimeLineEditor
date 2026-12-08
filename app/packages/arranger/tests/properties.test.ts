@@ -8,10 +8,12 @@ import {
   isCommandError,
   manifestIds,
   placeAt,
+  placeChange,
   placeKeyText,
   removedBy,
   resolveElement,
   samePlaceKey,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
@@ -24,12 +26,10 @@ import { isHeld, isItem, itemHolding, keyedBox } from "../src/boxes.ts";
 import type { ZOrderAction } from "../src/commands.ts";
 import { moveCommand, nudgeCommand, removeCommand, zOrderCommand } from "../src/commands.ts";
 import { drawingOf } from "../src/drawing.ts";
-import { placeChange } from "../src/editing.ts";
 import { itemHandlesFor, itemResizeCommand, itemResizeValues } from "../src/items.ts";
 import { project } from "../src/project.ts";
 import type { ResizeMode } from "../src/resize.ts";
 import { handlesFor, resize, resizeCommand } from "../src/resize.ts";
-import { selectionOf } from "../src/selection.ts";
 import {
   A,
   blockIn,

@@ -15,12 +15,13 @@
  * store's (`Store.minter`), a refusal names the IDs the dispatch would.
  */
 
-import type { Editing, Subject } from "@timetoalign/tilie-arranger";
+import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
   Block,
   Change,
+  Editing,
   IdMinter,
   Manifest,
   ResolvedAddress,

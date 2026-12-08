@@ -12,8 +12,14 @@
  * sized around its content renders its own rectangle alone.
  */
 
-import type { ElementAddress, View } from "@timetoalign/tilie-core";
-import { addressKey, idAddress, inBlock } from "@timetoalign/tilie-core";
+import type { ElementAddress, Selection, View } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  idAddress,
+  inBlock,
+  NOTHING_SELECTED,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,8 +35,6 @@ import {
 import { sourceAt } from "../src/gesture.ts";
 import type { BlockNodeData } from "../src/node.ts";
 import { project } from "../src/project.ts";
-import type { Selection } from "../src/selection.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import NodeHarness from "./NodeHarness.svelte";
 import { A, MIXED, metrics, viewOf } from "./support.ts";
 

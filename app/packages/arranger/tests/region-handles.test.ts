@@ -6,7 +6,16 @@
  */
 
 import type { Address, ElementAddress, View } from "@timetoalign/tilie-core";
-import { apply, idAddress, inBlock, isCommandError, partAddress } from "@timetoalign/tilie-core";
+import {
+  apply,
+  idAddress,
+  inBlock,
+  isCommandError,
+  NOTHING_SELECTED,
+  partAddress,
+  type Selection,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import type { RegionElement } from "@timetoalign/tilie-layout";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +30,6 @@ import {
 import type { BlockNode } from "../src/node.ts";
 import type { NodeActions } from "../src/nodeActions.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.ts";
 import Harness from "./CanvasHarness.svelte";
 import { pointer, recordingActions, settle, stubCanvasGlobals } from "./dom.ts";
 import { A, changed, metrics, storeOf, viewOf } from "./support.ts";

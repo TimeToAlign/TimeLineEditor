@@ -2,6 +2,7 @@
 import type {
   Address,
   Command,
+  Editing,
   Granularity,
   Manifest,
   OpenEditor,
@@ -16,6 +17,7 @@ import type { Viewport } from "@xyflow/svelte";
 import { SelectionMode, SvelteFlow } from "@xyflow/svelte";
 import "@xyflow/svelte/dist/style.css";
 import "./canvas.css";
+import { addressParts, type Selection, selectionOf } from "@timetoalign/tilie-core";
 import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import { arrangeMenuOf } from "./arrangeMenu.ts";
@@ -30,8 +32,6 @@ import { arrangedOf, levelOf, rulesOf } from "./containers.ts";
 import type { KnotsOf, MeasureMapsAnswer } from "./coordinates.ts";
 import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 import { EditorFocus } from "./editorFocus.svelte.ts";
 import type { EditorChoice, Opening } from "./editors.ts";
 import { editorOf, openedFocus } from "./editors.ts";
@@ -67,7 +67,6 @@ import RegionHandles from "./RegionHandles.svelte";
 import ResizeToolbar from "./ResizeToolbar.svelte";
 import type { ResizeMode } from "./resize.ts";
 import SnapGuides from "./SnapGuides.svelte";
-import { type Selection, selectionOf } from "./selection.ts";
 import type { Pressed } from "./selectionRules.ts";
 import { DONE, editorsAt, hitAt, openable, RECENTRE, resizableOf } from "./selectionRules.ts";
 import { ShowCoordinates } from "./showCoordinates.svelte.ts";

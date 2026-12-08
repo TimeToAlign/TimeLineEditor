@@ -7,8 +7,10 @@
 import type {
   Address,
   BandOrderEntry,
+  Editing,
   ElementAddress,
   Facet,
+  Selection,
   Store,
   View,
 } from "@timetoalign/tilie-core";
@@ -16,11 +18,15 @@ import {
   addressKey,
   bandAddress,
   cardAddress,
+  existing,
   idAddress,
   inBlock,
+  offersBand,
   partAddress,
   placeKeyText,
   sameAddress,
+  selectedBand,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
@@ -30,11 +36,8 @@ import type { BandBox } from "../src/boxes.ts";
 import { bandAt, hitOf, holdingOf, offeredBands } from "../src/boxes.ts";
 import { removeCommand } from "../src/commands.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { elementsInRect } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
-import type { Selection } from "../src/selection.ts";
-import { existing, offersBand, selectedBand, selectionOf } from "../src/selection.ts";
 import {
   A,
   B,

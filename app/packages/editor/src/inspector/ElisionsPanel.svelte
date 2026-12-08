@@ -46,8 +46,8 @@
  * Automatic: one `add` of the derived gaps, then one `style`. With nothing to
  * configure, one hint line.
  */
-import type { Editing, LivePlacement, Subject } from "@timetoalign/tilie-arranger";
-import type { Address, Block, Command, Store, View } from "@timetoalign/tilie-core";
+import type { LivePlacement, Subject } from "@timetoalign/tilie-arranger";
+import type { Address, Block, Command, Editing, Store, View } from "@timetoalign/tilie-core";
 import { addressKey, sameAddress } from "@timetoalign/tilie-core";
 import type { Snippet } from "svelte";
 import { dispatchCommand } from "../dispatch.ts";

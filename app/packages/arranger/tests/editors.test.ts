@@ -1,11 +1,13 @@
-import type { Address, ElementAddress, PlaceKey } from "@timetoalign/tilie-core";
+import type { Address, Editing, ElementAddress, PlaceKey } from "@timetoalign/tilie-core";
 import {
+  addressParts,
   BUNDLE_ADDRESS,
   bandAddress,
   cardAddress,
   idAddress,
   inBlock,
   partAddress,
+  sameEditing,
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
@@ -16,8 +18,6 @@ import { boxOf, keyedBox } from "../src/boxes.ts";
 import type { Level, LevelRules } from "../src/containers.ts";
 import { fieldsOf, LEVELS, resizeModes, resizes, resizingOf, rulesOf } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
-import { addressParts, sameEditing } from "../src/editing.ts";
 import { editorOf, editorTargetOf, editorWords } from "../src/editors.ts";
 import { A, B, blockIn, changed, load, metrics, mixedView } from "./support.ts";
 

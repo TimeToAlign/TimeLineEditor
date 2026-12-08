@@ -1,29 +1,17 @@
 /**
  * The open editor, the block an address lies in, the frame worked in, and
- * the change of a place's `set`. This module imports no other module of the package, so
- * every module may import it.
+ * the change of a place's `set`.
  */
 
-import type {
-  Address,
-  Block,
-  BlockId,
-  Change,
-  EditorKind,
-  ElementAddress,
-  ItemPlace,
-  PlaceKey,
-} from "@timetoalign/tilie-core";
-import {
-  addressKey,
-  elementAddressOf,
-  idAddress,
-  inBlock,
-  isElementAddress,
-  placedContainer,
-  placeKeyText,
-  sameAddress,
-} from "@timetoalign/tilie-core";
+import type { Change } from "../commands/types.ts";
+import type { ElementAddress } from "../manifest/address.ts";
+import { addressKey, idAddress, sameAddress } from "../manifest/address.ts";
+import type { ItemPlace, PlaceKey } from "../manifest/containers.ts";
+import { placedContainer, placeKeyText } from "../manifest/containers.ts";
+import type { Address } from "./address.ts";
+import { elementAddressOf, inBlock, isElementAddress } from "./address.ts";
+import type { Block, BlockId } from "./blocks.ts";
+import type { EditorKind } from "./sessions.ts";
 
 /** The innermost open editor, as the canvas draws it: its target and its kind. */
 export interface Editing {

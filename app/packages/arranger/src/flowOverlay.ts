@@ -14,13 +14,12 @@
  */
 
 import type { Block, ElementAddress, PlaceKey, TimelineManifest } from "@timetoalign/tilie-core";
-import { placeKeyText, samePlaceKey } from "@timetoalign/tilie-core";
+import { addressParts, type Editing, placeKeyText, samePlaceKey } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, DrawnElement } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
 import type { AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
 import { ADDRESS_ATTRIBUTES, attributeText } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { addressParts, type Editing } from "./editing.ts";
 
 /** The font size of the overlay's label. */
 export const OVERLAY_LABEL_SIZE = 9;

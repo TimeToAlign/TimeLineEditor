@@ -1,8 +1,7 @@
-import type { BlockId, Manifest } from "@timetoalign/tilie-core";
+import type { BlockId, Editing, Manifest } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { DrawingPoint, Hover } from "./boxes.ts";
 import { bandUnder, hitOf, hoverOf, isAffordance, pressSelection } from "./boxes.ts";
-import type { Editing } from "./editing.ts";
 import { sourceAt } from "./gesture.ts";
 import type { NameDrawing } from "./nameFlag.ts";
 import { nameDrawingOf } from "./nameFlag.ts";

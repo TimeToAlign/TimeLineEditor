@@ -20,6 +20,8 @@ import {
   idAddress,
   inBlock,
   partAddress,
+  type Selection,
+  selectionOf,
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
@@ -33,7 +35,6 @@ import { LONG_PRESS_MS } from "../src/gestures/canvas.ts";
 import { PAN_SPEED } from "../src/gestures/wheel.ts";
 import { GRID_FREE, quantize } from "../src/numbers.ts";
 import { PANE_SETTLE } from "../src/pane.ts";
-import { type Selection, selectionOf } from "../src/selection.ts";
 import Harness from "./CanvasHarness.svelte";
 import { IDENTITY, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";
 import {

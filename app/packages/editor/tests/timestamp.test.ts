@@ -4,13 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { KnotsOf, TransientCommand } from "@timetoalign/tilie-arranger";
-import {
-  drawingOf,
-  liveStore,
-  namedPin,
-  selectionOf,
-  timelinePin,
-} from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
   Address,
@@ -31,6 +25,7 @@ import {
   prettyText,
   rawText,
   readWorkspace,
+  selectionOf,
   timestampJson,
 } from "@timetoalign/tilie-core";
 import { fromFloat, Rational } from "@timetoalign/tilie-core/numbers";

@@ -1,14 +1,13 @@
 /** The selection tab; the expected values are derived in `README.md` ("The selection tab"). */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import type { Address, Selection, Store } from "@timetoalign/tilie-core";
 import {
-  liveStore,
+  findTimeline,
+  manifestFileOf,
   NOTHING_SELECTED,
-  resolveSelection,
   selectionOf,
-} from "@timetoalign/tilie-arranger";
-import type { Address, Store } from "@timetoalign/tilie-core";
-import { findTimeline, manifestFileOf } from "@timetoalign/tilie-core";
+} from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";

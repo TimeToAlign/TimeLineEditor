@@ -7,14 +7,13 @@
  */
 
 import type { Address, OpenEditor, Store } from "@timetoalign/tilie-core";
-import { sameAddress } from "@timetoalign/tilie-core";
+import { blockOf, sameAddress } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { tick, untrack } from "svelte";
 import type { Viewport } from "./focus.ts";
 import { elidedReach, FOCUS_DURATION, focusedOf, focusViewport, targetBounds } from "./focus.ts";
 import type { BlockNode } from "./node.ts";
 import type { PaneSource } from "./pane.ts";
-import { blockOf } from "./selection.ts";
 
 /** What the focus reads from the canvas and does through it. */
 export interface FocusHost {

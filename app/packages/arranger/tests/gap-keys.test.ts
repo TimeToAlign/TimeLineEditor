@@ -6,13 +6,19 @@
  */
 
 import type { Address, Command, View } from "@timetoalign/tilie-core";
-import { DEFAULT_GRANULARITY, idAddress, inBlock, partAddress } from "@timetoalign/tilie-core";
+import {
+  DEFAULT_GRANULARITY,
+  idAddress,
+  inBlock,
+  partAddress,
+  type Selection,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import { rulesOf } from "../src/containers.ts";
 import type { GapEdge, GapModes } from "../src/gaps.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import { handleKey, type KeyContext } from "../src/keys.ts";
-import { type Selection, selectionOf } from "../src/selection.ts";
 import { A, metrics, storeOf, viewOf, withGrid } from "./support.ts";
 
 const STORED = withGrid(viewOf({ id: A, fixture: "bundles/bundle_elisions_stored" }), 50, false);

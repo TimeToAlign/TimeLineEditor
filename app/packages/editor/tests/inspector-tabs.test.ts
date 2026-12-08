@@ -1,9 +1,16 @@
 /** The inspector's tabs and panels; the expected values are derived in `README.md` ("The tabs and panels"). */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, Entry, OpenEditor, Part, Store, View } from "@timetoalign/tilie-core";
-import { listEntries } from "@timetoalign/tilie-core";
+import { liveStore } from "@timetoalign/tilie-arranger";
+import type {
+  Address,
+  Entry,
+  OpenEditor,
+  Part,
+  Selection,
+  Store,
+  View,
+} from "@timetoalign/tilie-core";
+import { listEntries, selectionOf } from "@timetoalign/tilie-core";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import Inspector from "../src/inspector/Inspector.svelte";

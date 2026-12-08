@@ -4,7 +4,7 @@
  * group is edited. Derived in `README.md` ("Ancestor cards").
  */
 
-import type { View } from "@timetoalign/tilie-core";
+import type { Editing, View } from "@timetoalign/tilie-core";
 import { cardAddress, idAddress, inBlock } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
@@ -23,7 +23,6 @@ import {
 } from "../src/boxes.ts";
 import { fieldsOf, type Level, resizeModes, resizes } from "../src/containers.ts";
 import { descriptorsOf, drawingOf, raisedLayers } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { editorTargetOf } from "../src/editors.ts";
 import { insideOf } from "../src/project.ts";
 import { A, blockIn, metrics, sourceOf, viewOf, withoutAncestorCards } from "./support.ts";

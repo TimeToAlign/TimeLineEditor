@@ -1,5 +1,5 @@
 <script lang="ts">
-import { addressKey } from "@timetoalign/tilie-core";
+import { addressKey, addressParts, bandTimelineOf } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
@@ -23,7 +23,6 @@ import { boxKey, holdingOf, NO_HOVER, raisedRoot } from "./boxes.ts";
 import { affordancesOf, HIT_TOLERANCE } from "./coordinates.ts";
 import { CullWindow, cullIndexOf, visibleRegion } from "./culling.ts";
 import { raisedLayers } from "./drawing.ts";
-import { addressParts, bandTimelineOf } from "./editing.ts";
 import type { Entry } from "./entries.svelte.ts";
 import {
   EntryFlags,

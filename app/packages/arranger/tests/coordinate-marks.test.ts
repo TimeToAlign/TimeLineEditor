@@ -7,14 +7,25 @@
  * in `README.md` ("The coordinate marks and the mode split").
  */
 
-import type { Address, Manifest, MeasureKnots, Pin, Store, View } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  Editing,
+  Manifest,
+  MeasureKnots,
+  Pin,
+  Store,
+  View,
+} from "@timetoalign/tilie-core";
 import {
   DEFAULT_GRANULARITY,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   partAddress,
   pinAt,
+  type Selection,
   sameAddress,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
@@ -27,9 +38,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { KnotsOf } from "../src/coordinates.ts";
 import { axesOf, readingAt, timelinePin } from "../src/coordinates.ts";
 import { descriptorsOf, drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.ts";
 import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";

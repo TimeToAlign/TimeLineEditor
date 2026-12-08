@@ -9,7 +9,7 @@
  * ("Show matches on the canvas").
  */
 
-import type { Address, Store, View } from "@timetoalign/tilie-core";
+import type { Address, Selection, Store, View } from "@timetoalign/tilie-core";
 import { anchorIndexOf, idAddress, inBlock, matchClaimColumns } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement } from "@timetoalign/tilie-layout";
@@ -20,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
 import { matchFlag, pathOf, stampOverlay } from "../src/matches.ts";
-import type { Selection } from "../src/selection.ts";
 import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";

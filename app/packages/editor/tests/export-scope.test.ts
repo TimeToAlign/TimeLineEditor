@@ -1,14 +1,9 @@
 /** What a graphic export draws; the expected values are derived in `README.md` ("Graphic export"). */
 
 import type { Subject } from "@timetoalign/tilie-arranger";
-import {
-  boxOf,
-  drawingOf,
-  nodePosition,
-  resolveSelection,
-  selectionOf,
-} from "@timetoalign/tilie-arranger";
+import { boxOf, drawingOf, nodePosition, resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Address, Block, CanvasArrangement, Store } from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import type { Cut, Placed } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";

@@ -1,8 +1,8 @@
 /** The Edit button; the expected values are derived in `README.md` ("Editing", The Edit button). */
 
-import type { Editing } from "@timetoalign/tilie-arranger";
-import { resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, Store } from "@timetoalign/tilie-core";
+import { resolveSelection } from "@timetoalign/tilie-arranger";
+import type { Address, Editing, Store } from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

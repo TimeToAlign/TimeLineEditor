@@ -4,14 +4,13 @@
  * derived in `README.md` ("The Elisions tab").
  */
 
-import type { Editing, Selection, Subject } from "@timetoalign/tilie-arranger";
+import type { Subject } from "@timetoalign/tilie-arranger";
 import {
   defaultsStored,
   drawingOf,
   liveStore,
   Pane,
   resolveSelection,
-  selectionOf,
   stretchText,
   styleLayers,
 } from "@timetoalign/tilie-arranger";
@@ -20,11 +19,13 @@ import type {
   Block,
   Command,
   CommandEntry,
+  Editing,
   ElementAddress,
+  Selection,
   Store,
   TimelineManifest,
 } from "@timetoalign/tilie-core";
-import { findTimeline } from "@timetoalign/tilie-core";
+import { findTimeline, selectionOf } from "@timetoalign/tilie-core";
 import { virtualDrawing } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";

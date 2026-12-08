@@ -14,10 +14,9 @@ import {
   resolveSelection,
   rootDisplayCommand,
   rootHidden,
-  selectionOf,
 } from "@timetoalign/tilie-arranger";
 import type { Address, Block, ElementAddress, Facet, Store, View } from "@timetoalign/tilie-core";
-import { addressKey } from "@timetoalign/tilie-core";
+import { addressKey, selectionOf } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";

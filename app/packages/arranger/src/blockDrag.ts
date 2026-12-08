@@ -5,7 +5,8 @@
  * another place of the arrangement instead, the others making room for it.
  */
 
-import type { Command, View, WorkspaceSettings } from "@timetoalign/tilie-core";
+import type { Command, Selection, View, WorkspaceSettings } from "@timetoalign/tilie-core";
+import { blockOf, isSelected, selectionOf } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { moveCommand } from "./commands.ts";
 import type { Arranged } from "./containers.ts";
@@ -14,8 +15,6 @@ import type { BlockNode, LivePlacement } from "./node.ts";
 import type { PaneSource } from "./pane.ts";
 import { arrangedPlaces, livePlacement, packingOrigin } from "./project.ts";
 import { blockIndexCommand, orderAt } from "./reorder.ts";
-import type { Selection } from "./selection.ts";
-import { blockOf, isSelected, selectionOf } from "./selection.ts";
 import type { Box, Guide } from "./snap.ts";
 import { snap } from "./snap.ts";
 

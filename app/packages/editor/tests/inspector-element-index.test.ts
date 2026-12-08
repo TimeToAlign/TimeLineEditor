@@ -10,9 +10,15 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { drawingOf, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { drawingOf, resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Facet, Manifest, Store } from "@timetoalign/tilie-core";
-import { addressKey, indexOf, isLoadError, loadManifest } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  indexOf,
+  isLoadError,
+  loadManifest,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { selectorMatches } from "@timetoalign/tilie-core/drawing";
 import { fontMetrics, SCHEMA_VERSION } from "@timetoalign/timetoshare";

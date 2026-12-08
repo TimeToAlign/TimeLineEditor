@@ -1,12 +1,22 @@
-import type { ElementAddress, OwnerAddress, PlaceKey, View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, partAddress, samePlaceKey } from "@timetoalign/tilie-core";
+import type {
+  Editing,
+  ElementAddress,
+  OwnerAddress,
+  PlaceKey,
+  View,
+} from "@timetoalign/tilie-core";
+import {
+  idAddress,
+  inBlock,
+  NOTHING_SELECTED,
+  partAddress,
+  samePlaceKey,
+} from "@timetoalign/tilie-core";
 import { boundsOf, INITIAL_STYLE, TextMeasure } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import type { Editing } from "../src/editing.ts";
 import { elementsInRect, type Rect, rectOnCanvas } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import { insideOf, project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import { A, blockIn, changed, marqueeView, metrics, viewOf, withFullCards } from "./support.ts";
 
 // Drawn with the defaults: `recording`'s ancestor card lies behind `group_2`'s frame.

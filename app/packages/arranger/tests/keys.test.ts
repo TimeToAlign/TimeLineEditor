@@ -5,19 +5,21 @@
  * virtual timelines along asks first. Derived in `README.md` ("Deleting").
  */
 
-import type { Address, Command, Store } from "@timetoalign/tilie-core";
+import type { Address, Command, Editing, Store } from "@timetoalign/tilie-core";
 import {
   cardAddress,
   DEFAULT_GRANULARITY,
   findTimeline,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   partAddress,
+  type Selection,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import { deleteQuestion, rootHidden } from "../src/commands.ts";
 import { rulesOf } from "../src/containers.ts";
-import type { Editing } from "../src/editing.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import {
   focusOnCanvas,
@@ -27,7 +29,6 @@ import {
   type KeyContext,
   keyboardFocusOnCanvas,
 } from "../src/keys.ts";
-import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.ts";
 import { A, blockIn, metrics, mixedView, storeOf } from "./support.ts";
 import { virtualView } from "./virtualCards.ts";
 

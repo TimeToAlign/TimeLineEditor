@@ -336,6 +336,16 @@ export {
 } from "./workspace/address.ts";
 export type { Block, BlockId, ItemArrangement, ItemDirection } from "./workspace/blocks.ts";
 export { ITEM_DIRECTIONS } from "./workspace/blocks.ts";
+export type { Editing } from "./workspace/editing.ts";
+export {
+  addressParts,
+  bandTimelineOf,
+  changedPlace,
+  flowRootOf,
+  frameGroupOf,
+  placeChange,
+  sameEditing,
+} from "./workspace/editing.ts";
 export type { OutsideLocation } from "./workspace/file.ts";
 export {
   emptyWorkspace,
@@ -346,6 +356,19 @@ export {
 export type { IdMinter, IdMinterOptions } from "./workspace/ids.ts";
 export { createIdMinter, mintBlockId } from "./workspace/ids.ts";
 export { indexBetween, indicesBetween, isIndex } from "./workspace/order.ts";
+export type { SelectedBand, Selection } from "./workspace/selection.ts";
+export {
+  blockOf,
+  click,
+  editedSelection,
+  existing,
+  isSelected,
+  NOTHING_SELECTED,
+  offersBand,
+  selectedBand,
+  selectionOf,
+  withoutHidden,
+} from "./workspace/selection.ts";
 export type {
   CommandEntry,
   EditorKind,

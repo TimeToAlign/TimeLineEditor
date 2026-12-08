@@ -1,4 +1,4 @@
-import type { Address, ElementAddress, PlaceKey, View } from "@timetoalign/tilie-core";
+import type { Address, Editing, ElementAddress, PlaceKey, View } from "@timetoalign/tilie-core";
 import {
   addressKey,
   cardAddress,
@@ -6,10 +6,12 @@ import {
   idAddress,
   inBlock,
   isCommandError,
+  NOTHING_SELECTED,
   placeAt,
   placeKeyText,
   preview,
   sameAddress,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
@@ -18,7 +20,6 @@ import type { ItemBox } from "../src/boxes.ts";
 import { boxOf, itemHolding, itemOf, keyedBox } from "../src/boxes.ts";
 import type { Level } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import type { PlaceChanges, PlaceValues } from "../src/items.ts";
 import {
   itemHandlesFor,
@@ -33,7 +34,6 @@ import {
 import { GRID_FREE } from "../src/numbers.ts";
 import { project } from "../src/project.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import {
   A,
   blockIn,

@@ -7,6 +7,7 @@
 
 import type {
   CrossSectionSpec,
+  Editing,
   Granularity,
   Manifest,
   MeasureKnots,
@@ -18,6 +19,7 @@ import {
   DEFAULT_GRANULARITY,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   samePlaceKey,
   timelineAxisOf,
   timestampAt,
@@ -59,10 +61,8 @@ import {
   timelinePin,
 } from "../src/coordinates.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import {
   A,
   blockIn,

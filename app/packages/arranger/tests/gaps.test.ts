@@ -14,6 +14,7 @@ import {
   elisionsUnder,
   idAddress,
   inBlock,
+  NOTHING_SELECTED,
   partAddress,
   placeKeyText,
 } from "@timetoalign/tilie-core";
@@ -43,7 +44,6 @@ import { elementsInRect } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import { pickable } from "../src/picking.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import { pressedIn } from "../src/selectionRules.ts";
 import { A, blockIn, changed, metrics, storeOf, viewOf, withAutoElisions } from "./support.ts";
 

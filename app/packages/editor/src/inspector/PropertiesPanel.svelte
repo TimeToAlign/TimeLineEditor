@@ -35,7 +35,6 @@
  * deletion dialog asks first (`askDeletion`), as Delete on the canvas does.
  */
 import type {
-  Editing,
   LivePlacement,
   PlaceField,
   PlaceProperty,
@@ -46,6 +45,7 @@ import type {
   AddCommand,
   Address,
   Block,
+  Editing,
   RemoveCommand,
   SetCommand,
   Store,

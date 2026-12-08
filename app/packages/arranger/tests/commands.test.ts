@@ -5,6 +5,8 @@ import {
   FACETS,
   isIndex,
   manifestIds,
+  NOTHING_SELECTED,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
@@ -20,7 +22,6 @@ import {
   zOrderCommand,
 } from "../src/commands.ts";
 import { shownBlocksInOrder } from "../src/project.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import {
   A,
   B,

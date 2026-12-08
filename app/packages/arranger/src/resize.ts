@@ -11,11 +11,15 @@ import type {
   ReadonlyView,
   SetCommand,
 } from "@timetoalign/tilie-core";
-import { ITEM_PLACE_MEMBERS, placeEntries, withPlaceAt } from "@timetoalign/tilie-core";
+import {
+  ITEM_PLACE_MEMBERS,
+  placeChange,
+  placeEntries,
+  withPlaceAt,
+} from "@timetoalign/tilie-core";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
 import { blockBox, verticalStretchOf } from "./boxes.ts";
 import { drawingOf, nodePosition } from "./drawing.ts";
-import { placeChange } from "./editing.ts";
 import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";
 

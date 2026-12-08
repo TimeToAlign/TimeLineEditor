@@ -12,19 +12,17 @@
  * reads (`onlive`) for the flag it shows over the drag. None for an atomic
  * section (read only), nor while the canvas is locked or read only.
  */
-import type { Granularity } from "@timetoalign/tilie-core";
-import { placeKeyText } from "@timetoalign/tilie-core";
+import type { Granularity, Selection } from "@timetoalign/tilie-core";
+import { addressParts, placeKeyText } from "@timetoalign/tilie-core";
 import { useStore, ViewportPortal } from "@xyflow/svelte";
 import type { Attachment } from "svelte/attachments";
 import EdgeHandle from "./EdgeHandle.svelte";
-import { addressParts } from "./editing.ts";
 import type { GestureOptions } from "./gesture.ts";
 import { pointerGesture } from "./gesture.ts";
 import type { RegionEdge, RegionHost, RegionLive, RegionSubject } from "./gestures/region.ts";
 import { handlePoint, regionGesture, regionSubjectsOf } from "./gestures/region.ts";
 import type { BlockNode } from "./node.ts";
 import { getNodeActions } from "./nodeActions.ts";
-import type { Selection } from "./selection.ts";
 
 interface Props {
   /** The canvas's selection: one region of it takes handles. */

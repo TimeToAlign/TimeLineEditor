@@ -14,9 +14,11 @@ import type {
 import {
   type Address,
   addressKey,
+  addressParts,
   addressWords,
   assertNever,
   canonicalText,
+  type Editing,
   FACETS,
   idAddress,
   inBlock,
@@ -25,18 +27,18 @@ import {
   preview,
   removedBy,
   resolveAddress,
+  type Selection,
   sameAddress,
+  selectedBand,
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { FontMetrics, Selector } from "@timetoalign/timetoshare";
 import { drawingOf, nodePosition } from "./drawing.ts";
-import { addressParts, type Editing } from "./editing.ts";
 import { GRID_FREE, positionStep, quantize, sameSequence } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";
 import { blocksInOrder } from "./project.ts";
-import { type Selection, selectedBand } from "./selection.ts";
 
 /** A block's node position after a gesture, before quantization. */
 export interface Move {

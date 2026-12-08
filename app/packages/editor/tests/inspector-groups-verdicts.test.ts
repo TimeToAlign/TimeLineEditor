@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type * as Core from "@timetoalign/tilie-core";
 import type { ElementAddress, Store, View } from "@timetoalign/tilie-core";
 import {
@@ -16,6 +16,7 @@ import {
   isCommandError,
   isLoadError,
   readWorkspace,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { beforeEach, describe, expect, it, vi } from "vitest";

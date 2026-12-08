@@ -5,7 +5,13 @@
  */
 
 import type { ElementAddress, View } from "@timetoalign/tilie-core";
-import { apply, idAddress, inBlock, isCommandError } from "@timetoalign/tilie-core";
+import {
+  apply,
+  idAddress,
+  inBlock,
+  isCommandError,
+  NOTHING_SELECTED,
+} from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import { LEVELS } from "../src/containers.ts";
 import type { GapEdge, GapModes } from "../src/gaps.ts";
@@ -15,7 +21,6 @@ import { gapGesture } from "../src/gestures/gap.ts";
 import type { BlockNode } from "../src/node.ts";
 import type { NodeActions } from "../src/nodeActions.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import type { Call } from "./dom.ts";
 import { recordingActions } from "./dom.ts";
 import { A, metrics, viewOf } from "./support.ts";

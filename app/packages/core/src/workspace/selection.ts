@@ -1,17 +1,16 @@
 /** The selection: a set of addresses, the click that changes it, and the addresses that still exist. */
 
-import type { Address, BlockId, Facet, ResolvedAddress, View } from "@timetoalign/tilie-core";
-import {
-  addressKey,
-  cardAddress,
-  contains,
-  findTimeline,
-  inBlock,
-  isCommandError,
-  resolveAddress,
-} from "@timetoalign/tilie-core";
+import { isCommandError } from "../errors.ts";
+import type { Facet } from "../manifest/address.ts";
+import { addressKey, cardAddress } from "../manifest/address.ts";
+import { contains } from "../manifest/contains.ts";
+import { findTimeline } from "../manifest/tree.ts";
+import type { Address, ResolvedAddress } from "./address.ts";
+import { inBlock, resolveAddress } from "./address.ts";
+import type { BlockId } from "./blocks.ts";
 import type { Editing } from "./editing.ts";
 import { addressParts, bandTimelineOf } from "./editing.ts";
+import type { View } from "./view.ts";
 
 /**
  * The selected addresses of blocks and of their elements, parts and bands

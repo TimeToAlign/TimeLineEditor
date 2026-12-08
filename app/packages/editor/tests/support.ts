@@ -11,8 +11,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Editing, Level } from "@timetoalign/tilie-arranger";
-import type { Manifest, Store } from "@timetoalign/tilie-core";
+import type { Level } from "@timetoalign/tilie-arranger";
+import type { Editing, Manifest, Store } from "@timetoalign/tilie-core";
 import {
   createIdMinter,
   createStore,

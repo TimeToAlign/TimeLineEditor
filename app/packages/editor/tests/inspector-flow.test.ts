@@ -4,17 +4,17 @@
  * derived in `README.md` ("A flow-control element").
  */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   BeliefState,
   Block,
   ElementAddress,
   FlowControlElement,
+  Selection,
   Store,
 } from "@timetoalign/tilie-core";
-import { DEFAULT_USER, isRejected, statedBy } from "@timetoalign/tilie-core";
+import { DEFAULT_USER, isRejected, selectionOf, statedBy } from "@timetoalign/tilie-core";
 import { defaultCatalogue, fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

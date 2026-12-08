@@ -6,6 +6,7 @@
 
 import type {
   Address,
+  Editing,
   EditorKind,
   ElementAddress,
   Manifest,
@@ -15,6 +16,7 @@ import type {
   View,
 } from "@timetoalign/tilie-core";
 import {
+  addressParts,
   addressWords,
   assertNever,
   contains,
@@ -35,8 +37,6 @@ import {
   isAncestorCard,
   isBand,
 } from "./boxes.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 
 /** The facet of the band whose double-click opens the flow-control editor of its root. */
 const FLOW_BAND = "flow_control";

@@ -1,8 +1,8 @@
 /** The Metadata tab's view model; the expected values are derived in `README.md` ("The Metadata tab"). */
 
-import { resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Address, View } from "@timetoalign/tilie-core";
-import { canonicalText, DEFAULT_USER } from "@timetoalign/tilie-core";
+import { canonicalText, DEFAULT_USER, selectionOf } from "@timetoalign/tilie-core";
 import { defaultCatalogue, fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { systemChoices, typesOf, verbChoices } from "../src/inspector/metadata/catalogue.ts";

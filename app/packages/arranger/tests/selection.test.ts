@@ -1,27 +1,25 @@
 import type { Address, ElementAddress, Part } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  addressParts,
   bandAddress,
-  cardAddress,
-  idAddress,
-  inBlock,
-  partAddress,
-  TITLE_ADDRESS,
-  WORKSPACE,
-} from "@timetoalign/tilie-core";
-import { manifestElements } from "@timetoalign/tilie-core/drawing";
-import { describe, expect, it } from "vitest";
-import { addressParts } from "../src/editing.ts";
-import {
   blockOf,
+  cardAddress,
   click,
   editedSelection,
   existing,
+  idAddress,
+  inBlock,
   isSelected,
   NOTHING_SELECTED,
+  partAddress,
   selectionOf,
+  TITLE_ADDRESS,
+  WORKSPACE,
   withoutHidden,
-} from "../src/selection.ts";
+} from "@timetoalign/tilie-core";
+import { manifestElements } from "@timetoalign/tilie-core/drawing";
+import { describe, expect, it } from "vitest";
 import {
   A,
   B,

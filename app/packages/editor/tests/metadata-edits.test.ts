@@ -1,8 +1,8 @@
 /** The Metadata tab's commands; the expected values are derived in `README.md` ("The Metadata tab"). */
 
-import { resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type { View } from "@timetoalign/tilie-core";
-import { DEFAULT_USER, TILIE_AGENT } from "@timetoalign/tilie-core";
+import { DEFAULT_USER, selectionOf, TILIE_AGENT } from "@timetoalign/tilie-core";
 import { defaultCatalogue, fontMetrics, isJsonObject } from "@timetoalign/timetoshare";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

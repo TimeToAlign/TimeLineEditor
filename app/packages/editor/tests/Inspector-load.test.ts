@@ -1,6 +1,7 @@
 /** A failed import of a codec is shown in the panel; derived in `README.md` ("The manifest as text"). */
 
-import { liveStore, selectionOf } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { expect, it, vi } from "vitest";
 import { loadCodec } from "../src/inspector/formats.svelte.ts";

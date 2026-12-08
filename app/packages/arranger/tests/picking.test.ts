@@ -5,7 +5,7 @@
  * `README.md` ("Picking an element").
  */
 
-import type { Address, ElementAddress, Store } from "@timetoalign/tilie-core";
+import type { Address, Editing, ElementAddress, Selection, Store } from "@timetoalign/tilie-core";
 import {
   bandAddress,
   cardAddress,
@@ -13,6 +13,7 @@ import {
   inBlock,
   partAddress,
   resolveAddress,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnElement } from "@timetoalign/tilie-layout";
 import { mount, unmount } from "svelte";
@@ -20,10 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hit } from "../src/boxes.ts";
 import { hitOf } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { pickable } from "../src/picking.ts";
-import type { Selection } from "../src/selection.ts";
-import { selectionOf } from "../src/selection.ts";
 import Harness from "./CanvasHarness.svelte";
 import { IDENTITY, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";
 import {

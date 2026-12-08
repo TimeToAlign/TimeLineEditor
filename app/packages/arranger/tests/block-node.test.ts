@@ -14,10 +14,12 @@ import type {
   Address,
   Block,
   Command,
+  Editing,
   ElementAddress,
   Facet,
   OwnerAddress,
   PlaceKey,
+  Selection,
   SetCommand,
   View,
 } from "@timetoalign/tilie-core";
@@ -29,10 +31,12 @@ import {
   idAddress,
   inBlock,
   isCommandError,
+  NOTHING_SELECTED,
   partAddress,
   placeKeyText,
   preview as previewOf,
   sameAddress,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
@@ -43,7 +47,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { isAffordance, keyedBox } from "../src/boxes.ts";
 import { rulesOf } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { sourceAt } from "../src/gesture.ts";
 import { itemMoveCommand } from "../src/items.ts";
 import type { MatchPaint, Paint } from "../src/matches.ts";
@@ -53,8 +56,6 @@ import type { BlockNodeData } from "../src/node.ts";
 import type { NodeActions } from "../src/nodeActions.ts";
 import { project } from "../src/project.ts";
 import { reorderCommand } from "../src/reorder.ts";
-import type { Selection } from "../src/selection.ts";
-import { NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import type { Call } from "./dom.ts";
 import {
   drag,

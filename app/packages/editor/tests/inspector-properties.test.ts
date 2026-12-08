@@ -6,21 +6,23 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Level, LivePlacement, PlaceProperty, Selection } from "@timetoalign/tilie-arranger";
-import {
-  drawingOf,
-  liveStore,
-  placeEdit,
-  resolveSelection,
-  selectionOf,
-} from "@timetoalign/tilie-arranger";
-import type { Address, Block, CommandEntry, ElementAddress, Store } from "@timetoalign/tilie-core";
+import type { Level, LivePlacement, PlaceProperty } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, placeEdit, resolveSelection } from "@timetoalign/tilie-arranger";
+import type {
+  Address,
+  Block,
+  CommandEntry,
+  ElementAddress,
+  Selection,
+  Store,
+} from "@timetoalign/tilie-core";
 import {
   addressKey,
   createStore,
   isLoadError,
   readWorkspace,
   sameAddress,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";

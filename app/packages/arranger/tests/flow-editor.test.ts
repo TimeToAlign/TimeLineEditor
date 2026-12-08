@@ -4,14 +4,28 @@
  * derived in `README.md` ("The flow subeditor").
  */
 
-import type { Address, Command, Facet, Manifest, Store, View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, isSessionEntry, typedValue, WORKSPACE } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  Command,
+  Editing,
+  Facet,
+  Manifest,
+  Store,
+  View,
+} from "@timetoalign/tilie-core";
+import {
+  idAddress,
+  inBlock,
+  isSessionEntry,
+  selectionOf,
+  typedValue,
+  WORKSPACE,
+} from "@timetoalign/tilie-core";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import type { Hit } from "../src/boxes.ts";
 import { keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import { editorOf, editorsUnder, editorTargetOf } from "../src/editors.ts";
 import { FlowEditorSession, type FlowServer, type FlowTarget } from "../src/flowEditor.svelte.ts";
 import type { FlowEntry } from "../src/flowEditor.ts";
@@ -32,7 +46,6 @@ import {
   twinOpacity,
   unionRect,
 } from "../src/gestures/flowDrag.ts";
-import { selectionOf } from "../src/selection.ts";
 import { openable } from "../src/selectionRules.ts";
 import { A, B, bandsOf, blockIn, changed, load, metrics, storeOf, viewOf } from "./support.ts";
 

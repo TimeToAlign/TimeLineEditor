@@ -7,18 +7,24 @@
 import type {
   Address,
   Command,
+  Editing,
   ElementAddress,
   Granularity,
   RemoveCommand,
+  Selection,
   SetCommand,
   StyleCommand,
   View,
 } from "@timetoalign/tilie-core";
 import {
+  addressParts,
   holdingOf,
   isCommandError,
   isElementAddress,
+  NOTHING_SELECTED,
   resolveAddress,
+  selectedBand,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics } from "@timetoalign/timetoshare";
@@ -34,8 +40,6 @@ import {
 } from "./commands.ts";
 import type { Arranged, LevelRules } from "./containers.ts";
 import { drawingOf } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 import type { GapEdge, GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, isDefaultGap, isGap, piecesOf, subjectOf } from "./gaps.ts";
 import type { PaneSource } from "./pane.ts";
@@ -50,8 +54,6 @@ import {
   steppedOrder,
 } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
-import type { Selection } from "./selection.ts";
-import { NOTHING_SELECTED, selectedBand, selectionOf } from "./selection.ts";
 
 /**
  * Whether `address` names cards that are ancestor cards alone (`docs/drawing.md` in TimeToShare,

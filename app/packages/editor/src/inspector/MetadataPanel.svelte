@@ -14,8 +14,8 @@
  * for the names stated without an identifier of the element and every
  * element below it.
  */
-import type { Editing, Subject } from "@timetoalign/tilie-arranger";
-import type { Skeleton, Store, View } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-arranger";
+import type { Editing, Skeleton, Store, View } from "@timetoalign/tilie-core";
 import { addressWords } from "@timetoalign/tilie-core";
 import type { Belief } from "@timetoalign/timetoshare";
 import { samePair } from "@timetoalign/timetoshare";

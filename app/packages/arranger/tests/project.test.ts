@@ -1,18 +1,19 @@
-import type { Address, ElementAddress, Part } from "@timetoalign/tilie-core";
+import type { Address, Editing, ElementAddress, Part } from "@timetoalign/tilie-core";
 import {
   addressKey,
   cardAddress,
   idAddress,
   indexBetween,
+  isSelected,
+  NOTHING_SELECTED,
+  selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { toDescriptors } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { drawingOf, nodePosition } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import type { BlockNode } from "../src/node.ts";
 import { blocksInOrder, livePlacement, project } from "../src/project.ts";
-import { isSelected, NOTHING_SELECTED, selectionOf } from "../src/selection.ts";
 import {
   A,
   B,

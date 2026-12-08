@@ -8,17 +8,15 @@
  * click.
  */
 
-import type { Address, View } from "@timetoalign/tilie-core";
+import type { Address, Editing, Selection, View } from "@timetoalign/tilie-core";
+import { blockOf, click, selectionOf } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { LevelRules } from "../containers.ts";
-import type { Editing } from "../editing.ts";
 import type { Point } from "../gesture.ts";
 import { CLICK_DISTANCE, drawingPoint, sourceAt } from "../gesture.ts";
 import { elementsInRect } from "../marquee.ts";
 import type { BlockNode } from "../node.ts";
 import type { CanvasNodes } from "../nodes.svelte.ts";
-import type { Selection } from "../selection.ts";
-import { blockOf, click, selectionOf } from "../selection.ts";
 import type { DoubleClick, Pressed, Tap } from "../selectionRules.ts";
 import { clickedAt, doubleClickAt, doubleTap, ON_PANE, pressedIn } from "../selectionRules.ts";
 

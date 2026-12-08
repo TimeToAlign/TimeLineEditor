@@ -29,8 +29,8 @@
  * without going back once the selection leaves it.
  */
 
-import type { Editing, KnotsOf, LiveStore, MatchStampPin, Pane } from "@timetoalign/tilie-arranger";
-import type { Address, EditorKind, Pin } from "@timetoalign/tilie-core";
+import type { KnotsOf, LiveStore, MatchStampPin, Pane } from "@timetoalign/tilie-arranger";
+import type { Address, Editing, EditorKind, Pin } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { createContext, tick } from "svelte";
 import type { MatchIndexes } from "./inspector/matchstamps.ts";

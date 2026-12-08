@@ -14,10 +14,12 @@ import type {
   BlockId,
   Change,
   CommandError,
+  Editing,
   ElementAddress,
   ItemPlace,
   Manifest,
   PlaceKey,
+  Selection,
   SetCommand,
   View,
 } from "@timetoalign/tilie-core";
@@ -30,6 +32,7 @@ import {
   inBlock,
   isCommandError,
   placeAt,
+  placeChange,
   placeKeyText,
   preview,
   samePlaceKey,
@@ -50,13 +53,10 @@ import {
 import type { Level, PlaceProperty, Resizing } from "./containers.ts";
 import { LEVELS, levelOf, RESIZED_BY, resizingOf, resolveSelection } from "./containers.ts";
 import { drawingOf } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
-import { placeChange } from "./editing.ts";
 import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";
 import type { Delta, Handle, ResizeMode } from "./resize.ts";
 import { ALL_HANDLES, handlesFor, kept, SIDES, solve } from "./resize.ts";
-import type { Selection } from "./selection.ts";
 
 /** Members of a place to set: a number states the member, `null` unstates it. */
 export type PlaceValues = { -readonly [member in keyof ItemPlace]?: number | null };

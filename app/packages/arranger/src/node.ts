@@ -4,11 +4,10 @@
  * Pure types, so every module may import them.
  */
 
-import type { Block, BlockId, Command, ElementAddress } from "@timetoalign/tilie-core";
+import type { Block, BlockId, Command, Editing, ElementAddress } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import type { Node } from "@xyflow/svelte";
-import type { Editing } from "./editing.ts";
 
 /** What a block node renders. */
 export type BlockNodeData = {

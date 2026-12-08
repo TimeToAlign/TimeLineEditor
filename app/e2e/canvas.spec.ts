@@ -5,9 +5,8 @@
 
 import type { Locator } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { addressParts } from "../packages/arranger/src/editing.ts";
 import type { Address, Manifest } from "../packages/core/src/index.ts";
-import { addressKey, cardAddress } from "../packages/core/src/index.ts";
+import { addressKey, addressParts, cardAddress } from "../packages/core/src/index.ts";
 import {
   bandMarks,
   blockOrder,

@@ -6,10 +6,16 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, NOTHING_SELECTED, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, ElementAddress, Store, View } from "@timetoalign/tilie-core";
-import { addressKey, createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
+import { liveStore } from "@timetoalign/tilie-arranger";
+import type { Address, ElementAddress, Selection, Store, View } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  createStore,
+  isLoadError,
+  NOTHING_SELECTED,
+  readWorkspace,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { flushSync, type mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { inspectedSubject } from "../src/inspector/words.ts";

@@ -6,7 +6,7 @@
  * frame, and the place rule reads its rows.
  */
 
-import type { Store, View } from "@timetoalign/tilie-core";
+import type { Editing, Store, View } from "@timetoalign/tilie-core";
 import { idAddress, inBlock } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import { mount, unmount } from "svelte";
@@ -14,7 +14,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { raisedRoot } from "../src/boxes.ts";
 import { placesAt } from "../src/coordinates.ts";
 import { drawingOf } from "../src/drawing.ts";
-import type { Editing } from "../src/editing.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
 import { A, blockIn, changed, metrics, storeOf, viewOf } from "./support.ts";

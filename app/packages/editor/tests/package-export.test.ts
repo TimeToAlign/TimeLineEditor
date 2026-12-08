@@ -2,7 +2,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { selectionOf } from "@timetoalign/tilie-arranger";
 import type { PackageHeader } from "@timetoalign/tilie-client";
 import { ServerError } from "@timetoalign/tilie-client";
 import type { Manifest } from "@timetoalign/tilie-core";
@@ -12,6 +11,7 @@ import {
   loadManifest,
   manifestFileOf,
   saveManifest,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import { fontMetrics, isJsonObject } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";

@@ -5,8 +5,8 @@
  * so that both show the same state and send the same `set`.
  */
 
-import type { CanvasDirection, Command, View } from "@timetoalign/tilie-core";
-import { columnsOf } from "@timetoalign/tilie-core";
+import type { CanvasDirection, Command, Editing, View } from "@timetoalign/tilie-core";
+import { addressParts, columnsOf } from "@timetoalign/tilie-core";
 import {
   arrangementInEffect,
   hasSharedRoot,
@@ -14,8 +14,6 @@ import {
   rowOf,
 } from "@timetoalign/tilie-core/drawing";
 import { shownBlockCount } from "./containers.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 import { canvasArrangementCommand, itemArrangementCommand, shownItemOrder } from "./reorder.ts";
 
 /** A choice of the menu: no arrangement, or a direction. */

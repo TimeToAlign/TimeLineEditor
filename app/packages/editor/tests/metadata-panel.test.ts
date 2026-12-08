@@ -1,9 +1,14 @@
 /** The Metadata tab mounted; the expected values are derived in `README.md` ("The Metadata tab"). */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, CommandEntry, ParsedCommand, Store } from "@timetoalign/tilie-core";
-import { TILIE_AGENT } from "@timetoalign/tilie-core";
+import { liveStore } from "@timetoalign/tilie-arranger";
+import type {
+  Address,
+  CommandEntry,
+  ParsedCommand,
+  Selection,
+  Store,
+} from "@timetoalign/tilie-core";
+import { selectionOf, TILIE_AGENT } from "@timetoalign/tilie-core";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Inspector from "../src/inspector/Inspector.svelte";

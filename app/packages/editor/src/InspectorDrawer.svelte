@@ -11,8 +11,8 @@
  * kept here, so closing the drawer loses none of it. The editor gives the
  * drawer the MatchClaim tables, which the inspector reads.
  */
-import type { LivePlacement, Selection } from "@timetoalign/tilie-arranger";
-import type { Address } from "@timetoalign/tilie-core";
+import type { LivePlacement } from "@timetoalign/tilie-arranger";
+import type { Address, Selection } from "@timetoalign/tilie-core";
 import { tick } from "svelte";
 import { drawerOf } from "./drawer.svelte.ts";
 import { ExportSettings } from "./inspector/export/settings.svelte.ts";

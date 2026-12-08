@@ -4,6 +4,7 @@ import {
   idAddress,
   importedManifest,
   inBlock,
+  NOTHING_SELECTED,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import fc from "fast-check";
@@ -22,7 +23,6 @@ import {
   resizeCommand,
   solve,
 } from "../src/resize.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import {
   A,
   blockIn,

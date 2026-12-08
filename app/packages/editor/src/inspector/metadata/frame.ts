@@ -9,11 +9,11 @@
  * functions and its catalogue; nothing here changes a manifest.
  */
 
-import type { Editing, Subject } from "@timetoalign/tilie-arranger";
-import { editedSelection } from "@timetoalign/tilie-arranger";
+import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
+  Editing,
   PathSegment,
   ResolvedAddress,
   Skeleton,
@@ -25,6 +25,7 @@ import {
   addressWords,
   assertNever,
   canonicalText,
+  editedSelection,
   isCommandError,
   resolveAddress,
   skeletonOf,

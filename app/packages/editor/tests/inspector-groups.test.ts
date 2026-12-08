@@ -5,10 +5,22 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Level, Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
-import type { CommandEntry, ElementAddress, SetCommand, Store } from "@timetoalign/tilie-core";
-import { createIdMinter, createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
+import type { Level } from "@timetoalign/tilie-arranger";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import type {
+  CommandEntry,
+  ElementAddress,
+  Selection,
+  SetCommand,
+  Store,
+} from "@timetoalign/tilie-core";
+import {
+  createIdMinter,
+  createStore,
+  isLoadError,
+  readWorkspace,
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

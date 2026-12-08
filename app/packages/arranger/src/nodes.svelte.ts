@@ -10,14 +10,13 @@
  * follow the pointer (the resize strategy moves the node's element itself).
  */
 
-import type { BlockId, View } from "@timetoalign/tilie-core";
+import type { BlockId, Editing, Selection, View } from "@timetoalign/tilie-core";
 import { samePlaceKey } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { keyedBox } from "./boxes.ts";
 import { arrangedOf } from "./containers.ts";
 import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
 import type { Motion } from "./gestures/host.ts";
 import { motionOf } from "./gestures/host.ts";
 import type { Rect } from "./marquee.ts";
@@ -25,7 +24,6 @@ import { rectOnCanvas } from "./marquee.ts";
 import type { BlockNode, LivePlacement } from "./node.ts";
 import type { PaneSource } from "./pane.ts";
 import { livePlacement, project } from "./project.ts";
-import type { Selection } from "./selection.ts";
 
 /** What the projection reads. */
 export interface Projected {

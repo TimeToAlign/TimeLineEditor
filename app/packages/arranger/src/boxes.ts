@@ -23,13 +23,17 @@ import type {
   Block,
   BlockId,
   ContainerKind,
+  Editing,
   ElementAddress,
   PlaceKey,
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  addressParts,
   assertNever,
   BUNDLE_ADDRESS,
+  bandTimelineOf,
+  frameGroupOf,
   idAddress,
   inBlock,
   indexOf as manifestIndex,
@@ -38,8 +42,6 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, DrawnElement, LineAxis } from "@timetoalign/tilie-layout";
 import type { Descriptor, DescriptorSource } from "@timetoalign/tilie-writers";
-import type { Editing } from "./editing.ts";
-import { addressParts, bandTimelineOf, frameGroupOf } from "./editing.ts";
 
 /**
  * What an affordance of the canvas stands for: a named timestamp the

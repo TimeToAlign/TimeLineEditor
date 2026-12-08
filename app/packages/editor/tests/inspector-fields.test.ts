@@ -6,17 +6,23 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Level, Selection } from "@timetoalign/tilie-arranger";
+import type { Level } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, placeEdit, resolveSelection } from "@timetoalign/tilie-arranger";
+import type {
+  Block,
+  CommandEntry,
+  ElementAddress,
+  Selection,
+  Store,
+} from "@timetoalign/tilie-core";
 import {
-  drawingOf,
-  liveStore,
+  createStore,
+  isLoadError,
   NOTHING_SELECTED,
-  placeEdit,
-  resolveSelection,
+  readWorkspace,
+  sameAddress,
   selectionOf,
-} from "@timetoalign/tilie-arranger";
-import type { Block, CommandEntry, ElementAddress, Store } from "@timetoalign/tilie-core";
-import { createStore, isLoadError, readWorkspace, sameAddress } from "@timetoalign/tilie-core";
+} from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

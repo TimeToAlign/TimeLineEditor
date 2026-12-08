@@ -9,8 +9,8 @@
  * the pin made from it").
  */
 
-import type { Manifest, TimelineManifest, View } from "@timetoalign/tilie-core";
-import { DEFAULT_GRANULARITY, idAddress, inBlock } from "@timetoalign/tilie-core";
+import type { Editing, Manifest, TimelineManifest, View } from "@timetoalign/tilie-core";
+import { DEFAULT_GRANULARITY, idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
 import { axisCoordinate, Rational, realOf, toRational } from "@timetoalign/tilie-core/numbers";
 import { describe, expect, it } from "vitest";
 import { raisedRoot } from "../src/boxes.ts";
@@ -23,10 +23,8 @@ import {
   readingAt,
   timelinePin,
 } from "../src/coordinates.ts";
-import type { Editing } from "../src/editing.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
-import { NOTHING_SELECTED } from "../src/selection.ts";
 import { A, blockIn, metrics, viewOf, withFullCards, withoutAncestorCards } from "./support.ts";
 
 /** The manifest fixtures holding a grouped child, so drawing ancestor cards. */

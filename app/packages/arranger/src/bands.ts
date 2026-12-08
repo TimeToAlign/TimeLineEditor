@@ -14,17 +14,23 @@
  * told apart by their `line`: a band moves among the records of its own line.
  */
 
-import type { Address, BlockId, SetCommand, View } from "@timetoalign/tilie-core";
-import { bandOrderOf, idAddress, inBlock, inheritedBandOrder, LINE } from "@timetoalign/tilie-core";
+import type { Address, BlockId, Editing, SetCommand, View } from "@timetoalign/tilie-core";
+import {
+  bandOrderOf,
+  idAddress,
+  inBlock,
+  inheritedBandOrder,
+  LINE,
+  offersBand,
+  selectedBand,
+} from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandBox } from "./boxes.ts";
 import { offeredBands } from "./boxes.ts";
 import { drawingOf } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
 import { sameSequence } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";
-import { offersBand, selectedBand } from "./selection.ts";
 
 /** The direction of a step (`bandStep`): the arrow pressed with Ctrl or Cmd. */
 export type BandDirection = "up" | "down";

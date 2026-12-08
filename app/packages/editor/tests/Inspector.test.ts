@@ -4,13 +4,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { LivePlacement, Selection } from "@timetoalign/tilie-arranger";
-import { drawingOf, liveStore, NOTHING_SELECTED, selectionOf } from "@timetoalign/tilie-arranger";
+import type { LivePlacement } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
   CommandEntry,
   ManifestWarning,
+  Selection,
   Store,
   UnknownKey,
 } from "@timetoalign/tilie-core";
@@ -18,7 +19,9 @@ import {
   isLoadError,
   loadManifest,
   manifestFileOf,
+  NOTHING_SELECTED,
   readWorkspace,
+  selectionOf,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
 import {

@@ -7,8 +7,9 @@
  * values are derived in `README.md` ("The band list").
  */
 
-import { drawingOf, liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Address, ElementAddress, Store } from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

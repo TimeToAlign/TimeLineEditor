@@ -16,7 +16,6 @@
 
 import type {
   DeleteQuestion,
-  Editing,
   LivePlacement,
   Pane,
   PlaceField,
@@ -26,9 +25,7 @@ import type {
 import {
   blockBox,
   boxOf,
-  changedPlace,
   drawingOf,
-  editedSelection,
   fieldsOf,
   isAncestorCard,
   isHeld,
@@ -36,7 +33,6 @@ import {
   keyedBox,
   levelOf,
   placeEdit,
-  selectionOf,
   shownValues,
 } from "@timetoalign/tilie-arranger";
 import type {
@@ -45,6 +41,7 @@ import type {
   Change,
   CommandError,
   ContainerKind,
+  Editing,
   Holding,
   Manifest,
   PlaceKey,
@@ -59,6 +56,8 @@ import {
   addressWords,
   assertNever,
   bandAddress,
+  changedPlace,
+  editedSelection,
   FlowMapError,
   idAddress,
   inBlock,
@@ -69,6 +68,7 @@ import {
   prettyText,
   resolveAddress,
   resolveFlowMap,
+  selectionOf,
   WORKSPACE,
   withPlaceAt,
 } from "@timetoalign/tilie-core";

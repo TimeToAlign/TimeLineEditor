@@ -4,10 +4,16 @@
  * ("Proposed matches and picking on the canvas").
  */
 
-import type { Selection } from "@timetoalign/tilie-arranger";
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, CommandEntry, ParsedCommand, Store, View } from "@timetoalign/tilie-core";
-import { DEFAULT_USER, TILIE_AGENT } from "@timetoalign/tilie-core";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import type {
+  Address,
+  CommandEntry,
+  ParsedCommand,
+  Selection,
+  Store,
+  View,
+} from "@timetoalign/tilie-core";
+import { DEFAULT_USER, selectionOf, TILIE_AGENT } from "@timetoalign/tilie-core";
 import { defaultCatalogue, fontMetrics, isJsonObject } from "@timetoalign/timetoshare";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

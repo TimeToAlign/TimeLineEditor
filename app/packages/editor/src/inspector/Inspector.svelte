@@ -17,9 +17,9 @@
  * never scroll, only the panels do, in their own scroll container, where a
  * stamp tab keeps its name header at the top.
  */
-import type { KnotsOf, LivePlacement, LiveStore, Selection } from "@timetoalign/tilie-arranger";
+import type { KnotsOf, LivePlacement, LiveStore } from "@timetoalign/tilie-arranger";
 import { resolveSelection } from "@timetoalign/tilie-arranger";
-import type { Address, Pin } from "@timetoalign/tilie-core";
+import type { Address, Pin, Selection } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";

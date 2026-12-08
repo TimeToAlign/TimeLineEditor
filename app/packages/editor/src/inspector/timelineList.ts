@@ -19,14 +19,9 @@
  */
 
 import type { Subject } from "@timetoalign/tilie-arranger";
-import {
-  hideCommand,
-  placeChange,
-  rootDisplayCommand,
-  rootHidden,
-} from "@timetoalign/tilie-arranger";
+import { hideCommand, rootDisplayCommand, rootHidden } from "@timetoalign/tilie-arranger";
 import type { Block, SetCommand, StyleCommand, View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock } from "@timetoalign/tilie-core";
+import { idAddress, inBlock, placeChange } from "@timetoalign/tilie-core";
 import { memberDrawings, ungroupedVirtuals } from "@timetoalign/tilie-core/drawing";
 
 /** What a row of the list is: a group's frame, a root's card, a virtual timeline's card. */

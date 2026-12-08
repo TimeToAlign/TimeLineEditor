@@ -11,11 +11,14 @@ import type {
   BlockId,
   CanvasDirection,
   ContainerKind,
+  Editing,
   EditorKind,
   ResolvedAddress,
+  Selection,
   View,
 } from "@timetoalign/tilie-core";
 import {
+  addressParts,
   assertNever,
   bandAddress,
   cardAddress,
@@ -29,12 +32,9 @@ import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { blockBox, boxOf, isAncestorCard, isHeld, isItem, workedBox } from "./boxes.ts";
 import { drawingOf } from "./drawing.ts";
-import type { Editing } from "./editing.ts";
-import { addressParts } from "./editing.ts";
 import type { PaneSource } from "./pane.ts";
 import { sideBySideRefusal } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
-import type { Selection } from "./selection.ts";
 
 /** A level of the canvas: the arranger, or an editor of one kind. */
 export type Level = "arranger" | EditorKind;

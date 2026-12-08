@@ -10,7 +10,7 @@
  * rotation a wedge is drawn with layout's.
  */
 
-import type { Editing, KnotsOf, Pane } from "@timetoalign/tilie-arranger";
+import type { KnotsOf, Pane } from "@timetoalign/tilie-arranger";
 import {
   drawingOf,
   namedPin,
@@ -23,6 +23,7 @@ import type {
   Address,
   AxisValue,
   Command,
+  Editing,
   EditorKind,
   Expressed,
   ExpressedNumber,

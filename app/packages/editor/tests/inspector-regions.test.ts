@@ -4,8 +4,9 @@
  * in `README.md` ("The Regions tab").
  */
 
-import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Address, Command, ElementAddress, Problem, Store } from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";

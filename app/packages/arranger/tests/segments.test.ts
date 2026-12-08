@@ -1,8 +1,14 @@
 import type { Address, Part, View } from "@timetoalign/tilie-core";
-import { addressKey, apply, createView, manifestIds, WORKSPACE } from "@timetoalign/tilie-core";
+import {
+  addressKey,
+  apply,
+  createView,
+  manifestIds,
+  selectionOf,
+  WORKSPACE,
+} from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import { removeCommand } from "../src/commands.ts";
-import { selectionOf } from "../src/selection.ts";
 import { A, blockIn, changed, loadUnlocked, viewOf } from "./support.ts";
 
 /** The address of the element `id` of block A, or of its part `words`. */

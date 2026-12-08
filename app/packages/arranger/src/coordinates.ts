@@ -27,6 +27,7 @@ import type {
   Coordinate,
   CrossSectionMember,
   CrossSectionSpec,
+  Editing,
   Expressed,
   Granularity,
   Knots,
@@ -96,7 +97,6 @@ import {
 import type { AffordanceSource, Covered, Stacking } from "./boxes.ts";
 import { raisedRoot, stackingOf } from "./boxes.ts";
 import { zeroOf } from "./cardAxis.ts";
-import type { Editing } from "./editing.ts";
 import { gapAt } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";

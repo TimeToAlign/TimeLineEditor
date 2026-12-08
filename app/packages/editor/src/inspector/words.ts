@@ -6,8 +6,7 @@
  * address names is core's resolver's to decide; this module only words it.
  */
 
-import type { Level, Selection, Subject } from "@timetoalign/tilie-arranger";
-import { selectionOf } from "@timetoalign/tilie-arranger";
+import type { Level, Subject } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   EditorKind,
@@ -15,6 +14,7 @@ import type {
   Manifest,
   OpenEditor,
   ResolvedAddress,
+  Selection,
   StatedEditorKind,
   View,
 } from "@timetoalign/tilie-core";
@@ -25,6 +25,7 @@ import {
   facetWord,
   isCommandError,
   resolveAddress,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import type { EffectiveSelection } from "./selection.ts";
 

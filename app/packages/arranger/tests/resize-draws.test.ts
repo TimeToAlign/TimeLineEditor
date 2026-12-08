@@ -9,6 +9,7 @@
  */
 
 import type { Store } from "@timetoalign/tilie-core";
+import { selectionOf } from "@timetoalign/tilie-core";
 import { draw } from "@timetoalign/tilie-layout";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
@@ -17,7 +18,6 @@ import { drawingOf } from "../src/drawing.ts";
 import { REST } from "../src/gestures/resize.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";
 import { resize } from "../src/resize.ts";
-import { selectionOf } from "../src/selection.ts";
 import Harness from "./CanvasHarness.svelte";
 import { pointer, settle, stubCanvasGlobals } from "./dom.ts";
 import { A, metrics, mixedView, storeOf, withoutAncestorCards } from "./support.ts";
