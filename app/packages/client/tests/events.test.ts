@@ -133,7 +133,7 @@ const CLAIM_12 = {
   nodes: [read("clt_1", "note_10", "E5"), read("dpt_1", "NOMATCH_SENTINEL", null)],
 };
 /** The server's answer for `claim_1`, `claim_11` and `claim_12` of the table fixture. */
-const ANSWER = { claims: [ANSWERED_1, ANSWERED_11, ANSWERED_12] };
+const ANSWER = { claims: [ANSWERED_1, ANSWERED_11, ANSWERED_12], warnings: [] };
 const ASKED = ["claim_1", "claim_11", "claim_12"] as const;
 
 describe("matchClaimEvents", () => {
@@ -154,7 +154,7 @@ describe("matchClaimEvents", () => {
   });
 
   it("sends no claims as an empty list", async () => {
-    const stub = stubFetch(async () => Response.json({ claims: [] }));
+    const stub = stubFetch(async () => Response.json({ claims: [], warnings: [] }));
     expect(await call([])).toEqual([]);
     const [, init] = stub.mock.calls[0] as [string, RequestInit];
     expect(await sent(init)).toEqual(expectedBody('{"claims":[]}'));
@@ -167,6 +167,7 @@ describe("matchClaimEvents", () => {
 
   const withClaim = (at: number, claim: unknown) => ({
     claims: ANSWER.claims.map((item, index) => (index === at ? claim : item)),
+    warnings: [],
   });
   const { certainty: _certainty, ...withoutCertainty } = ANSWERED_1;
   const withNode = (claim: typeof ANSWERED_1, at: number, node: unknown) => ({

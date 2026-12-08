@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, type PackageHeader, ServerError } from "../src/index.ts";
-import { recorded, recordedAnswer } from "./recordings.ts";
+import { recorded, recordedFileAnswer } from "./recordings.ts";
 
 const header: PackageHeader = {
   name: null,
@@ -67,7 +67,7 @@ function entries(zip: Uint8Array): [string, Uint8Array][] {
 
 describe("exportPackage", () => {
   it("posts the header, then each part behind its length", async () => {
-    const stub = stubFetch(async () => recordedAnswer("packages"));
+    const stub = stubFetch(async () => recordedFileAnswer("packages"));
     await call();
     const [input, init] = stub.mock.calls[0] as [string, RequestInit];
     expect(input).toBe("api/packages");
@@ -89,14 +89,14 @@ describe("exportPackage", () => {
   });
 
   it("sends no token header without a token", async () => {
-    const stub = stubFetch(async () => recordedAnswer("packages"));
+    const stub = stubFetch(async () => recordedFileAnswer("packages"));
     await call(null);
     const [, init] = stub.mock.calls[0] as [string, RequestInit];
     expect(init.headers).toEqual({ "Content-Type": "application/octet-stream" });
   });
 
   it("hands on the recorded answer unchanged, the fixture's files stored", async () => {
-    stubFetch(async () => recordedAnswer("packages"));
+    stubFetch(async () => recordedFileAnswer("packages"));
     const zip = await call();
     expect(zip.type).toBe("application/zip");
     const bytes = new Uint8Array(await zip.arrayBuffer());

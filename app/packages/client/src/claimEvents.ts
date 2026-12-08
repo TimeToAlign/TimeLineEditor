@@ -125,14 +125,14 @@ function claimOf(value: unknown, id: string): ClaimEvents | undefined {
 /**
  * The events of the MatchClaims `asked` that a 2xx body of the events route
  * holds, or `undefined` when the body is not of its form: `{"claims":
- * [...]}` with one entry per ID asked, in that order, each of exactly the
+ * [...], "warnings": [...]}` (the warnings read by the caller) with one entry per ID asked, in that order, each of exactly the
  * members of `ClaimEvents`.
  */
 export function eventsOf(
   body: unknown,
   asked: readonly string[],
 ): readonly ClaimEvents[] | undefined {
-  if (!isRecord(body) || !hasExactly(body, ["claims"])) return undefined;
+  if (!isRecord(body) || !hasExactly(body, ["claims", "warnings"])) return undefined;
   const claims = member(body, "claims");
   if (!Array.isArray(claims) || claims.length !== asked.length) return undefined;
   const read: ClaimEvents[] = [];

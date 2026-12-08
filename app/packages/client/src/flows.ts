@@ -263,7 +263,7 @@ export function flowsOf(
   timeline: string,
   convention: FlowConvention | undefined,
 ): Flows | undefined {
-  const keys = ["timeline", "number_type", "atomic_sections", "conventions"];
+  const keys = ["timeline", "number_type", "atomic_sections", "conventions", "warnings"];
   if (!isRecord(body) || !hasExactly(body, keys) || member(body, "timeline") !== timeline) {
     return undefined;
   }

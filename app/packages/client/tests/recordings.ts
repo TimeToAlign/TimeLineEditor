@@ -16,3 +16,15 @@ export function recorded(name: string): Uint8Array<ArrayBuffer> {
 export function recordedAnswer(name: string): Response {
   return new Response(recorded(name), { status: 200 });
 }
+
+/** The headers of a file answer whose computation raised no warning (`README.md`, item 12). */
+export const NO_WARNINGS: Readonly<Record<string, string>> = { "Tilie-Warnings": "[]" };
+
+/**
+ * A 200 answer holding the recorded file answer `name` with the header
+ * `Tilie-Warnings: []` the server sent with it: a recording holds the body
+ * only.
+ */
+export function recordedFileAnswer(name: string): Response {
+  return new Response(recorded(name), { status: 200, headers: NO_WARNINGS });
+}

@@ -194,6 +194,7 @@ function bar(count: number, next: readonly number[]) {
 
 /** The answer to the TimeToShare fixture `group_measure_map`. */
 const expanded = {
+  warnings: [],
   measure_maps: [{ id: "measuremap_1", rows: [bar(1, [2]), bar(2, [3]), bar(3, [4]), bar(4, [])] }],
 };
 
@@ -279,7 +280,7 @@ describe("measureMaps", () => {
   });
 
   it("answers no measure maps", async () => {
-    stubFetch(async () => Response.json({ measure_maps: [] }));
+    stubFetch(async () => Response.json({ measure_maps: [], warnings: [] }));
     expect(await connect({ url: "api/", token: "" }).measureMaps(manifestText)).toEqual([]);
   });
 
@@ -295,25 +296,28 @@ describe("measureMaps", () => {
 
   const row = bar(1, []);
   it.each([
-    ["no measure_maps", JSON.stringify({})],
-    ["measure_maps no list", JSON.stringify({ measure_maps: {} })],
-    ["an entry without an id", JSON.stringify({ measure_maps: [{ rows: [] }] })],
-    ["an entry without rows", JSON.stringify({ measure_maps: [{ id: "m" }] })],
+    ["no measure_maps", JSON.stringify({ warnings: [] })],
+    ["measure_maps no list", JSON.stringify({ warnings: [], measure_maps: {} })],
+    ["an entry without an id", JSON.stringify({ warnings: [], measure_maps: [{ rows: [] }] })],
+    ["an entry without rows", JSON.stringify({ warnings: [], measure_maps: [{ id: "m" }] })],
     [
       "a qstamp no pair",
-      JSON.stringify({ measure_maps: [{ id: "m", rows: [{ ...row, qstamp: 0 }] }] }),
+      JSON.stringify({ warnings: [], measure_maps: [{ id: "m", rows: [{ ...row, qstamp: 0 }] }] }),
     ],
     [
       "a count no integer",
-      JSON.stringify({ measure_maps: [{ id: "m", rows: [{ ...row, count: 1.5 }] }] }),
+      JSON.stringify({ warnings: [], measure_maps: [{ id: "m", rows: [{ ...row, count: 1.5 }] }] }),
     ],
     [
       "a numerator beyond 2^53",
-      `{"measure_maps": [{"id": "m", "rows": [${JSON.stringify(row).replace('"qstamp":[0,1]', '"qstamp":[9007199254740993,1]')}]}]}`,
+      `{"warnings": [], "measure_maps": [{"id": "m", "rows": [${JSON.stringify(row).replace('"qstamp":[0,1]', '"qstamp":[9007199254740993,1]')}]}]}`,
     ],
     [
       "a row member missing",
-      JSON.stringify({ measure_maps: [{ id: "m", rows: [{ ...row, next: undefined }] }] }),
+      JSON.stringify({
+        warnings: [],
+        measure_maps: [{ id: "m", rows: [{ ...row, next: undefined }] }],
+      }),
     ],
     ["no JSON", "measuremap_1"],
   ])("rejects a body with %s as malformed, with its status", async (_case, body) => {
@@ -328,7 +332,9 @@ describe("measureMaps", () => {
 
   it("accepts a null qstamp and lengths, and a volta", async () => {
     const open = { ...row, qstamp: null, nominal_length: null, actual_length: null, volta: 2 };
-    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows: [open] }] }));
+    stubFetch(async () =>
+      Response.json({ warnings: [], measure_maps: [{ id: "m", rows: [open] }] }),
+    );
     expect(await connect({ url: "api/", token: "" }).measureMaps(manifestText)).toEqual([
       { id: "m", rows: [open] },
     ]);
@@ -339,7 +345,7 @@ describe("measureMaps", () => {
     ["states the offset 0", [0, 1]],
   ])("accepts a row that %s and keeps it as written", async (_case, offset) => {
     const rows = [{ ...row, offset_within_measure: offset }];
-    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    stubFetch(async () => Response.json({ warnings: [], measure_maps: [{ id: "m", rows }] }));
     expect(await connect({ url: "api/", token: "" }).measureMaps(manifestText)).toStrictEqual([
       { id: "m", rows },
     ]);
@@ -351,7 +357,7 @@ describe("measureMaps", () => {
     ["a zero denominator", [0, 0]],
   ])("rejects an offset that is %s as malformed", async (_case, offset) => {
     const rows = [{ ...row, offset_within_measure: offset }];
-    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    stubFetch(async () => Response.json({ warnings: [], measure_maps: [{ id: "m", rows }] }));
     const error = await rejection(connect({ url: "api/", token: "" }).measureMaps(manifestText));
     expect([error.code, error.status, error.message]).toEqual([
       "status",
@@ -366,7 +372,7 @@ describe("measureMaps", () => {
     ["a list of passes, in the order written", [3, 1]],
   ])("keeps a volta that is %s as the answer wrote it", async (_case, volta) => {
     const rows = [{ ...row, volta }];
-    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    stubFetch(async () => Response.json({ warnings: [], measure_maps: [{ id: "m", rows }] }));
     const [map] = await connect({ url: "api/", token: "" }).measureMaps(manifestText);
     expect(map?.rows.map((read) => read.volta)).toStrictEqual([volta]);
   });
@@ -382,7 +388,7 @@ describe("measureMaps", () => {
     ["a list of lists", [[1]]],
   ])("rejects a volta that is %s as malformed", async (_case, volta) => {
     const rows = [{ ...row, volta }];
-    stubFetch(async () => Response.json({ measure_maps: [{ id: "m", rows }] }));
+    stubFetch(async () => Response.json({ warnings: [], measure_maps: [{ id: "m", rows }] }));
     const error = await rejection(connect({ url: "api/", token: "" }).measureMaps(manifestText));
     expect([error.code, error.status, error.message]).toEqual([
       "status",

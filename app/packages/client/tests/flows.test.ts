@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, ServerError } from "../src/index.ts";
-import { recorded, recordedAnswer } from "./recordings.ts";
+import { NO_WARNINGS, recorded, recordedAnswer, recordedFileAnswer } from "./recordings.ts";
 
 const manifest = "name: Café\n";
 const MALFORMED = "the flows answer is not the flows of the timeline asked for";
@@ -110,6 +110,7 @@ const SONATA = {
       findings: [],
     },
   },
+  warnings: [],
 };
 
 /** An answer on an integer axis: 100 samples, one jump at 60 back to the start. */
@@ -132,6 +133,7 @@ const SAMPLES = {
     single: { runs: [[0, 100]], sections: ["A", "B"], findings: [] },
     printed: { runs: [[0, 100]], sections: ["A", "B"], findings: [] },
   },
+  warnings: [],
 };
 
 /** An answer on a float axis, asked with one convention. */
@@ -143,7 +145,14 @@ const SECONDS = {
     { name: "B", start: 2.5, end: 10 },
   ],
   conventions: { printed: { runs: [[0, 10]], sections: ["A", "B"], findings: [] } },
+  warnings: [],
 };
+
+/** The flows an answer holds: the answer without its `warnings`, which ride in no return value. */
+function flowsIn<T extends { warnings: unknown }>(body: T): Omit<T, "warnings"> {
+  const { warnings: _warnings, ...flows } = body;
+  return flows;
+}
 
 describe("flows", () => {
   it("posts the timeline, then the manifest's text", async () => {
@@ -181,7 +190,7 @@ describe("flows", () => {
 
   it("reads the recorded answer: the sonata exposition's three flows", async () => {
     stubFetch(async () => recordedAnswer("flows"));
-    expect(await server().flows(manifest, "score")).toStrictEqual(SONATA);
+    expect(await server().flows(manifest, "score")).toStrictEqual(flowsIn(SONATA));
   });
 
   it("reads the recorded answer with findings, asked with one convention", async () => {
@@ -230,13 +239,13 @@ describe("flows", () => {
 
   it("reads an integer axis as integers", async () => {
     stubFetch(async () => Response.json(SAMPLES));
-    expect(await server().flows(manifest, "take")).toStrictEqual(SAMPLES);
+    expect(await server().flows(manifest, "take")).toStrictEqual(flowsIn(SAMPLES));
   });
 
   it("reads a float axis as numbers", async () => {
     stubFetch(async () => Response.json(SECONDS));
     const answer = await server().flows(manifest, "take", { convention: "printed" });
-    expect(answer).toStrictEqual(SECONDS);
+    expect(answer).toStrictEqual(flowsIn(SECONDS));
   });
 
   const { single: _single, ...withoutSingle } = SONATA.conventions;
@@ -371,7 +380,7 @@ interface Written {
 
 describe("withFlowMaps", () => {
   it("posts the timeline, then the manifest's text", async () => {
-    const stub = stubFetch(async () => Response.json({ timelines: [] }));
+    const stub = stubFetch(async () => Response.json({ timelines: [] }, { headers: NO_WARNINGS }));
     await server().withFlowMaps(manifest, "score");
     await server().withFlowMaps(manifest, "score", { reading: READING });
     await server().withFlowMaps(manifest, "score", { date: "2026-11-26", actor: EDITOR });
@@ -401,7 +410,7 @@ describe("withFlowMaps", () => {
   });
 
   it("reads the recorded answer: the manifest's text, unchanged", async () => {
-    stubFetch(async () => recordedAnswer("flows-flow-maps"));
+    stubFetch(async () => recordedFileAnswer("flows-flow-maps"));
     const text = await server().withFlowMaps(manifest, "score");
     expect(text).toBe(new TextDecoder().decode(recorded("flows-flow-maps")));
     const written = JSON.parse(text) as Written;

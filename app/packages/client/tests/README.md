@@ -13,7 +13,9 @@ call or the exact result.
    `Bearer <token>` for a token, `Bearer ` for the empty token, and absent
    for `null`.
 2. **The answer.** A 2xx answer resolves to its three members, `name`,
-   `version` and `timetoalign`, compared whole, and to `timetoshare` where
+   `version` and `timetoalign`, compared whole, `timetoalign` a version
+   string or `null` (the server imports no timetoalign: `"timetoalign":
+   null` resolves with `timetoalign` `null`), and to `timetoshare` where
    the answer has one, a version string or `null` (the server imports no
    timetoshare), kept as it is, and to `files` where the answer has one,
    `true` or `false` (whether the server offers its file routes), kept as
@@ -300,7 +302,10 @@ call or the exact result.
    2, 4 to 8, 10 and 11. The server's tests prove that each recording is
    still its route's answer and that every route the client calls has one
    (its tests README, "Recorded answers"); these tests prove the client
-   reads each into the value its item writes out. A recorded answer the
+   reads each into the value its item writes out. A recording holds a
+   body only: a test serving the recording of a file answer
+   (`flows-flow-maps`, `match-claims-belief`, `packages`) adds the header
+   `Tilie-Warnings: []` the server sent with it (item 12). A recorded answer the
    client's type disagrees with fails here, never quietly: no recording is
    edited by hand, and none is read through anything but the call it
    answers.
@@ -422,6 +427,46 @@ call or the exact result.
       without `needed` has no such member (the refusals above); a needed
       file whose `source` is no integer, or whose `path` is no string,
       makes the refusal unreadable (`refusal` `null`).
+
+12. **Warnings** (`warnings.test.ts`). Every computing route answers the
+    Python warnings the library raised while it computed, a list of
+    `{category, message}` in the order raised, `[]` when none was: as the
+    member `warnings` of a JSON answer (measure maps, flows, provenance,
+    events), as the member `warnings` of the MatchClaim table answer's
+    JSON header, and as the response header `Tilie-Warnings`, the list as
+    JSON, of a file answer (`withFlowMaps`, `believeMatchClaim`,
+    `exportPackage`). The client and the server ship together, so the
+    list is part of every such answer's form.
+    - Each of the eight calls, answered with its route's form and the list
+      `[{category: "UserWarning", message: "first"}, {category:
+      "RuntimeWarning", message: "second"}]`, resolves to exactly what it
+      resolves to without warnings (the value its item writes out: the
+      recorded answer's value, the same blob bytes), and calls
+      `connect`'s `warned` exactly once, with that list, compared whole,
+      and the call's action: `measureMaps` "measure maps", `flows` "flow
+      findings", `withFlowMaps` "flow maps", `matchClaims` "MatchClaim
+      table", `matchClaimProvenance` "MatchClaim provenance",
+      `matchClaimEvents` "MatchClaim events", `believeMatchClaim`
+      "beliefs", `exportPackage` "package export". The answers are the
+      recorded ones with the list put in (JSON members replaced, the
+      MatchClaim header rewritten with its arrays' offsets kept, since
+      they count from the first array after the header), so a value the
+      list leaked into would differ from the recording's.
+    - An empty list (every recorded answer) calls `warned` never; a
+      `connect` without `warned` resolves the same with the list given.
+    - A refusal, an unreachable server and a malformed answer call
+      `warned` never.
+    - A missing list is a malformed answer: a JSON answer without the
+      member `warnings`, a MatchClaim header without it, a file answer
+      without the header, each rejects with code `status` and the route's
+      own malformed message (items 4 to 8, 10, 11). So does a list of the
+      wrong shape, for each place: not a list (`{}`), an entry that is not
+      an object (`"w"`), an entry missing `message`, an entry whose
+      `category` is no string (`1`), an entry with a third member
+      (`line`), and a header that is no JSON (`[`).
+    - The readers checking an exact member set (flows, events) accept
+      `warnings` beside their members and still refuse any other extra
+      member (items 7 and 10).
 
 `pnpm typecheck` runs `tsc` under the workspace's strict settings, and the
 ladder (this package depends on `core` at most, and on no Svelte, layout or

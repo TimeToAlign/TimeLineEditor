@@ -9,8 +9,10 @@ import { type ClaimEvents, eventsOf, eventsRequest, MALFORMED_EVENTS } from "./c
 import {
   type ClaimProvenance,
   isParquet,
+  isRecord,
   MALFORMED_BELIEF_ANSWER,
   MALFORMED_PROVENANCE,
+  member,
   PARQUET_MEDIA_TYPE,
   parametersRequest,
   provenanceOf,
@@ -28,6 +30,7 @@ import {
   type WrittenFlowOptions,
 } from "./flows.ts";
 import {
+  type DecodedMatchClaims,
   decodeMatchClaims,
   MALFORMED_MATCH_CLAIMS,
   type MatchClaimTable,
@@ -40,6 +43,7 @@ import {
   packageRequest,
   ZIP_MEDIA_TYPE,
 } from "./packages.ts";
+import { headerWarningsOf, type ServerWarning, warningsOf } from "./warnings.ts";
 
 export type { ClaimEvents, ClaimNode } from "./claimEvents.ts";
 export type {
@@ -68,6 +72,7 @@ export type {
 export type { MatchClaimTable, NotShownClaim } from "./matchClaims.ts";
 export type { ExportedManifest, ExportSource, PackageHeader } from "./packages.ts";
 export { ZIP_MEDIA_TYPE } from "./packages.ts";
+export type { ServerAction, ServerWarning } from "./warnings.ts";
 
 /** The package's name. */
 export const name = "@timetoalign/tilie-client" as const;
@@ -491,6 +496,36 @@ export function connect({ url, token }: ConnectOptions): Server {
     return value;
   }
 
+  /**
+   * The JSON body of a 2xx answer of a computing route, read by `read`, and
+   * the warnings it lists in its member `warnings`; `malformed` when the
+   * body is not of its form or has no such list.
+   */
+  function computed<T>(
+    response: Response,
+    read: (body: unknown) => T | undefined,
+    malformed: string,
+  ): Promise<{ readonly value: T; readonly warnings: readonly ServerWarning[] }> {
+    return answer(
+      response,
+      (body) => {
+        if (!isRecord(body)) return undefined;
+        const warnings = warningsOf(member(body, "warnings"));
+        if (warnings === undefined) return undefined;
+        const value = read(body);
+        return value === undefined ? undefined : { value, warnings };
+      },
+      malformed,
+    );
+  }
+
+  /** The warnings of a 2xx file answer, from its header; `malformed` without a readable list. */
+  function fileWarnings(response: Response, malformed: string): readonly ServerWarning[] {
+    const warnings = headerWarningsOf(response.headers);
+    if (warnings === undefined) throw new ServerError("status", response.status, malformed);
+    return warnings;
+  }
+
   /** The server's health, its request aborted by `signal`. */
   async function checkHealth(signal: AbortSignal): Promise<Health> {
     const response = await request("health", { headers, signal });
@@ -544,7 +579,8 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      return answer(response, measureMapsOf, MALFORMED_MEASURE_MAPS);
+      const { value } = await computed(response, measureMapsOf, MALFORMED_MEASURE_MAPS);
+      return value;
     },
     async flows(manifest, timeline, options = {}) {
       const response = await request(
@@ -556,11 +592,12 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      return answer(
+      const { value } = await computed(
         response,
         (body) => flowsOf(body, timeline, options.convention),
         MALFORMED_FLOWS,
       );
+      return value;
     },
     async withFlowMaps(manifest, timeline, { reading, actor, date } = {}) {
       const response = await request(
@@ -589,6 +626,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isManifestText(text)) {
         throw new ServerError("status", response.status, MALFORMED_FLOW_MAPS);
       }
+      fileWarnings(response, MALFORMED_FLOW_MAPS);
       return text;
     },
     async matchClaims(manifest, table) {
@@ -601,7 +639,7 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      let decoded: MatchClaimTable | undefined;
+      let decoded: DecodedMatchClaims | undefined;
       try {
         decoded = decodeMatchClaims(await response.arrayBuffer());
       } catch (cause) {
@@ -610,7 +648,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (decoded === undefined) {
         throw new ServerError("status", response.status, MALFORMED_MATCH_CLAIMS);
       }
-      return decoded;
+      return decoded.table;
     },
     async matchClaimProvenance(manifest, table, claims) {
       const asked = [...claims];
@@ -623,7 +661,12 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      return answer(response, (body) => provenanceOf(body, asked), MALFORMED_PROVENANCE);
+      const { value } = await computed(
+        response,
+        (body) => provenanceOf(body, asked),
+        MALFORMED_PROVENANCE,
+      );
+      return value;
     },
     async matchClaimEvents(manifest, table, claims) {
       const asked = [...claims];
@@ -636,7 +679,8 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      return answer(response, (body) => eventsOf(body, asked), MALFORMED_EVENTS);
+      const { value } = await computed(response, (body) => eventsOf(body, asked), MALFORMED_EVENTS);
+      return value;
     },
     async exportPackage(header, parts) {
       const response = await request(
@@ -657,6 +701,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isZip(new Uint8Array(zip))) {
         throw new ServerError("status", response.status, MALFORMED_PACKAGE);
       }
+      fileWarnings(response, MALFORMED_PACKAGE);
       return new Blob([zip], { type: ZIP_MEDIA_TYPE });
     },
     async believeMatchClaim(manifest, table, { claim, actor, belief, date }) {
@@ -678,6 +723,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isParquet(new Uint8Array(file))) {
         throw new ServerError("status", response.status, MALFORMED_BELIEF_ANSWER);
       }
+      fileWarnings(response, MALFORMED_BELIEF_ANSWER);
       return new Blob([file], { type: PARQUET_MEDIA_TYPE });
     },
   };

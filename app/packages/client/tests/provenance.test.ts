@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, ServerError } from "../src/index.ts";
-import { recorded, recordedAnswer } from "./recordings.ts";
+import { NO_WARNINGS, recorded, recordedAnswer, recordedFileAnswer } from "./recordings.ts";
 
 const A = "https://orcid.org/0000-0002-1825-0097";
 const SERVICE = "https://example.org/aligner";
@@ -79,6 +79,7 @@ const ANSWER = {
     { id: "claim_15", provenance: null },
     { id: "claim_1", provenance: CLAIM_1 },
   ],
+  warnings: [],
 };
 const ASKED = ["claim_6", "claim_15", "claim_1"] as const;
 
@@ -116,12 +117,13 @@ describe("matchClaimProvenance", () => {
   });
 
   it("answers nothing for no claims", async () => {
-    stubFetch(async () => Response.json({ claims: [] }));
+    stubFetch(async () => Response.json({ claims: [], warnings: [] }));
     expect(await call("t", [])).toEqual([]);
   });
 
   const withClaim = (at: number, claim: unknown) => ({
     claims: ANSWER.claims.map((item, index) => (index === at ? claim : item)),
+    warnings: [],
   });
   const withProvenance = (provenance: unknown) => withClaim(0, { id: "claim_6", provenance });
 
@@ -170,7 +172,8 @@ describe("believeMatchClaim", () => {
   const belief = { claim: "claim_6", actor: A, belief: "false", date: "2026-11-22" } as const;
   const call = (token: string | null = "t") =>
     connect({ url: "api/", token }).believeMatchClaim(manifest, [new Blob([parquet])], belief);
-  const answering = (bytes: Uint8Array) => async () => new Response(bytes.slice(), { status: 200 });
+  const answering = (bytes: Uint8Array) => async () =>
+    new Response(bytes.slice(), { status: 200, headers: NO_WARNINGS });
 
   it("posts the belief, then the table's request", async () => {
     const stub = stubFetch(answering(believed));
@@ -194,7 +197,7 @@ describe("believeMatchClaim", () => {
   });
 
   it("hands on the recorded answer unchanged", async () => {
-    stubFetch(async () => recordedAnswer("match-claims-belief"));
+    stubFetch(async () => recordedFileAnswer("match-claims-belief"));
     const file = await call();
     expect(file.type).toBe("application/vnd.apache.parquet");
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(recorded("match-claims-belief"));

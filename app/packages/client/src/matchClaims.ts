@@ -15,6 +15,7 @@ import {
   type MatchClaimColumns,
   type ValueColumn,
 } from "@timetoalign/tilie-core";
+import { type ServerWarning, warningsOf } from "./warnings.ts";
 
 /**
  * A MatchClaim the columns do not hold (three or more nodes, or two nodes on
@@ -35,6 +36,12 @@ export interface MatchClaimTable {
   readonly columns: MatchClaimColumns;
   readonly beliefs: ClaimBeliefs;
   readonly notShown: readonly NotShownClaim[];
+}
+
+/** A decoded answer: the table and the warnings its header lists. */
+export interface DecodedMatchClaims {
+  readonly table: MatchClaimTable;
+  readonly warnings: readonly ServerWarning[];
 }
 
 /** The answer's `format` and `version`. */
@@ -145,12 +152,13 @@ function notShownOf(value: unknown): readonly NotShownClaim[] {
 }
 
 /**
- * The table an answer's bytes hold, every array a view into `buffer`.
+ * The table an answer's bytes hold, every array a view into `buffer`, and
+ * the warnings its header lists.
  *
  * @returns `undefined` when the bytes are not of the layout.
  * @throws {RangeError} on a platform whose typed arrays are big-endian.
  */
-export function decodeMatchClaims(buffer: ArrayBuffer): MatchClaimTable | undefined {
+export function decodeMatchClaims(buffer: ArrayBuffer): DecodedMatchClaims | undefined {
   try {
     return decoded(buffer);
   } catch (error) {
@@ -159,7 +167,7 @@ export function decodeMatchClaims(buffer: ArrayBuffer): MatchClaimTable | undefi
   }
 }
 
-function decoded(buffer: ArrayBuffer): MatchClaimTable {
+function decoded(buffer: ArrayBuffer): DecodedMatchClaims {
   if (!LITTLE_ENDIAN) {
     throw new RangeError("the answer's arrays are little-endian and this platform's are not");
   }
@@ -181,6 +189,7 @@ function decoded(buffer: ArrayBuffer): MatchClaimTable {
   const actors = strings(member(header, "actors"));
   const words = strings(member(header, "beliefs"));
   const notShown = notShownOf(member(header, "not_shown"));
+  const warnings = warningsOf(member(header, "warnings")) ?? malformed();
   if (words.length !== BELIEFS.length || words.some((w, i) => w !== BELIEFS[i])) {
     malformed();
   }
@@ -238,5 +247,5 @@ function decoded(buffer: ArrayBuffer): MatchClaimTable {
     if ((actor[index] as number) >= actors.length) malformed();
     if ((word[index] as number) >= BELIEFS.length) malformed();
   }
-  return { columns, beliefs: { actors, offsets, actor, word }, notShown };
+  return { table: { columns, beliefs: { actors, offsets, actor, word }, notShown }, warnings };
 }
