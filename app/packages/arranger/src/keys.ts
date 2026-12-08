@@ -657,12 +657,13 @@ export function within(root: Element | undefined, target: EventTarget | null): b
 }
 
 /**
- * Whether the keyboard focus, on `target`, is on the canvas `root`'s drawing: in `root` (the
- * canvas's one tab stop or a control in it), out of its flow pane and of every text field.
+ * Whether the keyboard focus, on `target`, is on the canvas `root`'s drawing: on the canvas's
+ * own tab stop (`root` itself) or on a block's node, never on a control inside the canvas (a
+ * button, a radio group, a menu, the flow pane), which draws nothing selected.
  */
 export function focusOnCanvas(root: Element, target: EventTarget | null): boolean {
-  if (!within(root, target) || isTextInput(target)) return false;
-  return !(target instanceof Element && target.closest(".tilie-flow-pane") !== null);
+  if (target === root) return true;
+  return within(root, target) && target instanceof Element && target.matches(".svelte-flow__node");
 }
 
 /**
@@ -678,12 +679,19 @@ export function keyboardFocusOnCanvas(root: Element, target: EventTarget | null)
 
 /**
  * Whether `event` hides a cut name's shown flag on the canvas `root`: Escape without a
- * modifier, the focus on the canvas's drawing (`focusOnCanvas`). Whatever else Escape does
- * there it still does (the key table's Escape row).
+ * modifier, the focus on the canvas's drawing (`focusOnCanvas`) or anywhere else but a text
+ * field or an open dialog, whose Escape is their own. The flag shown while the focus is off the
+ * drawing is the hovered name's. The key is read, never taken: whatever else Escape does where
+ * the focus is (the key table's Escape row on the canvas) it still does.
  */
 export function hidesNameFlag(root: Element, event: KeyboardEvent): boolean {
-  return (
-    event.key === "Escape" && plain(event) && !event.altKey && focusOnCanvas(root, event.target)
+  if (event.key !== "Escape" || !plain(event) || event.altKey) return false;
+  const target = event.target;
+  if (focusOnCanvas(root, target)) return true;
+  if (isTextInput(target)) return false;
+  return !(
+    target instanceof Element &&
+    target.closest('dialog[open], [role="dialog"], [role="alertdialog"]') !== null
   );
 }
 

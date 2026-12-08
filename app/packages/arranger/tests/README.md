@@ -6299,6 +6299,22 @@ the canvas answering it gives `false` (`focusOnCanvas` still decides
 where); an element outside the canvas gives `false`. The browser half
 (a click shows no flag, Tab does) is `e2e/name-flag.spec.ts`'s.
 
+The canvas's drawing holds the focus (`focusOnCanvas`) only on the
+canvas's own tab stop or a block's node (`.svelte-flow__node`), never on
+a control inside the canvas (a button, a radio of the resize modes): the
+selected element's flag would otherwise show while the user works a
+control, which draws nothing selected. On the canvas with a node, a
+button and a radio group in it: the canvas and the node give `true`, the
+button, the radio and a button outside `false`.
+
+Escape hides a flag (`hidesNameFlag`) wherever the focus is, but in a
+text field or an open dialog, whose Escape is their own: a hovered name's
+flag shows while the focus is anywhere, and must be dismissible from
+there (WCAG 1.4.13). A plain Escape on the canvas, on the node, on the
+button in the canvas and on a button outside gives `true`; on a text field
+outside, on a button inside an element of role `dialog`, Ctrl+Escape,
+Alt+Escape and Enter give `false`. The key is only read: nothing takes it.
+
 **Arrow keys a control reads itself** (`inArrowControl`, `keys.test.ts`).
 The canvas reads the arrows as nudges and stops them, so a control inside
 it that moves with the arrows must be left them: a `toolbar` (between its

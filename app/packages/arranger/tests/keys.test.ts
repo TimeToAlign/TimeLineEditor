@@ -20,7 +20,9 @@ import { rulesOf } from "../src/containers.ts";
 import type { Editing } from "../src/editing.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import {
+  focusOnCanvas,
   handleKey,
+  hidesNameFlag,
   inArrowControl,
   type KeyContext,
   keyboardFocusOnCanvas,
@@ -314,5 +316,66 @@ describe("arrow keys a control in the canvas reads itself", () => {
     document.body.append(group);
     expect(left(button, "ArrowRight")).toBe(false);
     group.remove();
+  });
+});
+
+describe("the canvas's drawing holding the focus, and Escape hiding a name's flag", () => {
+  /** The canvas with a block's node and a control in it, a button, a field and a dialog outside. */
+  function page() {
+    const root = document.createElement("div");
+    root.className = "tilie-canvas";
+    const block = document.createElement("div");
+    block.className = "svelte-flow__node";
+    const control = document.createElement("button");
+    const radios = document.createElement("div");
+    radios.setAttribute("role", "radiogroup");
+    const radio = document.createElement("button");
+    radio.setAttribute("role", "radio");
+    radios.append(radio);
+    root.append(block, control, radios);
+    const outside = document.createElement("button");
+    const field = document.createElement("input");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const inDialog = document.createElement("button");
+    dialog.append(inDialog);
+    document.body.append(root, outside, field, dialog);
+    const remove = () => {
+      for (const item of [root, outside, field, dialog]) item.remove();
+    };
+    return { root, block, control, radio, outside, field, inDialog, remove };
+  }
+
+  /** Whether `key` pressed on `target` hides the flag on `root`. */
+  function hides(root: Element, target: Element, init: KeyboardEventInit): boolean {
+    let answer = false;
+    target.addEventListener("keydown", (event) => {
+      answer = hidesNameFlag(root, event as KeyboardEvent);
+    });
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    return answer;
+  }
+
+  it("counts the canvas's own tab stop and a block's node, never a control in it", () => {
+    const { root, block, control, radio, outside, remove } = page();
+    expect(focusOnCanvas(root, root)).toBe(true);
+    expect(focusOnCanvas(root, block)).toBe(true);
+    expect(focusOnCanvas(root, control)).toBe(false);
+    expect(focusOnCanvas(root, radio)).toBe(false);
+    expect(focusOnCanvas(root, outside)).toBe(false);
+    remove();
+  });
+
+  it("hides on a plain Escape anywhere but a text field or an open dialog", () => {
+    const { root, block, control, outside, field, inDialog, remove } = page();
+    for (const target of [root, block, control, outside]) {
+      expect(hides(root, target, { key: "Escape" })).toBe(true);
+    }
+    expect(hides(root, field, { key: "Escape" })).toBe(false);
+    expect(hides(root, inDialog, { key: "Escape" })).toBe(false);
+    expect(hides(root, outside, { key: "Escape", ctrlKey: true })).toBe(false);
+    expect(hides(root, outside, { key: "Escape", altKey: true })).toBe(false);
+    expect(hides(root, root, { key: "Enter" })).toBe(false);
+    remove();
   });
 });
