@@ -137,17 +137,21 @@ async function openPage(page: Page): Promise<Seen> {
     const claims = (seen.provenance.at(-1) as { claims: string[] }).claims;
     await route.fulfill({
       status: 200,
-      json: { claims: claims.map((id) => ({ id, provenance: id === "claim_1" ? CLAIM_1 : null })) },
+      json: {
+        claims: claims.map((id) => ({ id, provenance: id === "claim_1" ? CLAIM_1 : null })),
+        warnings: [],
+      },
     });
   });
   await page.route("**/api/match-claims/events", async (route) => {
     seen.events += 1;
-    await route.fulfill({ status: 200, json: { claims: [CLAIM_1_EVENTS] } });
+    await route.fulfill({ status: 200, json: { claims: [CLAIM_1_EVENTS], warnings: [] } });
   });
   await page.route("**/api/match-claims/belief", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/vnd.apache.parquet",
+      headers: { "Tilie-Warnings": "[]" },
       body: BELIEVED,
     });
   });

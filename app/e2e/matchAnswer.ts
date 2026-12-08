@@ -51,6 +51,8 @@ export function matchClaimsAnswer(columns: MatchClaimColumns): Buffer {
       timelines: columns.timelines.map(({ id, numberType }) => ({ id, number_type: numberType })),
       actors: [],
       beliefs: BELIEFS,
+      not_shown: [],
+      warnings: [],
       arrays: placed,
     }),
   );

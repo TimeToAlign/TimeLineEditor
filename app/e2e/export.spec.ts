@@ -101,7 +101,12 @@ test("a package exported unchanged posts its own files and downloads them byte f
       await route.fulfill({ status: 422, contentType: "application/json", body: NEEDED });
       return;
     }
-    await route.fulfill({ status: 200, contentType: "application/zip", body: ANSWER });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/zip",
+      headers: { "Tilie-Warnings": "[]" },
+      body: ANSWER,
+    });
   });
   const folder = testInfo.outputPath("shared");
   cpSync(SHARED, folder, { recursive: true });

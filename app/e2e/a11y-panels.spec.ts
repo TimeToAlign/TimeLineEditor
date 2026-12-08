@@ -175,6 +175,7 @@ async function openWithRoutes(page: Page): Promise<void> {
             },
           },
         ],
+        warnings: [],
       },
     }),
   );
@@ -194,6 +195,7 @@ async function openWithRoutes(page: Page): Promise<void> {
             is_synchronous: true,
           },
         ],
+        warnings: [],
       },
     }),
   );
@@ -201,6 +203,7 @@ async function openWithRoutes(page: Page): Promise<void> {
     believed = true;
     return route.fulfill({
       contentType: "application/vnd.apache.parquet",
+      headers: { "Tilie-Warnings": "[]" },
       body: readFileSync(path.join(TABLES, "registry.parquet")),
     });
   });
