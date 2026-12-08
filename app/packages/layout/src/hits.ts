@@ -238,7 +238,10 @@ export function boxKey(box: DrawnBox): string | null {
   return box.key === null ? null : placeKeyText(box.key);
 }
 
-/** A point in a drawing's own units. */
+/**
+ * An `{x, y}` point in the units its user states: a drawing's own units, or
+ * client pixels where the writers' match marks use it (`writers/src/matches.ts`).
+ */
 export interface DrawingPoint {
   readonly x: number;
   readonly y: number;

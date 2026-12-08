@@ -14,7 +14,7 @@ import type { View } from "../workspace/view.ts";
 import { preview } from "./preview.ts";
 import type { RemoveCommand, SetCommand, StyleCommand } from "./types.ts";
 
-/** What Delete does with one selected address of `view`, read through core's `resolveAddress`. */
+/** What Delete does with one selected address of `view`, read through `resolveAddress`. */
 type Deleted =
   | { readonly kind: "flow_control" }
   | { readonly kind: "chunk" }
@@ -33,7 +33,7 @@ function deletedAs(view: View, block: BlockId, address: Address, owner: Address)
       return placed ? { kind: "hide", target: owner } : { kind: "framed" };
     }
   }
-  // Read through the owner, so an address core cannot resolve never hands a flow-control element to core.
+  // Read through the owner, so an address `resolveAddress` cannot resolve never hands a flow-control element on.
   const flow = resolveAddress(view, owner);
   return !isCommandError(flow) && flow.kind === "entry" && flow.entry === "flow_control"
     ? { kind: "flow_control" }
@@ -129,14 +129,14 @@ export function rootHidden(manifest: Manifest, root: string): boolean {
  * a chunk of a virtual timeline or of a switched card, which is changed in
  * its FlowMap: their addresses, or those of their parts, are left out, and
  * a selection that names nothing else is refused with a hint. A selected
- * virtual card held by its block is hidden: its place is unstated (core's
+ * virtual card held by its block is hidden: its place is unstated (the
  * `set` of `place` with every stated member null) and its virtual timeline
  * kept, which only a `remove` of the virtual timeline's own address
  * deletes (the Properties tab's "Delete virtual timeline"); a virtual card
  * in a frame is left out with a hint, and a selection hiding virtual cards
  * and deleting anything else is refused with a hint. Whether a segment may
- * go is core's to decide: one that would leave a gap in its segment line is
- * refused there (`segment_not_removable`), and the canvas shows that
+ * go is decided here: one that would leave a gap in its segment line is
+ * refused (`segment_not_removable`), and the canvas shows that
  * refusal as it shows every refusal of the store. Inside an editor the
  * edited element is never removed, a part of it standing for it as well:
  * it is left out of the targets, and a selection that names nothing else
@@ -207,20 +207,20 @@ export function removeCommand(
 /**
  * What a deletion asks first: it also deletes virtual timelines made from
  * what it names, and the user chooses between deleting them all and
- * hiding instead, or, where core would refuse to delete them all, learns
+ * hiding instead, or, where deleting them all would be refused, learns
  * why and may only hide instead.
  */
 export interface DeleteQuestion {
   /**
    * The question: what is deleted, and every virtual timeline it takes
    * along, each by its kind and its name, else its ID (`addressWords`);
-   * where core refuses "Delete all", that they cannot all be deleted and
-   * core's reason.
+   * where "Delete all" is refused, that they cannot all be deleted and
+   * the reason.
    */
   readonly question: string;
   /**
    * "Delete all": the `remove` naming those virtual timelines as well;
-   * `null` where core refuses it, so it is not offered.
+   * `null` where it is refused, so it is not offered.
    */
   readonly remove: RemoveCommand | null;
   /**
@@ -267,16 +267,15 @@ function listed(items: readonly string[]): string {
 
 /**
  * The question `command` asks before it is stored, where removing its
- * targets also removes virtual timelines it does not name (core's
- * `removedBy`: those made from a removed timeline or virtual timeline, or
+ * targets also removes virtual timelines it does not name (`removedBy`: those made from a removed timeline or virtual timeline, or
  * through a removed FlowMap, at any depth); `null` where it removes none,
- * and for the virtual timelines of a block removed whole. Core refuses to
- * remove a virtual timeline another one left is made from, so "Delete all"
+ * and for the virtual timelines of a block removed whole. Removing a
+ * virtual timeline another one left is made from is refused, so "Delete all"
  * names each of them, after the targets, in each block's order of its
- * virtual timelines. That `remove` is previewed with core (`preview`),
- * never checked by a copy of its rules: where core refuses it (a FlowMap
- * left names one of them as a chunk), the question says so in core's
- * words and offers only hiding instead, where hiding is possible.
+ * virtual timelines. That `remove` is previewed (`preview`),
+ * never checked by a copy of its rules: where it is refused (a FlowMap
+ * left names one of them as a chunk), the question says so in the
+ * refusal's words and offers only hiding instead, where hiding is possible.
  */
 export function deleteQuestion(view: View, command: RemoveCommand): DeleteQuestion | null {
   const whole = new Set<BlockId>();
