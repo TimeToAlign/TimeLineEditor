@@ -196,6 +196,24 @@ describe.each(CASES)("the warnings of the $action", ({ action, ask, answer, malf
     expect(await comparable(await ask(connect({ url: "api/", token: "t" })))).toEqual(without);
   });
 
+  it("resolve the same when warned throws", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer([])),
+    );
+    const without = await comparable(await ask(connect({ url: "api/", token: "t" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer(TWO)),
+    );
+    const warned = vi.fn(() => {
+      throw new Error("cannot report");
+    });
+    const server = connect({ url: "api/", token: "t", warned });
+    expect(await comparable(await ask(server))).toEqual(without);
+    expect(warned).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [
       "a refusal",

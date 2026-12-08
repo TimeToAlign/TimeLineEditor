@@ -455,6 +455,10 @@ call or the exact result.
       list leaked into would differ from the recording's.
     - An empty list (every recorded answer) calls `warned` never; a
       `connect` without `warned` resolves the same with the list given.
+    - A `warned` that throws (`Error("cannot report")`) does not fail
+      the call: it still resolves to exactly the value without the list,
+      `warned` called once; a failure to report a caveat is no failure
+      of the answer.
     - A refusal, an unreachable server and a malformed answer call
       `warned` never.
     - A missing list is a malformed answer: a JSON answer without the

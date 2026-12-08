@@ -533,9 +533,19 @@ export function connect({ url, token, warned }: ConnectOptions): Server {
     return warnings;
   }
 
-  /** `value`, once `warned` heard of the answer's `warnings`, if it lists any. */
+  /**
+   * `value`, once `warned` heard of the answer's `warnings`, if it lists
+   * any. An error `warned` throws is dropped: failing to report a caveat
+   * must not fail the call whose answer it is.
+   */
   function reported<T>(value: T, warnings: readonly ServerWarning[], action: ServerAction): T {
-    if (warnings.length > 0) warned?.(warnings, action);
+    if (warnings.length > 0) {
+      try {
+        warned?.(warnings, action);
+      } catch {
+        // A reporting failure must not turn the successful call into a rejection.
+      }
+    }
     return value;
   }
 
