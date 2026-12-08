@@ -177,7 +177,7 @@ describe("importing what was chosen", () => {
       });
     }
     expect([...session.selection.values()]).toEqual([{ block: bach }]);
-    expect([session.missingFolders(), posted]).toEqual([[], []]);
+    expect([session.folders.missingFolders(), posted]).toEqual([[], []]);
   });
 
   it("imports no manifest twice", async () => {
@@ -279,19 +279,19 @@ describe("folders a workspace names", () => {
   it("are missing until granted, under any name", async () => {
     const session = sessionOf([]);
     expect(session.open(await sharedWorkspace())).toBe(null);
-    expect(session.missingFolders()).toEqual(["shared"]);
+    expect(session.folders.missingFolders()).toEqual(["shared"]);
     const [block = ""] = Object.keys(session.store.view.blocks);
     const file = session.store.view.settings.manifests[block];
     if (file === undefined) throw new Error("no manifest file");
     const { folder: _, ...unfoldered } = file;
     expect(session.store.configure({ manifests: { [block]: unfoldered } })).toBe(null);
-    expect(session.missingFolders()).toEqual(["", "shared"]);
-    session.grant(sharedFolder(), "shared");
-    expect(session.missingFolders()).toEqual([""]);
-    session.grant(heldFolder("other", {}), "");
-    expect(session.missingFolders()).toEqual([]);
+    expect(session.folders.missingFolders()).toEqual(["", "shared"]);
+    session.folders.grant(sharedFolder(), "shared");
+    expect(session.folders.missingFolders()).toEqual([""]);
+    session.folders.grant(heldFolder("other", {}), "");
+    expect(session.folders.missingFolders()).toEqual([]);
     expect(session.open(await sharedWorkspace())).toBe(null);
-    expect(session.missingFolders()).toEqual(["shared"]);
+    expect(session.folders.missingFolders()).toEqual(["shared"]);
   });
 
   it("hold the tables back until they are granted, then read them silently", async () => {
@@ -320,7 +320,7 @@ describe("folders a workspace names", () => {
     ]);
     expect([files, posted]).toEqual([[], [["info", "No MatchClaim table loaded."]]]);
     posted.length = 0;
-    session.grant(sharedFolder(), "shared");
+    session.folders.grant(sharedFolder(), "shared");
     const part = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
     await expect.poll(() => posted.length).toBe(1);
     expect(posted).toEqual([["info", "Loaded the MatchClaims of tables/MatchClaim/."]]);
@@ -344,7 +344,7 @@ describe("folders a workspace names", () => {
     expect(session.open(await sharedWorkspace())).toBe(null);
     await session.loadNamedTables();
     await expect.poll(() => posted.length).toBe(1);
-    expect(session.missingFolders()).toEqual([]);
+    expect(session.folders.missingFolders()).toEqual([]);
     expect(posted).toEqual([["info", "Loaded the MatchClaims of tables/MatchClaim/."]]);
     expect(files).toHaveLength(1);
   });
@@ -367,7 +367,7 @@ describe("granting what was handed over", () => {
       "handel.tts.yaml": held("handel.tts.yaml"),
     });
     answer = { folder: tableless };
-    session.grant(tableless, "shared");
+    session.folders.grant(tableless, "shared");
     await expect.poll(() => posted.length).toBe(1);
     expect(posted).toEqual([
       [
@@ -408,7 +408,7 @@ describe("granting what was handed over", () => {
     const [b = ""] = await importing(session, choice, ["m.tts.yaml"]);
     const { manifests } = session.store.view.settings;
     expect([manifests[a]?.folder, manifests[b]?.folder]).toEqual(["data", "data (2)"]);
-    expect([session.missingFolders(), posted]).toEqual([[], []]);
+    expect([session.folders.missingFolders(), posted]).toEqual([[], []]);
     // Each block's place is its own folder, whose files are its own.
     const texts = await Promise.all(
       [a, b].map(async (block) => {
@@ -500,7 +500,7 @@ describe("granting what was handed over", () => {
     await session.loadNamedTables();
     posted.length = 0;
     const choice = await session.scan([sharedFolder()], []);
-    expect(session.missingFolders()).toEqual([]);
+    expect(session.folders.missingFolders()).toEqual([]);
     expect(choice.packages.map(({ manifests }) => manifests.map(({ openAs }) => openAs))).toEqual([
       [blockNamed(session, "Bach"), blockNamed(session, "Handel")],
     ]);
@@ -517,7 +517,7 @@ describe("granting what was handed over", () => {
         matchesShown: () => shownNow,
       });
       expect(session.open(await sharedWorkspace())).toBe(null);
-      session.grant(sharedFolder(), "shared");
+      session.folders.grant(sharedFolder(), "shared");
       await session.loadNamedTables();
       expect([files.length, posted]).toEqual([
         1,
@@ -627,12 +627,12 @@ describe("the server's folder by path", () => {
   it("keeps the run's folder granted in the next workspace, and no other", async () => {
     const session = sessionOf([], { files: served().files });
     await session.openServerPath("story/step1.tts.yaml", "LayerIt");
-    session.grant(heldFolder("other", {}), "other");
+    session.folders.grant(heldFolder("other", {}), "other");
     const workspace = await sharedWorkspace();
     expect(session.open(workspace.replace(/"shared"/gu, '"LayerIt"'))).toBe(null);
-    expect(session.missingFolders()).toEqual([]);
+    expect(session.folders.missingFolders()).toEqual([]);
     expect(session.open(await sharedWorkspace())).toBe(null);
-    expect(session.missingFolders()).toEqual(["shared"]);
+    expect(session.folders.missingFolders()).toEqual(["shared"]);
   });
 });
 
@@ -661,10 +661,10 @@ describe("old locations", () => {
         'The file of the manifest "Bach" (../story/step1.yaml) cannot be found in a granted folder: its location leads outside the workspace\'s folder.',
       ],
     ]);
-    expect(session.missingFolders()).toEqual([]);
+    expect(session.folders.missingFolders()).toEqual([]);
     posted.length = 0;
     expect(session.open(located("story/step1.yaml"))).toBe(null);
-    expect([posted, session.missingFolders()]).toEqual([[], [""]]);
+    expect([posted, session.folders.missingFolders()]).toEqual([[], [""]]);
   });
 });
 

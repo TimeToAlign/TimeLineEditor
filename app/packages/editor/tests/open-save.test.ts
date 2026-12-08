@@ -726,7 +726,11 @@ describe("a folder the server was started on", () => {
       kind: "workspace",
       refusal: null,
     });
-    expect([opened.path, opened.fileName, opened.missingFolders()]).toEqual([SAVED, SAVED, []]);
+    expect([opened.path, opened.fileName, opened.folders.missingFolders()]).toEqual([
+      SAVED,
+      SAVED,
+      [],
+    ]);
     record.reads.length = 0;
     await opened.loadNamedTables();
     expect([record.reads, questions]).toEqual([[TABLE], []]);

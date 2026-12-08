@@ -43,7 +43,6 @@ import type {
   Workspace,
 } from "@timetoalign/tilie-core";
 import {
-  compareCodePoints,
   createStore,
   ErrorCode,
   emptyWorkspace,
@@ -64,7 +63,6 @@ import {
 import { stacksFromMatchClaims, statesStacks } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
-import { SvelteMap } from "svelte/reactivity";
 import type { Example } from "./examples.ts";
 import type { Opened } from "./files.ts";
 import {
@@ -74,8 +72,6 @@ import {
   manifestFileKind,
   manifestFileName,
   openFiles,
-  openFolder,
-  openZip,
   saveFile,
   savesByDownload,
   UNTITLED,
@@ -85,12 +81,12 @@ import {
   ZIP_FILE,
   zipFileName,
 } from "./files.ts";
+import { FolderGrants } from "./folderGrants.svelte.ts";
 import { nameCommand } from "./inspector/properties.ts";
 import { sameSelection } from "./inspector/selection.ts";
 import { editorName } from "./inspector/words.ts";
 import {
   type AskTables,
-  type BlockPlace,
   fileNameOf,
   HOW_TO_START_A_SERVER,
   type LoadedTable,
@@ -433,19 +429,6 @@ export class WorkspaceSession {
   handle: FileSystemFileHandle | null = null;
   /** Where Save writes back to through the server: the workspace file's path from its root. */
   path: string | null = null;
-  /**
-   * The folders the user granted, by the name the workspace's blocks name
-   * them by (`ManifestFile.folder`; `""` the workspace's own folder). A name
-   * names one folder: a source chosen while another is granted under its
-   * name takes another (`#nameFor`); only the missing-folder question
-   * grants a source in place of a name (`grant`). A new workspace starts
-   * with none but the run's server folder (`#runFolder`).
-   */
-  readonly #granted = new SvelteMap<string, FolderSource>();
-  /** The folder the local server was started on (`openServerPath`), granted in every workspace of the run; `null` while none. */
-  #runFolder: FolderSource | null = null;
-  /** The name a scan gave each source it read that was not granted (`#nameFor`), which its import grants it under. */
-  readonly #proposed = new WeakMap<FolderSource, string>();
   /** What a scan read of each candidate: its text and its bytes' digest, so an import reads nothing twice. */
   readonly #scanned = new WeakMap<Candidate, Scanned>();
   /** The manifest files of the view they were made of (`#filesOf`). */
@@ -458,6 +441,8 @@ export class WorkspaceSession {
   readonly dirty: boolean = $derived(!sameView(this.live.view, this.savedView));
   /** The MatchClaim tables of the open workspace's blocks, held for the session, never written to its file. */
   readonly tables: MatchClaimTables;
+  /** The folders granted to the open workspace, by the name its blocks name them by. */
+  readonly folders: FolderGrants;
 
   #selection: Selection = $state.raw(NOTHING_SELECTED);
   /** The view the session last followed: a block hidden there and shown now is shown again (`#changed`). */
@@ -483,11 +468,15 @@ export class WorkspaceSession {
 
   constructor(options: SessionOptions) {
     this.#options = options;
+    this.folders = new FolderGrants({
+      view: () => this.store.view,
+      granted: (name) => this.#loadWaiting(name),
+    });
     this.tables = new MatchClaimTables(options.matchClaims ?? null, {
       ask: options.askTables ?? null,
       computes: options.computes,
-      place: (block) => this.#placeOf(block),
-      grant: (source, name) => this.grant(source, name),
+      place: (block) => this.folders.placeOf(block),
+      grant: (source, name) => this.folders.grant(source, name),
       failure: options.healthFailure,
       manifestOf: (block) => this.store.view.blocks[block]?.manifest,
       held: (block, loaded) => this.#recordStacks(block, loaded),
@@ -558,8 +547,7 @@ export class WorkspaceSession {
     this.tables.clear();
     this.#askedMeanwhile = null;
     // A workspace's folders are its own: the next one names its own, granted anew.
-    this.#granted.clear();
-    if (this.#runFolder !== null) this.#granted.set(this.#runFolder.name, this.#runFolder);
+    this.folders.clear();
     this.store = next;
     this.#lastView = next.view;
     this.#openings = next.openings;
@@ -627,12 +615,12 @@ export class WorkspaceSession {
     const server = this.#options.files?.() ?? null;
     if (server === null) throw new Error(`${path} was asked of a server that offers no files`);
     const source = fromServer(server, name);
-    this.#runFolder = source;
-    this.grant(source, name);
+    this.folders.setRunFolder(source);
+    this.folders.grant(source, name);
     if (isWorkspaceFile(path)) {
       const text = await (await server.readFile(path)).text();
       const refusal = this.open(text, baseName(path), null, path);
-      if (refusal === null) this.grant(fromServer(below(server, folderOf(path)), name), "");
+      if (refusal === null) this.folders.grant(fromServer(below(server, folderOf(path)), name), "");
       return { kind: "workspace", refusal };
     }
     if (path === "") return { kind: "folder", choice: await this.scan([source], []) };
@@ -649,29 +637,19 @@ export class WorkspaceSession {
     return { kind: "folder", choice: { packages: [], loose, problems } };
   }
 
-  /** Let the user choose a folder in the system's folder dialog (`openFolder`); `null` when they cancel. */
-  chooseFolder(): Promise<FolderSource | null> {
-    return openFolder();
-  }
-
-  /** Let the user choose a zip file packing a folder (`openZip`); `null` when they cancel. */
-  chooseZip(): Promise<FolderSource | null> {
-    return openZip();
+  /** The manifest files of the open view's blocks (`ManifestFiles`), made once for each view. */
+  #filesOf(): ManifestFiles {
+    const { view } = this.store;
+    if (this.#files?.view !== view) this.#files = { view, files: new ManifestFiles(view) };
+    return this.#files.files;
   }
 
   /**
-   * Grant `source` under the name `as`, in place of any source granted
-   * under it (what the missing-folder question does, and the run's server
-   * folder): the blocks whose manifest files name that folder read their
-   * files through it from now on, and the MatchClaim tables that were
-   * waiting for it are read (`MatchClaimTables.loadWaiting`), what they say
-   * posted (`report`), a failure posted as an error. A folder granted under
-   * a name stands for the folder of that name, whatever its own; the
-   * workspace's own folder is granted as `""`. A source the user hands over
-   * otherwise is granted under a name of its own (`#nameFor`).
+   * Read the MatchClaim tables that were waiting for the folder granted as
+   * `as` (`MatchClaimTables.loadWaiting`), what they say posted (`report`),
+   * a failure posted as an error.
    */
-  grant(source: FolderSource, as: string): void {
-    this.#granted.set(as, source);
+  #loadWaiting(as: string): void {
     this.tables
       .loadWaiting(as, (block) => this.store.view.blocks[block]?.manifest)
       .then(
@@ -682,87 +660,6 @@ export class WorkspaceSession {
             `The MatchClaim tables waiting for ${as === "" ? "the workspace's folder" : `the folder ${as}`} were not loaded: ${messageOf(error)}`,
           ),
       );
-  }
-
-  /**
-   * The name a source not granted is granted under: its own, where no
-   * source is granted under it and `reserved` does not hold it (a folder
-   * the blocks name that is missing is taken to be this one); else its own
-   * followed by the first number free, `data (2)`, `data (3)`…, past every
-   * name granted, named by a block's manifest file, or in `reserved`.
-   */
-  #nameFor(source: FolderSource, reserved: ReadonlySet<string>): string {
-    if (!this.#granted.has(source.name) && !reserved.has(source.name)) return source.name;
-    const taken = new Set([...this.#granted.keys(), ...reserved]);
-    for (const file of Object.values(this.store.view.settings.manifests))
-      if (file.path !== undefined) taken.add(file.folder ?? "");
-    for (let number = 2; ; number += 1) {
-      const name = `${source.name} (${number})`;
-      if (!taken.has(name)) return name;
-    }
-  }
-
-  /**
-   * Grant `source` unless it is granted already, under the name its scan
-   * gave it where that is still free, else under `#nameFor`'s; the name it
-   * is granted under.
-   */
-  #granting(source: FolderSource): string {
-    const granted = this.#grantedAs(source);
-    if (granted !== null) return granted;
-    const proposed = this.#proposed.get(source);
-    const name =
-      proposed !== undefined && !this.#granted.has(proposed)
-        ? proposed
-        : this.#nameFor(source, new Set());
-    this.grant(source, name);
-    return name;
-  }
-
-  /**
-   * The names of the folders the open workspace's blocks name that are not
-   * granted, by code point: a block's manifest file stating a `path` names
-   * its `folder`, or, without one, the workspace's own folder, `""`.
-   */
-  missingFolders(): readonly string[] {
-    const { view } = this.store;
-    const names = new Set<string>();
-    for (const block of Object.keys(view.blocks)) {
-      const file = view.settings.manifests[block];
-      if (file?.path === undefined) continue;
-      const name = file.folder ?? "";
-      if (!this.#granted.has(name)) names.add(name);
-    }
-    return [...names].sort(compareCodePoints);
-  }
-
-  /** Where block `block`'s manifest file lies (`BlockPlace`): `null` where its file states no path. */
-  #placeOf(block: string): BlockPlace | null {
-    const file = this.store.view.settings.manifests[block];
-    if (file?.path === undefined) return null;
-    const name = file.folder ?? "";
-    const source = this.#granted.get(name);
-    return source === undefined ? { missing: name, path: file.path } : { source, path: file.path };
-  }
-
-  /** The manifest files of the open view's blocks (`ManifestFiles`), made once for each view. */
-  #filesOf(): ManifestFiles {
-    const { view } = this.store;
-    if (this.#files?.view !== view) this.#files = { view, files: new ManifestFiles(view) };
-    return this.#files.files;
-  }
-
-  /** The name `source` is granted under, else the one it would be granted under (`#proposed`, `#nameFor`): the folder its candidates name. */
-  #folderName(source: FolderSource): string {
-    return (
-      this.#grantedAs(source) ?? this.#proposed.get(source) ?? this.#nameFor(source, new Set())
-    );
-  }
-
-  /** The name `source` itself is granted under; `null` where it is not granted. */
-  #grantedAs(source: FolderSource): string | null {
-    for (const [name, granted] of this.#granted) if (granted === source) return name;
-    return null;
   }
 
   /**
@@ -938,25 +835,25 @@ export class WorkspaceSession {
    * blocks name and no source is granted under (`missingFolders`) is taken
    * to be that folder and granted under its name at once, whether or not
    * anything is imported from it; every other folder not granted is given
-   * the name it will be granted under (`#nameFor`, two of one name in one
+   * the name it will be granted under (`FolderGrants.nameFor`, two of one name in one
    * scan told apart too), which its candidates name.
    */
   async scan(sources: readonly FolderSource[], files: readonly File[]): Promise<ImportChoice> {
     const packages: PackageChoice[] = [];
     const loose: Candidate[] = [];
     const problems: string[] = [];
-    const missing = new Set(this.missingFolders());
+    const missing = new Set(this.folders.missingFolders());
     const reserved = new Set<string>();
     for (const source of sources) {
-      if (this.#grantedAs(source) !== null) continue;
+      if (this.folders.grantedAs(source) !== null) continue;
       if (missing.has(source.name)) {
         missing.delete(source.name);
-        this.grant(source, source.name);
+        this.folders.grant(source, source.name);
         continue;
       }
-      const name = this.#nameFor(source, reserved);
+      const name = this.folders.nameFor(source, reserved);
       reserved.add(name);
-      this.#proposed.set(source, name);
+      this.folders.propose(source, name);
     }
     for (const source of sources) {
       const paths = await source.files();
@@ -1057,7 +954,7 @@ export class WorkspaceSession {
    * does. For a file given alone (`source` `null`): the block whose
    * manifest file's digest is the bytes'. For a file of a folder: the block
    * whose manifest file names the same path in the same folder (by the name
-   * it is granted under, `#folderName`); or names the same path, with the
+   * it is granted under, `FolderGrants.folderName`); or names the same path, with the
    * same digest, in a folder of the source's own name (the same folder
    * chosen again, granted under another name, `data (2)`); or lies in no
    * folder (a file picked alone) and has the same digest. The same bytes in
@@ -1071,7 +968,7 @@ export class WorkspaceSession {
     digest: string,
     files: ManifestFiles = this.#filesOf(),
   ): BlockId | null {
-    const folder = source === null ? null : this.#folderName(source);
+    const folder = source === null ? null : this.folders.folderName(source);
     for (const [block, file] of files.near(path, digest)) {
       const equal = file.sha256 === digest;
       if (source === null || folder === null) {
@@ -1085,7 +982,7 @@ export class WorkspaceSession {
       if (file.path !== path) continue;
       const named = file.folder ?? "";
       if (named === folder) return block;
-      if (equal && (this.#granted.get(named)?.name ?? named) === source.name) return block;
+      if (equal && (this.folders.get(named)?.name ?? named) === source.name) return block;
     }
     return null;
   }
@@ -1121,7 +1018,7 @@ export class WorkspaceSession {
     const texts: Incoming[] = [];
     for (const { candidate, hidden } of chosen) {
       const { source, path, label } = candidate;
-      if (source !== null) this.#granting(source);
+      if (source !== null) this.folders.granting(source);
       const scanned = this.#scanned.get(candidate) ?? (await scannedOf(source, path));
       if (scanned === null) {
         left.unread.push({ label, folder: source?.name });
@@ -1332,7 +1229,7 @@ export class WorkspaceSession {
     try {
       const text = await example.text();
       const served = example.source;
-      if (served !== undefined) this.#granting(served.folder);
+      if (served !== undefined) this.folders.granting(served.folder);
       const incoming: Incoming = {
         source: served?.folder ?? null,
         path: served?.path ?? example.label,
@@ -1417,7 +1314,7 @@ export class WorkspaceSession {
       }
       const file: ManifestFile = {
         ...read.file,
-        ...(source === null ? {} : { folder: this.#folderName(source), path }),
+        ...(source === null ? {} : { folder: this.folders.folderName(source), path }),
         sha256: digest,
       };
       added.set(id, file);
@@ -1593,8 +1490,7 @@ export class WorkspaceSession {
       const block = view.blocks[id];
       if (block === undefined) return [];
       const file = manifestFileOf(view.settings, id);
-      const source =
-        file.path === undefined ? null : (this.#granted.get(file.folder ?? "") ?? null);
+      const source = file.path === undefined ? null : (this.folders.get(file.folder ?? "") ?? null);
       return [{ manifest: block.manifest, file, source, table: this.tables.of(id) }];
     });
     const whole = scope === "workspace";

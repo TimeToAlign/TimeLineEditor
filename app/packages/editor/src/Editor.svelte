@@ -441,7 +441,7 @@ async function importFrom(choice: ImportChoice, where: string): Promise<readonly
 /** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
 async function openFolder(): Promise<void> {
   try {
-    const source = await session.chooseFolder();
+    const source = await session.folders.chooseFolder();
     if (source !== null) await importFrom(await session.scan([source], []), source.name);
   } catch (error) {
     post("error", `The folder could not be opened: ${messageOf(error)}`);
@@ -483,7 +483,7 @@ async function openDropped(items: DataTransferItemList): Promise<void> {
  * more.
  */
 async function askMissingFolders(): Promise<void> {
-  for (const name of session.missingFolders()) {
+  for (const name of session.folders.missingFolders()) {
     const question =
       name === ""
         ? "Choose the folder this workspace was saved in."
@@ -496,9 +496,11 @@ async function askMissingFolders(): Promise<void> {
     if (answer !== "Choose folder…" && answer !== "Choose zip file…") return;
     try {
       const source =
-        answer === "Choose folder…" ? await session.chooseFolder() : await session.chooseZip();
+        answer === "Choose folder…"
+          ? await session.folders.chooseFolder()
+          : await session.folders.chooseZip();
       if (source === null) return;
-      session.grant(source, name);
+      session.folders.grant(source, name);
     } catch (error) {
       post("error", `The folder could not be opened: ${messageOf(error)}`);
       return;
