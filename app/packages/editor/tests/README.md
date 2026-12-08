@@ -1312,7 +1312,11 @@ its copyright lines; Noto Music, OFL-1.1, by `fonts/NotoMusic-LICENSE`,
 whose every copyright line, a line starting "Copyright" and a year, the
 attribution gives) and the title font (IBM
 Plex Mono, vendored in `fonts/`) by its own, whose every copyright line the
-attribution gives; the build emits each font once as an asset, the title
+attribution gives; the build emits each font once as an asset, each of
+the drawing's two fonts once as WOFF2 (`DejaVuSans-*.woff2`,
+`NotoMusic-Regular-*.woff2`, which the canvas loads) and once as TrueType
+(`DejaVuSans-*.ttf`, `NotoMusic-Regular-*.ttf`, which an export embeds or
+packs), the title
 font byte-equal to the vendored file (SHA-256 `ba204497…b350`, 49,248
 bytes); `THIRD_PARTY_NOTICES.txt` holds every full licence text in order,
 the icons and the three fonts last (DejaVu Sans, Noto Music, IBM Plex

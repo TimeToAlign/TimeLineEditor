@@ -121,6 +121,8 @@ describe("the attributions", () => {
     expect(others[0]?.copyright.map((line) => flowLicence.includes(line))).toEqual([true]);
     expect(assets.filter((name) => /^DejaVuSans-.*\.ttf$/.test(name)).length).toBe(1);
     expect(assets.filter((name) => /^NotoMusic-Regular-.*\.ttf$/.test(name)).length).toBe(1);
+    expect(assets.filter((name) => /^DejaVuSans-.*\.woff2$/.test(name)).length).toBe(1);
+    expect(assets.filter((name) => /^NotoMusic-Regular-.*\.woff2$/.test(name)).length).toBe(1);
     const licence = schemaFontLicence("DejaVuSans-LICENSE");
     expect(others[1]?.copyright.length).toBe(2);
     for (const line of others[1]?.copyright ?? []) {

@@ -2885,7 +2885,10 @@ in the second. Each slot then shows one node per block of its workspace and
 each editor's `text()` equals its fixture byte for byte; both bundled
 faces, DejaVu Sans and Noto Music, are loaded (`document.fonts.check`, and
 the one face of each family `loaded`) from `assets/` beside the bundle, two
-`.ttf` requests answered 200, which proves the relative font URLs; no request goes to an `/api/` path and no test hook is installed. A
+`.woff2` requests (`DejaVuSans-*.woff2`, `NotoMusic-Regular-*.woff2`; the
+inspector's title font is a WOFF2 file too) answered 200, which proves the
+relative font URLs, and no
+`.ttf` request (the TrueType files are fetched by an export alone); no request goes to an `/api/` path and no test hook is installed. A
 drag in the first slot changes that editor's text alone, and the host's
 body margin (7px) and title survive it. Ctrl/Cmd+S on the host's input and
 Ctrl/Cmd+Z on its body reach the host with `defaultPrevented` false, read

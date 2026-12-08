@@ -160,10 +160,15 @@ test("each slot draws its own workspace with the bundled faces, asking no server
       }));
     }, DRAWING_FACES),
   ).toEqual(DRAWING_FACES.map(() => ({ statuses: ["loaded"], check: true })));
-  const fonts = requests.filter((request) => request.url().endsWith(".ttf"));
-  expect(fonts.map((request) => new URL(request.url()).pathname)).toEqual(
-    DRAWING_FACES.map(() => expect.stringMatching(/^\/tilie\/assets\/[^/]+\.ttf$/)),
+  // The drawing's faces only: the inspector's title font is a WOFF2 file too.
+  const fonts = requests.filter((request) =>
+    /\/(DejaVuSans|NotoMusic-Regular)-[^/]+\.woff2$/.test(request.url()),
   );
+  expect(fonts.map((request) => new URL(request.url()).pathname).sort()).toEqual([
+    expect.stringMatching(/^\/tilie\/assets\/DejaVuSans-[^/]+\.woff2$/),
+    expect.stringMatching(/^\/tilie\/assets\/NotoMusic-Regular-[^/]+\.woff2$/),
+  ]);
+  expect(requests.filter((request) => request.url().endsWith(".ttf"))).toEqual([]);
   expect(
     await Promise.all(fonts.map(async (request) => (await request.response())?.status())),
   ).toEqual(DRAWING_FACES.map(() => 200));
