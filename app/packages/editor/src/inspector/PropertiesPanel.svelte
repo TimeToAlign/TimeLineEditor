@@ -463,7 +463,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
             dispatchMembership(row.command);
           }}
         />
-        {row.label}
+        <span title={row.label === row.id ? undefined : row.id}>{row.label}</span>
       </label>
     {/each}
   </fieldset>

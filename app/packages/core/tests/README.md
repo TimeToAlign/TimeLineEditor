@@ -6810,7 +6810,13 @@ the parity table's manifest with its MeasureMap's expanded rows
    `form` 27/2, `b` 11/2, `b1` 11/2 (`b2` starts at 14); at 32 `form` 32,
    `c` 12, `c1` 12. Given `b`, then `a`, at 8 the parts are `form`, `b`,
    `a`.
-6. **Rows.** `timestampRows` lists the parts top to bottom where the
+6. **Rows.** Each row is labelled: a coordinate by its timeline's
+   name, else its ID; a map by its `name`, else by the unit it converts
+   to (`seconds`), else, for a map without a target unit, its ID; the
+   map's ID is its row's `row.map`, which the flag and the Timestamp tab
+   show on request. The unnamed `cmap_5` and `cmap_6`, into seconds, are
+   labelled `seconds`; the unnamed `cmap_2` of
+   `groups/group_groupstamp.yaml`, into samples, `samples`. `timestampRows` lists the parts top to bottom where the
    reading crosses each timeline (the `ordinate` the caller gives the
    anchor and each member, canvas units growing downwards; the rows of
    one part by `mapOrdinates` too, below), stably (parts

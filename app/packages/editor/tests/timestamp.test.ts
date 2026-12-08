@@ -931,14 +931,19 @@ describe("coordinates, Editor", () => {
       [
         "Score",
         // Both maps are drawn above `score`'s line, the first nearest it.
-        [row("cmap_2", "1.6", "s"), row("cmap_1", "1536", "ticks"), row("coordinate", "16/5", "♩")],
+        [row("seconds", "1.6", "s"), row("ticks", "1536", "ticks"), row("coordinate", "16/5", "♩")],
       ],
       // Read with its group: 16/5 × 12.5/12 = 10/3 seconds, a float, and × 44100 samples.
       [
         "Performance",
-        [row("cmap_3", "147000", "smp"), row("coordinate", "3.3333333333333335", "s")],
+        [row("samples", "147000", "smp"), row("coordinate", "3.3333333333333335", "s")],
       ],
     ]);
+    // An unnamed map's label carries its ID as its title; a coordinate's label none.
+    const titles = [...area("Coordinates").querySelectorAll('th[scope="row"]')].map((th) =>
+      th.getAttribute("title"),
+    );
+    expect(titles).toEqual(["cmap_2", "cmap_1", null, "cmap_3", null]);
   });
 
   it("list every timeline a named timestamp crosses, children included", () => {
@@ -1228,12 +1233,12 @@ describe("editing values", () => {
       pinAt(pin, q(7, 2)),
       "7/2",
     ]);
-    type(valueField("cmap_1 of Score"), "1920");
-    valueField("cmap_1 of Score").dispatchEvent(new Event("blur"));
+    type(valueField("ticks of Score"), "1920");
+    valueField("ticks of Score").dispatchEvent(new Event("blur"));
     flushSync();
     expect(inspector.shownPin()).toEqual(pinAt(pin, q(4)));
-    type(valueField("cmap_2 of Score"), "2.5");
-    press(valueField("cmap_2 of Score"), "Enter");
+    type(valueField("seconds of Score"), "2.5");
+    press(valueField("seconds of Score"), "Enter");
     expect([inspector.shownPin(), store.journal.length]).toEqual([pinAt(pin, q(5)), entries]);
   });
 

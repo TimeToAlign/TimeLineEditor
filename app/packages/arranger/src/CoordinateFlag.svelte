@@ -59,7 +59,9 @@ function isHovered(row: Row): boolean {
           data-hovered={isHovered(item.row)}
           data-primary={item.row.map === null && item.row.timeline === primary}
         >
-          <span class="tilie-coordinates-name">{item.row.map === null ? part.coordinateName : item.label}</span>
+          <span class="tilie-coordinates-name" title={item.row.map ?? undefined}
+            >{item.row.map === null ? part.coordinateName : item.label}</span
+          >
           <span class="tilie-coordinates-value" data-testid={item.row.map === null ? "coordinate" : undefined}
             >{rowValueText(item, decimals, part.counting)}</span
           >

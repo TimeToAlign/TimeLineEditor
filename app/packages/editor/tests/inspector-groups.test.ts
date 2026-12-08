@@ -307,6 +307,21 @@ describe("the mounted memberships", () => {
     expect(box("Groups", "Performance").disabled).toBe(false);
   });
 
+  it("labels a group without a name 'Unnamed group', its ID the title", () => {
+    const store = storeOf();
+    const target = { block: M, id: "group_2" };
+    expect(store.dispatch({ type: "set", changes: [{ target, values: { name: null } }] })).toBe(
+      null,
+    );
+    show(store, [CARD("score")]);
+    const spans = [...document.querySelectorAll("fieldset label span")];
+    expect(spans.map((span) => [span.textContent, span.getAttribute("title")])).toEqual([
+      ["Performance", "group_1"],
+      ["Unnamed group", "group_2"],
+    ]);
+    expect(box("Groups", "Unnamed group").checked).toBe(false);
+  });
+
   it("lists a group's members, a child indented", () => {
     show(storeOf(), [{ id: "group_1" }]);
     const labels = [...document.querySelectorAll("fieldset label")];

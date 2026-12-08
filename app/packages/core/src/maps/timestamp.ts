@@ -950,7 +950,8 @@ export const VALUELESS_TEXT = "no value: a length in the group is not known";
 /**
  * One row of a pinned timestamp as every reader lists it: its row, the
  * timeline it belongs to, its label (the timeline's name for its
- * coordinate; a map's name, else its ID), its value (`null` where it has
+ * coordinate; a map's name, else the unit it converts to, else its ID: the
+ * ID stays the row's `row.map`), its value (`null` where it has
  * none; a CombinationMap's outputs are one value), the text shown instead
  * of a missing value, and whether an edited value moves the timestamp.
  */
@@ -961,6 +962,11 @@ export interface TimestampRow {
   readonly value: Expressed | null;
   readonly missing: string | null;
   readonly editable: boolean;
+}
+
+/** A map's label: its name, else the unit it converts to, else (no target unit) its ID. */
+function mapLabel(map: TimestampMap): string {
+  return map.name ?? map.targetUnit ?? map.id;
 }
 
 /** The order of two ordinates, top first, an absent one after every present one. */
@@ -1009,13 +1015,13 @@ export function timestampRows(pin: Pin): TimestampRow[] {
     const maps = part.maps.map((map): TimestampRow => {
       const row: Row = { timeline, map: map.id };
       if (valueless) {
-        const label = map.name ?? map.id;
+        const label = mapLabel(map);
         return { row, timeline, label, value: null, missing: VALUELESS_TEXT, editable: false };
       }
       return {
         row,
         timeline,
-        label: map.name ?? map.id,
+        label: mapLabel(map),
         value: map.value,
         missing: map.value === null ? missingValueText(map) : null,
         editable: rowInvertible(pin.spec, row, reading),

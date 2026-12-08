@@ -42,7 +42,7 @@ import {
 export interface MembershipRow {
   /** The group's ID (`groupsOf`) or the timeline's (`membersOf`). */
   readonly id: string;
-  /** Its `name`, else its ID. */
+  /** Its `name`, else a timeline's ID or, for a group, `UNNAMED_GROUP`; its ID is the label's title. */
   readonly label: string;
   /** How deep a timeline lies below its root, 0 for a root; 0 for a group. */
   readonly depth: number;
@@ -189,6 +189,9 @@ interface Verdicts {
  * an undo back to a block once read finds it here. A block no view holds any
  * more is let go with its verdicts.
  */
+/** The label of a group without a name in the membership lists; its ID stays its title. */
+export const UNNAMED_GROUP = "Unnamed group";
+
 const verdicts = new WeakMap<Block, Verdicts>();
 
 /**
@@ -259,7 +262,7 @@ export function groupsOf(
     const command: SetCommand = { type: "set", changes };
     return {
       id: group.id,
-      label: group.name ?? group.id,
+      label: group.name ?? UNNAMED_GROUP,
       depth: 0,
       checked,
       mixed: members.length > 0 && !checked,

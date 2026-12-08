@@ -359,7 +359,7 @@ describe("the cross-section", () => {
       {
         row: row("performance", "cmap_2"),
         timeline: "performance",
-        label: "cmap_2",
+        label: "samples",
         value: null,
         missing: VALUELESS_TEXT,
         editable: false,
@@ -430,7 +430,7 @@ describe("the rows of a timestamp", () => {
       {
         row: row("recording", "cmap_5"),
         timeline: "recording",
-        label: "cmap_5",
+        label: "seconds",
         value: { unit: "seconds", numberType: "float", value: 2.2675736961451247 },
         missing: null,
         editable: true,
@@ -446,7 +446,7 @@ describe("the rows of a timestamp", () => {
       {
         row: row("excerpt", "cmap_6"),
         timeline: "excerpt",
-        label: "cmap_6",
+        label: "seconds",
         value: { unit: "seconds", numberType: "float", value: 1.2675736961451247 },
         missing: null,
         editable: true,

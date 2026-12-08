@@ -3750,6 +3750,12 @@ core's message, so the oracle is core's own nesting rule written out:
    the map `cmap_1`, for `score`'s card in the group editor of `group_1` or
    the timeline editor of `score`, and for `score` once `group_1` and
    `group_2` are removed (a manifest without groups).
+   A group without a name is labelled "Unnamed group", never by its ID,
+   and its ID is the label's title: after `set {block: M, id: "group_2"}
+   name: null`, `score`'s rows are "Performance" and "Unnamed group", the
+   second titled `group_2`. A named group's label is titled by its ID too
+   (`group_1`); a timeline's label in the Members is titled by its ID
+   where its name is shown.
 2. **The Members of a selected group** (`membersOf`). For `group_1`, and
    alike for its title: legend "Members", the rows `annotations`,
    `page`, `performance`, `recording`, `excerpt`, `score`, labelled by name
@@ -4353,7 +4359,11 @@ is read with it at the position × 12.5/12 (its drawn length over
 `1536` ticks, `16/5` ♩ (both maps drawn above `score`'s line, the first in
 the manifest nearest it), then Performance `cmap_3` `147000` smp and
 `3.3333333333333335` s (16/5 × 12.5/12 = 10/3, the nearest double; × 44100
-on the samples axis, an int). **The example workspace "Timestamps"**
+on the samples axis, an int). An unnamed map's row is labelled by the
+unit it converts to, its ID the row's title: the rows read "seconds",
+"ticks", "coordinate" for Score and "samples", "coordinate" for
+Performance, each map's row titled by its ID (`cmap_2`, `cmap_1`,
+`cmap_3`), a coordinate's row untitled. **The example workspace "Timestamps"**
 (the file the Examples menu opens, block `timestamps`): `score` (16
 quarters, fraction) with `bars` (×1/4 to whole notes, fraction), `tempo`
 (×1/2 to seconds, float), `ticks` (×480, int), in this canonical order,
@@ -4599,8 +4609,8 @@ quotient shown (`7…/1…` or `≈`), the pin at 7/10 times 0.1's binary value
 4. **Editing values.** Enter or leaving a field commits. On the unnamed
    pin at 16/5, `7/2` in "coordinate of Score" shows the pin at 7/2: the
    drawer's `shownPin()` equals `pinAt(pin, 7/2)`, the field shows `7/2`,
-   nothing journalled; `1920` in "cmap_1 of Score" gives the pin at 4 and
-   `2.5` in "cmap_2 of Score" the pin at 5 (the maps' inverses). On Theme,
+   nothing journalled; `1920` in "ticks of Score" (`cmap_1`) gives the pin at 4 and
+   `2.5` in "seconds of Score" (`cmap_2`) the pin at 5 (the maps' inverses). On Theme,
    `9/2` in "coordinate of Score" journals exactly `{type: "set", changes:
    [{target: {block: "timestamps", id: "theme"}, values: {coordinate:
    [9, 2]}}]}`, and `shownPin()` is the named pin read at 9/2; `4`, its

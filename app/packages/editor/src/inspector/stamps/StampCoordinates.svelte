@@ -202,7 +202,7 @@ async function copy(copied: string, what: string): Promise<void> {
               {@const claimed = through === "claimed" && row.row.map === null}
               {@const primary = group.primary === true && row.row.map === null}
               <tr data-row={row.key} class={{ claimed, primary }}>
-                <th scope="row">{row.label}</th>
+                <th scope="row" title={row.row.map ?? undefined}>{row.label}</th>
                 <td class="value" title={locked ? READ_ONLY : undefined}>
                   {#if row.numberType === null}
                     <span class="text">{row.text}</span>
