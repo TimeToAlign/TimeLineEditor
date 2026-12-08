@@ -923,12 +923,17 @@ function focusInput(element: HTMLInputElement): void {
     text-rendering: geometricPrecision;
   }
 
-  /* A cut name shown whole under the pointer, on an opaque face over what lies behind. */
-  .name[data-whole]:hover {
+  /*
+   * A cut name shown whole under the pointer and while the keyboard focus is in its row (on its
+   * buttons or its chunks; the row itself takes none), on an opaque face over what lies behind.
+   */
+  .name[data-whole]:hover,
+  .row:focus-within .name[data-whole] {
     z-index: 2;
   }
 
-  .name[data-whole]:hover::after {
+  .name[data-whole]:hover::after,
+  .row:focus-within .name[data-whole]::after {
     content: attr(data-whole);
     position: absolute;
     top: 0;
