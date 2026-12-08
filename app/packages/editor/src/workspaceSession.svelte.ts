@@ -16,26 +16,32 @@
  * back there.
  */
 
-import type { LiveStore, Pane, Selection } from "@timetoalign/tilie-arranger";
-import {
-  editedSelection,
-  existing,
-  liveStore,
-  NOTHING_SELECTED,
-  withoutHidden,
-} from "@timetoalign/tilie-arranger";
+import type { LiveStore, Pane } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type { FileServer } from "@timetoalign/tilie-client";
-import type { Address, LoadError, Problem, Store, View, Workspace } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  LoadError,
+  Problem,
+  Selection,
+  Store,
+  View,
+  Workspace,
+} from "@timetoalign/tilie-core";
 import {
   createStore,
   ErrorCode,
+  editedSelection,
   emptyWorkspace,
+  existing,
   isLoadError,
   JournalMismatchError,
+  NOTHING_SELECTED,
   outsideLocations,
   readWorkspace,
   sameView,
   WORKSPACE,
+  withoutHidden,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
 import type { Opened } from "./files.ts";

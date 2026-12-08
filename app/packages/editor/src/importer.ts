@@ -5,27 +5,26 @@
  * workspace holds already refused, and what was left out said.
  */
 
-import type { Pane, Selection } from "@timetoalign/tilie-arranger";
-import {
-  addCommand,
-  existing,
-  isSelected,
-  NOTHING_SELECTED,
-  selectionOf,
-} from "@timetoalign/tilie-arranger";
+import type { Pane } from "@timetoalign/tilie-arranger";
+import { addCommand } from "@timetoalign/tilie-arranger";
 import type {
   BlockId,
   LoadError,
   ManifestFile,
   Problem,
+  Selection,
   Store,
   View,
 } from "@timetoalign/tilie-core";
 import {
+  existing,
   importedManifest,
   isLoadError,
+  isSelected,
   mintBlockId,
+  NOTHING_SELECTED,
   readManifestFile,
+  selectionOf,
 } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";

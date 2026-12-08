@@ -10,17 +10,20 @@
  * and its type profiles, and gives the user, the profiles and the lookup to
  * every part through context.
  */
-import type {
-  LivePlacement,
-  ResizeMode,
-  TransientCommand,
-  Viewport,
-} from "@timetoalign/tilie-arranger";
-import { Canvas, isTextInput, KEYS, Pane, selectionOf, within } from "@timetoalign/tilie-arranger";
+import type { ResizeMode, Viewport } from "@timetoalign/tilie-arranger";
+import { Canvas, isTextInput, KEYS, Pane, within } from "@timetoalign/tilie-arranger";
 import type { Health, Server } from "@timetoalign/tilie-client";
 import { connect } from "@timetoalign/tilie-client";
-import type { Address, FlowReading, LoadError, Problem, Store } from "@timetoalign/tilie-core";
-import { isCommandError, readAddress, sameView } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  FlowReading,
+  LoadError,
+  Problem,
+  Store,
+  TransientCommand,
+} from "@timetoalign/tilie-core";
+import { isCommandError, readAddress, sameView, selectionOf } from "@timetoalign/tilie-core";
+import type { LivePlacement } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Snippet } from "svelte";
 import { onMount, tick, untrack } from "svelte";
