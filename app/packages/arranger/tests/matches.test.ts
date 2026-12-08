@@ -20,10 +20,9 @@ import {
 import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement, Drawing } from "@timetoalign/tilie-layout";
-import { groupCrossSections, lineAxes, raisedRoot } from "@timetoalign/tilie-layout";
+import { groupCrossSections, lineAxes, raisedRoot, seenOn } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { seenOn } from "../src/coordinates.ts";
 import type { MatchLines, MatchOverlay, Screen, ScreenCoordinate } from "../src/matches.ts";
 import {
   fadedPathsOf,

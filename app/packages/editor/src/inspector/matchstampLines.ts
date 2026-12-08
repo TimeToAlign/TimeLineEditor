@@ -9,7 +9,7 @@
  * arranger's; nothing here computes one.
  */
 
-import { inScreenOrder, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
+import { inScreenOrder } from "@timetoalign/tilie-arranger";
 import type {
   Granularity,
   Knots,
@@ -28,6 +28,7 @@ import {
 } from "@timetoalign/tilie-core";
 import { toRational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { namedPin, timelinePin } from "@timetoalign/tilie-layout";
 import type { ShownStamp, StampAnchor, StampCoordinate } from "./matchstamps.ts";
 import { matchStampsOf } from "./matchstamps.ts";
 import type { TimelineRows } from "./timestamp.ts";

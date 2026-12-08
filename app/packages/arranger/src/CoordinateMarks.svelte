@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { PlacedMarks } from "@timetoalign/tilie-layout";
 import {
   type CrossSection,
   crossSection,
@@ -8,7 +9,6 @@ import {
 } from "@timetoalign/tilie-layout";
 import { attributeText } from "@timetoalign/tilie-writers";
 import { ViewportPortal } from "@xyflow/svelte";
-import type { PlacedMarks } from "./coordinates.ts";
 
 /**
  * The wedge and the cross-section line of the hovered position and of the

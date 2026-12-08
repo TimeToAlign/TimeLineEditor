@@ -19,9 +19,10 @@
  * (`MatchClaimFilter`). The tab reads what it shows here once and hands it
  * to its sections.
  */
-import type { KnotsOf } from "@timetoalign/tilie-arranger";
+
 import { liveStore } from "@timetoalign/tilie-arranger";
 import type { Block, Manifest, Store } from "@timetoalign/tilie-core";
+import type { KnotsOf } from "@timetoalign/tilie-layout";
 import { raisedRoot } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";

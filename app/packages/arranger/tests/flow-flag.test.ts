@@ -8,8 +8,8 @@
 import type { Pin, View } from "@timetoalign/tilie-core";
 import { prettyText, timestampAt } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
+import { crossSectionSpec, flowFlagParts, namedPin, virtualCards } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import { crossSectionSpec, flowFlagParts, namedPin, virtualCards } from "../src/coordinates.ts";
 import { A, blockIn, viewOf } from "./support.ts";
 import {
   BY_HAND,

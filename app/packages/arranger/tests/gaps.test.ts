@@ -20,10 +20,16 @@ import {
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, GapEdge } from "@timetoalign/tilie-layout";
-import { holdingOf } from "@timetoalign/tilie-layout";
+import {
+  gapOf,
+  gapsOf,
+  holdingOf,
+  isDefaultGap,
+  piecesOf,
+  readingAt,
+} from "@timetoalign/tilie-layout";
 import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { readingAt } from "../src/coordinates.ts";
 import type { GapContext, GapModes, GapSubject } from "../src/gaps.ts";
 import {
   defaultsRemoval,
@@ -31,12 +37,8 @@ import {
   gapCommand,
   gapDrag,
   gapHoverAt,
-  gapOf,
   gapStep,
-  gapsOf,
   gapText,
-  isDefaultGap,
-  piecesOf,
   storedAs,
   subjectOf,
 } from "../src/gaps.ts";

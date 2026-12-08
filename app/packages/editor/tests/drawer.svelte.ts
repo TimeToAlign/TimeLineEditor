@@ -4,8 +4,9 @@
  * drawer mounted on its own (`mountDrawer`).
  */
 
-import type { KnotsOf, LiveStore } from "@timetoalign/tilie-arranger";
+import type { LiveStore } from "@timetoalign/tilie-arranger";
 import type { Selection } from "@timetoalign/tilie-core";
+import type { KnotsOf } from "@timetoalign/tilie-layout";
 import { mount } from "svelte";
 import type { DrawerSource } from "../src/drawer.svelte.ts";
 import { DrawerState, provideDrawer } from "../src/drawer.svelte.ts";

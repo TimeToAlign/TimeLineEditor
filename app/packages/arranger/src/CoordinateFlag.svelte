@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Pin, Row } from "@timetoalign/tilie-core";
-import { flagParts, flowFlagParts, rowValueText } from "./coordinates.ts";
+import { flagParts, flowFlagParts, rowValueText } from "@timetoalign/tilie-layout";
 import Flag from "./Flag.svelte";
 import { getNodeActions } from "./nodeActions.ts";
 

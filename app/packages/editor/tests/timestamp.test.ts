@@ -3,8 +3,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { KnotsOf } from "@timetoalign/tilie-arranger";
-import { liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
   Address,
@@ -30,7 +29,8 @@ import {
   timestampJson,
 } from "@timetoalign/tilie-core";
 import { fromFloat, Rational } from "@timetoalign/tilie-core/numbers";
-import { lineAxes } from "@timetoalign/tilie-layout";
+import type { KnotsOf } from "@timetoalign/tilie-layout";
+import { lineAxes, namedPin, timelinePin } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { TimeUnit } from "@timetoalign/timetoshare";
 import { dumps, fontMetrics } from "@timetoalign/timetoshare";

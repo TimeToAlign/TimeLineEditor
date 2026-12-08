@@ -34,31 +34,36 @@ import {
   toRational,
 } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
-import { lineAxes, raisedRoot, stackingOf, wedgeAt } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
-import { JsonFloat } from "@timetoalign/timetoshare";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   affordancesOf,
   axesOf,
   crossSectionSpec,
-  FrameCoalescer,
   flagParts,
-  flagPlace,
   groupScoped,
   lineAt,
+  lineAxes,
   linesOf,
-  MeasureKnotsSource,
-  type MeasureMapsAnswer,
   namedPin,
   pinnedPlace,
   placesAt,
   placeText,
+  raisedRoot,
   readingAt,
   readsGroup,
   rereadPin,
   rowValueText,
+  stackingOf,
   timelinePin,
+  wedgeAt,
+} from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
+import { JsonFloat } from "@timetoalign/timetoshare";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FrameCoalescer,
+  flagPlace,
+  MeasureKnotsSource,
+  type MeasureMapsAnswer,
 } from "../src/coordinates.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";

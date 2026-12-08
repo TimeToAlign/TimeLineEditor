@@ -84,6 +84,10 @@ export type {
 export { DEFAULT_PLACEMENT, DEFAULT_VIEW } from "./elements.ts";
 export type { StoredWidth, WidthForm } from "./elisions.ts";
 export { widthAs } from "./elisions.ts";
+export type { Counting, FlagPart, FlowFlagPart, FlowFlagRow } from "./flagText.ts";
+export { flagParts, flowFlagParts, placeText, rowValueText } from "./flagText.ts";
+export type { GapPiece } from "./gaps.ts";
+export { gapAt, gapOf, gapsOf, isDefaultGap, isGap, piecesOf, storedElision } from "./gaps.ts";
 export type { Bounds, Circle, LineGeometry, LineMark } from "./geometry.ts";
 export { boundsOf, brace, lineGeometry, wedgePoints } from "./geometry.ts";
 export { frameMemberLines, groupSpans, readsAcrossGroup } from "./groupstamps.ts";
@@ -135,5 +139,39 @@ export { cleanText, TextMeasure } from "./metrics.ts";
 export type { CutText } from "./names.ts";
 export { cutText } from "./names.ts";
 export { times } from "./numbers.ts";
+export type {
+  Affordance,
+  AffordanceSource,
+  KnotsOf,
+  LineHit,
+  MarkPlace,
+  Place,
+  PlacedMarks,
+  Reading,
+  SeenHolding,
+  ShownBlock,
+  VirtualCard,
+} from "./reading.ts";
+export {
+  affordancesOf,
+  axesOf,
+  crossSectionSpec,
+  groupScoped,
+  HIT_TOLERANCE,
+  holdsAt,
+  lineAt,
+  linesOf,
+  namedPin,
+  pinnedPlace,
+  placeOf,
+  placesAt,
+  readingAt,
+  readsGroup,
+  rereadPin,
+  rowOf,
+  seenOn,
+  timelinePin,
+  virtualCards,
+} from "./reading.ts";
 export type { WedgeCorner } from "./rotation.ts";
 export type { Span } from "./stacks.ts";

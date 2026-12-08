@@ -10,8 +10,7 @@
  * rotation a wedge is drawn with layout's.
  */
 
-import type { KnotsOf, Pane } from "@timetoalign/tilie-arranger";
-import { namedPin, readsGroup, rereadPin, timelinePin } from "@timetoalign/tilie-arranger";
+import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   AxisValue,
@@ -59,7 +58,14 @@ import {
   realOf,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
-import { raisedRoot } from "@timetoalign/tilie-layout";
+import type { KnotsOf } from "@timetoalign/tilie-layout";
+import {
+  namedPin,
+  raisedRoot,
+  readsGroup,
+  rereadPin,
+  timelinePin,
+} from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics, NumberType, Selector } from "@timetoalign/timetoshare";
 import { DEFAULTS, isJsonObject, TIMESTAMP_DISPLAY } from "@timetoalign/timetoshare";

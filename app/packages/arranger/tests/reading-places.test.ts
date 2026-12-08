@@ -12,17 +12,17 @@
 import type { Editing, Manifest, TimelineManifest, View } from "@timetoalign/tilie-core";
 import { DEFAULT_GRANULARITY, idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
 import { axisCoordinate, Rational, realOf, toRational } from "@timetoalign/tilie-core/numbers";
-import { raisedRoot } from "@timetoalign/tilie-layout";
-import { describe, expect, it } from "vitest";
-import type { FlagPart } from "../src/coordinates.ts";
+import type { FlagPart } from "@timetoalign/tilie-layout";
 import {
   axesOf,
   flagParts,
   groupScoped,
   placesAt,
+  raisedRoot,
   readingAt,
   timelinePin,
-} from "../src/coordinates.ts";
+} from "@timetoalign/tilie-layout";
+import { describe, expect, it } from "vitest";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
 import { A, blockIn, metrics, viewOf, withFullCards, withoutAncestorCards } from "./support.ts";

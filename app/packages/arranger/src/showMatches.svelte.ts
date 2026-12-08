@@ -1,6 +1,5 @@
 import type { Granularity, View } from "@timetoalign/tilie-core";
-import { raisedRoot } from "@timetoalign/tilie-layout";
-import { groupScoped, HIT_TOLERANCE } from "./coordinates.ts";
+import { groupScoped, HIT_TOLERANCE, raisedRoot } from "@timetoalign/tilie-layout";
 import type { Point } from "./gesture.ts";
 import type {
   MatchHit,

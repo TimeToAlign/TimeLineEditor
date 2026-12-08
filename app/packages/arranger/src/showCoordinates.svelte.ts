@@ -1,14 +1,14 @@
 import type { Granularity, Manifest, Pin } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
-import { raisedRoot } from "@timetoalign/tilie-layout";
-import type { KnotsOf, MarkPlace, MeasureMapsAnswer, PlacedMarks, Reading } from "./coordinates.ts";
+import type { Drawing, KnotsOf, MarkPlace, PlacedMarks, Reading } from "@timetoalign/tilie-layout";
 import {
-  MeasureKnotsSource,
   pinnedPlace,
   placeText,
+  raisedRoot,
   readingAt,
   readsGroup,
-} from "./coordinates.ts";
+} from "@timetoalign/tilie-layout";
+import type { MeasureMapsAnswer } from "./coordinates.ts";
+import { MeasureKnotsSource } from "./coordinates.ts";
 import { gapHoverAt } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { CanvasNodes } from "./nodes.svelte.ts";

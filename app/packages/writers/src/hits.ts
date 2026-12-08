@@ -5,23 +5,12 @@
  * (`hits.ts` there); this module adds only what reads a descriptor.
  */
 
-import type { BlockId, Editing, ElementAddress } from "@timetoalign/tilie-core";
+import type { BlockId, Editing } from "@timetoalign/tilie-core";
 import { assertNever, bandTimelineOf, inBlock } from "@timetoalign/tilie-core";
-import type { Drawing, DrawingPoint, Hit, Role } from "@timetoalign/tilie-layout";
+import type { AffordanceSource, Drawing, DrawingPoint, Hit, Role } from "@timetoalign/tilie-layout";
 import { bandAt, blockBox, boxAt, shapeBox } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "./descriptors.ts";
 import type { DescriptorSource } from "./source.ts";
-
-/**
- * What an affordance of the canvas stands for: a named timestamp the
- * drawing draws nothing of (`affordancesOf`), shown by the canvas alone, so
- * it names no element of the drawing, only the timestamp's address.
- */
-export interface AffordanceSource {
-  readonly kind: "affordance";
-  /** The named timestamp's address `{id}`. */
-  readonly address: ElementAddress;
-}
 
 /** What an element of a block node draws: a descriptor of the drawing, or an affordance. */
 export type CanvasSource = DescriptorSource | AffordanceSource;

@@ -48,10 +48,13 @@ import {
   anchorLine,
   crossSectionSegment,
   groupCrossSections,
+  holdsAt,
   lineAxes,
+  placesAt,
+  seenOn,
+  timelinePin,
 } from "@timetoalign/tilie-layout";
 import { attributeText } from "@timetoalign/tilie-writers";
-import { holdsAt, placesAt, seenOn, timelinePin } from "./coordinates.ts";
 import type { Point } from "./gesture.ts";
 
 /**

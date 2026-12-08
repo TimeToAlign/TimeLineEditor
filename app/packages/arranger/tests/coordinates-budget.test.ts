@@ -17,6 +17,7 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
+import { axesOf, crossSectionSpec, flagParts, readingAt } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import {
   SKELETON_PAGES,
@@ -24,7 +25,6 @@ import {
   SKELETON_TIMELINES,
   skeletonText,
 } from "../../core/tests/skeleton.ts";
-import { axesOf, crossSectionSpec, flagParts, readingAt } from "../src/coordinates.ts";
 import type { Point } from "../src/gesture.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";

@@ -10,7 +10,7 @@
 import type { Address, Manifest, ResolvedElement } from "@timetoalign/tilie-core";
 import { addressParts, assertNever, resolveElement } from "@timetoalign/tilie-core";
 import type { Hit } from "@timetoalign/tilie-layout";
-import { gapOf } from "./gaps.ts";
+import { gapOf } from "@timetoalign/tilie-layout";
 
 /** The ID of the timeline or region a resolved element stands for, or `null`. */
 function pickedId(resolved: ResolvedElement | undefined): string | null {

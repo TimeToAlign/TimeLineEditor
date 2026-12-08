@@ -38,9 +38,8 @@ import {
 import { windowsOf } from "@timetoalign/tilie-core/drawing";
 import { Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { CardAxis, Drawing, GapEdge, RegionElement } from "@timetoalign/tilie-layout";
-import { cardAxisOf, windowAxis, zeroOf } from "@timetoalign/tilie-layout";
+import { cardAxisOf, HIT_TOLERANCE, windowAxis, zeroOf } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
-import { HIT_TOLERANCE } from "../coordinates.ts";
 import { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "../edgeValues.ts";
 import type { Viewport } from "../focus.ts";
 import { stretchText } from "../gaps.ts";
