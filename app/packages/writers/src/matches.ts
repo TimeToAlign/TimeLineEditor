@@ -717,7 +717,7 @@ export function inScreenOrder<T>(
  * The flag of the potential MatchStamp `stamp`: every coordinate of it, and
  * with `groups` (above a timeline editor) every coordinate its groupstamps
  * read on the other members of their groups (`groups.groupstampAt`: the
- * scaled members of the coordinate's GroupStamp pin, the arranger's
+ * scaled members of the coordinate's GroupStamp pin, layout's
  * `timelinePin` read by the group, as the Matchstamp tab's Coordinates
  * read it), each value once per timeline. Each coordinate is a row written
  * as core's `prettyText` with `decimals` places, in the timeline's unit,
