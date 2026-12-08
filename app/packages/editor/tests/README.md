@@ -1120,6 +1120,15 @@ elsewhere, so changes here are not autosaved." when it does not, gives back
 a lock granted after it went, and writes nothing when it went during its
 recovery read. A failing storage is shown once and editing goes on.
 
+**A refused Web Lock** (`autosave-start.test.ts`). A Web Locks `request`
+that rejects (`new Error("locks refused")`) ends the claim: the autosave
+writes nothing (a change and a flush leave the slot `null`), and `post` was
+called exactly once, with `["error", "Autosave is not working, so unsaved
+changes cannot be recovered: locks refused"]`: the latched failure path, at
+level error (a failed storage operation); a second failure would not post
+again. Before, a rejected request left the claim pending for ever and
+autosave silently never started.
+
 ## Autosave during gestures and in idle time (`autosave-gestures.test.ts`)
 
 The autosave stays off the interaction path: a write that falls due waits

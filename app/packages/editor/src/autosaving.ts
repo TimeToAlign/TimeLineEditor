@@ -101,20 +101,39 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
     }));
   }
 
-  /** Hold the slot's lock until stopped; `false` when another editor holds it. */
-  function claim(): Promise<boolean> {
-    if (!("locks" in navigator) || navigator.locks === undefined) return Promise.resolve(true);
+  /**
+   * Hold the slot's lock until stopped: `"held"`, `"elsewhere"` when another
+   * editor holds it, `"failed"` when the browser refused the request (the
+   * failure shown).
+   */
+  function claim(): Promise<"held" | "elsewhere" | "failed"> {
+    if (!("locks" in navigator) || navigator.locks === undefined) return Promise.resolve("held");
+    const { locks } = navigator;
     return new Promise((resolve) => {
-      void navigator.locks.request(autosaveLock(slot), { ifAvailable: true }, (lock) => {
-        if (lock === null) {
-          resolve(false);
-          return undefined;
-        }
-        resolve(true);
-        return new Promise<void>((release) => {
-          releaseLock = release;
-        });
-      });
+      let answered = false;
+      const refused = (error: unknown) => {
+        if (answered) return;
+        answered = true;
+        failure(error);
+        resolve("failed");
+      };
+      try {
+        locks
+          .request(autosaveLock(slot), { ifAvailable: true }, (lock) => {
+            answered = true;
+            if (lock === null) {
+              resolve("elsewhere");
+              return undefined;
+            }
+            resolve("held");
+            return new Promise<void>((release) => {
+              releaseLock = release;
+            });
+          })
+          .catch(refused);
+      } catch (error) {
+        refused(error);
+      }
     });
   }
 
@@ -166,7 +185,8 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
       releaseLock?.();
       return;
     }
-    if (!claimed) {
+    if (claimed === "failed") return;
+    if (claimed === "elsewhere") {
       post(
         "warning",
         "Autosave of this workspace is active elsewhere, so changes here are not autosaved.",
