@@ -25,6 +25,7 @@ import {
   resolveAddress,
   selectedBand,
   selectionOf,
+  shownBlocksInOrder,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Arranged, GapEdge, PaneSource } from "@timetoalign/tilie-layout";
@@ -55,7 +56,6 @@ import {
 } from "./commands.ts";
 import type { GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, subjectOf } from "./gaps.ts";
-import { shownBlocksInOrder } from "./project.ts";
 
 /**
  * Whether `address` names cards that are ancestor cards alone (`docs/drawing.md` in TimeToShare,

@@ -14,12 +14,11 @@ import { anchorIndexOf, idAddress, inBlock, matchClaimColumns } from "@timetoali
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
-import { attributeText, descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
+import { attributeText, descriptorsOf, drawingOf, ownerOf } from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
 import { matchFlag, pathOf, stampOverlay } from "../src/matches.ts";
-import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
 import { G, GROUPSTAMP_FIXTURE } from "./groupTable.ts";

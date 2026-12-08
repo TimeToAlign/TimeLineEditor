@@ -13,9 +13,9 @@ import {
   stackingOf,
   TextMeasure,
 } from "@timetoalign/tilie-layout";
+import { ownerOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BlockNode } from "./node.ts";
-import { ownerOf } from "./selectionRules.ts";
 
 /** An axis-aligned rectangle: on the canvas, or in a drawing's own units. */
 export interface Rect {

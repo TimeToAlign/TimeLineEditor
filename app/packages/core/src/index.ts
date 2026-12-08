@@ -404,6 +404,7 @@ export type {
   WorkspaceSettings,
 } from "./workspace/view.ts";
 export {
+  blocksInOrder,
   CANVAS_DIRECTIONS,
   columnsOf,
   createView,
@@ -412,5 +413,6 @@ export {
   isRelativePath,
   manifestFileOf,
   matchClaimFilterOf,
+  shownBlocksInOrder,
   UNTITLED_WORKSPACE,
 } from "./workspace/view.ts";

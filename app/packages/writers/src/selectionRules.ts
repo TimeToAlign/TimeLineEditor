@@ -7,6 +7,8 @@
 
 import type {
   Address,
+  Block,
+  BlockId,
   Editing,
   ElementAddress,
   Manifest,
@@ -26,35 +28,56 @@ import {
   resolveElement,
   sameAddress,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, EditorChoice, Hit, Opening } from "@timetoalign/tilie-layout";
+import type {
+  Drawing,
+  DrawingPoint,
+  DrawnBox,
+  EditorChoice,
+  Hit,
+  Opening,
+} from "@timetoalign/tilie-layout";
 import {
   boxOf,
   editorsUnder,
   editorTargetOf,
   gapOf,
   hitForAddress,
+  insideOf,
   isBand,
   pressSelection,
   raisedRoot,
   workedBox,
 } from "@timetoalign/tilie-layout";
-import type { CanvasSource, Level } from "@timetoalign/tilie-writers";
-import { hitOf, resizes } from "@timetoalign/tilie-writers";
-import type { Point } from "./gesture.ts";
-import type { BlockNode } from "./node.ts";
-import { insideOf } from "./project.ts";
+import type { Level } from "./containers.ts";
+import { resizes } from "./containers.ts";
+import type { CanvasSource } from "./hits.ts";
+import { hitOf } from "./hits.ts";
+
+/**
+ * A block as a press reads it: its ID, the block, its drawing and the keys of
+ * the drawn addresses inside the edited element (the canvas's block node is
+ * one).
+ */
+export interface PressedBlock {
+  readonly id: BlockId;
+  readonly data: {
+    readonly block: Block;
+    readonly drawing: Drawing;
+    readonly inside: ReadonlySet<string>;
+  };
+}
 
 /** What a pointer or key target on the canvas is, read once from its event. */
 export interface Pressed {
   /** The block node it lies in; `undefined` off every block. */
-  readonly node: BlockNode | undefined;
+  readonly node: PressedBlock | undefined;
   /**
    * What it draws, a descriptor or an affordance; `null` for anything else
    * (the node, the drawing's `<svg>`).
    */
   readonly source: CanvasSource | null;
   /** The drawing point under the pointer; `null` without one (a key) or off a drawing. */
-  readonly point: Point | null;
+  readonly point: DrawingPoint | null;
   /** Whether it is the empty pane. */
   readonly pane: boolean;
 }
@@ -321,7 +344,7 @@ export interface Resizable {
  */
 export function resizableOf(
   selection: Selection,
-  nodes: ReadonlyMap<string, BlockNode>,
+  nodes: ReadonlyMap<string, PressedBlock>,
   editing: Editing | null,
   level: Level,
 ): Resizable | undefined {

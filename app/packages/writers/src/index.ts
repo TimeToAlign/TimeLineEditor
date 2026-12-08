@@ -65,6 +65,8 @@ export {
 } from "./items.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
+export type { NodeRect } from "./places.ts";
+export { ARRANGEMENT_GAP, arrangedPlaces, blockPlaces, packingOrigin } from "./places.ts";
 export type { Delta, Handle, ResizeMode, Solved } from "./resize.ts";
 export {
   blockStretchPlaces,
@@ -77,6 +79,29 @@ export {
   SIDES,
   solve,
 } from "./resize.ts";
+export type {
+  DoubleClick,
+  Owner,
+  Pressed,
+  PressedBlock,
+  Resizable,
+  Tap,
+} from "./selectionRules.ts";
+export {
+  clickedAt,
+  DONE,
+  doubleClickAt,
+  doubleTap,
+  editorsAt,
+  hitAt,
+  holdingMatchStamp,
+  ON_PANE,
+  openable,
+  ownerOf,
+  pressedIn,
+  RECENTRE,
+  resizableOf,
+} from "./selectionRules.ts";
 export type { DescriptorSource } from "./source.ts";
 export type { EmbeddedFonts, SvgOptions } from "./svg.ts";
 export { attributeText, descriptorSvg, writeSvg } from "./svg.ts";

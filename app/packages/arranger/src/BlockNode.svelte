@@ -11,7 +11,7 @@ import {
   TextMeasure,
 } from "@timetoalign/tilie-layout";
 import type { CanvasSource, Descriptor } from "@timetoalign/tilie-writers";
-import { attributeText, raisedLayers } from "@timetoalign/tilie-writers";
+import { attributeText, type Owner, ownerOf, raisedLayers } from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
@@ -73,7 +73,6 @@ import {
 import { NodeSlides } from "./nodeSlides.svelte.ts";
 import type { ChunkRef, LitChunk } from "./ribbons.ts";
 import { allLights, chunkOf, chunkZones, litSpans } from "./ribbons.ts";
-import { type Owner, ownerOf } from "./selectionRules.ts";
 
 /**
  * Svelte Flow passes every node prop; the node reads its data and where it

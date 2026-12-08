@@ -28,7 +28,7 @@ import {
   piecesOf,
   readingAt,
 } from "@timetoalign/tilie-layout";
-import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
+import { descriptorsOf, drawingOf, pressedIn } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { GapContext, GapModes, GapSubject } from "../src/gaps.ts";
 import {
@@ -46,7 +46,6 @@ import { elementsInRect } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import { pickable } from "../src/picking.ts";
 import { project } from "../src/project.ts";
-import { pressedIn } from "../src/selectionRules.ts";
 import { A, blockIn, changed, metrics, storeOf, viewOf, withAutoElisions } from "./support.ts";
 
 const STORED = viewOf({ id: A, fixture: "bundles/bundle_elisions_stored" });

@@ -21,7 +21,7 @@ import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement, Drawing } from "@timetoalign/tilie-layout";
 import { groupCrossSections, lineAxes, raisedRoot, seenOn } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import { drawingOf, holdingMatchStamp, ownerOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { MatchLines, MatchOverlay, Screen, ScreenCoordinate } from "../src/matches.ts";
 import {
@@ -39,7 +39,6 @@ import {
   screenPlace,
   stampOverlay,
 } from "../src/matches.ts";
-import { holdingMatchStamp, ownerOf } from "../src/selectionRules.ts";
 import { G, GROUPSTAMP_FIXTURE } from "./groupTable.ts";
 import { BELIEVED, D, NAMED, NAMED_IN_D, OTHER, SCORE, T, TAKE_1, TAKE_2 } from "./matchTables.ts";
 import {

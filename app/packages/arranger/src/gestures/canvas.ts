@@ -10,15 +10,20 @@
 
 import type { Address, Editing, Selection, View } from "@timetoalign/tilie-core";
 import { blockOf, click, selectionOf } from "@timetoalign/tilie-core";
-import type { LevelRules } from "@timetoalign/tilie-writers";
+import type { DoubleClick, LevelRules, Pressed, Tap } from "@timetoalign/tilie-writers";
+import {
+  clickedAt,
+  doubleClickAt,
+  doubleTap,
+  ON_PANE,
+  pressedIn,
+} from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Point } from "../gesture.ts";
 import { CLICK_DISTANCE, drawingPoint, sourceAt } from "../gesture.ts";
 import { elementsInRect } from "../marquee.ts";
 import type { BlockNode } from "../node.ts";
 import type { CanvasNodes } from "../nodes.svelte.ts";
-import type { DoubleClick, Pressed, Tap } from "../selectionRules.ts";
-import { clickedAt, doubleClickAt, doubleTap, ON_PANE, pressedIn } from "../selectionRules.ts";
 
 /** What the canvas's pointer reads from the canvas and does through it. */
 export interface PointerHost {

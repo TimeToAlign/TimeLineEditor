@@ -23,7 +23,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Hit } from "@timetoalign/tilie-layout";
 import { editorOf, editorsUnder, editorTargetOf, keyedBox } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import { drawingOf, openable } from "@timetoalign/tilie-writers";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { FlowEditorSession, type FlowServer, type FlowTarget } from "../src/flowEditor.svelte.ts";
@@ -45,7 +45,6 @@ import {
   twinOpacity,
   unionRect,
 } from "../src/gestures/flowDrag.ts";
-import { openable } from "../src/selectionRules.ts";
 import { A, B, bandsOf, blockIn, changed, load, metrics, storeOf, viewOf } from "./support.ts";
 
 const FIXTURE = "flow/virtual_cards";

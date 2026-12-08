@@ -20,9 +20,9 @@
  * (`FlowControlPanel`). A choice the store refuses is posted as
  * information, as the canvas's Arrange menu posts its refusals.
  */
-import { ArrangeMenu, blocksInOrder, liveStore } from "@timetoalign/tilie-arranger";
+import { ArrangeMenu, liveStore } from "@timetoalign/tilie-arranger";
 import type { Address, Command, Selection, Store } from "@timetoalign/tilie-core";
-import { addressKey } from "@timetoalign/tilie-core";
+import { addressKey, blocksInOrder } from "@timetoalign/tilie-core";
 import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import { childrenOf } from "./children.ts";

@@ -44,13 +44,13 @@ import {
   attributeText,
   descriptorsOf,
   drawingOf,
+  ownerOf,
   writeSvg,
 } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { project } from "../src/project.ts";
-import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
 import { A, blockIn, changed, metrics, skeletonView, storeOf, viewOf } from "./support.ts";

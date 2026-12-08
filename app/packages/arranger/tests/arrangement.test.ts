@@ -9,6 +9,7 @@
 import type { Command, Editing, Selection, View } from "@timetoalign/tilie-core";
 import {
   apply,
+  blocksInOrder,
   DEFAULT_GRANULARITY,
   idAddress,
   inBlock,
@@ -41,7 +42,7 @@ import type { NodeHost } from "../src/gestures/host.ts";
 import type { KeyContext } from "../src/keys.ts";
 import { arrangedStep, handleKey } from "../src/keys.ts";
 import type { BlockNode } from "../src/node.ts";
-import { blocksInOrder, project } from "../src/project.ts";
+import { project } from "../src/project.ts";
 import { recordingActions } from "./dom.ts";
 import { A, B, blockIn, C, CHILD_MEMBER, changed, metrics, NUMBERS, viewOf } from "./support.ts";
 

@@ -17,6 +17,7 @@ import {
   addressParts,
   addressWords,
   assertNever,
+  blocksInOrder,
   canonicalText,
   type Editing,
   FACETS,
@@ -40,7 +41,6 @@ import {
 import type { Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Selector } from "@timetoalign/timetoshare";
-import { blocksInOrder } from "./project.ts";
 
 /** A block's node position after a gesture, before quantization. */
 export interface Move {

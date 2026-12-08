@@ -47,5 +47,3 @@ export type {
 } from "./matches.ts";
 export { inScreenOrder, screenOrder, screenPlace } from "./matches.ts";
 export { PANE_SETTLE, Pane } from "./pane.ts";
-export { blockPlaces, blocksInOrder, shownBlocksInOrder } from "./project.ts";
-export { openable } from "./selectionRules.ts";

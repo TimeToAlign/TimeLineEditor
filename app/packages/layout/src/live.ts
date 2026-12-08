@@ -31,3 +31,32 @@ export interface PaneSource {
    */
   readingOf?(block: Block): FlowReading | null;
 }
+
+/**
+ * The placement of `block` as a gesture shows it: the previewed `values`
+ * over the stored ones, `drawing` the drawing its node shows, and `x`, `y`
+ * the place origin of the node where the canvas has it, `position`, the
+ * drawing placing its origin at `drawing.origin` in the block (`nodePosition`
+ * inverted).
+ */
+export function livePlacement(
+  block: Block,
+  position: { readonly x: number; readonly y: number },
+  values: Partial<Block>,
+  drawing: Drawing,
+): LivePlacement {
+  const shown = { ...block, ...values };
+  const { origin } = drawing;
+  return {
+    id: block.id,
+    x: position.x + origin.x * shown.scale,
+    y: position.y + origin.y * shown.scale,
+    scale: shown.scale,
+    length: shown.length,
+    spacing: shown.spacing,
+    margin: shown.margin,
+    width: shown.width,
+    height: shown.height,
+    drawing,
+  };
+}

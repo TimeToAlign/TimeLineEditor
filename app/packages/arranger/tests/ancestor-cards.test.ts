@@ -10,6 +10,7 @@ import type { Drawing } from "@timetoalign/tilie-layout";
 import {
   boxAt,
   editorTargetOf,
+  insideOf,
   isAncestorCard,
   isCard,
   isHeld,
@@ -31,7 +32,6 @@ import {
   resizes,
 } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { insideOf } from "../src/project.ts";
 import { A, blockIn, metrics, sourceOf, viewOf, withoutAncestorCards } from "./support.ts";
 
 const LEVELS: readonly Level[] = ["arranger", "bundle", "group", "timeline"];

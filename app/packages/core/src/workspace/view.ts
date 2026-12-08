@@ -784,3 +784,29 @@ export function structureProblems(view: View, manifests = false): Problem[] {
   }
   return problems;
 }
+
+const orders = new WeakMap<View, readonly Block[]>();
+
+/**
+ * The blocks of a view by their parent, then their index (ids break ties),
+ * memoized by the view: a view is immutable.
+ */
+export function blocksInOrder(view: View): readonly Block[] {
+  let found = orders.get(view);
+  if (found === undefined) {
+    found = Object.values(view.blocks).sort((left, right) => {
+      const leftParent = left.parent ?? "";
+      const rightParent = right.parent ?? "";
+      if (leftParent !== rightParent) return leftParent < rightParent ? -1 : 1;
+      if (left.index !== right.index) return left.index < right.index ? -1 : 1;
+      return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+    });
+    orders.set(view, found);
+  }
+  return found;
+}
+
+/** The blocks of `view` the canvas draws, in `blocksInOrder`'s order: every block but the hidden ones. */
+export function shownBlocksInOrder(view: View): readonly Block[] {
+  return blocksInOrder(view).filter((block) => block.hidden !== true);
+}

@@ -12,11 +12,11 @@ import {
   partAddress,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
-import { boundsOf, INITIAL_STYLE, TextMeasure } from "@timetoalign/tilie-layout";
+import { boundsOf, INITIAL_STYLE, insideOf, TextMeasure } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import { elementsInRect, type Rect, rectOnCanvas } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
-import { insideOf, project } from "../src/project.ts";
+import { project } from "../src/project.ts";
 import { A, blockIn, changed, marqueeView, metrics, viewOf, withFullCards } from "./support.ts";
 
 // Drawn with the defaults: `recording`'s ancestor card lies behind `group_2`'s frame.

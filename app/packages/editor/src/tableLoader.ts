@@ -5,8 +5,8 @@
  * granted; and the stacks a loaded table gives, recorded on its manifest.
  */
 
-import { blocksInOrder, shownBlocksInOrder } from "@timetoalign/tilie-arranger";
 import type { BlockId, Store, View } from "@timetoalign/tilie-core";
+import { blocksInOrder, shownBlocksInOrder } from "@timetoalign/tilie-core";
 import { stacksFromMatchClaims, statesStacks } from "@timetoalign/tilie-core/drawing";
 import type { Opened } from "./files.ts";
 import { isMatchClaimTable } from "./files.ts";

@@ -48,24 +48,26 @@ import {
   hitForAddress,
   holdingOf,
   hoverOf,
+  insideOf,
   keyedBox,
   pressSelection,
   workedBox,
 } from "@timetoalign/tilie-layout";
+import type { Pressed } from "@timetoalign/tilie-writers";
 import {
   descriptorsOf,
   drawingOf,
   hitOf,
   itemMoveCommand,
   levelOf,
+  pressedIn,
+  resizableOf,
   resolveSelection,
   roleOf,
 } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { removeCommand } from "../src/commands.ts";
-import { insideOf, project } from "../src/project.ts";
-import type { Pressed } from "../src/selectionRules.ts";
-import { pressedIn, resizableOf } from "../src/selectionRules.ts";
+import { project } from "../src/project.ts";
 import {
   A,
   B,

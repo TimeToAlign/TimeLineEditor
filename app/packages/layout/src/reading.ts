@@ -41,8 +41,10 @@ import type {
   TimelineManifest,
 } from "@timetoalign/tilie-core";
 import {
+  addressKey,
   ancestorMembers,
   compareCodePoints,
+  contains,
   displayOrder,
   findTimeline,
   idAddress,
@@ -1666,4 +1668,48 @@ export function virtualCards(manifest: Manifest, places: Block["places"]): Virtu
     .sort(compareCodePoints)
     .map((timeline) => ({ timeline, group: null }));
   return [...framed, ...placed];
+}
+
+const insides = new WeakMap<Drawing, Map<string | null, Map<string | null, ReadonlySet<string>>>>();
+
+/**
+ * The keys of the element addresses `drawing` draws inside `element`, the ID
+ * of a group or a timeline of `manifest` (core's `contains`), or of every
+ * address it draws but the block's background when `element` is `null`, the
+ * whole block; a named timestamp that draws nothing counts as drawn where
+ * the canvas shows it in its place (`affordancesOf`, `raised` naming the
+ * root whose ancestor cards are raised, `raisedRoot`, else `null`, as the
+ * block node draws them). Memoized by the drawing, the element and the
+ * root, so an unchanged node keeps the identical set.
+ */
+export function insideOf(
+  manifest: Manifest,
+  drawing: Drawing,
+  element: string | null,
+  raised: string | null = null,
+): ReadonlySet<string> {
+  let byElement = insides.get(drawing);
+  if (byElement === undefined) {
+    byElement = new Map();
+    insides.set(drawing, byElement);
+  }
+  let byRoot = byElement.get(element);
+  if (byRoot === undefined) {
+    byRoot = new Map();
+    byElement.set(element, byRoot);
+  }
+  let found = byRoot.get(raised);
+  if (found === undefined) {
+    const shown = [
+      ...drawing.elements.flatMap((drawn) => (drawn.type === "block" ? [] : [drawn.address])),
+      ...affordancesOf(manifest, drawing, raised).map(({ address }) => address),
+    ];
+    found = new Set(
+      shown
+        .filter((address) => element === null || contains(manifest, element, address))
+        .map(addressKey),
+    );
+    byRoot.set(raised, found);
+  }
+  return found;
 }

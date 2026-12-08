@@ -1,6 +1,7 @@
 import type { Address, Editing, ElementAddress, Part } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  blocksInOrder,
   cardAddress,
   idAddress,
   indexBetween,
@@ -9,10 +10,11 @@ import {
   selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import { livePlacement } from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition, toDescriptors } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { BlockNode } from "../src/node.ts";
-import { blocksInOrder, livePlacement, project } from "../src/project.ts";
+import { project } from "../src/project.ts";
 import {
   A,
   B,
