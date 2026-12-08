@@ -11,7 +11,6 @@ import type {
   Store,
   StyleCommand,
 } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Viewport } from "@xyflow/svelte";
 import { SelectionMode, SvelteFlow } from "@xyflow/svelte";
@@ -22,24 +21,14 @@ import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import { arrangeMenuOf } from "./arrangeMenu.ts";
 import BlockNode from "./BlockNode.svelte";
 import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
-import { raisedRoot } from "./boxes.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
 import type { DeleteQuestion, Visible } from "./commands.ts";
 import type { Level } from "./containers.ts";
 import { arrangedOf, levelOf, rulesOf } from "./containers.ts";
-import type { KnotsOf, MarkPlace, MeasureMapsAnswer, PlacedMarks } from "./coordinates.ts";
-import {
-  FrameCoalescer,
-  groupScoped,
-  HIT_TOLERANCE,
-  MeasureKnotsSource,
-  pinnedPlace,
-  placeText,
-  readingAt,
-  readsGroup,
-} from "./coordinates.ts";
+import type { KnotsOf, MeasureMapsAnswer } from "./coordinates.ts";
+import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";
 import type { Editing } from "./editing.ts";
 import { addressParts } from "./editing.ts";
@@ -54,7 +43,7 @@ import { flowRows } from "./flowEditor.ts";
 import { flowPaneOf, PANE_GAP, paneHeight } from "./flowEditorRows.ts";
 import GapHandles from "./GapHandles.svelte";
 import type { GapEdge, GapModes } from "./gaps.ts";
-import { DEFAULT_GAP_MODES, gapHoverAt, isGap } from "./gaps.ts";
+import { DEFAULT_GAP_MODES, isGap } from "./gaps.ts";
 import { CLICK_DISTANCE, GestureSlot, listen, type Point } from "./gesture.ts";
 import { CanvasPointer } from "./gestures/canvas.ts";
 import type { GapLive } from "./gestures/gap.ts";
@@ -66,26 +55,8 @@ import { handleKey, inArrowControl, isTextInput, within } from "./keys.ts";
 import type { LiveStore } from "./liveStore.svelte.ts";
 import MatchFlag from "./MatchFlag.svelte";
 import MatchOverlay from "./MatchOverlay.svelte";
-import type {
-  MatchHit,
-  MatchLayer,
-  MatchOverlayInput,
-  MatchPaint,
-  MatchStampPin,
-  Screen,
-} from "./matches.ts";
-import {
-  matchFlag,
-  matchHitAt,
-  matchLinesOf,
-  NO_PAINT,
-  NO_TABLES,
-  namedGroupstamps,
-  namedPaint,
-  overlayOf,
-  pinnedOverlays,
-  stampOverlay,
-} from "./matches.ts";
+import type { MatchOverlayInput, MatchStampPin } from "./matches.ts";
+import { NO_TABLES } from "./matches.ts";
 import type { LivePlacement, TransientCommand } from "./node.ts";
 import { setNodeActions } from "./nodeActions.ts";
 import { CanvasNodes } from "./nodes.svelte.ts";
@@ -99,7 +70,10 @@ import SnapGuides from "./SnapGuides.svelte";
 import { type Selection, selectionOf } from "./selection.ts";
 import type { Pressed } from "./selectionRules.ts";
 import { DONE, editorsAt, hitAt, openable, RECENTRE, resizableOf } from "./selectionRules.ts";
+import { ShowCoordinates } from "./showCoordinates.svelte.ts";
+import { ShowMatches } from "./showMatches.svelte.ts";
 import type { Guide } from "./snap.ts";
+import { flagPlace } from "./viewTransform.ts";
 
 interface Props {
   /** The workspace store, read through `liveStore`; replacing it shows the new workspace, fitted into view. */
@@ -298,24 +272,11 @@ let toolbar: ReturnType<typeof CanvasToolbar> | undefined = $state();
 let root: HTMLElement | undefined = $state();
 let guides: readonly Guide[] = $state.raw([]);
 let marquee = $state(false);
-/**
- * Whether "Show coordinates" is on: hovering a line shows its coordinate
- * and its maps' values, a click pins, and named timestamps take no pointer.
- */
-let coordinates = $state(false);
-/**
- * Whether "Show matches" is on: the potential MatchStamps are drawn, hovering
- * one shows its flag, a click pins it, and named MatchStamps take no pointer.
- * It and "Show coordinates" take turns.
- */
-let showMatches = $state(false);
 /** The canvas's size in pixels: what "Show matches" draws follows the view. */
 let canvasWidth = $state(0);
 let canvasHeight = $state(0);
 /** The pointer over the canvas, in pixels from its top-left corner; `null` while it is elsewhere. */
 let hover: Point | null = $state.raw(null);
-/** Bumped when a manifest's expanded MeasureMaps arrive, so the reading is made again with them. */
-let knotsArrived = $state(0);
 /**
  * Whether boxes are being moved: a block dragged by Svelte Flow, or a
  * gesture inside a drawing that moves an item, a held card or a band. The
@@ -623,9 +584,9 @@ setNodeActions({
   zoom: () => viewport.zoom,
   rules: () => rules,
   reducedMotion: () => reducedMotion.current,
-  coordinates: () => coordinates,
-  matches: () => showMatches,
-  matchPaint: (block) => paintByBlock.get(block) ?? NO_PAINT,
+  coordinates: () => showCoordinates.on,
+  matches: () => showMatches.on,
+  matchPaint: (block) => showMatches.paintOf(block),
   gestures,
 });
 
@@ -694,14 +655,43 @@ const pointer = new CanvasPointer({
   },
 });
 
-// --- Show coordinates -------------------------------------------------------
+// --- Show coordinates and Show matches --------------------------------------
 
 /** Pointer moves, one reading per animation frame. */
 const frames = new FrameCoalescer<Point | null>((point) => (hover = point));
 
-const knots = $derived(
-  measureMaps === undefined ? undefined : new MeasureKnotsSource(measureMaps, () => knotsArrived++),
-);
+/**
+ * "Show coordinates": hovering a line shows its coordinate and its maps'
+ * values, a click pins, and named timestamps take no pointer.
+ */
+const showCoordinates = new ShowCoordinates({
+  view: () => viewport,
+  nodes,
+  ratio: deviceRatio,
+  granularity: () => granularity ?? view.settings.granularity,
+  measureMaps: () => measureMaps,
+  hover: () => hover,
+  moving: () => moving,
+  pinned: () => pinned,
+});
+
+/**
+ * "Show matches": the potential MatchStamps are drawn, hovering one shows its
+ * flag, a click pins it, and named MatchStamps take no pointer. It and "Show
+ * coordinates" take turns.
+ */
+const showMatches = new ShowMatches({
+  view: () => viewport,
+  nodes,
+  size: () => ({ width: canvasWidth, height: canvasHeight }),
+  ratio: deviceRatio,
+  workspace: () => view,
+  granularity: () => granularity ?? view.settings.granularity,
+  matches: () => matches,
+  pinned: () => pinnedMatchStamp,
+  hover: () => hover,
+  moving: () => moving,
+});
 
 /**
  * The expanded MeasureMaps of `manifest` as this canvas's readings take
@@ -710,90 +700,34 @@ const knots = $derived(
  * reaction, it is read again when an answer arrives.
  */
 export function knotsOf(manifest: Manifest): ReturnType<KnotsOf> {
-  void knotsArrived;
-  return knots?.knotsOf(manifest);
-}
-
-/**
- * `knotsOf` after forgetting a failure of `manifest`'s MeasureMaps, so the
- * block a new pin is read on asks the server again; only a pin reads it,
- * never a hover or a derived value, which would ask on every redraw.
- */
-function retriedKnotsOf(manifest: Manifest): ReturnType<KnotsOf> {
-  knots?.retry(manifest);
-  return knotsOf(manifest);
-}
-
-/**
- * The reading of the canvas pixel `point` (from the canvas's top-left
- * corner), or `null`; MeasureMaps from `knotsFor`.
- */
-function readingOf(point: Point, knotsFor: KnotsOf = knotsOf) {
-  const { x, y, zoom } = viewport;
-  return readingAt(
-    nodes.nodes,
-    { x: (point.x - x) / zoom, y: (point.y - y) / zoom },
-    {
-      zoom,
-      ratio: deviceRatio(),
-      granularity: granularity ?? view.settings.granularity,
-      knotsOf: knotsFor,
-    },
-  );
+  return showCoordinates.knotsOf(manifest);
 }
 
 /** What the pointer reads now; nothing while boxes move or "Show coordinates" is off. */
-const reading = $derived(!coordinates || moving || hover === null ? null : readingOf(hover));
+const reading = $derived(showCoordinates.reading);
 
-/**
- * The gap of an elision the pointer rests on while "Show coordinates" is
- * on: nothing is placed inside a gap (`readingAt` reads nothing there), and
- * its flag says what it elides (`gapHoverAt`).
- */
-const gapHover = $derived.by(() => {
-  if (!coordinates || moving || hover === null || reading !== null) return null;
-  const { x, y, zoom } = viewport;
-  return gapHoverAt(nodes.nodes, { x: (hover.x - x) / zoom, y: (hover.y - y) / zoom });
-});
+/** The potential MatchStamp the pointer hovers; nothing while boxes move or "Show matches" is off. */
+const matchHover = $derived(showMatches.hovered);
 
 /** The gap flag in canvas pixels: the dragged handle's, else the hovered gap's; `null` for none. */
 const gapFlag = $derived.by(() => {
-  const { x, y, zoom } = viewport;
-  const screen = (cx: number, cy: number) => ({ x: x + cx * zoom, y: y + cy * zoom });
   if (gapDrag !== null) {
-    const at = screen(gapDrag.at.x, gapDrag.at.y);
-    return { ...at, top: screen(gapDrag.at.x, gapDrag.top).y, text: gapDrag.text };
+    return { ...flagPlace(viewport, gapDrag.at, gapDrag.top), text: gapDrag.text };
   }
+  const { gapHover } = showCoordinates;
   if (gapHover === null) return null;
-  const at = screen(gapHover.x, gapHover.top);
-  return { ...at, top: at.y, text: gapHover.text };
+  const at = { x: gapHover.x, y: gapHover.top };
+  return { ...flagPlace(viewport, at, gapHover.top), text: gapHover.text };
 });
 
 /** The flag of a dragged region handle in canvas pixels, as a gap handle's; `null` for none. */
 const regionFlag = $derived.by(() => {
   if (regionDrag === null) return null;
-  const { x, y, zoom } = viewport;
-  const screen = (cx: number, cy: number) => ({ x: x + cx * zoom, y: y + cy * zoom });
-  const at = screen(regionDrag.at.x, regionDrag.at.y);
-  return { ...at, top: screen(regionDrag.at.x, regionDrag.top).y, text: regionDrag.text };
+  return { ...flagPlace(viewport, regionDrag.at, regionDrag.top), text: regionDrag.text };
 });
 
 /** What a screen reader hears when a click pins a timestamp; the moving flag is not announced. */
 let announced = $state("");
-
-/** The flag's place in canvas pixels, from the shown node of the read block. */
-const flag = $derived.by(() => {
-  const node = reading === null ? undefined : nodes.shown(reading.block);
-  if (reading === null || node === undefined) return null;
-  const { x, y, zoom } = viewport;
-  const { scale } = node.data.block;
-  const screen = (dx: number, dy: number) => ({
-    x: x + (node.position.x + dx * scale) * zoom,
-    y: y + (node.position.y + dy * scale) * zoom,
-  });
-  const at = screen(reading.at.x, reading.at.y);
-  return { x: at.x, y: at.y, top: screen(reading.at.x, reading.top).y };
-});
 
 /** The pointer in canvas pixels from the canvas's top-left corner. */
 function pixelOf(event: MouseEvent): Point | null {
@@ -804,7 +738,7 @@ function pixelOf(event: MouseEvent): Point | null {
 /** A move with no button held is read; one dragging something reads nothing. */
 function onpointermove(event: PointerEvent) {
   pointer.pointermove(event);
-  if (!coordinates && !showMatches) return;
+  if (!showCoordinates.on && !showMatches.on) return;
   frames.push(event.buttons === 0 ? pixelOf(event) : null);
 }
 
@@ -830,282 +764,63 @@ function pinOnPress(event: PointerEvent) {
  * released within the click distance) pins the timestamp of the hovered
  * line or map, read at the release itself (MeasureMaps that failed for
  * its block are asked again), and clears the pin anywhere else; a press on a button (the toolbars) does neither, and with
- * "Show coordinates" off a click pins nothing.
+ * "Show coordinates" off a click pins nothing. While "Show matches" is on,
+ * it pins the potential MatchStamp under it in the same way; without a table
+ * it pins nothing.
  */
 function pinOnRelease(event: PointerEvent) {
   const press = pinPress;
   pinPress = null;
-  if (!(coordinates || showMatches) || press === null || !event.isPrimary) return;
+  if (!(showCoordinates.on || showMatches.on) || press === null || !event.isPrimary) return;
   if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_DISTANCE) return;
   const point = pixelOf(event);
-  if (showMatches) {
-    pinMatchStamp(point);
+  if (showMatches.on) {
+    const pinnedStamp = showMatches.pinAt(point);
+    if (pinnedStamp === undefined) return;
+    announced = pinnedStamp.pin === null ? "" : "Pinned a MatchStamp";
+    onmatchstamppin?.(pinnedStamp.pin);
     return;
   }
-  const read = point === null ? null : readingOf(point, retriedKnotsOf);
-  pinnedLine = read?.hit.key ?? null;
-  announced = read === null ? "" : `Pinned ${placeText(read.pin.timestamp)}`;
-  oncoordinatepin?.(read?.pin ?? null, pinnedLine);
+  const read = showCoordinates.pinAt(point);
+  announced = read.announced;
+  oncoordinatepin?.(read.pin, read.line);
+}
+
+/** The pointer's hover forgotten, with any frame waiting, and nothing announced. */
+function forgetHover(): void {
+  frames.cancel();
+  hover = null;
+  announced = "";
 }
 
 /** Turn "Show coordinates" on or off, "Show matches" off with it on; turned off, the pin is cleared. */
 function setCoordinates(next: boolean): void {
-  if (next === coordinates) return;
-  coordinates = next;
+  if (next === showCoordinates.on) return;
+  showCoordinates.on = next;
   if (next) {
     setMatches(false);
     return;
   }
-  frames.cancel();
-  hover = null;
-  announced = "";
+  forgetHover();
   oncoordinatepin?.(null, null);
-}
-
-/** The line a click last pinned on, so a pinned timestamp stays marked on that card's line. */
-let pinnedLine: string | null = $state(null);
-
-/** The node of block `id` as Svelte Flow shows it now, a dragged block's at its dragged place. */
-function shownNode(id: string) {
-  return nodes.nodes.find((node) => node.id === id);
-}
-
-/**
- * The marks drawn: the pinned unnamed timestamp's (`pinnedPlace`, the root
- * its node's editor raises, `raisedRoot`), then the hovered position's on
- * the hovered line, across the group's frame where the reading holds the
- * group (`readsGroup`), as a groupstamp's line is drawn.
- */
-const marks: readonly PlacedMarks[] = $derived.by(() => {
-  const found: PlacedMarks[] = [];
-  const mark = (
-    kind: PlacedMarks["kind"],
-    block: string,
-    place: (drawing: Drawing, raised: string | null) => MarkPlace | null,
-  ) => {
-    const node = shownNode(block);
-    if (node === undefined) return;
-    const { drawing, block: shown, editing } = node.data;
-    const at = place(drawing, raisedRoot(shown, editing));
-    if (at === null) return;
-    found.push({ kind, ...at, drawing, origin: node.position, scale: shown.scale });
-  };
-  if (pinned !== null && pinned.named === null) {
-    const pin = pinned;
-    mark("pin", pin.spec.block, (drawing, raised) => pinnedPlace(drawing, pin, pinnedLine, raised));
-  }
-  if (reading !== null) {
-    const { hit, at, pin } = reading;
-    mark("hover", reading.block, () => ({ key: hit.key, x: at.x, group: readsGroup(pin) }));
-  }
-  return found;
-});
-
-// Unmounted, the canvas leaves no frame waiting.
-$effect(() => () => frames.cancel());
-
-// --- Show matches ----------------------------------------------------------
-
-/** The match input of each block holding a table, by the block's ID. */
-const matchInputs: ReadonlyMap<string, MatchOverlayInput> = $derived(
-  new Map(matches.map((input) => [input.block, input])),
-);
-
-/** The canvas as seen, for what "Show matches" draws. */
-const screen: Screen = $derived({
-  x: viewport.x,
-  y: viewport.y,
-  zoom: viewport.zoom,
-  width: canvasWidth,
-  height: canvasHeight,
-  ratio: deviceRatio(),
-});
-
-/**
- * How each block's named MatchStamps are painted (`namedPaint`): by the
- * user's beliefs, all red where out of date; for every block with a table,
- * in either mode, none without one.
- */
-const paintByBlock: ReadonlyMap<string, MatchPaint> = $derived.by(
-  () =>
-    new Map(
-      matches.flatMap(({ block, named, beliefs }) => {
-        const manifest = view.blocks[block]?.manifest;
-        const paint = manifest === undefined ? NO_PAINT : namedPaint(manifest, named, beliefs);
-        return paint.size === 0 ? [] : [[block, paint] as const];
-      }),
-    ),
-);
-
-/** Per shown block with a table drawing a timeline of it, its index, its lines and what it draws in view. */
-const matchBlocks = $derived.by(() => {
-  if (!showMatches) return [];
-  return nodes.nodes.flatMap((node) => {
-    const { block, drawing, editing } = node.data;
-    const input = matchInputs.get(block.id);
-    if (input === undefined) return [];
-    const { index } = input;
-    const lines = matchLinesOf(drawing, index, raisedRoot(block, editing));
-    if (lines.all.length === 0) return [];
-    const placed = { origin: node.position, scale: block.scale };
-    return [{ node, index, lines, placed, overlay: overlayOf(index, lines, placed, screen) }];
-  });
-});
-
-/** The potential MatchStamp the pointer hovers, with the block it is hovered in; nothing while boxes move. */
-const matchHover: { readonly block: string; readonly hit: MatchHit } | null = $derived.by(() =>
-  !showMatches || moving || hover === null ? null : matchHitOf(hover),
-);
-
-/**
- * What the canvas pixel `point` hovers among the potential MatchStamps:
- * of every block's hit (`matchHitAt`, `HIT_TOLERANCE` device pixels around),
- * the nearest in device pixels, a later block on a tie; `null` where none.
- */
-function matchHitOf(point: Point): { readonly block: string; readonly hit: MatchHit } | null {
-  const { x, y, zoom } = viewport;
-  const canvas = { x: (point.x - x) / zoom, y: (point.y - y) / zoom };
-  let found: { block: string; hit: MatchHit; devicePixels: number } | null = null;
-  for (const { node, index, lines, placed, overlay } of matchBlocks) {
-    const devicePixels = zoom * placed.scale * screen.ratio;
-    const local = {
-      x: (canvas.x - placed.origin.x) / placed.scale,
-      y: (canvas.y - placed.origin.y) / placed.scale,
-    };
-    const hit = matchHitAt(index, lines, overlay.connectors, local, HIT_TOLERANCE / devicePixels);
-    if (
-      hit !== null &&
-      (found === null || hit.distance * devicePixels <= found.hit.distance * found.devicePixels)
-    ) {
-      found = { block: node.data.block.id, hit, devicePixels };
-    }
-  }
-  return found === null ? null : { block: found.block, hit: found.hit };
-}
-
-/**
- * The hovered potential MatchStamp and its block, apart from where the
- * pointer is on it: what depends on these alone is made again only when
- * another MatchStamp is hovered, never on every pointer frame.
- */
-const hoveredBlock: string | null = $derived(matchHover?.block ?? null);
-const hoveredStamp: number | null = $derived(matchHover?.hit.stamp ?? null);
-
-/**
- * The overlays of the hovered and the pinned MatchStamp, per block that has
- * either, each drawn as naming it in the block's manifest would draw it, its
- * groupstamps across their frames; the hovered one not where it is pinned.
- */
-const stampLayers: ReadonlyMap<string, Pick<MatchLayer, "hovered" | "pinned">> = $derived.by(
-  () =>
-    new Map(
-      matchBlocks.flatMap(({ node, index, lines }) => {
-        const block = node.data.block.id;
-        const hovered = hoveredBlock === block ? hoveredStamp : null;
-        const pinned = pinnedMatchStamp?.block === block ? pinnedMatchStamp.matchStamp : null;
-        if (hovered === null && pinned === null) return [];
-        const beliefs = matchInputs.get(block)?.beliefs;
-        const groupstamps = namedGroupstamps(node.data.block.manifest, index);
-        const layer = {
-          hovered:
-            hovered === null || hovered === pinned
-              ? null
-              : stampOverlay(index, lines, hovered, groupstamps),
-          pinned:
-            pinned === null
-              ? []
-              : pinnedOverlays(index, stampOverlay(index, lines, pinned, groupstamps), beliefs),
-        };
-        return [[block, layer] as const];
-      }),
-    ),
-);
-
-/** What the overlay draws: per block the potential MatchStamps, the hovered and the pinned one. */
-const matchLayers: readonly MatchLayer[] = $derived.by(() =>
-  matchBlocks.map(({ node, placed, overlay }) => {
-    const block = node.data.block.id;
-    const stamps = stampLayers.get(block);
-    return {
-      block,
-      width: node.data.drawing.width,
-      height: node.data.drawing.height,
-      origin: placed.origin,
-      scale: placed.scale,
-      potential: overlay,
-      hovered: stamps?.hovered ?? null,
-      pinned: stamps?.pinned ?? [],
-    };
-  }),
-);
-
-/**
- * The hovered MatchStamp's flag groups, made again only when another
- * MatchStamp is hovered: its groupstamps read across their groups above a
- * timeline editor (`groupScoped`), its own coordinates alone inside one.
- */
-const matchFlagGroups = $derived.by(() => {
-  if (hoveredBlock === null || hoveredStamp === null) return null;
-  const shown = matchBlocks.find(({ node }) => node.data.block.id === hoveredBlock);
-  if (shown === undefined) return null;
-  const { node, index, lines } = shown;
-  const { block, editing } = node.data;
-  const read = granularity ?? view.settings.granularity;
-  const groups = groupScoped(editing)
-    ? {
-        block: block.id,
-        granularity: read,
-        groupstampAt: namedGroupstamps(block.manifest, index),
-      }
-    : null;
-  return matchFlag(index, block.manifest, lines, hoveredStamp, read.decimals, groups);
-});
-
-/** The hovered MatchStamp's flag: its groups and its place in canvas pixels, which follows the pointer. */
-const matchFlagShown = $derived.by(() => {
-  const hovered = matchHover;
-  const groups = matchFlagGroups;
-  if (hovered === null || groups === null) return null;
-  const shown = matchBlocks.find(({ node }) => node.data.block.id === hovered.block);
-  if (shown === undefined) return null;
-  const { placed } = shown;
-  const { x, y, zoom } = viewport;
-  const screenOf = (dx: number, dy: number) => ({
-    x: x + (placed.origin.x + dx * placed.scale) * zoom,
-    y: y + (placed.origin.y + dy * placed.scale) * zoom,
-  });
-  const { at } = hovered.hit;
-  const foot = screenOf(at.x, at.y);
-  return { groups, x: foot.x, y: foot.y, top: screenOf(at.x, at.top).y };
-});
-
-/**
- * A click with "Show matches" on pins the potential MatchStamp under the
- * canvas pixel `point`, read at the release itself, and clears the pin
- * anywhere else; without a table it pins nothing.
- */
-function pinMatchStamp(point: Point | null): void {
-  if (matches.length === 0) return;
-  const read = point === null ? null : matchHitOf(point);
-  announced = read === null ? "" : "Pinned a MatchStamp";
-  onmatchstamppin?.(read === null ? null : { block: read.block, matchStamp: read.hit.stamp });
 }
 
 /** Turn "Show matches" on or off, "Show coordinates" off with it on; turned off, the pin is cleared. */
 function setMatches(next: boolean): void {
-  if (next === showMatches) return;
-  showMatches = next;
+  if (next === showMatches.on) return;
+  showMatches.on = next;
   if (next) {
     setCoordinates(false);
     onmatches?.(true);
     return;
   }
-  frames.cancel();
-  hover = null;
-  announced = "";
+  forgetHover();
   onmatchstamppin?.(null);
   onmatches?.(false);
 }
+
+// Unmounted, the canvas leaves no frame waiting.
+$effect(() => () => frames.cancel());
 
 // --- Picking ---------------------------------------------------------------
 
@@ -1219,8 +934,8 @@ function keyContext(event: KeyboardEvent): KeyContext {
     confirmDelete: (question) => confirmDelete?.(question) ?? Promise.resolve(question.remove),
     setMode: (next) => (mode = next),
     toggleLock: () => (locked = !locked),
-    toggleCoordinates: () => setCoordinates(!coordinates),
-    toggleMatches: () => setMatches(!showMatches),
+    toggleCoordinates: () => setCoordinates(!showCoordinates.on),
+    toggleMatches: () => setMatches(!showMatches.on),
     zoomIn: () => toolbar?.zoomIn(),
     zoomOut: () => toolbar?.zoomOut(),
     fit: () => toolbar?.fit(),
@@ -1392,14 +1107,14 @@ function onkeydowncapture(event: KeyboardEvent) {
         />
       {/if}
       <SnapGuides {guides} zoom={viewport.zoom} />
-      <CoordinateMarks {marks} />
-      <MatchOverlay layers={matchLayers} />
+      <CoordinateMarks marks={showCoordinates.marks} />
+      <MatchOverlay layers={showMatches.layers} />
       <CanvasToolbar
         bind:this={toolbar}
         bind:locked
         bind:marquee
-        bind:coordinates={() => coordinates, setCoordinates}
-        bind:matches={() => showMatches, setMatches}
+        bind:coordinates={() => showCoordinates.on, setCoordinates}
+        bind:matches={() => showMatches.on, setMatches}
         lockable={rules.lock}
         arrange={arrangeMenu}
       />
@@ -1411,22 +1126,22 @@ function onkeydowncapture(event: KeyboardEvent) {
         : String(error)}).
     </p>
   {/await}
-  {#if reading !== null && flag !== null}
+  {#if reading !== null && showCoordinates.flag !== null}
     <CoordinateFlag
       pin={reading.pin}
       hovered={reading.row}
-      x={flag.x}
-      y={flag.y}
-      top={flag.top}
+      x={showCoordinates.flag.x}
+      y={showCoordinates.flag.y}
+      top={showCoordinates.flag.top}
       width={root?.clientWidth ?? 0}
     />
   {/if}
-  {#if matchFlagShown !== null}
+  {#if showMatches.flag !== null}
     <MatchFlag
-      groups={matchFlagShown.groups}
-      x={matchFlagShown.x}
-      y={matchFlagShown.y}
-      top={matchFlagShown.top}
+      groups={showMatches.flag.groups}
+      x={showMatches.flag.x}
+      y={showMatches.flag.y}
+      top={showMatches.flag.top}
       width={root?.clientWidth ?? 0}
     />
   {/if}

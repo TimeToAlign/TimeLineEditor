@@ -3578,6 +3578,22 @@ reason as its title, a permitted one enabled without a title; the first
 permitted way is preselected and takes the focus; Enter and OK confirm,
 Escape and Cancel cancel, and only a permitted way can be chosen.
 
+## The view transform (`view-transform.test.ts`)
+
+Every flag and every reading of the canvas passes through one transform:
+a flow position `p` is shown at the canvas pixel `(x + p.x · zoom, y + p.y
+· zoom)` of the viewport `{x, y, zoom}`, and a drawing point `d` of a
+drawing placed at `origin` with `scale` lies at the flow position `origin +
+d · scale`; each has its inverse. The values are chosen exact in binary
+(zoom 2, scale 1/2), so each expected value is the arithmetic above done by
+hand: viewport (40, −24) at zoom 2 shows flow (10, 6) at pixel (60, −12);
+a drawing at (100, 50), scale 1/2, holds drawing (8, 4) at flow (104, 52),
+pixel (248, 80). A flag's place is its foot's pixel and the ordinate of its
+mark's top: top 2 in the flow is pixel −20, drawing ordinate 0 of the
+placed drawing pixel 76. The canvas tests of Show coordinates, Show
+matches, the elision flag and the region flag prove the transform is the
+one each of them uses; these prove its arithmetic alone.
+
 ## Show coordinates (`coordinates.test.ts`, `on-screen.test.ts`)
 
 With "Show coordinates" on, the pointer reads a timeline where it comes
