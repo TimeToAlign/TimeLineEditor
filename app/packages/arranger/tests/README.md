@@ -4723,16 +4723,32 @@ object (one version of a manifest) that has MeasureMaps, and never for
 one without; until the answer arrives they are `pending`, so hovering
 never waits. A second reading of the same manifest asks nothing; the
 answer, once there, is handed to every later reading of that manifest,
-the same array each time. A request that fails leaves them `failed`, an
-answer that the server cannot expand them `unsupported`, one that no
-server answered `unreachable`; each is announced once (`changed`) and
-nothing is asked again. In
+the same array each time. A request that rejects with a message (the
+server's refusal, `the MeasureMap 'measuremap_1' counts measure 3 twice`)
+leaves them failed with exactly that message (`{ failed: <message> }`), so
+the reading says core's text for a failure with a message; one that
+rejects with no message leaves them the bare `failed`. An answer that the
+server cannot expand them gives `unsupported`, one that no server answered
+`unreachable`; each is announced once (`changed`) and reading never asks
+again: a second `knotsOf` after a failure asks nothing (readings run on
+every redraw, so a retry there would ask the server on every redraw).
+`retry` forgets a failure only: after it the next `knotsOf` gives
+`pending` and asks exactly once more (two requests in all, a further
+`knotsOf` asking nothing); `retry` on rows that arrived, on `unsupported`
+or on a pending request changes nothing (the same array, the same answer,
+`pending` with no second request). The canvas calls `retry` for the block
+a click pins on, before it reads the pin, so pinning again is how a user
+asks again. The previous behaviour kept a failure for good and dropped the
+message, so the old case expecting the bare `failed` from a rejection
+carrying a message now expects the message. In
 `group_measure_map` the `MeasureRecordMap` `cmap_1` of `score` has no
 value without them and says why in core's words: with no server
 (`no_server`) `needs a server to expand its measure map`, while pending
 `waiting for the server`, `unsupported` `the server cannot expand
 measure maps`, `unreachable` `no server answered, so its measure map is
-not expanded`, `failed` `the server did not expand its measure map`.
+not expanded`, `failed` `the server did not expand its measure map`, and
+a failure with the message above `the server did not expand its measure
+map: the MeasureMap 'measuremap_1' counts measure 3 twice`.
 
 **One reading per frame.** Pointer moves are coalesced: three moves
 before an animation frame run one reading, with the last point.

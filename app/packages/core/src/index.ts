@@ -216,6 +216,7 @@ export type {
   CrossSectionSpec,
   Knots,
   KnotsAbsence,
+  KnotsFailure,
   Pin,
   Row,
   TimelineAxis,

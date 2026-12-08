@@ -2534,6 +2534,8 @@ describe("the flag", () => {
 });
 
 describe("measure maps", () => {
+  /** A server's refusal to expand a manifest's MeasureMaps. */
+  const REFUSAL = "the MeasureMap 'measuremap_1' counts measure 3 twice";
   const withMeasureMaps = (): Manifest => load("groups/group_measure_map");
 
   it("asks once per manifest with MeasureMaps, never without, and hands the answer on", async () => {
@@ -2583,6 +2585,7 @@ describe("measure maps", () => {
         measureRow(() => "unsupported"),
         measureRow(() => "unreachable"),
         measureRow(() => "failed"),
+        measureRow(() => ({ failed: REFUSAL })),
       ].map((item) => rowValueText(item, 3)),
     ).toEqual([
       "needs a server to expand its measure map",
@@ -2590,11 +2593,13 @@ describe("measure maps", () => {
       "the server cannot expand measure maps",
       "no server answered, so its measure map is not expanded",
       "the server did not expand its measure map",
+      `the server did not expand its measure map: ${REFUSAL}`,
     ]);
   });
 
   it.each([
-    ["fails", () => Promise.reject(new Error("unreachable")), "failed"],
+    ["refuses with a message", () => Promise.reject(new Error(REFUSAL)), { failed: REFUSAL }],
+    ["fails without a message", () => Promise.reject(new Error("")), "failed"],
     ["cannot expand them", () => Promise.resolve("unsupported" as const), "unsupported"],
     ["does not answer", () => Promise.resolve("unreachable" as const), "unreachable"],
   ])("says why when the server %s, asking no more", async (_, answer, why) => {
@@ -2604,7 +2609,52 @@ describe("measure maps", () => {
     const manifest = withMeasureMaps();
     expect(source.knotsOf(manifest)).toBe("pending");
     await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(1));
-    expect(source.knotsOf(manifest)).toBe(why);
+    expect(source.knotsOf(manifest)).toEqual(why);
+    expect(source.knotsOf(manifest)).toEqual(why);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks once more after a retry of a failure", async () => {
+    const fetch = vi.fn((_text: string) => Promise.reject(new Error(REFUSAL)));
+    const changedCount = vi.fn();
+    const source = new MeasureKnotsSource(fetch, changedCount);
+    const manifest = withMeasureMaps();
+    source.knotsOf(manifest);
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(1));
+    expect(source.knotsOf(manifest)).toEqual({ failed: REFUSAL });
+    source.retry(manifest);
+    expect(source.knotsOf(manifest)).toBe("pending");
+    expect(source.knotsOf(manifest)).toBe("pending");
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(2));
+    expect(source.knotsOf(manifest)).toEqual({ failed: REFUSAL });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["rows", () => Promise.resolve([{ id: "bars", rows: [] }] as readonly MeasureKnots[])],
+    ["unsupported", () => Promise.resolve("unsupported" as const)],
+  ])("keeps %s through a retry", async (_, answer) => {
+    const fetch = vi.fn((_text: string) => answer());
+    const changedCount = vi.fn();
+    const source = new MeasureKnotsSource(fetch, changedCount);
+    const manifest = withMeasureMaps();
+    source.knotsOf(manifest);
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(1));
+    const known = source.knotsOf(manifest);
+    source.retry(manifest);
+    expect(source.knotsOf(manifest)).toBe(known);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a pending request through a retry", async () => {
+    const fetch = vi.fn((_text: string) => Promise.reject(new Error(REFUSAL)));
+    const changedCount = vi.fn();
+    const source = new MeasureKnotsSource(fetch, changedCount);
+    const manifest = withMeasureMaps();
+    expect(source.knotsOf(manifest)).toBe("pending");
+    source.retry(manifest);
+    expect(source.knotsOf(manifest)).toBe("pending");
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(1));
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

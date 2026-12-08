@@ -713,8 +713,21 @@ export function knotsOf(manifest: Manifest): ReturnType<KnotsOf> {
   return knots?.knotsOf(manifest);
 }
 
-/** The reading of the canvas pixel `point` (from the canvas's top-left corner), or `null`. */
-function readingOf(point: Point) {
+/**
+ * `knotsOf` after forgetting a failure of `manifest`'s MeasureMaps, so the
+ * block a new pin is read on asks the server again; only a pin reads it,
+ * never a hover or a derived value, which would ask on every redraw.
+ */
+function retriedKnotsOf(manifest: Manifest): ReturnType<KnotsOf> {
+  knots?.retry(manifest);
+  return knotsOf(manifest);
+}
+
+/**
+ * The reading of the canvas pixel `point` (from the canvas's top-left
+ * corner), or `null`; MeasureMaps from `knotsFor`.
+ */
+function readingOf(point: Point, knotsFor: KnotsOf = knotsOf) {
   const { x, y, zoom } = viewport;
   return readingAt(
     nodes.nodes,
@@ -723,7 +736,7 @@ function readingOf(point: Point) {
       zoom,
       ratio: deviceRatio(),
       granularity: granularity ?? view.settings.granularity,
-      knotsOf,
+      knotsOf: knotsFor,
     },
   );
 }
@@ -814,8 +827,8 @@ function pinOnPress(event: PointerEvent) {
 /**
  * While "Show coordinates" is on, a click on the canvas (a primary press
  * released within the click distance) pins the timestamp of the hovered
- * line or map, read at the release itself, and clears the pin anywhere
- * else; a press on a button (the toolbars) does neither, and with
+ * line or map, read at the release itself (MeasureMaps that failed for
+ * its block are asked again), and clears the pin anywhere else; a press on a button (the toolbars) does neither, and with
  * "Show coordinates" off a click pins nothing.
  */
 function pinOnRelease(event: PointerEvent) {
@@ -828,7 +841,7 @@ function pinOnRelease(event: PointerEvent) {
     pinMatchStamp(point);
     return;
   }
-  const read = point === null ? null : readingOf(point);
+  const read = point === null ? null : readingOf(point, retriedKnotsOf);
   pinnedLine = read?.hit.key ?? null;
   announced = read === null ? "" : `Pinned ${placeText(read.pin.timestamp)}`;
   oncoordinatepin?.(read?.pin ?? null, pinnedLine);

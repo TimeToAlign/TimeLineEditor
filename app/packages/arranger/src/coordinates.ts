@@ -1797,8 +1797,10 @@ export type MeasureMapsAnswer = readonly MeasureKnots[] | "unsupported" | "unrea
  * that has MeasureMaps, and kept as the answer arrives; `changed` is
  * called then. `fetch` answers the rows or why there are none
  * (`MeasureMapsAnswer`); a request that fails otherwise leaves them
- * `failed`. Until the answer arrives they are `pending`, so nothing waits
- * for them.
+ * failed, with the rejection's message (the server's, where it gave one)
+ * when it has one, else as the bare `failed`. Until the answer arrives they
+ * are `pending`, so nothing waits for them. A failure is kept until
+ * `retry` forgets it; reading never asks again.
  */
 export class MeasureKnotsSource {
   readonly #fetch: (manifest: string) => Promise<MeasureMapsAnswer>;
@@ -1822,9 +1824,26 @@ export class MeasureKnotsSource {
     };
     Promise.resolve()
       .then(() => this.#fetch(saveManifest(manifest)))
-      .then(settle, () => settle("failed"));
+      .then(settle, (error: unknown) => settle(failureOf(error)));
     return "pending";
   };
+
+  /**
+   * Forget that `manifest`'s MeasureMaps failed, so the next `knotsOf` asks
+   * again; rows that arrived, an answer why there are none and a pending
+   * request are kept.
+   */
+  retry(manifest: Manifest): void {
+    const known = this.#known.get(manifest);
+    if (known === "failed" || (typeof known === "object" && "failed" in known)) {
+      this.#known.delete(manifest);
+    }
+  }
+}
+
+/** The failure a rejected request leaves: with its message where it has one. */
+function failureOf(error: unknown): KnotsAbsence {
+  return error instanceof Error && error.message !== "" ? { failed: error.message } : "failed";
 }
 
 /**

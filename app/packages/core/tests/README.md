@@ -6848,10 +6848,19 @@ the parity table's manifest with its MeasureMap's expanded rows
    `cmap_8` (its `measure` output reads the MeasureMap) `needs a server to
    expand its measure map`; given `pending`, `waiting for the server`;
    given rows lacking the MeasureMap, `the server did not expand its
-   measure map`. The texts: `missingValueText` for a map with no value at
+   measure map`; given a failure with the server's message `the MeasureMap
+   'measuremap_1' counts measure 3 twice`, every one of the five says `the
+   server did not expand its measure map: the MeasureMap 'measuremap_1'
+   counts measure 3 twice`. The texts: `missingValueText` for a map with no value at
    the position → `no value here`, `unsupported` → `the server cannot
    expand measure maps`, `unreachable` → `no server answered, so its
-   measure map is not expanded`; `measureText` of a measure by its name, else its
+   measure map is not expanded`, a failure without a message (`failed`) →
+   `the server did not expand its measure map`, a failure carrying the
+   server's message `the MeasureMap 'measuremap_1' counts measure 3 twice`
+   → that text, a colon and the message: `the server did not expand its
+   measure map: the MeasureMap 'measuremap_1' counts measure 3 twice` (the
+   one text of a failure lives in core; no reader writes a second);
+   `measureText` of a measure by its name, else its
    number, else its count (`m. 3`; `""` with number 7 → `7`; `""` with no
    number and count 9 → `9`).
 7. **Snapping on a row** (`snapOnRow(spec, row, p, h)`, `p` the pointer in

@@ -182,9 +182,21 @@ export interface CrossSectionSpec {
  * is no server to expand them (`no_server`), the server cannot expand them
  * (`unsupported`), no server answered the request (`unreachable`), its
  * answer is awaited (`pending`), or the server refused the request or its
- * answer lacks a MeasureMap (`failed`).
+ * answer lacks a MeasureMap (`failed`, or a `KnotsFailure` holding the
+ * server's message where it gave one).
  */
-export type KnotsAbsence = "no_server" | "unsupported" | "unreachable" | "pending" | "failed";
+export type KnotsAbsence =
+  | "no_server"
+  | "unsupported"
+  | "unreachable"
+  | "pending"
+  | "failed"
+  | KnotsFailure;
+
+/** A failed expansion of a manifest's MeasureMaps, with the message the server gave for it. */
+export interface KnotsFailure {
+  readonly failed: string;
+}
 
 /** The expanded rows of a manifest's MeasureMaps, or why they are not at hand. */
 export type Knots = readonly MeasureKnots[] | KnotsAbsence;
@@ -276,7 +288,7 @@ interface Reading {
 }
 
 function readingOf(knots: Knots): Reading {
-  return typeof knots === "string"
+  return typeof knots === "string" || "failed" in knots
     ? { context: {}, absence: knots }
     : { context: { knots }, absence: "failed" };
 }
@@ -911,7 +923,7 @@ export function measureText(record: MeasureKnot): string {
 }
 
 /** What each reason a MeasureMap's rows are missing says. */
-const MISSING_KNOTS_TEXTS: { readonly [absence in KnotsAbsence]: string } = {
+const MISSING_KNOTS_TEXTS: { readonly [absence in Exclude<KnotsAbsence, KnotsFailure>]: string } = {
   no_server: "needs a server to expand its measure map",
   unsupported: "the server cannot expand measure maps",
   unreachable: "no server answered, so its measure map is not expanded",
@@ -921,11 +933,15 @@ const MISSING_KNOTS_TEXTS: { readonly [absence in KnotsAbsence]: string } = {
 
 /**
  * What a map that gives no value says instead: why its MeasureMap's rows
- * are missing, or, for any other map, that it has no value at the position
- * (the position lies outside its domain).
+ * are missing (a failure followed by the server's message where it gave
+ * one), or, for any other map, that it has no value at the position (the
+ * position lies outside its domain).
  */
 export function missingValueText(map: Pick<TimestampMap, "missingKnots">): string {
-  return map.missingKnots === null ? "no value here" : MISSING_KNOTS_TEXTS[map.missingKnots];
+  const missing = map.missingKnots;
+  if (missing === null) return "no value here";
+  if (typeof missing === "string") return MISSING_KNOTS_TEXTS[missing];
+  return `${MISSING_KNOTS_TEXTS.failed}: ${missing.failed}`;
 }
 
 /** What every row of a `valueless` member says instead of a value. */

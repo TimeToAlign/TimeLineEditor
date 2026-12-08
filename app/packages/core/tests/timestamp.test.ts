@@ -595,6 +595,11 @@ describe("the rows of a timestamp", () => {
       RECORD,
       "the server did not expand its measure map",
     ]);
+    const refused =
+      "the server did not expand its measure map: the MeasureMap 'measuremap_1' counts measure 3 twice";
+    expect(missing({ failed: "the MeasureMap 'measuremap_1' counts measure 3 twice" })).toEqual(
+      measured.map((id) => [id, refused]),
+    );
   });
 
   it("are shown in the texts every reader shows", () => {
@@ -604,6 +609,16 @@ describe("the rows of a timestamp", () => {
     );
     expect(missingValueText({ missingKnots: "unreachable" })).toBe(
       "no server answered, so its measure map is not expanded",
+    );
+    expect(missingValueText({ missingKnots: "failed" })).toBe(
+      "the server did not expand its measure map",
+    );
+    expect(
+      missingValueText({
+        missingKnots: { failed: "the MeasureMap 'measuremap_1' counts measure 3 twice" },
+      }),
+    ).toBe(
+      "the server did not expand its measure map: the MeasureMap 'measuremap_1' counts measure 3 twice",
     );
     const [first] = parity.knots[0]?.rows ?? [];
     if (first === undefined) throw new Error("the parity rows hold a measure");
