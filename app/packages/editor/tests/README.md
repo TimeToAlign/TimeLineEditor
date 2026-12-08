@@ -6529,6 +6529,30 @@ manifest, example or table that could not be opened, imported, loaded,
 restored, exported or saved, a belief not recorded, a statement that could
 not be built and autosave not working are errors.
 
+## The server's warnings (`server-warnings.test.ts`)
+
+`ServerWarnings` turns the warnings the server answered with (the
+client's `warned`, its tests README item 12) into messages. It is tested
+without the editor: a `post(level, text)` spy records what it posts. By
+the Specs' message levels (what was asked was done, with a caveat) each
+message is a warning, and a warning stays until closed.
+
+- One call with the action "measure maps" and the warnings `{category:
+  "UserWarning", message: "a"}` and `{category: "RuntimeWarning",
+  message: "b"}` posts exactly once: `("warning", "The library warned
+  while computing the measure maps: a; b")`. The category is not shown.
+- The same message twice in one call is shown once: "a", "a" posts
+  "…: a".
+- A pair already reported is dropped: a second call with "a" and "c"
+  for the measure maps (asked again on every pin) posts "…: c" alone,
+  and a third call with "a" alone posts nothing. The same message for
+  another action is a new pair: "a" for the flow findings posts "The
+  library warned while computing the flow findings: a".
+- An empty list posts nothing.
+- Two instances share nothing they have seen: "a" for the measure maps,
+  reported by one, is reported again by the other, each through its own
+  `post`.
+
 ## Words (`inspector-subject.test.ts`, `journal.test.ts`)
 
 The words are the editor's; what they name is core's resolver's. The
