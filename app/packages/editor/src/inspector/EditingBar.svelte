@@ -31,7 +31,10 @@ async function cancel(): Promise<void> {
   }
   const question = `Are you sure you want to discard ${changes} ${changes === 1 ? "change" : "changes"}?`;
   if (
-    (await confirm?.ask(question, ["Yes", "No"], "No", { anchor: cancelButton ?? null })) === "Yes"
+    (await confirm?.ask(question, ["Yes", "No"], "No", {
+      anchor: cancelButton ?? null,
+      destructive: "Yes",
+    })) === "Yes"
   ) {
     live.store.cancel();
   }

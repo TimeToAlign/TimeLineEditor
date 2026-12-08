@@ -163,7 +163,8 @@ refusal of the flow control from a failure to ask.
 Done closes the innermost editor, one per click. Cancel without changes
 closes at once and opens no dialog. Cancel with changes asks "Are you sure
 you want to discard 1 change?" ("2 changes" with two) in a modal dialog
-with Yes and No, the focus on No. No, Escape and a click on the backdrop
+with Yes and No, the focus on No, Yes the danger button (it throws the
+changes away) and No a plain one. No, Escape and a click on the backdrop
 close the dialog and keep the editor and its change; a click on the
 question keeps the dialog open; Yes closes the editor and leaves the view
 and the journal exactly as they were before it opened.
@@ -2019,7 +2020,8 @@ as it is, with the answers "Delete all" (only where the question's
 `remove` is not `null`: the arranger sets it `null` where core would
 refuse it, and the question then says why), "Hide instead" (only where
 the question's `hide` is not `null`) and "Cancel", in that order, the
-focus on "Cancel"; "Delete all" gives the question's `remove`, "Hide
+focus on "Cancel", "Delete all" named the destructive answer (the danger
+button) and, where it is not offered, no answer named; "Delete all" gives the question's `remove`, "Hide
 instead" its `hide`, "Cancel" and a dismissed dialog `null`. What proves it: a
 stand-in for the dialog records what it was asked and answers as told,
 on questions built from the store, and the store accepts the command

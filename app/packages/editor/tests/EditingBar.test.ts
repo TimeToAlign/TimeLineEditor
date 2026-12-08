@@ -221,6 +221,12 @@ describe("the editing bar", () => {
       "Yes",
       "No",
     ]);
+    // Yes throws the changes away: the danger button.
+    expect(
+      [...question.querySelectorAll<HTMLButtonElement>("button")].map(
+        (item) => item.dataset.variant,
+      ),
+    ).toEqual(["danger", "plain"]);
     expect(document.activeElement).toBe(button("No", question));
 
     const kept = () => {

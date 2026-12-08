@@ -22,7 +22,7 @@ import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Ask } from "../src/ConfirmDialog.svelte";
+import type { Ask, AskOptions } from "../src/ConfirmDialog.svelte";
 import { provideAsk } from "../src/ConfirmDialog.svelte";
 import Inspector from "../src/inspector/Inspector.svelte";
 import { manifestOf, manifestText } from "../src/inspector/manifestText.ts";
@@ -319,11 +319,19 @@ describe("askDeletion", () => {
   /** A stand-in for the dialog answering `answer`, and what it was asked. */
   function dialog(answer: string | null) {
     const asked: [string, readonly string[], string][] = [];
-    const ask = async (text: string, choices: readonly string[], focused: string) => {
+    /** The answer named destructive of each question, `undefined` for none. */
+    const destructive: (string | undefined)[] = [];
+    const ask = async (
+      text: string,
+      choices: readonly string[],
+      focused: string,
+      options?: AskOptions,
+    ) => {
       asked.push([text, choices, focused]);
+      destructive.push(options?.destructive);
       return answer;
     };
-    return { ask, asked };
+    return { ask, asked, destructive };
   }
   const virtualIds = (store: Store) =>
     (store.view.blocks[A]?.manifest.virtual_timelines ?? []).map((item) => item.id);
@@ -351,6 +359,13 @@ describe("askDeletion", () => {
       "allegro_default",
       "allegro_single",
     ]);
+  });
+
+  it("names Delete all the destructive answer, and none without it", async () => {
+    const { ask, destructive } = dialog("Cancel");
+    await askDeletion(ask, question(withAgain()));
+    await askDeletion(ask, { ...question(withAgain()), remove: null });
+    expect(destructive).toEqual(["Delete all", undefined]);
   });
 
   it("deletes all on Delete all, and nothing on Cancel or a dismissed dialog", async () => {

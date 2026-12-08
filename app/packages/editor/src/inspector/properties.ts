@@ -472,7 +472,8 @@ const HIDE_INSTEAD = "Hide instead";
 const CANCEL = "Cancel";
 
 /**
- * Ask `question` through `ask`, the focus on Cancel: "Delete all", offered
+ * Ask `question` through `ask`, the focus on Cancel: "Delete all" (the
+ * destructive answer, drawn as the danger button), offered
  * only where its `remove` is not `null` (core would refuse it otherwise,
  * and the question says why), gives that `remove`; "Hide instead", offered
  * only where its `hide` is not `null`, that command (a virtual card's
@@ -489,7 +490,8 @@ export async function askDeletion(
     ...(hide === null ? [] : [HIDE_INSTEAD]),
     CANCEL,
   ];
-  const answer = await ask(question, choices, CANCEL);
+  const destructive = remove === null ? {} : { destructive: DELETE_ALL };
+  const answer = await ask(question, choices, CANCEL, destructive);
   if (answer === DELETE_ALL) return remove;
   return answer === HIDE_INSTEAD ? hide : null;
 }
