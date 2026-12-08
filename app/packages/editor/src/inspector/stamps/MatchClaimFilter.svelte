@@ -5,7 +5,8 @@
  * MatchClaim table, read through the server; once a belief changed it,
  * Save MatchClaims… saves
  * the new file, never the workspace; Load MatchClaims… over a changed table
- * first asks to save it), its timelines
+ * first asks to save it; while the block's table is read, Load
+ * MatchClaims… is disabled and says which file is read), its timelines
  * and the belief filter, one toggle per belief state (true, undecided,
  * unlikely, false; the Timestamp tab's toggles), stored per block in the
  * workspace's settings.
@@ -47,6 +48,12 @@ const BELIEF_TOGGLES = BELIEF_STATES.map((word) => ({ word, label: LABELS[word] 
 const loaded = $derived(blockId === null ? null : tables.of(blockId));
 /** Why no server can read a table now, `null` while one can: Load MatchClaims… is disabled, saying why. */
 const unavailable = $derived(tables.unavailable);
+/** The file of the block's table being read now, `null` while none is: Load MatchClaims… is disabled, saying so. */
+const pending = $derived(blockId === null ? null : tables.pending(blockId));
+/** Why Load MatchClaims… is disabled, `null` while it is not (or only while its own load runs). */
+const disabledBy = $derived(
+  unavailable !== null ? unavailable : pending === null ? null : `Reading ${pending}…`,
+);
 const filter = $derived(blockId === null ? null : matchClaimFilterOf(live.view.settings, blockId));
 
 /** Every timeline of `manifest`, roots and their children in order. */
@@ -175,13 +182,15 @@ async function loadTable(): Promise<void> {
         type="button"
         class="action"
         bind:this={loadButton}
-        disabled={unavailable !== null || loading}
-        aria-describedby={unavailable === null ? undefined : `${uid}-no-server`}
+        disabled={disabledBy !== null || loading}
+        aria-describedby={disabledBy === null ? undefined : `${uid}-why`}
         onclick={loadTable}>Load MatchClaims…</button
       >
     </div>
     {#if unavailable !== null}
-      <p class="hint" id="{uid}-no-server">{unavailable}</p>
+      <p class="hint" id="{uid}-why">{unavailable}</p>
+    {:else if disabledBy !== null}
+      <p class="hint" id="{uid}-why" role="status">{disabledBy}</p>
     {/if}
     <fieldset>
       <legend>Timelines</legend>

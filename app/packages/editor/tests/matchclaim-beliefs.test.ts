@@ -743,6 +743,53 @@ describe("an unsaved table", () => {
   });
 });
 
+describe("a table being read", () => {
+  it("disables Load MatchClaims…, saying which file is read, until the read settles", async () => {
+    stubEditor();
+    let answer: (table: MatchClaimTable) => void = () => undefined;
+    const server: MatchClaimServer = {
+      ...serving().server,
+      matchClaims: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    };
+    const chosen = new File([PICKED], "m.parquet");
+    const tables = new MatchClaimTables(server, {
+      ask: async () => ({ file: chosen }),
+      computes: () => true,
+    });
+    const store = storeOf(tableManifest());
+    show(store, null, tables);
+    const status = () => document.querySelector("[data-testid=matchclaims-status]")?.textContent;
+    const load = () => button("Load MatchClaims…");
+    const why = () => {
+      const id = load()?.getAttribute("aria-describedby");
+      return id == null ? null : document.getElementById(id);
+    };
+    const manifest = store.view.blocks[A]?.manifest;
+    if (manifest === undefined) throw new Error("block A is gone");
+    const loading = tables.loadNamed(A, manifest);
+    await vi.waitFor(() => expect(tables.pending(A)).toBe("m.parquet"));
+    flushSync();
+    expect([status(), load()?.disabled, why()?.textContent, why()?.getAttribute("role")]).toEqual([
+      "No MatchClaim table loaded.",
+      true,
+      "Reading m.parquet…",
+      "status",
+    ]);
+    answer(matchTable());
+    await loading;
+    flushSync();
+    expect([
+      status(),
+      load()?.disabled,
+      why(),
+      document.querySelector(".filter p[role=status]"),
+    ]).toEqual(["m.parquet: 5 MatchClaims", false, null, null]);
+  });
+});
+
 describe("a table two blocks share", () => {
   /** The fixture `shared`'s one table file, `tables/MatchClaim/part_a.parquet`. */
   const PART = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));

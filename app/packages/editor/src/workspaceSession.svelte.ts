@@ -471,7 +471,14 @@ export class WorkspaceSession {
   #listeners = new Set<() => void>();
   #unsubscribe: () => void;
   #saving = false;
+  /** Whether a load of named tables is under way (`#loadTables`). */
   #loadingTables = false;
+  /**
+   * What was asked while a load was under way, run once it settles
+   * (`#loadTables`): Show matches turned on (`all`), blocks shown again
+   * (`ids`); `null` while nothing was.
+   */
+  #askedMeanwhile: { all: boolean; readonly ids: BlockId[] } | null = null;
   readonly #options: SessionOptions;
 
   constructor(options: SessionOptions) {
@@ -1172,40 +1179,75 @@ export class WorkspaceSession {
    * server given has not answered its health check yet
    * (`MatchClaimTables.waiting`) nothing is said: it may be slow rather
    * than missing, and the editor calls this again once it answers. A call
-   * while one is under way is ignored.
+   * while a load is under way returns at once; once that load settles, it
+   * is run, unless Show matches was turned off meanwhile (`matchesShown`).
+   * It never rejects: what a load throws is posted as an error.
    */
-  async loadNamedTables(): Promise<void> {
+  loadNamedTables(): Promise<void> {
+    return this.#loadTables(true, []);
+  }
+
+  /**
+   * Run one load of named tables: of every shown block (`all`, what Show
+   * matches asks, `#loadShown`), else of the blocks `ids` (shown again).
+   * While a load is under way it is kept for when that one settles
+   * (`#askedMeanwhile`) and this resolves at once; the load under way then
+   * runs it, while Show matches is still on. What a load throws is posted
+   * once as an error ("The MatchClaim tables were not loaded: …"), so this
+   * never rejects.
+   */
+  async #loadTables(all: boolean, ids: readonly BlockId[]): Promise<void> {
+    if (this.#loadingTables) {
+      const meanwhile = this.#askedMeanwhile ?? { all: false, ids: [] };
+      meanwhile.all ||= all;
+      meanwhile.ids.push(...ids.filter((id) => !meanwhile.ids.includes(id)));
+      this.#askedMeanwhile = meanwhile;
+      return;
+    }
+    this.#loadingTables = true;
+    try {
+      let next: { readonly all: boolean; readonly ids: readonly BlockId[] } | null = { all, ids };
+      while (next !== null) {
+        try {
+          if (next.all) await this.#loadShown();
+          else await this.#loadTablesOf(next.ids);
+        } catch (error) {
+          this.#options.post("error", `The MatchClaim tables were not loaded: ${messageOf(error)}`);
+        }
+        next = this.#askedMeanwhile;
+        this.#askedMeanwhile = null;
+        if (this.#options.matchesShown?.() === false) next = null;
+      }
+    } finally {
+      this.#loadingTables = false;
+      this.#askedMeanwhile = null;
+    }
+  }
+
+  /** What `loadNamedTables` does once no other load is under way. */
+  async #loadShown(): Promise<void> {
     if (this.tables.unavailable !== null) {
       if (!this.tables.waiting && (!this.#holdsTable() || this.#namesUnheldTable()))
         this.#options.post("info", HOW_TO_START_A_SERVER);
       return;
     }
-    if (!(await this.#loadTablesOf(shownBlocksInOrder(this.store.view).map(({ id }) => id))))
-      return;
+    await this.#loadTablesOf(shownBlocksInOrder(this.store.view).map(({ id }) => id));
     if (!this.#holdsTable()) this.#options.post("info", NO_MATCHES);
   }
 
   /**
    * Load the tables the manifests of the blocks `ids` name, block after
    * block (`MatchClaimTables.loadNamed`), one question per folder not
-   * granted; what each load says is posted. `false`, loading nothing,
-   * while a load is under way.
+   * granted; what each load says is posted.
    */
-  async #loadTablesOf(ids: readonly BlockId[]): Promise<boolean> {
-    if (this.#loadingTables) return false;
-    this.#loadingTables = true;
-    try {
-      // One question per folder not granted: the blocks after the first in it wait for it.
-      const asked = new Set<string>();
-      for (const id of ids) {
-        const manifest = this.store.view.blocks[id]?.manifest;
-        if (manifest === undefined) continue;
-        this.report(await this.tables.loadNamed(id, manifest, asked));
-      }
-    } finally {
-      this.#loadingTables = false;
+  async #loadTablesOf(ids: readonly BlockId[]): Promise<void> {
+    // One question per folder not granted: the blocks after the first in it wait for it.
+    const asked = new Set<string>();
+    for (const id of ids) {
+      const manifest = this.store.view.blocks[id]?.manifest;
+      if (manifest === undefined) continue;
+      this.report(await this.tables.loadNamed(id, manifest, asked));
     }
-    return true;
   }
 
   /** Whether a shown block's manifest names a MatchClaim table the block does not hold. */
@@ -1596,14 +1638,12 @@ export class WorkspaceSession {
 
   /**
    * Load the tables of the blocks `ids`, shown again while Show matches is
-   * on (`#loadTablesOf`); nothing while no server can read a table or
-   * another load is under way (the next Show matches loads them then).
+   * on (`#loadTables`: once a load under way settles, if one is); nothing
+   * while no server can read a table.
    */
   #loadShownAgain(ids: readonly BlockId[]): void {
     if (ids.length === 0 || this.tables.unavailable !== null) return;
-    this.#loadTablesOf(ids).catch((error: unknown) =>
-      this.#options.post("error", `The MatchClaim tables were not loaded: ${messageOf(error)}`),
-    );
+    void this.#loadTables(false, ids);
   }
 
   #notify(): void {

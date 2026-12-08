@@ -4848,6 +4848,18 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    the shown one has 2 (`claim_1`'s and `claim_4`'s): the timelines narrow
    what is shown, never what a named MatchStamp is compared with. The same
    table, filter and context give the same index objects again.
+   **Bounded**: per table the indexes of the 4 keys used last are kept
+   (`RECENT_INDEXES`), the one used least recently evicted. Counted on the
+   cache itself (`cachedIndex`, a build function counting its calls): five
+   distinct keys build 5 times and evict the first; asking the first again
+   builds it once more (6), and a sixth ask of it builds nothing (6); a key
+   asked again before the fifth distinct key (a hit) is kept, so the key
+   used least recently goes instead. Through `matchIndexes`: the compared
+   index and four timelines filters (`[clt_1]`, `[cpt_1]`, `[dpt_1]`,
+   `[clt_1, dpt_1]`) leave the first filter's shown index evicted, so
+   asked again it is a new object (`not.toBe`) equal to the first
+   (`toEqual`), while the compared index, used by every call, is the same
+   object throughout.
 2. **Screen order** is the arranger's one screen order (`screenPlace`,
    `screenOrder`, `inScreenOrder` over the block's drawing, which its own
    tests prove), the flag's too; the editor keeps no order of its own.
@@ -5590,6 +5602,67 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    table it is `null`, as it is while no server reads tables (9e). `eventsFailure` words a refusal "The
    MatchClaims' events could not be read: <problems>", 501 "…: this
    server cannot read MatchClaim tables.".
+
+9g. **Reads under way** (`matchclaims-loading.test.ts`, the server stubbed
+   so that each table request waits on a promise the test settles by hand,
+   `vi.waitFor` awaiting the request; `matchclaim-beliefs.test.ts` for the
+   filter; `e2e/matchclaim-loading.spec.ts` end to end). What proves it is
+   what the tables and the session say while a request is open, and what
+   they hold once it settles, never a delay.
+   - **Pending.** While block `b`'s table, read from its folder
+     (`match_claims.parquet`, 9a), waits for the server, `pending("b")` is
+     exactly `"match_claims.parquet"`, and `pending` of any other block is
+     `null`. Answered, it is `null` and the messages are exactly
+     `{informed: ["Loaded the MatchClaims of match_claims.parquet."],
+     failed: []}`; refused with the error "boom", it is `null` too and the
+     messages are exactly `{informed: [], failed: ["match_claims.parquet
+     could not be loaded: boom"]}`. Nothing is pending while a question is
+     open: with the folder lacking the table, `pending("b")` is `null`
+     while the user is asked; the file then picked (`mine.parquet`) is
+     pending under its own name while the server reads it.
+   - **A late automatic result is dropped.** While Show matches' read of
+     block `b`'s table waits, the user's table `mine.parquet`, changed, is
+     held for `b` (`hold`, as Load MatchClaims… and a picked table hold
+     it). Then the automatic read is answered: `loadNamed` says exactly
+     `{informed: [], failed: []}`, `b` holds the very object held before
+     (`toBe`), still changed, `changed` lists exactly that one table, and
+     the tables told the session of exactly one table held (`held` called
+     once, with `mine.parquet`). Another workspace opened while a read
+     waits (`clear`) drops the late result the same way: nothing is held
+     and nothing is pending afterwards.
+   - **Show matches during a load.** A session over block A (named "A",
+     asked for its table's file, answered `{file}` `mine.parquet`): Show
+     matches (`loadNamedTables`) waits on A's read; block B (named "B") is
+     added and Show matches is turned on again: that call returns at once,
+     asking nothing. Once A's read is answered, B's table is loaded in the
+     same load: exactly two questions (A, then B), two table requests,
+     both blocks hold `mine.parquet`, and the session posted exactly
+     `[["info", "Loaded the MatchClaims of mine.parquet."], ["info",
+     "Loaded the MatchClaims of mine.parquet."]]`. With Show matches turned
+     off before A's read settles (`matchesShown` false), what was asked
+     meanwhile is dropped: one question, one request, B holds nothing.
+   - **The filter** (the Matchstamp tab mounted on a block holding no
+     table): while the block's table is read, the status still says "No
+     MatchClaim table loaded." (the block holds none), Load MatchClaims… is
+     disabled, and its description is exactly "Reading m.parquet…" (a
+     `role="status"` paragraph). Once the read settles the status reads
+     "m.parquet: 5 MatchClaims", the button is enabled, and the paragraph
+     is gone. End to end, the table fixture opened from the Fixture menu
+     with the server's table route held until the spec answers it: after
+     M, the status reads "No MatchClaim table loaded." and Load
+     MatchClaims… is disabled, described "Reading match_claims.parquet…";
+     answered, the status reads "match_claims.parquet: <rows> MatchClaims"
+     and the button is enabled.
+   - **A failing load never rejects.** `loadNamedTables` catches what a
+     load throws and posts it once as an error: with the user's answer
+     rejecting ("the dialog broke"), the session posts exactly
+     `[["error", "The MatchClaim tables were not loaded: the dialog
+     broke"]]` and the call resolves; answered with a folder where the
+     question asked for a table, exactly `[["error", "The MatchClaim
+     tables were not loaded: a folder was chosen where the question asked
+     for a table"]]`. Nothing is pending afterwards, and the next Show
+     matches asks again (the load is not left under way). Blocks shown
+     again while Show matches is on take the same path.
 
 10. **Provenance on demand** (`matchclaim-beliefs.test.ts`, the server
     stubbed as an object answering the three calls and recording each

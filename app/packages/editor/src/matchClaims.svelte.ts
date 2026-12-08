@@ -165,6 +165,19 @@ export function namedTable(manifest: Manifest): string | null {
   return manifest.resources?.find((resource) => resource.type === "MatchClaim")?.url ?? null;
 }
 
+/**
+ * How the table at `url` is called while it is read: a folder table by its
+ * location, a file by its file name, without a URL's query and fragment.
+ */
+function readName(url: string): string {
+  return url.endsWith("/") ? url : fileNameOf(url.split(/[?#]/u)[0] ?? url);
+}
+
+/** A read of a block's table under way: the name of the file read (`MatchClaimTables.pending`). */
+interface Reading {
+  readonly name: string;
+}
+
 /** A table the user chose or the manifest's source gave: its name, its files and where they were read. */
 interface TableFile {
   readonly name: string;
@@ -395,6 +408,10 @@ export class MatchClaimTables {
   readonly #events = new WeakMap<LoadedTable, Map<string, Promise<readonly ClaimEvents[]>>>();
   /** The blocks whose table waits for a folder not granted, by block: the folder's name. */
   readonly #waiting = new Map<string, string>();
+  /** The reads under way, by block (`pending`): state, which the MatchClaim filter shows. */
+  readonly #reading = new SvelteMap<string, Reading>();
+  /** How many times every table was forgotten (`clear`): a read begun before is let go. */
+  #cleared = 0;
   readonly #ask: AskTables | null;
   readonly #computes: () => boolean;
   readonly #place: (block: string) => BlockPlace | null;
@@ -457,6 +474,30 @@ export class MatchClaimTables {
     return this.#tables.get(block) ?? null;
   }
 
+  /**
+   * The name of the file of block `block`'s table being read now (from the
+   * manifest's folder, a URL, or by the server); `null` while none is read,
+   * also while the user is asked for one.
+   */
+  pending(block: string): string | null {
+    return this.#reading.get(block)?.name ?? null;
+  }
+
+  /**
+   * Run `read`, block `block`'s table read under the name `name` meanwhile
+   * (`pending`); a read begun later for the block takes the entry over, and
+   * this one then removes nothing.
+   */
+  async #whileReading<T>(block: string, name: string, read: () => Promise<T>): Promise<T> {
+    const reading: Reading = { name };
+    this.#reading.set(block, reading);
+    try {
+      return await read();
+    } finally {
+      if (this.#reading.get(block) === reading) this.#reading.delete(block);
+    }
+  }
+
   /** The blocks holding a table, in the order their tables were loaded. */
   get blocks(): readonly string[] {
     return [...this.#tables.keys()];
@@ -481,10 +522,15 @@ export class MatchClaimTables {
     return { kind: "table", missing, locate: pickedTable };
   }
 
-  /** Forget every table and every table waiting for a folder: another workspace was opened. */
+  /**
+   * Forget every table, every table waiting for a folder and every read
+   * under way, whose result is then let go: another workspace was opened.
+   */
   clear(): void {
+    this.#cleared += 1;
     this.#tables.clear();
     this.#waiting.clear();
+    this.#reading.clear();
   }
 
   /**
@@ -498,9 +544,12 @@ export class MatchClaimTables {
    * asks for it, once per folder among `asked` (the folders asked for in
    * this round, which the call adds to): a block whose folder was asked
    * for already, or whose question was cancelled, waits for it
-   * (`loadWaiting`). The table is read through the server (`load`). While
-   * no server can read a table (`unavailable`) nothing is asked and
-   * nothing said: the caller says it once
+   * (`loadWaiting`). The table is read through the server (`load`); the
+   * reads are `pending` meanwhile. Where the block came to hold a table
+   * while this load was under way (Load MatchClaims…, a table picked), that
+   * table is kept, changed or not, and the late result let go, saying
+   * nothing. While no server can read a table (`unavailable`) nothing is
+   * asked and nothing said: the caller says it once
    * (`WorkspaceSession.loadNamedTables`).
    */
   async loadNamed(
@@ -511,12 +560,15 @@ export class MatchClaimTables {
     const url = namedTable(manifest);
     if (this.#ready() === null || this.of(block) !== null || url === null) return NO_MESSAGES;
     this.#waiting.delete(block);
+    const cleared = this.#cleared;
     const failed: string[] = [];
     let reached: TableFile | null = null;
     let question: TableQuestion;
     const place = this.#place(block);
     if (isWebUrl(url)) {
-      reached = await this.#fetchedTable(url, failed);
+      reached = await this.#whileReading(block, readName(url), () =>
+        this.#fetchedTable(url, failed),
+      );
       question = this.#tableQuestion();
     } else if (place === null) {
       question = this.#tableQuestion();
@@ -533,14 +585,19 @@ export class MatchClaimTables {
         locateZip: chosenZip,
       };
     } else {
-      reached = await this.#read(place.source, place.path, url, failed);
+      const { source, path } = place;
+      reached = await this.#whileReading(block, readName(url), () =>
+        this.#read(source, path, url, failed),
+      );
       question = this.#tableQuestion(place.path);
     }
+    // Another workspace was opened while the folder or the URL was read: nothing is asked for this one.
+    if (cleared !== this.#cleared) return NO_MESSAGES;
     const from = place?.path ?? null;
-    const taken = reached ?? (await this.#chosen(manifest, url, question, from, failed));
+    const taken = reached ?? (await this.#chosen(block, manifest, url, question, from, failed));
     const now = this.#place(block);
     if (taken === null && now !== null && "missing" in now) this.#waiting.set(block, now.missing);
-    return this.#take(block, manifest, taken, failed);
+    return this.#take(block, manifest, taken, failed, true);
   }
 
   /**
@@ -577,8 +634,8 @@ export class MatchClaimTables {
     if (this.#ready() === null) return { informed: [], failed: [this.#why()] };
     const failed: string[] = [];
     const url = namedTable(manifest);
-    const chosen = await this.#chosen(manifest, url, this.#tableQuestion(), null, failed);
-    return this.#take(block, manifest, chosen, failed);
+    const chosen = await this.#chosen(block, manifest, url, this.#tableQuestion(), null, failed);
+    return this.#take(block, manifest, chosen, failed, false);
   }
 
   /** The table at the URL `url`; `null` where (said in `failed`) it cannot be fetched. */
@@ -630,15 +687,16 @@ export class MatchClaimTables {
   }
 
   /**
-   * The file the user chooses for the table `url` of the manifest
-   * `manifest`, asked `question`; `null` when they cancel (or nobody can be
-   * asked). A URL that cannot be fetched adds its failure to `failed` and
+   * The file the user chooses for the table `url` of block `block`'s
+   * manifest `manifest`, asked `question`; `null` when they cancel (or
+   * nobody can be asked); what is then read is `pending`. A URL that cannot be fetched adds its failure to `failed` and
    * gives `null`. A folder chosen is granted under the name asked for, and
    * the table read in it beside the manifest's file, at `from` in it; a
    * folder not holding it is said in `failed`. A file picked in the browser
    * is the table as it stands, and nothing is kept of where it lies.
    */
   async #chosen(
+    block: string,
     manifest: Manifest,
     url: string | null,
     question: TableQuestion,
@@ -655,31 +713,42 @@ export class MatchClaimTables {
       }
       this.#grant(choice.folder, question.name);
       if (url === null || from === null) return null;
-      const reached = await this.#read(choice.folder, from, url, failed);
+      const { folder } = choice;
+      const reached = await this.#whileReading(block, readName(url), () =>
+        this.#read(folder, from, url, failed),
+      );
       if (reached === null && failed.length === 0) {
         failed.push(`${url} is not beside ${baseName(from)}.`);
       }
       return reached;
     }
+    const { url: chosenUrl } = choice;
     try {
-      return await fetched(choice.url);
+      return await this.#whileReading(block, readName(chosenUrl), () => fetched(chosenUrl));
     } catch (error) {
       failed.push(`The MatchClaim table was not loaded: ${messageOf(error)}`);
       return null;
     }
   }
 
-  /** Hold `taken` (none: nothing) as block `block`'s table, read through the server; the messages, after `failed`. */
+  /**
+   * Hold `taken` (none: nothing) as block `block`'s table, read through the
+   * server; the messages, after `failed`. With `unheld` (what Show matches
+   * loads) only while the block holds no table: a table it holds, before
+   * or once the server answered, is kept and `taken` let go, saying nothing.
+   */
   async #take(
     block: string,
     manifest: Manifest,
     taken: TableFile | null,
     failed: readonly string[],
+    unheld: boolean,
   ): Promise<TableMessages> {
-    if (taken === null) return { informed: [], failed };
-    const failure = await this.load(block, manifest, taken.files, taken.name, taken.place);
-    if (failure !== null) return { informed: [], failed: [...failed, failure] };
-    const notShown = notShownMessage(this.of(block));
+    if (taken === null || (unheld && this.of(block) !== null)) return { informed: [], failed };
+    const read = await this.#load(block, manifest, taken.files, taken.name, taken.place, unheld);
+    if (typeof read === "string") return { informed: [], failed: [...failed, read] };
+    if (read === null) return { informed: [], failed };
+    const notShown = notShownMessage(read);
     const loaded = `Loaded the MatchClaims of ${taken.name}.`;
     return { informed: notShown === null ? [loaded] : [loaded, notShown], failed };
   }
@@ -692,7 +761,9 @@ export class MatchClaimTables {
    * (`HOW_TO_START_A_SERVER` without a server, `loadFailure` when the
    * server refuses it or fails). Where another block holds the table of
    * that place, the block reads the files held, changed or not, so that
-   * blocks sharing a table hold one copy of it.
+   * blocks sharing a table hold one copy of it. The read is `pending`
+   * meanwhile; a read under way when another workspace is opened (`clear`)
+   * is let go.
    */
   async load(
     block: string,
@@ -701,18 +772,42 @@ export class MatchClaimTables {
     name: string,
     place?: TablePlace,
   ): Promise<string | null> {
-    if (this.#server === null) return HOW_TO_START_A_SERVER;
+    const read = await this.#load(block, manifest, files, name, place, false);
+    return typeof read === "string" ? read : null;
+  }
+
+  /**
+   * `load`, telling what became of it: the table held, why it failed, or
+   * `null` where it was let go (another workspace opened meanwhile, or,
+   * with `unheld`, the block came to hold a table meanwhile).
+   */
+  async #load(
+    block: string,
+    manifest: Manifest,
+    files: readonly Blob[],
+    name: string,
+    place: TablePlace | undefined,
+    unheld: boolean,
+  ): Promise<LoadedTable | string | null> {
+    const server = this.#server;
+    if (server === null) return HOW_TO_START_A_SERVER;
     const held = [...this.#tables].find(
       ([other, loaded]) => other !== block && samePlace(loaded.place, place),
     )?.[1];
     const read = held?.files ?? files;
+    const cleared = this.#cleared;
+    let table: MatchClaimTable;
     try {
-      const table = await this.#server.matchClaims(saveManifest(manifest), read);
-      this.hold(block, { name, place, table, files: read, changed: held?.changed ?? false });
-      return null;
+      table = await this.#whileReading(block, name, () =>
+        server.matchClaims(saveManifest(manifest), read),
+      );
     } catch (error) {
-      return loadFailure(name, error);
+      return cleared === this.#cleared ? loadFailure(name, error) : null;
     }
+    if (cleared !== this.#cleared || (unheld && this.of(block) !== null)) return null;
+    const loaded = { name, place, table, files: read, changed: held?.changed ?? false };
+    this.hold(block, loaded);
+    return loaded;
   }
 
   /**

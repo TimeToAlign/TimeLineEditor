@@ -17,7 +17,8 @@
  * when it is refused then. The server's table route is
  * replayed from the client's recording; loading is started by turning
  * Show matches on, by its key or its toolbar button, or by the Matchstamp
- * tab's Load MatchClaims…, which asks in the same dialog.
+ * tab's Load MatchClaims…, which asks in the same dialog, and which is
+ * disabled while the table is read, saying which file is read.
  */
 
 import type { Locator, Page } from "@playwright/test";
@@ -98,6 +99,36 @@ test("a fixture whose tables are served beside it loads them without a question"
   await expect(await tableStatus(page, block ?? "")).toHaveText(
     `match_claims.parquet: ${ROWS} MatchClaims`,
   );
+});
+
+test("while the table is read, Load MatchClaims… is disabled, saying which file is read", async ({
+  page,
+}) => {
+  await openPage(page);
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/api/match-claims", async (route) => {
+    requests += 1;
+    await released;
+    await route.fulfill({ status: 200, contentType: "application/octet-stream", body: ANSWER });
+  });
+  await page.getByTestId("fixture-select").selectOption("tables/tables");
+  await page.getByTestId("fixture-open").click();
+  await expect.poll(() => blocks(page)).toHaveLength(1);
+  const [block] = await blocks(page);
+  await pressM(page);
+  await expect.poll(() => requests).toBe(1);
+  const status = await tableStatus(page, block ?? "");
+  const load = page.getByRole("button", { name: "Load MatchClaims…" });
+  await expect(status).toHaveText(NO_TABLE);
+  await expect(load).toBeDisabled();
+  await expect(load).toHaveAccessibleDescription("Reading match_claims.parquet…");
+  release();
+  await expect(status).toHaveText(`match_claims.parquet: ${ROWS} MatchClaims`);
+  await expect(load).toBeEnabled();
 });
 
 test("a manifest whose table is not beside it asks for it, and loads the file located", async ({

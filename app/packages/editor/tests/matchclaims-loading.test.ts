@@ -1305,3 +1305,201 @@ describe("in the manifest's folder", () => {
     expect([read, requests, tables.of("b")]).toEqual([[], [], null]);
   });
 });
+
+describe("reads under way", () => {
+  /**
+   * A server whose every table request waits until the test settles it:
+   * `requests` records each request's files, `answer(n)` and `refuse(n,
+   * error)` settle the `n`th.
+   */
+  function held(table: MatchClaimTable = matchTable()) {
+    const requests: (readonly Blob[])[] = [];
+    const settles: {
+      resolve: (table: MatchClaimTable) => void;
+      reject: (error: unknown) => void;
+    }[] = [];
+    const server: MatchClaimServer = {
+      matchClaims: (_manifest, files) => {
+        requests.push(files);
+        return new Promise((resolve, reject) => void settles.push({ resolve, reject }));
+      },
+      matchClaimProvenance: async () => {
+        throw new Error("loading asks no provenance");
+      },
+      believeMatchClaim: async () => {
+        throw new Error("loading records no belief");
+      },
+      matchClaimEvents: async () => {
+        throw new Error("loading reads no events");
+      },
+    };
+    const settle = (n: number) => {
+      const found = settles[n];
+      if (found === undefined) throw new Error(`no request ${n} is waiting`);
+      return found;
+    };
+    return {
+      server,
+      requests,
+      answer: (n: number) => settle(n).resolve(table),
+      refuse: (n: number, error: unknown) => settle(n).reject(error),
+    };
+  }
+
+  /** Wait until `requests` holds `count` requests. */
+  async function requested(requests: readonly unknown[], count: number): Promise<void> {
+    await vi.waitFor(() => expect(requests.length).toBe(count));
+  }
+
+  const IN_FOLDER = () => inFolder({ "match_claims.parquet": MATCH_CLAIMS });
+
+  it("are pending while the server reads, and no longer once it answered", async () => {
+    const { server, requests, answer } = held();
+    const tables = answered(server, null, IN_FOLDER());
+    const loading = tables.loadNamed("b", NAMED);
+    await requested(requests, 1);
+    expect([tables.pending("b"), tables.pending("c")]).toEqual(["match_claims.parquet", null]);
+    answer(0);
+    expect(await loading).toEqual({
+      informed: ["Loaded the MatchClaims of match_claims.parquet."],
+      failed: [],
+    });
+    expect(tables.pending("b")).toBe(null);
+  });
+
+  it("are no longer pending once the server refused", async () => {
+    const { server, requests, refuse } = held();
+    const tables = answered(server, null, IN_FOLDER());
+    const loading = tables.loadNamed("b", NAMED);
+    await requested(requests, 1);
+    refuse(0, new Error("boom"));
+    expect(await loading).toEqual({
+      informed: [],
+      failed: ["match_claims.parquet could not be loaded: boom"],
+    });
+    expect(tables.pending("b")).toBe(null);
+  });
+
+  it("are not pending while the user is asked, and the file picked is, under its name", async () => {
+    const { server, requests, answer } = held();
+    const pendingWhenAsked: (string | null)[] = [];
+    const mine = new File([PARQUET], "mine.parquet");
+    const tables: MatchClaimTables = new MatchClaimTables(server, {
+      ask: async () => {
+        pendingWhenAsked.push(tables.pending("b"));
+        return { file: mine };
+      },
+      computes: () => true,
+      place: () => inFolder({}),
+    });
+    const loading = tables.loadNamed("b", NAMED);
+    await requested(requests, 1);
+    expect([pendingWhenAsked, tables.pending("b")]).toEqual([[null], "mine.parquet"]);
+    answer(0);
+    await loading;
+    expect(tables.pending("b")).toBe(null);
+  });
+
+  it("let a late automatic result go where the block came to hold a table, changed", async () => {
+    const { server, requests, answer } = held();
+    const told: [string, string][] = [];
+    const tables = new MatchClaimTables(server, {
+      computes: () => true,
+      place: () => IN_FOLDER(),
+      held: (block, loaded) => void told.push([block, loaded.name]),
+    });
+    const loading = tables.loadNamed("b", NAMED);
+    await requested(requests, 1);
+    const mine = {
+      name: "mine.parquet",
+      table: matchTable(),
+      files: [new Blob([PARQUET])],
+      changed: true,
+    };
+    tables.hold("b", mine);
+    answer(0);
+    expect(await loading).toEqual({ informed: [], failed: [] });
+    expect(tables.of("b")).toBe(mine);
+    expect(tables.of("b")?.changed).toBe(true);
+    expect(tables.changed).toEqual([{ block: "b", loaded: mine }]);
+    expect(told).toEqual([["b", "mine.parquet"]]);
+  });
+
+  it("let a result go once another workspace is opened", async () => {
+    const { server, requests, answer } = held();
+    const tables = answered(server, null, IN_FOLDER());
+    const loading = tables.loadNamed("b", NAMED);
+    await requested(requests, 1);
+    tables.clear();
+    expect(tables.pending("b")).toBe(null);
+    answer(0);
+    expect(await loading).toEqual({ informed: [], failed: [] });
+    expect([tables.of("b"), tables.pending("b"), tables.blocks]).toEqual([null, null, []]);
+  });
+
+  /** A session over `server`, each question answered with `mine.parquet`; Show matches on while `shown()`. */
+  function showing(server: MatchClaimServer, shown: () => boolean = () => true) {
+    const posted: Posted = [];
+    const { ask, questions } = answering({ file: new File([PARQUET], "mine.parquet") });
+    const opened = new WorkspaceSession({
+      post: (level, text) => void posted.push([level, text]),
+      author: () => DEFAULT_USER.name,
+      matchClaims: server,
+      askTables: ask,
+      computes: () => true,
+      matchesShown: shown,
+    });
+    return { opened, posted, questions };
+  }
+
+  /** Add a block called `name`, holding the table fixture's manifest, at index `index`. */
+  function addBlock(opened: WorkspaceSession, id: string, name: string, index: string): void {
+    const manifest = { ...tableManifest(), name };
+    expect(
+      opened.store.dispatch({ type: "add", into: {}, block: { id, manifest, x: 0, y: 0, index } }),
+    ).toBeNull();
+  }
+
+  it("run Show matches turned on meanwhile once the load under way settles", async () => {
+    const { server, requests, answer } = held();
+    const { opened, posted, questions } = showing(server);
+    addBlock(opened, "000000000a", "A", "a0");
+    const first = opened.loadNamedTables();
+    await requested(requests, 1);
+    addBlock(opened, "000000000b", "B", "a1");
+    await opened.loadNamedTables();
+    expect(questions.map(({ manifest }) => manifest)).toEqual(["A"]);
+    answer(0);
+    await requested(requests, 2);
+    answer(1);
+    await first;
+    expect(questions.map(({ manifest }) => manifest)).toEqual(["A", "B"]);
+    expect([opened.tables.of("000000000a")?.name, opened.tables.of("000000000b")?.name]).toEqual([
+      "mine.parquet",
+      "mine.parquet",
+    ]);
+    expect(posted).toEqual([
+      ["info", "Loaded the MatchClaims of mine.parquet."],
+      ["info", "Loaded the MatchClaims of mine.parquet."],
+    ]);
+  });
+
+  it("drop what was asked meanwhile once Show matches was turned off", async () => {
+    const { server, requests, answer } = held();
+    let shown = true;
+    const { opened, questions } = showing(server, () => shown);
+    addBlock(opened, "000000000a", "A", "a0");
+    const first = opened.loadNamedTables();
+    await requested(requests, 1);
+    addBlock(opened, "000000000b", "B", "a1");
+    await opened.loadNamedTables();
+    shown = false;
+    answer(0);
+    await first;
+    expect([questions.length, requests.length, opened.tables.of("000000000b")]).toEqual([
+      1,
+      1,
+      null,
+    ]);
+  });
+});
