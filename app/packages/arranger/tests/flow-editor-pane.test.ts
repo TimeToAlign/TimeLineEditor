@@ -597,5 +597,28 @@ describe("the flow editor's pane", () => {
     await settle();
     expect(asked).toBe(1);
     expect(one('[data-flow-map="default"] [data-chip="findings"]').textContent).toBe("1 finding");
+    expect(document.querySelector('[data-testid="flow-findings-failure"]')).toBeNull();
+  });
+
+  it("says why no findings are shown where the server refuses them", async () => {
+    store = storeOf(viewOf({ id: A, fixture: "flow/virtual_cards", x: 40, y: 80 }));
+    const flows: FlowServer = {
+      withFlowMaps: async (manifest) => manifest,
+      findings: async () => {
+        throw new Error("the jump 'jump_1' names no label 'coda'");
+      },
+    };
+    mounted = mount(Harness, { target: document.body, props: { store, metrics, flows } });
+    await settle();
+    harness().select(selectionOf([{ block: A, id: "repeat_end", part: ["symbol"] }]));
+    await settle();
+    one('[aria-label="Arranger"]').dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(document.querySelector('[data-flow-map="default"] [data-chip="findings"]')).toBeNull();
+    expect(one('[data-testid="flow-findings-failure"]').textContent).toBe(
+      "The flow control could not be played, so no findings are shown: the jump 'jump_1' names no label 'coda'",
+    );
   });
 });

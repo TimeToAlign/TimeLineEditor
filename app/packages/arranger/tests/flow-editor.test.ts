@@ -855,6 +855,27 @@ describe("findings", () => {
     fail = true;
     await session.askFindings(target);
     expect(session.findingsOf(target)).toEqual(new Map());
+    expect(session.findingsFailureOf(target)).toBe("down");
+  });
+
+  it("keep the server's refusal where it fails, until it answers again", async () => {
+    let refusal: string | null = "the jump 'jump_1' names no label 'coda'";
+    const server: FlowServer = {
+      withFlowMaps: async (manifest) => manifest,
+      findings: async () => {
+        if (refusal !== null) throw new Error(refusal);
+        return new Map([["default", ["one"]]]);
+      },
+    };
+    const { session, target } = opened(server);
+    expect(session.findingsFailureOf(target)).toBeNull();
+    await session.askFindings(target);
+    expect(session.findingsOf(target)).toEqual(new Map());
+    expect(session.findingsFailureOf(target)).toBe("the jump 'jump_1' names no label 'coda'");
+    refusal = null;
+    await session.askFindings(target);
+    expect(session.findingsOf(target)).toEqual(new Map([["default", ["one"]]]));
+    expect(session.findingsFailureOf(target)).toBeNull();
   });
 });
 

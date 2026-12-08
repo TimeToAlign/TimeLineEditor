@@ -88,7 +88,11 @@ const sameTarget = (left: FlowTarget, right: FlowTarget): boolean =>
 const rootKey = (target: FlowTarget): string =>
   addressKey({ block: target.block, id: target.root });
 
-/** The flow editor of one canvas. Its state is the edited row, whether a recompute runs, and the findings known. */
+/** The message of a rejection: an `Error`'s message, anything else as a string. */
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** The flow editor of one canvas. Its state is the edited row, whether a recompute runs, and the findings known or their failure. */
 export class FlowEditorSession {
   readonly #host: FlowEditorHost;
   #draft: Draft | null = $state.raw(null);
@@ -96,6 +100,8 @@ export class FlowEditorSession {
   #recomputing = $state(false);
   /** What the server last answered for a root, by the key of its address `{block, id: root}`. */
   readonly #findings = new SvelteMap<string, FlowFindings>();
+  /** The server's message where its last answer for a root was a failure, by the same key. */
+  readonly #findingsFailed = new SvelteMap<string, string>();
 
   constructor(host: FlowEditorHost) {
     this.#host = host;
@@ -149,10 +155,21 @@ export class FlowEditorSession {
   }
 
   /**
+   * The server's message where it failed to answer the findings of the
+   * target's root when last asked (`askFindings`), a refusal such as a jump
+   * that cannot be played included; `null` where it answered or was not
+   * asked. Reads what was kept; never asks.
+   */
+  findingsFailureOf(target: FlowTarget): string | null {
+    return this.#findingsFailed.get(rootKey(target)) ?? null;
+  }
+
+  /**
    * Ask the server what playing the flow control of the target's root
    * finds per convention, in the manifest as stored now: when the flow
-   * editor opens and after Recompute. Its answer replaces the one kept; a
-   * failure keeps none. Nothing without a server.
+   * editor opens and after Recompute. Its answer replaces the one kept and
+   * clears a failure; a failure keeps no findings and keeps the server's
+   * message (`findingsFailureOf`). Nothing without a server.
    */
   async askFindings(target: FlowTarget): Promise<void> {
     const server = this.#host.server();
@@ -161,8 +178,10 @@ export class FlowEditorSession {
     const key = rootKey(target);
     try {
       this.#findings.set(key, await server.findings(manifest, target.root));
-    } catch {
+      this.#findingsFailed.delete(key);
+    } catch (error) {
       this.#findings.delete(key);
+      this.#findingsFailed.set(key, messageOf(error));
     }
   }
 
@@ -387,9 +406,7 @@ export class FlowEditorSession {
     try {
       answer = await server.withFlowMaps(manifest, target.root);
     } catch (error) {
-      this.#host.refuse(
-        `The flows could not be recomputed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.#host.refuse(`The flows could not be recomputed: ${messageOf(error)}`);
       return;
     }
     const now = this.#manifest(target);

@@ -3054,12 +3054,24 @@ rows read the answer kept for the root (`findingsOf`), which never asks.
 With a server answering `{default: ["one"]}`, `findingsOf` is empty
 before `askFindings` and `{default: ["one"]}` after it, with no further
 request however often it is read; Recompute asks once more; a failed
-request keeps none. On the canvas (`flow-editor-pane.test.ts`, a server
+request keeps none, and keeps the server's message instead
+(`findingsFailureOf`, `"down"` for a rejection with that message), so a
+refusal (a jump that cannot be played) never reads as "no findings". A
+server rejecting with "the jump 'jump_1' names no label 'coda'" leaves
+`findingsFailureOf` that exact message and `findingsOf` empty; once it
+answers `{default: ["one"]}` the failure is `null` again (it is `null`
+before any request too). On the canvas (`flow-editor-pane.test.ts`, a server
 answering `{default: ["one"]}`), Enter on the selected repeat sign
 `{id: "repeat_end", part: ["symbol"]}`, an element the flow control band
 draws, opens the flow editor and sends the request once; the row
 `default` shows the chip "1 finding"; Add + and an entry landed by Enter
-change the manifest and send none, the chip kept.
+change the manifest and send none, the chip kept, and no failure is
+stated. With a server rejecting with "the jump 'jump_1' names no label
+'coda'", opening the flow editor shows no findings chip and the pane's
+head states "The flow control could not be played, so no findings are
+shown: the jump 'jump_1' names no label 'coda'" (the server's text kept
+whole; the head is one line, so a long message is cut by an ellipsis on
+screen and stands whole in its title).
 10. A row placed as a card at (120, 400) is one step of the flow editor:
     one entry of its session, itself a session of two commands, its
     virtual timeline written where none is (`printed`, the `add` carrying

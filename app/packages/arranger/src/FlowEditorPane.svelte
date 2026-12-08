@@ -142,6 +142,9 @@ const rows = $derived.by(() => {
   return order.flatMap((id) => pane.rows.find((row) => row.row.id === id) ?? []);
 });
 
+/** The server's message where it failed to answer this root's findings; `null` otherwise. */
+const findingsFailure = $derived(session.findingsFailureOf(target));
+
 /** The entry a double-click on its chunk chose (`FlowEditorSession.choose`); `null` for none. */
 const chosen = $derived(session.chosenOf(target));
 
@@ -777,6 +780,12 @@ function focusInput(element: HTMLInputElement): void {
       {#if !server}
         <span class="reason" id="tilie-flow-no-server">Recomputing needs a server</span>
       {/if}
+      {#if findingsFailure !== null}
+        {@const failure = `The flow control could not be played, so no findings are shown: ${findingsFailure}`}
+        <span class="reason problem failure" role="status" title={failure} data-testid="flow-findings-failure"
+          >{failure}</span
+        >
+      {/if}
     </div>
     <ul style:width="{pane.width * s}px">
       {#each rows as row (row.row.id)}
@@ -1035,6 +1044,12 @@ function focusInput(element: HTMLInputElement): void {
 
   .problem {
     color: #c62828;
+  }
+
+  .failure {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   input {
