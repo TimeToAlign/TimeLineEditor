@@ -13,7 +13,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AddKind, Address, Manifest } from "../../packages/core/src/index.ts";
+import type {
+  AddValues,
+  Command,
+  Manifest,
+  TimestampDisplay,
+} from "../../packages/core/src/index.ts";
 import {
   createIdMinter,
   createStore,
@@ -128,9 +133,19 @@ export const TIMESTAMPS_BLOCK = "timestamps";
 /** A number on an axis as a command gives it: a JS number, or a `[numerator, denominator]` pair. */
 type Value = number | readonly [number, number];
 
+/** A unit of time, as a timeline or a map states it. */
+type Unit = AddValues["timeline"]["unit"];
+
 /** A LinearMap from `source` to `target` scaling by `scalar`. */
-function linear(id: string, name: string, source: string, target: string, scalar: Value) {
-  return { id, name, type: "LinearMap", source_unit: source, target_unit: target, scalar };
+function linear(id: string, name: string, source: Unit, target: Unit, scalar: Value) {
+  return {
+    id,
+    name,
+    type: "LinearMap" as const,
+    source_unit: source,
+    target_unit: target,
+    scalar,
+  };
 }
 
 /**
@@ -146,41 +161,53 @@ function linear(id: string, name: string, source: string, target: string, scalar
  * `origin` and `length` are `<root>_origin` and `<root>_length`, a named
  * timestamp's ID is its name in lower case.
  */
-export function timestampsCommands(): unknown[] {
+export function timestampsCommands(): Command[] {
   const block = { block: TIMESTAMPS_BLOCK };
   const at = (id: string) => ({ ...block, id });
   const manifest = { timetoshare: SCHEMA_VERSION, name: "Timestamps", timelines: [] };
-  const add = (into: Address, kind: AddKind, value: object, ids?: string[]): unknown => ({
+  const root = (id: string, name: string, unit: Unit, length: Value): Command => ({
     type: "add",
-    into,
-    [kind]: value,
-    ...(ids === undefined ? {} : { ids }),
+    into: block,
+    timeline: { id, name, unit, length },
+    ids: [`${id}_origin`, `${id}_length`],
   });
-  const root = (id: string, name: string, unit: string, length: Value) =>
-    add(block, "timeline", { id, name, unit, length }, [`${id}_origin`, `${id}_length`]);
-  const stamp = (timeline: string, name: string, coordinate: Value, display?: string[]) =>
-    add(
-      at(timeline),
-      "timestamp",
-      { name, coordinate, ...(display === undefined ? {} : { display }) },
-      [name.toLowerCase()],
-    );
+  const map = (timeline: string, value: ReturnType<typeof linear>): Command => ({
+    type: "add",
+    into: at(timeline),
+    map: value,
+  });
+  const child = (timeline: string, value: AddValues["child"]): Command => ({
+    type: "add",
+    into: at(timeline),
+    child: value,
+  });
+  const stamp = (
+    timeline: string,
+    name: string,
+    coordinate: Value,
+    display?: TimestampDisplay[],
+  ): Command => ({
+    type: "add",
+    into: at(timeline),
+    timestamp: { name, coordinate, ...(display === undefined ? {} : { display }) },
+    ids: [name.toLowerCase()],
+  });
   return [
     { type: "set", changes: [{ target: {}, values: { name: "Timestamps" } }] },
-    add({}, "block", { id: TIMESTAMPS_BLOCK, manifest, x: 0, y: 0 }),
+    { type: "add", into: {}, block: { id: TIMESTAMPS_BLOCK, manifest, x: 0, y: 0 } },
     root("score", "Score", "quarters", [16, 1]),
-    add(at("score"), "map", linear("ticks", "Ticks", "quarters", "ticks", 480)),
-    add(at("score"), "map", linear("bars", "Bars", "quarters", "whole_notes", [1, 4])),
-    add(at("score"), "map", linear("tempo", "Tempo", "quarters", "seconds", [1, 2])),
-    add(at("score"), "child", {
+    map("score", linear("ticks", "Ticks", "quarters", "ticks", 480)),
+    map("score", linear("bars", "Bars", "quarters", "whole_notes", [1, 4])),
+    map("score", linear("tempo", "Tempo", "quarters", "seconds", [1, 2])),
+    child("score", {
       id: "phrase",
       name: "Phrase",
       unit: "quarters",
       length: [6, 1],
       offset: [4, 1],
     }),
-    add(at("phrase"), "map", linear("phrase_ticks", "Phrase ticks", "quarters", "ticks", 480)),
-    add(at("score"), "child", {
+    map("phrase", linear("phrase_ticks", "Phrase ticks", "quarters", "ticks", 480)),
+    child("score", {
       id: "coda",
       name: "Coda",
       unit: "quarters",
@@ -188,15 +215,15 @@ export function timestampsCommands(): unknown[] {
       offset: [12, 1],
     }),
     root("performance", "Performance", "seconds", 8),
-    add(at("performance"), "map", linear("samples", "Samples", "seconds", "samples", 44100)),
-    add(at("performance"), "child", {
+    map("performance", linear("samples", "Samples", "seconds", "samples", 44100)),
+    child("performance", {
       id: "take_1",
       name: "Take 1",
       unit: "seconds",
       length: 3.5,
       offset: 0,
     }),
-    add(at("performance"), "child", {
+    child("performance", {
       id: "take_2",
       name: "Take 2",
       unit: "seconds",
@@ -215,10 +242,9 @@ export function timestampsCommands(): unknown[] {
 /**
  * The workspace text of `commands`, journalled by `EXAMPLE_AUTHOR`, the
  * first at `FIXTURE_TIME` and each next one second later, every ID a
- * command creates minted by a minter of `FIXTURE_SEED`; the commands are
- * JSON, read as the store reads an agent's.
+ * command creates minted by a minter of `FIXTURE_SEED`.
  */
-export function exampleWorkspace(commands: readonly unknown[]): string {
+export function exampleWorkspace(commands: readonly Command[]): string {
   let calls = 0;
   const store = createStore(emptyWorkspace(), {
     author: EXAMPLE_AUTHOR,
@@ -226,7 +252,7 @@ export function exampleWorkspace(commands: readonly unknown[]): string {
     minter: createIdMinter({ seed: FIXTURE_SEED }),
   });
   for (const [index, command] of commands.entries()) {
-    const refusal = store.dispatchUnknown(command);
+    const refusal = store.dispatch(command);
     if (refusal !== null) {
       throw new Error(`command ${index} is refused: ${refusal.code} ${refusal.message}`);
     }
