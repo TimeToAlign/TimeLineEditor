@@ -91,10 +91,10 @@ function change(event: Event & { currentTarget: HTMLInputElement }, box: Box, re
   .reach {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0 0.2rem;
+    gap: var(--tilie-space-1);
+    padding: 0 var(--tilie-space-1);
     border: 1px solid var(--tilie-flag-border);
-    border-radius: 3px;
+    border-radius: var(--tilie-radius);
     background: var(--tilie-flag-background);
   }
 
@@ -102,13 +102,13 @@ function change(event: Event & { currentTarget: HTMLInputElement }, box: Box, re
     display: inline-flex;
     align-items: center;
     gap: 0.1rem;
-    padding-inline-start: 0.2rem;
+    padding-inline-start: var(--tilie-space-1);
     border-inline-start: 1px solid var(--tilie-flag-border);
     cursor: pointer;
   }
 
   input {
-    margin: 0.15rem 0;
+    margin: var(--tilie-space-1) 0;
   }
 
   /* The tree drawn in the label's colour. */

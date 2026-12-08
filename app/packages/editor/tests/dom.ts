@@ -58,20 +58,50 @@ export function stubEditor(): void {
   Element.prototype.getAnimations ??= () => [];
 }
 
+/** The source of the component `file`'s stylesheet, unscoped (a path under the package's `src/`). */
+function stylesOf(file: string): string {
+  const source = readFileSync(path.join(import.meta.dirname, "..", "src", file), "utf8");
+  return parse(source, { modern: true }).css?.content.styles ?? "";
+}
+
+/** The editor's tokens, `--tilie-*` to its value, as its root declares them. */
+const TOKENS: ReadonlyMap<string, string> = new Map(
+  [...stylesOf("Editor.svelte").matchAll(/(--tilie-[\w-]+)\s*:\s*([^;]+);/g)].map(
+    ([, name, value]) => [name as string, (value as string).trim()],
+  ),
+);
+
+/**
+ * `css` with every `var(--tilie-*)` that names an editor token replaced by
+ * the token's value, inside out: jsdom resolves no custom property, so a
+ * test reading a colour reads the value the editor's root gives it.
+ */
+function withTokens(css: string): string {
+  let at = css;
+  for (;;) {
+    const next = at.replace(
+      /var\((--tilie-[\w-]+)(?:,[^()]*(?:\([^()]*\))?[^()]*)?\)/g,
+      (all, name) => TOKENS.get(name as string) ?? all,
+    );
+    if (next === at) return at;
+    at = next;
+  }
+}
+
 /**
  * Add the stylesheet of the component `file` (a path under the package's
  * `src/`) to the document as its
- * source writes it, unscoped, and return the `<style>` element for the
+ * source writes it, unscoped, its editor tokens replaced by their values,
+ * and return the `<style>` element for the
  * test to remove: Vitest leaves components' styles out of jsdom, so a test
  * reading what a component's own rules give an element
  * (`getComputedStyle`) adds them itself. The rules match the classes the
- * component's elements carry; jsdom resolves the cascade, not layout.
+ * component's elements carry; jsdom resolves the cascade, not layout, and
+ * no custom property, so the tokens are put in by `withTokens`.
  */
 export function addStylesOf(file: string): HTMLStyleElement {
-  const source = readFileSync(path.join(import.meta.dirname, "..", "src", file), "utf8");
-  const styles = parse(source, { modern: true }).css?.content.styles ?? "";
   const element = document.createElement("style");
-  element.textContent = styles;
+  element.textContent = withTokens(stylesOf(file));
   document.head.append(element);
   return element;
 }

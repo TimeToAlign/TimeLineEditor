@@ -266,7 +266,7 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
   ul {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -276,12 +276,12 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
   .claim {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    margin: 0.1rem 0 0.25rem 1.1rem;
-    padding: 0.35rem 0.5rem;
-    border-left: 3px solid #c9d8ea;
-    background: #f7f9fc;
-    font-size: 0.75rem;
+    gap: var(--tilie-space-1);
+    margin: 0.1rem 0 var(--tilie-space-1) 1.1rem;
+    padding: 0.35rem var(--tilie-space-2);
+    border-left: 3px solid var(--tilie-border);
+    background: var(--tilie-background);
+    font-size: var(--tilie-font-small);
   }
 
   .claim[hidden] {
@@ -289,18 +289,18 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
   }
 
   .status {
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 
   .events {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.1rem 0.5rem;
+    gap: 0.1rem var(--tilie-space-2);
     margin: 0;
   }
 
   .events dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .events dd {
@@ -312,6 +312,6 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 </style>

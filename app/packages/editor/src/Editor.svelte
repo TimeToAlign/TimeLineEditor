@@ -1035,7 +1035,7 @@ if (withTestHook) {
     --tilie-warning-edge: #c9a227;
     --tilie-warning-tint: #fff8e1;
     /* Three type sizes, and a fourth for the smallest labels of the canvas's chrome. */
-    --tilie-font-tiny: 0.7rem;
+    --tilie-font-tiny: 10.5px;
     --tilie-font-small: 12px;
     --tilie-font-body: 0.85rem;
     --tilie-font-large: 16px;
@@ -1077,15 +1077,15 @@ if (withTestHook) {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--tilie-space-3);
     height: 32px;
-    padding: 0 0.75rem;
-    border-bottom: 1px solid #d0d0d0;
+    padding: 0 var(--tilie-space-3);
+    border-bottom: 1px solid var(--tilie-border);
   }
 
   /* The editor's name without the page's title: no heading, the host page owns its headings. */
   .title {
-    font-size: 0.95rem;
+    font-size: var(--tilie-font-large);
     font-weight: bold;
   }
 
@@ -1100,8 +1100,8 @@ if (withTestHook) {
   }
 
   .offline {
-    font-size: 0.8rem;
-    color: #666;
+    font-size: var(--tilie-font-small);
+    color: var(--tilie-text-greyed);
   }
 
   .spacer {
@@ -1109,18 +1109,18 @@ if (withTestHook) {
   }
 
   .about-button {
-    padding: 0.1rem 0.5rem;
+    padding: 0.1rem var(--tilie-space-2);
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--tilie-radius);
     background: none;
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     color: inherit;
     cursor: pointer;
   }
 
   .about-button:hover {
-    background: #ececec;
+    background: var(--tilie-tint);
   }
 
   /* Over the whole editor while files are dragged over it; the drag's events pass through it. */
@@ -1131,17 +1131,17 @@ if (withTestHook) {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 3px dashed #0a84ff;
-    background: rgba(10, 132, 255, 0.08);
+    border: 3px dashed var(--tilie-selection);
+    background: color-mix(in srgb, var(--tilie-selection) 8%, transparent);
     pointer-events: none;
   }
 
   .drop-target p {
     margin: 0;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    background: #fff;
-    font-size: 0.95rem;
+    padding: var(--tilie-space-2) var(--tilie-space-4);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
+    font-size: var(--tilie-font-large);
   }
 
   /* The drawer's closed tab is placed against this box's right edge. */
@@ -1155,6 +1155,6 @@ if (withTestHook) {
     position: relative;
     flex: 1;
     min-width: 0;
-    background: #fff;
+    background: var(--tilie-surface);
   }
 </style>

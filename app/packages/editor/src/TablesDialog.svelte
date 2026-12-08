@@ -138,24 +138,24 @@ function onsubmit(event: SubmitEvent): void {
 
 <style>
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--tilie-space-2);
+    font-size: var(--tilie-font-large);
   }
 
   .hint {
-    margin: 0 0 0.75rem;
-    color: #595959;
+    margin: 0 0 var(--tilie-space-3);
+    color: var(--tilie-text-muted);
   }
 
   fieldset {
-    margin: 0 0 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #d4d4d4;
-    border-radius: 4px;
+    margin: 0 0 var(--tilie-space-3);
+    padding: var(--tilie-space-2) var(--tilie-space-3);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--tilie-space-1);
   }
 
   code {
@@ -165,8 +165,8 @@ function onsubmit(event: SubmitEvent): void {
   .line {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin: 0.25rem 0;
+    gap: var(--tilie-space-2);
+    margin: var(--tilie-space-1) 0;
   }
 
   input {
@@ -176,7 +176,7 @@ function onsubmit(event: SubmitEvent): void {
   }
 
   .problem {
-    margin: 0 0 0.75rem;
-    color: #b00020;
+    margin: 0 0 var(--tilie-space-3);
+    color: var(--tilie-danger);
   }
 </style>

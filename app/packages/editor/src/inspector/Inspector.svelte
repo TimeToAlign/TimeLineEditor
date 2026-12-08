@@ -270,7 +270,7 @@ const hinted = $derived(block === null && !manifest.dirty);
   }
 
   .hint {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /*
@@ -282,10 +282,10 @@ const hinted = $derived(block === null && !manifest.dirty);
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
     min-height: 0;
-    padding: 0 0 0.75rem;
-    font-size: 0.85rem;
+    padding: 0 0 var(--tilie-space-3);
+    font-size: var(--tilie-font-body);
   }
 
   /*
@@ -297,8 +297,8 @@ const hinted = $derived(block === null && !manifest.dirty);
     display: flex;
     flex: none;
     flex-wrap: wrap;
-    margin: 0 0.75rem;
-    border-bottom: 1px solid #b0b0b0;
+    margin: 0 var(--tilie-space-3);
+    border-bottom: 1px solid var(--tilie-border);
   }
 
   /* The scroll container of the panels, padded inside so that a focus ring is never cut. */
@@ -307,25 +307,25 @@ const hinted = $derived(block === null && !manifest.dirty);
     flex: 1 1 0;
     flex-direction: column;
     min-height: 0;
-    padding: 0 0.75rem;
+    padding: 0 var(--tilie-space-3);
     overflow: auto;
   }
 
   /* Padded as one row of tabs; those that do not fit wrap into the next. */
   .tabs button {
-    padding: 0.2rem 0.6rem;
+    padding: var(--tilie-space-1) 0.6rem;
     border: none;
     border-bottom: 2px solid transparent;
     background: none;
-    color: #595959;
+    color: var(--tilie-text-muted);
     font: inherit;
     white-space: nowrap;
     cursor: pointer;
   }
 
   .tabs button[aria-selected="true"] {
-    border-bottom-color: #1a1a1a;
-    color: #1a1a1a;
+    border-bottom-color: var(--tilie-text);
+    color: var(--tilie-text);
   }
 
   .tabs button:focus-visible {
@@ -337,7 +337,7 @@ const hinted = $derived(block === null && !manifest.dirty);
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   /* `display` above would otherwise show the panel the tabs hide. */

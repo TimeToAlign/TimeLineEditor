@@ -70,13 +70,13 @@ function configure(change: Partial<FileForm>): void {
   .toggles {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: var(--tilie-space-3);
   }
 
   /* Disabled while the text holds an edit: the label greys with its box. */
   label:has(input:disabled),
   input:disabled {
-    color: #595959;
+    color: var(--tilie-text-muted);
     cursor: not-allowed;
   }
 </style>

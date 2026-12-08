@@ -118,20 +118,20 @@ const field: Attachment<HTMLInputElement> = (input) => {
     display: inline-flex;
     min-width: 0;
     align-items: baseline;
-    gap: 0.3rem;
+    gap: var(--tilie-space-1);
     overflow: hidden;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     white-space: nowrap;
   }
 
   .name {
     min-width: 0;
     overflow: hidden;
-    padding: 0.1rem 0.3rem;
+    padding: 0.1rem var(--tilie-space-1);
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--tilie-radius);
     font: inherit;
-    color: #3d3d3d;
+    color: var(--tilie-text-muted);
     text-overflow: ellipsis;
   }
 
@@ -141,25 +141,25 @@ const field: Attachment<HTMLInputElement> = (input) => {
   }
 
   button.name:hover {
-    border-color: #ccc;
+    border-color: var(--tilie-border);
   }
 
   input.name {
-    border-color: #888;
+    border-color: var(--tilie-text-greyed);
   }
 
   input.name[aria-invalid="true"] {
-    border-color: #a40000;
+    border-color: var(--tilie-danger);
   }
 
   .refusal {
-    color: #a40000;
+    color: var(--tilie-danger);
   }
 
   .file {
     min-width: 0;
     overflow: hidden;
-    color: #6b6b6b;
+    color: var(--tilie-text-greyed);
     text-overflow: ellipsis;
   }
 </style>

@@ -41,8 +41,8 @@ function open(): void {
   .fixtures {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.85rem;
+    gap: var(--tilie-space-2);
+    font-size: var(--tilie-font-body);
   }
 
   button {

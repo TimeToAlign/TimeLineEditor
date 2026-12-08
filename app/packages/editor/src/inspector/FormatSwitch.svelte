@@ -33,24 +33,24 @@ const uid = $props.id();
 <style>
   .formats {
     display: inline-flex;
-    border: 1px solid #b0b0b0;
-    border-radius: 4px;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
     overflow: hidden;
   }
 
   .segment {
     position: relative;
-    padding: 0.15rem 0.5rem;
+    padding: 0.15rem var(--tilie-space-2);
     cursor: pointer;
   }
 
   .segment + .segment {
-    border-left: 1px solid #b0b0b0;
+    border-left: 1px solid var(--tilie-border);
   }
 
   .segment.checked {
-    background: #1a1a1a;
-    color: #fff;
+    background: var(--tilie-text);
+    color: var(--tilie-surface);
   }
 
   /* The radio itself is invisible but stays focusable; the segment shows its state. */
@@ -70,16 +70,16 @@ const uid = $props.id();
   /* Disabled: greyed, the checked format still filled. */
   .formats:has(input:disabled),
   .formats:has(input:disabled) .segment + .segment {
-    border-color: #d0d0d0;
+    border-color: var(--tilie-border);
   }
 
   .segment:has(input:disabled) {
-    color: #595959;
+    color: var(--tilie-text-muted);
     cursor: not-allowed;
   }
 
   .segment.checked:has(input:disabled) {
-    background: #595959;
-    color: #fff;
+    background: var(--tilie-text-muted);
+    color: var(--tilie-surface);
   }
 </style>

@@ -89,12 +89,12 @@ function remove(): void {
   .differences dl {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.2rem 0.75rem;
+    gap: var(--tilie-space-1) var(--tilie-space-3);
     margin: 0;
   }
 
   .differences dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .differences dd {
@@ -104,6 +104,6 @@ function remove(): void {
   .actions {
     display: flex;
     align-items: baseline;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
   }
 </style>

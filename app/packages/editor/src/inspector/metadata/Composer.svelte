@@ -679,21 +679,21 @@ onMount(() => {
 <style>
   .composer {
     display: grid;
-    gap: 0.35rem;
-    padding: 0.5rem;
-    border: 1px solid #9fb8d6;
-    border-radius: 4px;
-    background: #f7faff;
+    gap: var(--tilie-space-1);
+    padding: var(--tilie-space-2);
+    border: 1px solid var(--tilie-selection);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-accent-tint);
   }
 
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
   }
 
   .field {
     display: grid;
-    gap: 0.15rem;
+    gap: var(--tilie-space-1);
   }
 
   .field > span {
@@ -703,7 +703,7 @@ onMount(() => {
   .candidate {
     display: flex;
     align-items: flex-start;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
   }
 
   .candidate > span {
@@ -711,13 +711,13 @@ onMount(() => {
   }
 
   .description {
-    color: #595959;
-    font-size: 0.78rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
   }
 
   code {
     font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
     overflow-wrap: anywhere;
   }
 
@@ -726,29 +726,29 @@ onMount(() => {
   }
 
   .pick[aria-pressed="true"] {
-    border-color: #0a84ff;
-    background: #e8f2ff;
+    border-color: var(--tilie-selection);
+    background: var(--tilie-accent-tint);
   }
 
   .missing,
   .prompt {
     margin: 0;
-    color: #595959;
-    font-size: 0.78rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
   }
 
   .buttons {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
   }
 
   button,
   select,
   input {
-    padding: 0.15rem 0.5rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fafafa;
+    padding: 0.15rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
     color: inherit;
   }

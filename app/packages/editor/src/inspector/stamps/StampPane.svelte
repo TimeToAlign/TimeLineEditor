@@ -22,29 +22,29 @@ let { children }: { children: Snippet } = $props();
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--tilie-space-3);
   }
 
   .pane :global {
     .area {
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: var(--tilie-space-2);
     }
 
     .area > h3,
     .area h4 {
       margin: 0;
-      color: #595959;
-      font-size: 0.75rem;
+      color: var(--tilie-text-muted);
+      font-size: var(--tilie-font-small);
       font-weight: 600;
       letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
     .area h4 {
-      margin-top: 0.3rem;
-      font-size: 0.7rem;
+      margin-top: var(--tilie-space-1);
+      font-size: var(--tilie-font-small);
     }
 
     p.hint,
@@ -54,11 +54,11 @@ let { children }: { children: Snippet } = $props();
     }
 
     .hint {
-      color: #595959;
+      color: var(--tilie-text-muted);
     }
 
     .problem {
-      color: #b00020;
+      color: var(--tilie-danger);
     }
 
     /*
@@ -82,17 +82,17 @@ let { children }: { children: Snippet } = $props();
     }
 
     button.action {
-      padding: 0.1rem 0.4rem;
-      border: 1px solid #c8c8c8;
-      border-radius: 3px;
-      background: #fff;
+      padding: 0.1rem var(--tilie-space-2);
+      border: 1px solid var(--tilie-border);
+      border-radius: var(--tilie-radius);
+      background: var(--tilie-surface);
       font: inherit;
-      font-size: 0.75rem;
+      font-size: var(--tilie-font-small);
       cursor: pointer;
     }
 
     button.action:hover:enabled {
-      border-color: #0a84ff;
+      border-color: var(--tilie-selection);
     }
 
     button.action:disabled {

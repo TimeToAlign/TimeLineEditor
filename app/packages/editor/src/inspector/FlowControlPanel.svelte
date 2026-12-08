@@ -212,12 +212,12 @@ function add(): void {
   .area {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--tilie-space-1);
   }
 
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     font-weight: 600;
   }
 
@@ -228,7 +228,7 @@ function add(): void {
   .hint,
   .field > span:first-child,
   .at {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /* Element, timeline and position side by side while they fit, Add after them. */
@@ -236,7 +236,7 @@ function add(): void {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 
   .field {
@@ -249,7 +249,7 @@ function add(): void {
   .value {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .value input {
@@ -264,13 +264,13 @@ function add(): void {
   }
 
   .problem {
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -278,21 +278,21 @@ function add(): void {
 
   /* One element, barred at its left while selected. */
   .row {
-    border: 1px solid #d0d0d0;
+    border: 1px solid var(--tilie-border);
     border-left: 3px solid transparent;
-    border-radius: 4px;
+    border-radius: var(--tilie-radius);
   }
 
   .row.selected {
-    border-left-color: #1a1a1a;
+    border-left-color: var(--tilie-text);
   }
 
   .select {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.5rem;
+    gap: 0 var(--tilie-space-2);
     width: 100%;
-    padding: 0.2rem 0.4rem;
+    padding: var(--tilie-space-1) 0.4rem;
     border: none;
     background: none;
     color: inherit;

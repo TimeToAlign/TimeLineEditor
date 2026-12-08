@@ -29,8 +29,10 @@ file under the IDs the import minted (`importedAs`).
 
 Vitest leaves components' stylesheets out of jsdom, and jsdom computes no
 contrast. Where a test proves how text looks (`dom.ts` `addStylesOf`), it
-adds the component's own `<style>` to the document, unscoped, and reads
-`getComputedStyle`: jsdom resolves which of the component's rules apply
+adds the component's own `<style>` to the document, unscoped, with every
+`var(--tilie-*)` naming one of the editor's tokens replaced by the value the
+editor's root (`Editor.svelte`) declares for it, since jsdom resolves no
+custom property, and reads `getComputedStyle`: jsdom resolves which of the component's rules apply
 and inherits the colour, so the test pins the colour a rule gives the text
 (`rgb(89, 89, 89)`, the editor's muted `#595959`, 7.0:1 on the panels'
 white; jsdom's black where the component sets none) and that no `opacity`

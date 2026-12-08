@@ -115,32 +115,32 @@ function onsubmit(event: SubmitEvent): void {
 
 <style>
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--tilie-space-2);
+    font-size: var(--tilie-font-large);
   }
 
   fieldset {
-    margin: 0 0 0.75rem;
-    padding: 0.4rem 0.75rem;
-    border: 1px solid #d4d4d4;
-    border-radius: 4px;
+    margin: 0 0 var(--tilie-space-3);
+    padding: 0.4rem var(--tilie-space-3);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--tilie-space-1);
     font-weight: 600;
   }
 
   label {
     display: flex;
     align-items: baseline;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
   }
 
   .note {
-    margin: 0 0 0.75rem;
-    color: #595959;
-    font-size: 0.85rem;
+    margin: 0 0 var(--tilie-space-3);
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-body);
   }
 
   fieldset .note {

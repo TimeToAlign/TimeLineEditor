@@ -53,27 +53,27 @@ let { words, display, disabled, label, labelledby, describedby, ontoggle }: Prop
   .toggles {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .toggle {
-    padding: 0.1rem 0.4rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 3px;
-    background: #fff;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
     cursor: pointer;
   }
 
   .toggle[aria-pressed="true"] {
-    border-color: #0a84ff;
-    background: #e8f0fe;
-    color: #0b3d91;
+    border-color: var(--tilie-selection);
+    background: var(--tilie-accent-tint);
+    color: var(--tilie-accent-text);
   }
 
   .toggle:hover:enabled {
-    border-color: #0a84ff;
+    border-color: var(--tilie-selection);
   }
 
   .toggle:disabled {

@@ -201,11 +201,11 @@ function remove(): void {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
-    gap: 0.4rem 0.75rem;
+    gap: 0.4rem var(--tilie-space-3);
   }
 
   .key {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /*
@@ -213,13 +213,13 @@ function remove(): void {
    * grey of the editor's disabled text, which keeps a readable contrast.
    */
   .unnamed .key {
-    color: #6b6b6b;
+    color: var(--tilie-text-greyed);
   }
 
   .field .problem,
   .field .hint {
     display: block;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 
   .matchstamps {
@@ -229,6 +229,6 @@ function remove(): void {
   }
 
   .matchstamps .stamp-code {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 </style>

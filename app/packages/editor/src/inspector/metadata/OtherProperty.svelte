@@ -52,7 +52,7 @@ const KINDS: readonly { readonly kind: OtherKind; readonly label: string }[] = [
 <style>
   .other {
     display: grid;
-    gap: 0.2rem;
+    gap: var(--tilie-space-1);
   }
 
   label {
@@ -65,18 +65,18 @@ const KINDS: readonly { readonly kind: OtherKind; readonly label: string }[] = [
   }
 
   fieldset {
-    margin: 0.2rem 0;
-    padding: 0.2rem 0.4rem;
-    border: 1px solid #d0d0d0;
-    border-radius: 3px;
+    margin: var(--tilie-space-1) 0;
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   input[type="text"] {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 4px;
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
     font: inherit;
   }
 </style>

@@ -606,21 +606,21 @@ function toggled(
 <style>
   /* One block: a bordered tile, its kind told by its border and its badge's shape as well as its word. */
   .tile {
-    padding: 0.3rem 0.5rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 4px;
-    background: #fff;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
   }
 
   /* A timeline's block: a solid bar at its left. */
   .tile.timeline {
-    border-left: 4px solid #6e6e6e;
+    border-left: 4px solid var(--tilie-text-greyed);
   }
 
   /* A group's block: dashed all round, a double bar at its left, as a frame holds several cards. */
   .tile.group {
     border-style: dashed;
-    border-left: 4px double #6e6e6e;
+    border-left: 4px double var(--tilie-text-greyed);
   }
 
   h3 {
@@ -632,10 +632,10 @@ function toggled(
   /* The kind word, a badge: square for a timeline, round for a group, dotted for an elision. */
   .kind {
     flex: none;
-    padding: 0 0.3rem;
-    border: 1px solid #6e6e6e;
-    color: #3d3d3d;
-    font-size: 0.72rem;
+    padding: 0 var(--tilie-space-1);
+    border: 1px solid var(--tilie-text-greyed);
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -646,7 +646,7 @@ function toggled(
 
   .tile.elision .kind {
     border-style: dotted;
-    border-radius: 3px;
+    border-radius: var(--tilie-radius);
   }
 
   .title {
@@ -656,15 +656,15 @@ function toggled(
   }
 
   .summary {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .region {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.25rem;
-    margin-top: 0.3rem;
+    gap: var(--tilie-space-1);
+    margin-top: var(--tilie-space-1);
   }
 
   /* `display` above would otherwise show the region the button hides. */
@@ -682,12 +682,12 @@ function toggled(
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--tilie-space-3);
   }
 
   legend {
     padding: 0;
-    color: #3d3d3d;
+    color: var(--tilie-text-muted);
     font-weight: 600;
   }
 
@@ -695,18 +695,18 @@ function toggled(
   .group {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding-left: 0.75rem;
-    border-left: 2px solid #c8c8c8;
+    gap: var(--tilie-space-1);
+    padding-left: var(--tilie-space-3);
+    border-left: 2px solid var(--tilie-border);
   }
 
   .group legend {
-    margin-left: -0.75rem;
+    margin-left: calc(-1 * var(--tilie-space-3));
   }
 
   /* Cannot be chosen: greyed, its reason in the hint below the group. */
   label.held {
-    color: #595959;
+    color: var(--tilie-text-muted);
     cursor: not-allowed;
   }
 
@@ -714,14 +714,14 @@ function toggled(
   .count,
   .once {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .setting {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   .depths {
@@ -748,14 +748,14 @@ function toggled(
 
   .rows li {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .row {
     display: grid;
     grid-template-columns: 2fr 2fr 2fr;
     flex: 1;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
     text-align: start;
     font: inherit;
   }
@@ -766,15 +766,15 @@ function toggled(
 
   .note {
     grid-column: 1 / -1;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
   .origin {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .actions {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   button {
@@ -783,7 +783,7 @@ function toggled(
 
   .problem {
     margin: 0;
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   .stretch,
@@ -792,13 +792,13 @@ function toggled(
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   .value {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .value input {

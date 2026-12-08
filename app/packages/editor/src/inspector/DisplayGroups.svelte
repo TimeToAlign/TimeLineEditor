@@ -71,21 +71,21 @@ function press(group: ControlGroup, word: string): void {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
-    gap: 0.4rem 0.75rem;
-    margin-top: 0.5rem;
+    gap: 0.4rem var(--tilie-space-3);
+    margin-top: var(--tilie-space-2);
   }
 
   .key {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /* Why a disabled control changes nothing: greyed text that stays readable. */
   .inert {
-    margin: 0.2rem 0 0;
+    margin: var(--tilie-space-1) 0 0;
     padding: 0;
     list-style: none;
-    color: #6b6b6b;
-    font-size: 0.75rem;
+    color: var(--tilie-text-greyed);
+    font-size: var(--tilie-font-small);
     overflow-wrap: anywhere;
   }
 </style>

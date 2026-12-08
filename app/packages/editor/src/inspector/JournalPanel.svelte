@@ -71,33 +71,33 @@ function idOf(entry: Entry, part: string): string | undefined {
 
   .empty {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .row {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 0.5rem;
-    padding: 0.15rem 0;
+    gap: 0 var(--tilie-space-2);
+    padding: var(--tilie-space-1) 0;
   }
 
   li + li {
-    border-top: 1px solid #e0e0e0;
+    border-top: 1px solid var(--tilie-border);
   }
 
   /* The earlier session of the edited element, read only, set apart from the open one below it. */
   li[data-earlier] > .row {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   li:not([data-earlier]) + li[data-earlier] {
-    border-top: 2px solid #b0b0b0;
+    border-top: 2px solid var(--tilie-border);
   }
 
   /* Undone and not redone yet: muted and its sentence struck through; each row of a session on its own. */
   li[data-undone] > .row {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   li[data-undone] > .row > .text {
@@ -138,11 +138,11 @@ function idOf(entry: Entry, part: string): string | undefined {
 
   .time {
     font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .author {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .text {

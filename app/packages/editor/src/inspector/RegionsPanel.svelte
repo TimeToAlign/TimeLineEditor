@@ -199,17 +199,17 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
 <style>
   .hint {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .section {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   h3 {
-    margin: 0.5rem 0 0;
+    margin: var(--tilie-space-2) 0 0;
     font: inherit;
     font-weight: 600;
   }
@@ -217,7 +217,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   .regions {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -227,27 +227,27 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   .region {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid #d0d0d0;
+    gap: var(--tilie-space-1);
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
     border-left: 3px solid transparent;
-    border-radius: 4px;
+    border-radius: var(--tilie-radius);
   }
 
   .region.selected {
-    border-left-color: #1a1a1a;
+    border-left-color: var(--tilie-text);
   }
 
   .head {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .select {
     display: flex;
     flex: 1;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
     min-width: 0;
     text-align: start;
   }
@@ -261,7 +261,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   }
 
   .type {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /*
@@ -271,7 +271,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   .fields {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
     margin: 0;
   }
 
@@ -284,7 +284,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
 
   .field > span:first-child,
   dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   dd {
@@ -295,7 +295,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   .value {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .value input {
@@ -307,7 +307,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   .problem {
     grid-column: 1 / -1;
     margin: 0;
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   button {
@@ -316,6 +316,6 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
 
   .add {
     align-self: flex-start;
-    margin-top: 0.5rem;
+    margin-top: var(--tilie-space-2);
   }
 </style>

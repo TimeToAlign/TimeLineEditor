@@ -224,7 +224,7 @@ function gestureOf(handle: Handle): Attachment<Element> {
     height: var(--mark);
     transform: translate(-50%, -50%);
     box-sizing: border-box;
-    background: #fff;
-    border: var(--line) solid #0a84ff;
+    background: var(--tilie-surface, #fff);
+    border: var(--line) solid var(--tilie-selection, #0a84ff);
   }
 </style>

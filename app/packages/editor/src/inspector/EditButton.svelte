@@ -97,15 +97,15 @@ function open(): void {
 
 <style>
   .edit {
-    padding: 0.15rem 0.6rem;
-    border: 1px solid #8a8a8a;
-    border-radius: 4px;
-    background: #fff;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
+    border: 1px solid var(--tilie-text-greyed);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
     cursor: pointer;
   }
 
   .edit:hover {
-    background: #f0f0f0;
+    background: var(--tilie-tint);
   }
 </style>

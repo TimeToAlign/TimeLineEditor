@@ -136,15 +136,15 @@ const image = $derived(thumbnails.imageOf(rectangle.things));
 
 <style>
   .rectangle {
-    padding: 0.3rem 0.5rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 4px;
-    background: #fff;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
   }
 
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     font-weight: normal;
   }
 
@@ -155,18 +155,18 @@ const image = $derived(thumbnails.imageOf(rectangle.things));
   img {
     display: block;
     object-fit: cover;
-    border-radius: 2px;
+    border-radius: var(--tilie-radius);
   }
 
   .pairs {
-    margin-top: 0.3rem;
+    margin-top: var(--tilie-space-1);
   }
 
   ul {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    margin: 0 0 0.3rem;
+    gap: var(--tilie-space-1);
+    margin: 0 0 var(--tilie-space-1);
     padding: 0;
     list-style: none;
   }
@@ -175,41 +175,41 @@ const image = $derived(thumbnails.imageOf(rectangle.things));
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.2rem 0.4rem;
-    padding: 0.2rem 0.35rem;
-    border: 1px solid #e2e2e2;
-    border-radius: 3px;
-    background: #fafafa;
+    gap: var(--tilie-space-1) 0.4rem;
+    padding: var(--tilie-space-1) 0.35rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     overflow-wrap: anywhere;
   }
 
   .pair {
     flex: 1 1 auto;
     min-width: 0;
-    color: #3d3d3d;
+    color: var(--tilie-text-muted);
   }
 
   .property {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   code,
   a {
     font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
-    font-size: 0.78rem;
+    font-size: var(--tilie-font-small);
   }
 
   a {
-    color: #1d4f91;
+    color: var(--tilie-accent-text);
   }
 
   button {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fff;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
-    font-size: 0.78rem;
+    font-size: var(--tilie-font-small);
     color: inherit;
     cursor: pointer;
   }

@@ -138,17 +138,17 @@ async function show(next: boolean): Promise<void> {
     top: 0.75rem;
     right: 0;
     z-index: 10;
-    padding: 0.4rem 0.35rem;
-    border: 1px solid #d0d0d0;
+    padding: var(--tilie-space-2) var(--tilie-space-1);
+    border: 1px solid var(--tilie-border);
     border-right: none;
-    border-radius: 4px 0 0 4px;
-    background: #fefefe;
+    border-radius: var(--tilie-radius) 0 0 var(--tilie-radius);
+    background: var(--tilie-surface);
     box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.08);
   }
 
   .tab:hover,
   .head button:hover {
-    background: #f4f4f4;
+    background: var(--tilie-tint);
   }
 
   /* A share of the editor's width; the arranger takes the rest. */
@@ -158,8 +158,8 @@ async function show(next: boolean): Promise<void> {
     flex-direction: column;
     width: clamp(22rem, 32cqw, 40rem);
     max-width: 60cqw;
-    border-left: 1px solid #d0d0d0;
-    background: #fff;
+    border-left: 1px solid var(--tilie-border);
+    background: var(--tilie-surface);
     overflow: auto;
   }
 
@@ -171,32 +171,32 @@ async function show(next: boolean): Promise<void> {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    padding: var(--tilie-space-1) var(--tilie-space-2) var(--tilie-space-1) var(--tilie-space-3);
   }
 
   /* The heading, and beside it what is being inspected. */
   .title {
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
     min-width: 0;
   }
 
   h2 {
     flex: none;
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .subject {
     margin: 0;
     overflow: hidden;
-    font-size: 0.8rem;
-    color: #1a1a1a;
+    font-size: var(--tilie-font-small);
+    color: var(--tilie-text);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -206,9 +206,9 @@ async function show(next: boolean): Promise<void> {
   }
 
   .head button {
-    padding: 0.2rem 0.45rem;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--tilie-radius);
     background: none;
   }
 </style>

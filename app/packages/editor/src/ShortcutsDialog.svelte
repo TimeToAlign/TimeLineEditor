@@ -57,13 +57,13 @@ export async function open(): Promise<void> {
 
 <style>
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--tilie-space-2);
+    font-size: var(--tilie-font-large);
   }
 
   h3 {
-    margin: 0.75rem 0 0.3rem;
-    font-size: 0.9rem;
+    margin: var(--tilie-space-3) 0 var(--tilie-space-1);
+    font-size: var(--tilie-font-body);
   }
 
   dl {
@@ -73,15 +73,15 @@ export async function open(): Promise<void> {
   .row {
     display: grid;
     grid-template-columns: 9rem 1fr;
-    gap: 0.75rem;
-    padding: 0.2rem 0;
-    border-top: 1px solid #e4e4e4;
+    gap: var(--tilie-space-3);
+    padding: var(--tilie-space-1) 0;
+    border-top: 1px solid var(--tilie-border);
   }
 
   dt {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
     align-content: flex-start;
   }
 
@@ -90,15 +90,15 @@ export async function open(): Promise<void> {
   }
 
   kbd {
-    padding: 0 0.3rem;
-    border: 1px solid #c4c4c4;
-    border-radius: 3px;
-    background: #f6f6f6;
+    padding: 0 var(--tilie-space-1);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: var(--tilie-font-small);
   }
 
   .answers {
-    margin-top: 0.75rem;
+    margin-top: var(--tilie-space-3);
   }
 </style>

@@ -69,20 +69,20 @@ function onkeydown(event: KeyboardEvent): void {
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.4rem 0;
-    border-bottom: 1px solid #e4e4e4;
-    background: #fff;
+    gap: var(--tilie-space-1);
+    padding: var(--tilie-space-2) 0;
+    border-bottom: 1px solid var(--tilie-border);
+    background: var(--tilie-surface);
   }
 
   .line {
     display: flex;
     align-items: baseline;
-    gap: 0.75rem;
+    gap: var(--tilie-space-3);
   }
 
   label {
-    color: #1a1a1a;
+    color: var(--tilie-text);
     font-weight: 700;
   }
 
@@ -98,6 +98,6 @@ function onkeydown(event: KeyboardEvent): void {
   }
 
   .problem {
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 </style>

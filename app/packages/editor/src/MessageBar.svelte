@@ -88,7 +88,7 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
     z-index: 20;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
     width: min(36rem, calc(100% - 4rem));
     transform: translateX(-50%);
     pointer-events: none;
@@ -106,29 +106,29 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
 
   .message {
     position: relative;
-    padding: 0.5rem 2rem 0.5rem 0.75rem;
-    border: 1px solid #c9a227;
+    padding: var(--tilie-space-2) 2rem var(--tilie-space-2) var(--tilie-space-3);
+    border: 1px solid var(--tilie-warning-edge);
     border-left-width: 4px;
-    border-radius: 4px;
-    background: #fff8e1;
-    font-size: 0.85rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-warning-tint);
+    font-size: var(--tilie-font-body);
+    box-shadow: var(--tilie-shadow);
     pointer-events: auto;
   }
 
   .message[data-level="info"] {
-    border-color: #7aa7d9;
-    background: #eef5fd;
+    border-color: var(--tilie-selection);
+    background: var(--tilie-accent-tint);
   }
 
   .message[data-level="error"] {
-    border-color: #c0392b;
-    background: #fdecea;
+    border-color: var(--tilie-danger);
+    background: var(--tilie-danger-tint);
   }
 
   .line {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
     align-items: baseline;
   }
 
@@ -142,13 +142,13 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
   }
 
   .problems {
-    margin: 0.3rem 0 0;
+    margin: var(--tilie-space-1) 0 0;
     max-height: 12rem;
     overflow: auto;
   }
 
   .details {
-    margin: 0.3rem 0 0;
+    margin: var(--tilie-space-1) 0 0;
   }
 
   .details summary {
@@ -157,7 +157,7 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
 
   .details ul {
     max-height: 12rem;
-    margin: 0.2rem 0 0;
+    margin: var(--tilie-space-1) 0 0;
     padding-left: 1.2rem;
     overflow: auto;
   }
@@ -166,11 +166,11 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
     position: absolute;
     top: 0.25rem;
     right: 0.25rem;
-    padding: 0 0.4rem;
+    padding: 0 var(--tilie-space-2);
     border: none;
     background: none;
     font: inherit;
-    font-size: 1rem;
+    font-size: var(--tilie-font-large);
     color: inherit;
     cursor: pointer;
   }

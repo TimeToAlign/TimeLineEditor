@@ -141,8 +141,8 @@ function believe(belief: Belief): void {
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    margin: 0.5rem 0 0;
+    gap: var(--tilie-space-1);
+    margin: var(--tilie-space-2) 0 0;
   }
 
   .rows > div {
@@ -152,7 +152,7 @@ function believe(belief: Belief): void {
   }
 
   .rows dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .rows dd {
@@ -161,14 +161,14 @@ function believe(belief: Belief): void {
   }
 
   .destinations {
-    margin-top: 0.5rem;
+    margin-top: var(--tilie-space-2);
   }
 
   .destinations ol {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    margin: 0.25rem 0 0;
+    gap: var(--tilie-space-1);
+    margin: var(--tilie-space-1) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -180,10 +180,10 @@ function believe(belief: Belief): void {
     align-items: flex-start;
     gap: 0.1rem;
     width: 100%;
-    padding: 0.2rem 0.4rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 3px;
-    background: #fff;
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
     text-align: start;
     cursor: pointer;
@@ -191,12 +191,12 @@ function believe(belief: Belief): void {
   }
 
   .destinations button[aria-pressed="true"] {
-    border-color: #0a84ff;
-    background: #e8f0fe;
+    border-color: var(--tilie-selection);
+    background: var(--tilie-accent-tint);
   }
 
   .destinations button:hover {
-    border-color: #0a84ff;
+    border-color: var(--tilie-selection);
   }
 
   /* The parts of the place in one line, wrapped where the panel is narrow. */
@@ -208,22 +208,22 @@ function believe(belief: Belief): void {
 
   .conditions,
   .notation {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .destinations code {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .provenance {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    margin-top: 0.5rem;
-    padding: 0.35rem 0.5rem;
-    border-left: 3px solid #c9d8ea;
-    background: #f7f9fc;
-    font-size: 0.78rem;
+    gap: var(--tilie-space-1);
+    margin-top: var(--tilie-space-2);
+    padding: 0.35rem var(--tilie-space-2);
+    border-left: 3px solid var(--tilie-border);
+    background: var(--tilie-background);
+    font-size: var(--tilie-font-small);
   }
 
   h3 {

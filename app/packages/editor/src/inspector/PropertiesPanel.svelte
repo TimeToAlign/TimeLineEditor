@@ -491,7 +491,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 <style>
   .hint {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /*
@@ -503,7 +503,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
   .properties {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 
   .properties label:not(.locked),
@@ -515,7 +515,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 
   .properties span,
   .properties dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /* A band's rows, without the browser's margins of a description list. */
@@ -536,14 +536,14 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 
   .problem {
     margin: 0;
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   /* The container's width and height side by side, the Locked checkbox to their right. */
   .properties .size {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
     align-items: end;
   }
 
@@ -558,7 +558,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
   }
 
   .name span {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .name input {
@@ -570,41 +570,41 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.25rem;
-    color: #595959;
+    gap: var(--tilie-space-1);
+    color: var(--tilie-text-muted);
     cursor: not-allowed;
   }
 
   .memberships {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
-    margin: 0.5rem 0 0;
-    padding: 0.25rem 0.5rem 0.5rem;
-    border: 1px solid #d0d0d0;
-    border-radius: 4px;
+    gap: var(--tilie-space-1);
+    margin: var(--tilie-space-2) 0 0;
+    padding: var(--tilie-space-1) var(--tilie-space-2) var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   .memberships legend {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .memberships label {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   /* A membership core refuses: offered, greyed, its reason in the tooltip. */
   .memberships label.refused {
-    color: #595959;
+    color: var(--tilie-text-muted);
     cursor: not-allowed;
   }
 
   .new-group,
   .delete-virtual {
     display: block;
-    margin-top: 0.5rem;
+    margin-top: var(--tilie-space-2);
     font: inherit;
   }
 

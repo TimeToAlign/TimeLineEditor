@@ -264,9 +264,9 @@ async function copy(copied: string, what: string): Promise<void> {
 <style>
   /* The values: a bordered panel of their own. */
   .coordinates {
-    padding: 0.5rem 0.6rem 0.6rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 4px;
+    padding: var(--tilie-space-2) 0.6rem 0.6rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   input[type="text"] {
@@ -276,7 +276,7 @@ async function copy(copied: string, what: string): Promise<void> {
 
   .value .problem {
     display: block;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 
   table {
@@ -286,40 +286,40 @@ async function copy(copied: string, what: string): Promise<void> {
   }
 
   thead th {
-    color: #595959;
-    font-size: 0.7rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
     font-weight: normal;
   }
 
   th[scope="colgroup"] {
-    padding: 0.5rem 0 0.2rem;
-    color: #1a1a1a;
+    padding: var(--tilie-space-2) 0 var(--tilie-space-1);
+    color: var(--tilie-text);
     font-weight: 600;
     text-align: left;
   }
 
   th[scope="row"] {
-    color: #595959;
+    color: var(--tilie-text-muted);
     font-weight: normal;
     text-align: left;
   }
 
   td,
   th[scope="row"] {
-    padding: 0.15rem 0;
-    border-top: 1px solid #e4e4e4;
+    padding: var(--tilie-space-1) 0;
+    border-top: 1px solid var(--tilie-border);
   }
 
   .value {
-    padding-left: 0.5rem;
+    padding-left: var(--tilie-space-2);
   }
 
   /* How the timeline takes part: a muted caption under its heading. */
   tr.through td {
-    padding: 0 0 0.15rem;
+    padding: 0 0 var(--tilie-space-1);
     border-top: none;
-    color: #595959;
-    font-size: 0.7rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
     font-style: italic;
   }
 
@@ -329,15 +329,15 @@ async function copy(copied: string, what: string): Promise<void> {
    */
   tbody[data-primary] > tr > :first-child,
   tbody[data-through="claimed"] > tr > :first-child {
-    padding-left: 0.4rem;
-    border-left: 3px solid #1a1a1a;
+    padding-left: var(--tilie-space-2);
+    border-left: 3px solid var(--tilie-text);
   }
 
   tr.primary th[scope="row"],
   tr.primary .value input,
   tr.claimed th[scope="row"],
   tr.claimed .value input {
-    color: #1a1a1a;
+    color: var(--tilie-text);
     font-weight: 600;
   }
 
@@ -349,9 +349,9 @@ async function copy(copied: string, what: string): Promise<void> {
   /* Read only or not editable here: shown, copied, never edited. */
   .value input[readonly],
   .value input:disabled {
-    border: 1px solid #e0e0e0;
-    background: #f4f4f4;
-    color: #6b6b6b;
+    border: 1px solid var(--tilie-border);
+    background: var(--tilie-tint);
+    color: var(--tilie-text-greyed);
     cursor: default;
   }
 
@@ -361,21 +361,21 @@ async function copy(copied: string, what: string): Promise<void> {
    * on every host.
    */
   .unit {
-    margin-left: 0.25rem;
-    color: #595959;
+    margin-left: var(--tilie-space-1);
+    color: var(--tilie-text-muted);
     font-family: system-ui, "TiLiE Noto Music", sans-serif;
   }
 
   .copy {
     width: 1%;
-    padding-left: 0.4rem;
+    padding-left: var(--tilie-space-2);
     text-align: center;
     white-space: nowrap;
   }
 
   button.icon {
     display: inline-flex;
-    padding: 0.15rem;
+    padding: var(--tilie-space-1);
     line-height: 0;
   }
 
@@ -392,12 +392,12 @@ async function copy(copied: string, what: string): Promise<void> {
 
   pre {
     margin: 0;
-    padding: 0.5rem;
+    padding: var(--tilie-space-2);
     overflow-x: auto;
-    border-radius: 4px;
-    background: #f5f5f5;
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
     user-select: all;
   }
 

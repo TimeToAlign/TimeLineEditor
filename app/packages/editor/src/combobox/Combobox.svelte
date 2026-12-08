@@ -206,12 +206,12 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
   input {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 4px;
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
     font: inherit;
     color: inherit;
-    background: #fff;
+    background: var(--tilie-surface);
   }
 
   /* Below the field, over what follows it; no portal, so it stays inside the drawer. */
@@ -223,10 +223,10 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
     z-index: 1;
     max-height: 16rem;
     overflow-y: auto;
-    border: 1px solid #bdbdbd;
-    border-radius: 4px;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
+    box-shadow: var(--tilie-shadow);
   }
 
   .popup[hidden],
@@ -236,28 +236,28 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
 
   ul {
     margin: 0;
-    padding: 0.2rem 0;
+    padding: var(--tilie-space-1) 0;
     list-style: none;
   }
 
   li {
-    padding: 0.25rem 0.5rem;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
     cursor: pointer;
   }
 
   li:hover {
-    background: #f0f0f0;
+    background: var(--tilie-tint);
   }
 
   li.active {
-    background: #dbeafe;
-    outline: 1px solid #0a84ff;
+    background: var(--tilie-accent-tint);
+    outline: 1px solid var(--tilie-selection);
     outline-offset: -1px;
   }
 
   .empty {
-    padding: 0.35rem 0.5rem;
-    color: #616161;
+    padding: 0.35rem var(--tilie-space-2);
+    color: var(--tilie-text-muted);
   }
 
   .visually-hidden {

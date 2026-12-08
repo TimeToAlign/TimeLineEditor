@@ -131,63 +131,63 @@ function save(event: SubmitEvent): void {
 <style>
   dialog {
     max-width: 30rem;
-    padding: 1rem 1.25rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 6px;
-    font-size: 0.9rem;
+    padding: var(--tilie-space-4) 1.25rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius-large);
+    font-size: var(--tilie-font-body);
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--tilie-backdrop, rgb(0 0 0 / 25%));
   }
 
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--tilie-space-2);
+    font-size: var(--tilie-font-large);
   }
 
   p {
-    margin: 0 0 0.75rem;
+    margin: 0 0 var(--tilie-space-3);
   }
 
   label {
     display: block;
-    margin: 0.5rem 0 0.25rem;
+    margin: var(--tilie-space-2) 0 var(--tilie-space-1);
     font-weight: 600;
   }
 
   input {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.3rem 0.4rem;
-    border: 1px solid #b0b0b0;
-    border-radius: 3px;
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
     font: inherit;
   }
 
   .invalid {
-    margin: 0.4rem 0 0;
-    color: #b00020;
+    margin: var(--tilie-space-2) 0 0;
+    color: var(--tilie-danger);
   }
 
   .answers {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1rem;
+    gap: var(--tilie-space-2);
+    margin-top: var(--tilie-space-4);
   }
 
   button {
-    padding: 0.3rem 0.8rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 4px;
-    background: #fafafa;
+    padding: var(--tilie-space-1) var(--tilie-space-3);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
     color: inherit;
     cursor: pointer;
   }
 
   button:hover {
-    background: #f0f0f0;
+    background: var(--tilie-tint);
   }
 </style>

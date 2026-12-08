@@ -43,14 +43,14 @@
 .tilie-canvas > .tilie-font-state {
   margin: 0;
   padding: 0.5rem;
-  color: #555;
+  color: var(--tilie-text-muted, #595959);
 }
 
 /* A pressed toggle of the controls panel, or one whose menu is open: a shade darker, its icon in the selection's blue. */
 .tilie-canvas .svelte-flow__controls-button.tilie-toggle[aria-pressed="true"],
 .tilie-canvas .svelte-flow__controls-button.tilie-toggle[aria-expanded="true"] {
-  background: #e2e2e2;
-  color: #0a6ad6;
+  background: var(--tilie-tint, #ececec);
+  color: var(--tilie-accent-text, #0b57d0);
 }
 
 .tilie-canvas .svelte-flow__controls-button:focus-visible {
@@ -336,15 +336,15 @@
 .tilie-canvas .tilie-coordinates-flag {
   position: absolute;
   min-width: 180px;
-  padding: 6px 8px 5px;
-  border: 1px solid #1a1d23;
-  border-radius: 4px;
-  background: #fff;
-  color: #12151a;
-  box-shadow: 0 3px 10px rgb(10 15 25 / 18%);
+  padding: 6px var(--tilie-space-2, 8px) 5px;
+  border: 1px solid var(--tilie-text, #1a1a1a);
+  border-radius: var(--tilie-radius, 3px);
+  background: var(--tilie-surface, #fff);
+  color: var(--tilie-text, #1a1a1a);
+  box-shadow: var(--tilie-shadow, 0 2px 8px rgb(0 0 0 / 15%));
   /* The editor's face, then the bundled Noto Music for a pretty unit no system face maps (the whole note). */
   font-family: system-ui, "TiLiE Noto Music", sans-serif;
-  font-size: 12px;
+  font-size: var(--tilie-font-small, 12px);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -353,7 +353,7 @@
 .tilie-canvas .tilie-coordinates-part + .tilie-coordinates-part {
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px dashed #c9ced6;
+  border-top: 1px dashed var(--tilie-border, #c8c8c8);
 }
 
 .tilie-canvas .tilie-coordinates-head,
@@ -371,26 +371,26 @@
 .tilie-canvas .tilie-coordinates-row {
   margin: 0 -2px;
   padding: 0 2px;
-  border-radius: 3px;
+  border-radius: var(--tilie-radius, 3px);
 }
 
 .tilie-canvas .tilie-coordinates-row[data-hovered="true"] {
-  background: #fff3bf;
+  background: var(--tilie-warning-tint, #fff8e1);
 }
 
 /* The timestamp's primary coordinate, the one its wedge and labels mark. */
 .tilie-canvas .tilie-coordinates-row[data-primary="true"] {
-  box-shadow: inset 3px 0 0 #1a1d23;
+  box-shadow: inset 3px 0 0 var(--tilie-text, #1a1a1a);
   font-weight: 600;
 }
 
 .tilie-canvas .tilie-coordinates-row .tilie-coordinates-name,
 .tilie-canvas .tilie-coordinates-foot {
-  color: #5b6372;
+  color: var(--tilie-text-muted, #595959);
   font-weight: 400;
 }
 
 .tilie-canvas .tilie-coordinates-foot {
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: var(--tilie-font-tiny, 10.5px);
 }

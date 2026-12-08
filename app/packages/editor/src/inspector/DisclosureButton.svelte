@@ -48,7 +48,7 @@ let {
   .disclosure {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
     padding: 0.1rem 0;
     border: none;
     background: none;
@@ -65,7 +65,7 @@ let {
   .chevron {
     flex: none;
     fill: none;
-    stroke: #1d4f91;
+    stroke: var(--tilie-accent-text);
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;

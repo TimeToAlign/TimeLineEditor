@@ -48,7 +48,7 @@ let {
   }
 
   li + li {
-    margin-top: 0.25rem;
+    margin-top: var(--tilie-space-1);
   }
 
   code {

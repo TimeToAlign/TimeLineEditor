@@ -86,16 +86,16 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void 
     display: flex;
     flex-direction: column;
     min-width: 10rem;
-    padding: 0.25rem 0;
-    border: 1px solid #c8c8c8;
-    border-radius: 4px;
-    background: #fff;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
-    font-size: 0.9rem;
+    padding: var(--tilie-space-1, 4px) 0;
+    border: 1px solid var(--tilie-border, #c8c8c8);
+    border-radius: var(--tilie-radius, 3px);
+    background: var(--tilie-surface, #fff);
+    box-shadow: var(--tilie-shadow, 0 2px 8px rgb(0 0 0 / 15%));
+    font-size: var(--tilie-font-body, 0.85rem);
   }
 
   button {
-    padding: 0.5rem 0.75rem;
+    padding: var(--tilie-space-2, 8px) var(--tilie-space-3, 12px);
     border: none;
     background: none;
     font: inherit;
@@ -105,12 +105,12 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void 
 
   button:hover,
   button:focus-visible {
-    background: var(--tilie-accent-tint, #e8f0fe);
+    background: var(--tilie-accent-tint, var(--tilie-accent-tint, #e8f2ff));
   }
 
   /* The editor's focus ring, inside the item, so the menu's edge does not cut it off. */
   button:focus-visible {
-    outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+    outline: var(--tilie-focus-ring, 2px solid var(--tilie-selection, #0a84ff));
     outline-offset: calc(-1 * var(--tilie-focus-offset, 2px));
   }
 </style>

@@ -78,8 +78,8 @@ function onchange(event: Event & { currentTarget: HTMLSelectElement }) {
   }
 
   .name {
-    padding: 0 0.4rem;
-    font-size: 0.85rem;
+    padding: 0 var(--tilie-space-2, 8px);
+    font-size: var(--tilie-font-body, 0.85rem);
   }
 
   /* A name wider than the list is cut, never widening it. */

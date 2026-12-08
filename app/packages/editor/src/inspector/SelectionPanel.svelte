@@ -217,14 +217,14 @@ const bundle = $derived(shownBlock(view, effective));
     align-items: baseline;
     gap: 1ch;
     min-width: 0;
-    padding: 0.5rem 0.75rem 0.45rem;
-    border: 1px solid #c8c2b4;
-    border-radius: 4px;
-    background: #f5f3ee;
+    padding: var(--tilie-space-2) var(--tilie-space-3) var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     box-shadow:
       inset 0 1px 3px rgba(40, 32, 16, 0.14),
       inset 0 0 0 1px rgba(255, 255, 255, 0.6);
-    color: #23201b;
+    color: var(--tilie-text);
     font-family: "TiLiE Plex Mono", ui-monospace, monospace;
     line-height: 1.3;
   }
@@ -232,15 +232,15 @@ const bundle = $derived(shownBlock(view, effective));
   /* The level's word: capitals, spaced out, quieter than the name. */
   .title-line .word {
     flex: none;
-    color: #665d4e;
-    font-size: 0.72rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
 
   .title-line .name {
     overflow: hidden;
-    font-size: 0.95rem;
+    font-size: var(--tilie-font-large);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -248,24 +248,24 @@ const bundle = $derived(shownBlock(view, effective));
   .area {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--tilie-space-1);
   }
 
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     font-weight: 600;
   }
 
   .hint,
   .at {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -273,21 +273,21 @@ const bundle = $derived(shownBlock(view, effective));
 
   /* One child, barred at its left while selected. */
   .row {
-    border: 1px solid #d0d0d0;
+    border: 1px solid var(--tilie-border);
     border-left: 3px solid transparent;
-    border-radius: 4px;
+    border-radius: var(--tilie-radius);
   }
 
   .row.selected {
-    border-left-color: #1a1a1a;
+    border-left-color: var(--tilie-text);
   }
 
   .select {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.5rem;
+    gap: 0 var(--tilie-space-2);
     width: 100%;
-    padding: 0.2rem 0.4rem;
+    padding: var(--tilie-space-1) 0.4rem;
     border: none;
     background: none;
     color: inherit;
@@ -301,17 +301,17 @@ const bundle = $derived(shownBlock(view, effective));
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.2rem 0.4rem;
-    border: 1px solid #d0d0d0;
-    border-radius: 4px;
+    gap: var(--tilie-space-2);
+    padding: var(--tilie-space-1) 0.4rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
   }
 
   .shown {
     flex: none;
     display: flex;
     align-items: baseline;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   .select[aria-pressed="true"] .name {

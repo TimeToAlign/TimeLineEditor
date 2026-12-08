@@ -92,30 +92,30 @@ export function open(): void {
   dialog {
     width: min(36rem, calc(100% - 2rem));
     max-height: calc(100% - 4rem);
-    padding: 1rem 1.25rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 6px;
-    font-size: 0.85rem;
+    padding: var(--tilie-space-4) 1.25rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius-large);
+    font-size: var(--tilie-font-body);
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--tilie-backdrop, rgb(0 0 0 / 25%));
   }
 
   h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
+    margin: 0 0 var(--tilie-space-3);
+    font-size: var(--tilie-font-large);
   }
 
   h3 {
-    margin: 1rem 0 0.4rem;
-    font-size: 0.9rem;
+    margin: var(--tilie-space-4) 0 0.4rem;
+    font-size: var(--tilie-font-body);
   }
 
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.3rem 1rem;
+    gap: var(--tilie-space-1) var(--tilie-space-4);
     margin: 0;
   }
 
@@ -134,15 +134,15 @@ export function open(): void {
   }
 
   .notices {
-    margin: 0 0 0.4rem;
+    margin: 0 0 var(--tilie-space-2);
   }
 
   a {
-    color: #0b57d0;
+    color: var(--tilie-accent-text);
   }
 
   .attributions li {
-    padding: 0.2rem 0;
+    padding: var(--tilie-space-1) 0;
   }
 
   .name {
@@ -150,20 +150,20 @@ export function open(): void {
   }
 
   .copyright {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .close {
     display: flex;
     justify-content: flex-end;
-    margin-top: 1rem;
+    margin-top: var(--tilie-space-4);
   }
 
   button {
-    padding: 0.3rem 0.8rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 4px;
-    background: #fafafa;
+    padding: var(--tilie-space-1) var(--tilie-space-3);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
     color: inherit;
     cursor: pointer;

@@ -111,7 +111,7 @@ const rows = $derived(line === null ? [] : paradataRows(line));
   .provenance {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: var(--tilie-space-1);
   }
 
   p {
@@ -119,18 +119,18 @@ const rows = $derived(line === null ? [] : paradataRows(line));
   }
 
   .muted {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0 0.5rem;
+    gap: 0 var(--tilie-space-2);
     margin: 0;
   }
 
   dt {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   dd {
@@ -144,7 +144,7 @@ const rows = $derived(line === null ? [] : paradataRows(line));
 
   .beliefs {
     margin: 0;
-    padding-left: 1rem;
+    padding-left: var(--tilie-space-4);
   }
 
   .actions,
@@ -152,7 +152,7 @@ const rows = $derived(line === null ? [] : paradataRows(line));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--tilie-space-1);
   }
 
   .actions {
@@ -160,19 +160,19 @@ const rows = $derived(line === null ? [] : paradataRows(line));
   }
 
   button {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fafafa;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
     color: inherit;
     cursor: pointer;
   }
 
   button[aria-pressed="true"] {
-    border-color: #1d4f91;
-    background: #1d4f91;
-    color: #fff;
+    border-color: var(--tilie-accent-text);
+    background: var(--tilie-accent-text);
+    color: var(--tilie-surface);
   }
 
   button:disabled {

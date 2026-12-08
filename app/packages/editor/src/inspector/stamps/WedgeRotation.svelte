@@ -215,7 +215,7 @@ $effect(() => () => {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
-    gap: 0.2rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 
   .slider {
@@ -244,33 +244,33 @@ $effect(() => () => {
     max-width: 3rem;
     padding: 0;
     transform: translateX(-50%);
-    border: 1px solid #c8c8c8;
-    border-radius: 3px;
-    background: #fff;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
-    font-size: 0.65rem;
+    font-size: var(--tilie-font-small);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
 
   .stop[aria-pressed="true"] {
-    border-color: #0a84ff;
-    background: #e8f0fe;
-    color: #0b3d91;
+    border-color: var(--tilie-selection);
+    background: var(--tilie-accent-tint);
+    color: var(--tilie-accent-text);
   }
 
   .stop:hover:enabled,
   .default:hover:enabled {
-    border-color: #0a84ff;
+    border-color: var(--tilie-selection);
   }
 
   .default {
-    padding: 0.1rem 0.4rem;
-    border: 1px solid #c8c8c8;
-    border-radius: 3px;
-    background: #fff;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
     cursor: pointer;
   }
 
@@ -284,6 +284,6 @@ $effect(() => () => {
   /* The value is text, not a control: muted beside a disabled slider, never faded below 4.5:1. */
   .slider:disabled + .degrees {
     cursor: not-allowed;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 </style>

@@ -82,18 +82,18 @@ function change(event: Event & { currentTarget: HTMLInputElement }, row: Timelin
 
 <style>
   .timelines {
-    margin-top: 0.5rem;
+    margin-top: var(--tilie-space-2);
     border-collapse: collapse;
   }
 
   caption {
-    color: #595959;
+    color: var(--tilie-text-muted);
     text-align: start;
   }
 
   th,
   td {
-    padding: 0.1rem 0.75rem 0.1rem 0;
+    padding: 0.1rem var(--tilie-space-3) 0.1rem 0;
     font-weight: normal;
     text-align: start;
     vertical-align: baseline;
@@ -102,7 +102,7 @@ function change(event: Event & { currentTarget: HTMLInputElement }, row: Timelin
 
   thead th,
   .kind {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   td {
@@ -112,11 +112,11 @@ function change(event: Event & { currentTarget: HTMLInputElement }, row: Timelin
   /* A frame, which cannot be hidden: greyed text that stays readable. */
   .always,
   .members {
-    color: #6b6b6b;
-    font-size: 0.75rem;
+    color: var(--tilie-text-greyed);
+    font-size: var(--tilie-font-small);
   }
 
   .members {
-    margin: 0.25rem 0 0;
+    margin: var(--tilie-space-1) 0 0;
   }
 </style>

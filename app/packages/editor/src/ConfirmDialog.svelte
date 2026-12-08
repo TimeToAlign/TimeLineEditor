@@ -85,6 +85,6 @@ function choose(choice: string): void {
 
 <style>
   p {
-    margin: 0 0 1rem;
+    margin: 0 0 var(--tilie-space-4);
   }
 </style>

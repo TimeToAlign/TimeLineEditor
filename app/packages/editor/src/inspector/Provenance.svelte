@@ -83,26 +83,26 @@ let open = $state(false);
     display: flex;
     flex-direction: column;
     flex-basis: 100%;
-    gap: 0.3rem;
-    margin: 0.3rem 0 0.1rem;
-    padding: 0.35rem 0.5rem;
-    border-left: 3px solid #c9d8ea;
-    background: #f7f9fc;
-    font-size: 0.78rem;
+    gap: var(--tilie-space-1);
+    margin: var(--tilie-space-1) 0 0.1rem;
+    padding: 0.35rem var(--tilie-space-2);
+    border-left: 3px solid var(--tilie-border);
+    background: var(--tilie-background);
+    font-size: var(--tilie-font-small);
   }
 
   .region :global(p) {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .toggle {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fff;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-surface);
     font: inherit;
-    font-size: 0.78rem;
+    font-size: var(--tilie-font-small);
     color: inherit;
     cursor: pointer;
   }

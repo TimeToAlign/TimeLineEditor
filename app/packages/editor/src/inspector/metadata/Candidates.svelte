@@ -94,16 +94,16 @@ const user = userOf();
   .candidates {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 
   summary {
     cursor: pointer;
-    color: #3d3d3d;
+    color: var(--tilie-text-muted);
   }
 
   ul {
-    margin: 0.2rem 0;
+    margin: var(--tilie-space-1) 0;
     padding: 0;
     list-style: none;
   }
@@ -113,31 +113,31 @@ const user = userOf();
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.1rem 0.4rem;
-    padding: 0.2rem 0;
-    border-bottom: 1px solid #eee;
+    gap: 0.1rem var(--tilie-space-2);
+    padding: var(--tilie-space-1) 0;
+    border-bottom: 1px solid var(--tilie-border);
   }
 
   .propose {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.4rem;
-    margin: 0.2rem 0;
+    gap: var(--tilie-space-2);
+    margin: var(--tilie-space-1) 0;
   }
 
   .count {
-    color: #595959;
-    font-size: 0.78rem;
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
   }
 
   button {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fafafa;
+    padding: 0.1rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
-    font-size: 0.78rem;
+    font-size: var(--tilie-font-small);
     color: inherit;
     cursor: pointer;
   }

@@ -104,13 +104,13 @@ function onclick(event: MouseEvent): void {
   dialog {
     max-width: 28rem;
     padding: 0;
-    border: 1px solid #bdbdbd;
-    border-radius: 6px;
-    font-size: 0.9rem;
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius-large);
+    font-size: var(--tilie-font-body);
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--tilie-backdrop, rgb(0 0 0 / 25%));
   }
 
   .wide {
@@ -119,7 +119,7 @@ function onclick(event: MouseEvent): void {
   }
 
   .content {
-    padding: 1rem 1.25rem;
+    padding: var(--tilie-space-4) 1.25rem;
   }
 
   /* Below its anchor rather than centred. */
@@ -128,45 +128,45 @@ function onclick(event: MouseEvent): void {
     inset: auto;
     margin: 0;
     max-width: 18rem;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
   }
 
   .anchored::backdrop {
-    background: rgba(0, 0, 0, 0.15);
+    background: color-mix(in srgb, var(--tilie-backdrop, rgb(0 0 0 / 25%)) 60%, transparent);
   }
 
   .anchored .content {
-    padding: 0.75rem 1rem;
+    padding: var(--tilie-space-3) var(--tilie-space-4);
   }
 
   /* An anchored question keeps less room under its text. */
   .anchored .content :global(p) {
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--tilie-space-3);
   }
 
   .content :global {
     .answers {
       display: flex;
       justify-content: flex-end;
-      gap: 0.5rem;
+      gap: var(--tilie-space-2);
     }
 
     button {
-      padding: 0.3rem 0.8rem;
-      border: 1px solid #bdbdbd;
-      border-radius: 4px;
-      background: #fafafa;
+      padding: var(--tilie-space-1) var(--tilie-space-3);
+      border: 1px solid var(--tilie-border);
+      border-radius: var(--tilie-radius);
+      background: var(--tilie-background);
       font: inherit;
       color: inherit;
       cursor: pointer;
     }
 
     button:hover:not(:disabled) {
-      background: #f0f0f0;
+      background: var(--tilie-tint);
     }
 
     button:disabled {
-      color: #6b6b6b;
+      color: var(--tilie-text-greyed);
       cursor: default;
     }
   }

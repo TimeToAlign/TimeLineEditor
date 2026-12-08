@@ -374,7 +374,7 @@ async function propose(at: Frame): Promise<void> {
   .metadata {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
   }
 
   p {
@@ -383,37 +383,37 @@ async function propose(at: Frame): Promise<void> {
 
   .hint,
   .user {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .user {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.4rem;
-    font-size: 0.8rem;
+    gap: var(--tilie-space-2);
+    font-size: var(--tilie-font-small);
   }
 
   ol {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--tilie-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   button {
-    padding: 0.15rem 0.5rem;
-    border: 1px solid #bdbdbd;
-    border-radius: 3px;
-    background: #fafafa;
+    padding: 0.15rem var(--tilie-space-2);
+    border: 1px solid var(--tilie-border);
+    border-radius: var(--tilie-radius);
+    background: var(--tilie-background);
     font: inherit;
     color: inherit;
     cursor: pointer;
   }
 
   button:hover {
-    background: #f0f0f0;
+    background: var(--tilie-tint);
   }
 </style>

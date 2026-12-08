@@ -50,6 +50,6 @@ let status: Status = $state.raw({ fileName: UNTITLED, dirty: false });
 
   h1 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--tilie-font-large);
   }
 </style>

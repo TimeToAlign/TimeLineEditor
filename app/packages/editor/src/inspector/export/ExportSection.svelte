@@ -326,17 +326,17 @@ function copied(): Promise<void> {
   .area {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--tilie-space-1);
   }
 
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--tilie-font-body);
     font-weight: 600;
   }
 
   .hint {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /* An empty status line takes no place in the column, and stays in the accessibility tree. */
@@ -349,7 +349,7 @@ function copied(): Promise<void> {
   }
 
   .error {
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   .line,
@@ -360,7 +360,7 @@ function copied(): Promise<void> {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 
   .name {
@@ -375,13 +375,13 @@ function copied(): Promise<void> {
   }
 
   .extension {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .sizes {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    gap: 0.35rem 0.5rem;
+    gap: 0.35rem var(--tilie-space-2);
   }
 
   .size {
@@ -395,7 +395,7 @@ function copied(): Promise<void> {
   }
 
   input[aria-invalid="true"] {
-    border-color: #b00020;
+    border-color: var(--tilie-danger);
   }
 
   .quick button[aria-pressed="true"] {

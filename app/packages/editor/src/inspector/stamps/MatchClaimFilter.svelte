@@ -229,10 +229,10 @@ async function loadTable(): Promise<void> {
     position: sticky;
     bottom: 0;
     margin-top: auto;
-    padding: 0.3rem 0;
-    border-top: 1px solid #e4e4e4;
-    background: #fff;
-    font-size: 0.75rem;
+    padding: var(--tilie-space-1) 0;
+    border-top: 1px solid var(--tilie-border);
+    background: var(--tilie-surface);
+    font-size: var(--tilie-font-small);
   }
 
   .table-line {
@@ -240,34 +240,34 @@ async function loadTable(): Promise<void> {
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.25rem 0.75rem;
+    gap: var(--tilie-space-1) var(--tilie-space-3);
   }
 
   fieldset {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 0.75rem;
+    gap: var(--tilie-space-1) var(--tilie-space-3);
     margin: 0;
-    padding: 0.2rem 0 0;
+    padding: var(--tilie-space-1) 0 0;
     border: none;
   }
 
   legend,
   .legend {
     padding: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .beliefs {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.2rem 0 0;
+    gap: var(--tilie-space-1);
+    padding: var(--tilie-space-1) 0 0;
   }
 
   .choice {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.25rem;
+    gap: var(--tilie-space-1);
   }
 </style>

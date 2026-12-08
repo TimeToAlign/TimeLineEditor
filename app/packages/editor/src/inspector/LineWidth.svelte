@@ -62,7 +62,7 @@ function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
     display: grid;
     grid-template-columns: max-content minmax(0, 6rem) max-content;
     align-items: center;
-    gap: 0.5rem;
-    margin-block: 0.5rem;
+    gap: var(--tilie-space-2);
+    margin-block: var(--tilie-space-2);
   }
 </style>

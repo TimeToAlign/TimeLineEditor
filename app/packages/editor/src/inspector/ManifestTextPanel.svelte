@@ -212,41 +212,41 @@ function onTextKey(event: KeyboardEvent): void {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   .switch-hint {
     flex-basis: 100%;
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .notice {
     margin: 0;
-    padding: 0.25rem 0.5rem;
-    border-left: 3px solid #8a6d00;
-    background: #fff8e1;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
+    border-left: 3px solid var(--tilie-warning);
+    background: var(--tilie-warning-tint);
   }
 
   .loading,
   .load-failure {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   .load-failure {
-    color: #b00020;
+    color: var(--tilie-danger);
   }
 
   .manifest-label {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   /* The text and its marks share one font size, so a row is 1.35em in both. */
   .text {
     position: relative;
     overflow: hidden;
-    font-size: 0.8rem;
+    font-size: var(--tilie-font-small);
   }
 
   textarea {
@@ -255,7 +255,7 @@ function onTextKey(event: KeyboardEvent): void {
     width: 100%;
     margin: 0;
     padding: 2px;
-    border: 1px solid #767676;
+    border: 1px solid var(--tilie-text-greyed);
     resize: vertical;
     font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
     font-size: 1em;
@@ -271,31 +271,31 @@ function onTextKey(event: KeyboardEvent): void {
     right: 1px;
     top: calc(3px + var(--first) * 1.35em - var(--scrolled));
     height: calc(var(--count) * 1.35em);
-    background: rgb(255 193 7 / 0.25);
-    border-left: 3px solid #8a6d00;
+    background: color-mix(in srgb, var(--tilie-warning-edge) 30%, transparent);
+    border-left: 3px solid var(--tilie-warning);
     pointer-events: none;
   }
 
   .actions {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--tilie-space-2);
   }
 
   .actions button {
     font: inherit;
-    padding: 0.15rem 0.75rem;
+    padding: 0.15rem var(--tilie-space-3);
   }
 
   .warnings {
     margin: 0;
-    padding: 0.25rem 0.5rem;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
     list-style: none;
-    border-left: 3px solid #8a6d00;
-    background: #fff8e1;
+    border-left: 3px solid var(--tilie-warning);
+    background: var(--tilie-warning-tint);
   }
 
   .warnings li + li {
-    margin-top: 0.25rem;
+    margin-top: var(--tilie-space-1);
   }
 
   .warnings code {

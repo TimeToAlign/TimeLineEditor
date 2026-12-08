@@ -7,26 +7,26 @@
   display: flex;
   gap: 2px;
   padding: 2px;
-  background: #fff;
-  border: 1px solid #d0d0d0;
-  border-radius: 4px;
+  background: var(--tilie-surface, #fff);
+  border: 1px solid var(--tilie-border, #c8c8c8);
+  border-radius: var(--tilie-radius, 3px);
 }
 
 .tilie-menu-item {
   min-width: 32px;
   min-height: 32px;
-  padding: 0 0.6rem;
+  padding: 0 var(--tilie-space-2, 8px);
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--tilie-radius, 3px);
   background: none;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--tilie-font-body, 0.85rem);
   color: inherit;
   cursor: pointer;
 }
 
 .tilie-menu-item:hover {
-  background: #f0f0f0;
+  background: var(--tilie-tint, #ececec);
 }
 
 .tilie-menu-item:disabled,
@@ -37,12 +37,12 @@
 
 .tilie-menu-item[aria-pressed="true"],
 .tilie-menu-item:has(:checked) {
-  background: #dcebff;
-  border-color: #0a84ff;
+  background: var(--tilie-accent-tint, #e8f2ff);
+  border-color: var(--tilie-selection, #0a84ff);
 }
 
 .tilie-menu-item:focus-visible,
 .tilie-menu-item:has(:focus-visible) {
-  outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+  outline: var(--tilie-focus-ring, 2px solid var(--tilie-selection, #0a84ff));
   outline-offset: var(--tilie-focus-offset, 2px);
 }

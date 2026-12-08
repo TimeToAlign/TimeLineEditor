@@ -87,26 +87,26 @@ function leave(kind: Kind): void {
     position: sticky;
     bottom: 0;
     margin-top: auto;
-    padding: 0.3rem 0;
-    border-top: 1px solid #e4e4e4;
-    background: #fff;
+    padding: var(--tilie-space-1) 0;
+    border-top: 1px solid var(--tilie-border);
+    background: var(--tilie-surface);
   }
 
   .settings {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    color: #595959;
-    font-size: 0.75rem;
+    gap: var(--tilie-space-1) var(--tilie-space-3);
+    color: var(--tilie-text-muted);
+    font-size: var(--tilie-font-small);
   }
 
   .setting input {
     width: 4.5em;
-    margin-left: 0.3rem;
-    padding: 0 0.2rem;
+    margin-left: var(--tilie-space-1);
+    padding: 0 var(--tilie-space-1);
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
     font-variant-numeric: tabular-nums;
   }
 </style>

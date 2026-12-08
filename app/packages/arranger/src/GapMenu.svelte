@@ -160,13 +160,13 @@ const menu: Attachment<HTMLFormElement> = (form) => {
     justify-content: center;
     box-sizing: border-box;
     max-width: 18rem;
-    padding-block: 0.25rem;
+    padding-block: var(--tilie-space-1, 4px);
     text-align: left;
   }
 
   .description {
-    font-size: 0.75rem;
-    color: #555;
+    font-size: var(--tilie-font-small, 12px);
+    color: var(--tilie-text-muted, #595959);
   }
 
   /* The radio itself is not drawn: its label is the button. */

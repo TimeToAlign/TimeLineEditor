@@ -53,40 +53,40 @@ async function cancel(): Promise<void> {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.75rem;
-    border-bottom: 1px solid #e0e0e0;
-    font-size: 0.85rem;
+    gap: var(--tilie-space-2);
+    padding: 0.35rem var(--tilie-space-3);
+    border-bottom: 1px solid var(--tilie-border);
+    font-size: var(--tilie-font-body);
   }
 
   button {
-    padding: 0.15rem 0.6rem;
+    padding: var(--tilie-space-1) var(--tilie-space-2);
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: var(--tilie-radius);
     font: inherit;
     cursor: pointer;
   }
 
   .done {
-    background: #1e7e34;
-    color: #fff;
+    background: var(--tilie-success);
+    color: var(--tilie-surface);
   }
 
   .done:hover {
-    background: #19692c;
+    background: color-mix(in srgb, var(--tilie-success) 85%, black);
   }
 
   .cancel {
-    background: #c62828;
-    color: #fff;
+    background: var(--tilie-danger);
+    color: var(--tilie-surface);
   }
 
   .cancel:hover {
-    background: #a82020;
+    background: color-mix(in srgb, var(--tilie-danger) 85%, black);
   }
 
   .label {
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 
   ol {
@@ -102,6 +102,6 @@ async function cancel(): Promise<void> {
     content: " > ";
     content: " > " / "";
     white-space: pre;
-    color: #595959;
+    color: var(--tilie-text-muted);
   }
 </style>

@@ -77,7 +77,7 @@ const entries = $derived([
   .arrange-menu {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--tilie-space-1, 4px);
     max-width: 22rem;
   }
 
@@ -86,17 +86,17 @@ const entries = $derived([
   }
 
   .count {
-    padding: 0 0.4rem;
-    font-size: 0.85rem;
+    padding: 0 var(--tilie-space-2, 8px);
+    font-size: var(--tilie-font-body, 0.85rem);
   }
 
   .refused {
     margin: 0;
-    padding: 4px 6px;
-    background: #fff;
-    border: 1px solid #d0d0d0;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    color: #595959;
+    padding: var(--tilie-space-1, 4px) 6px;
+    background: var(--tilie-surface, #fff);
+    border: 1px solid var(--tilie-border, #c8c8c8);
+    border-radius: var(--tilie-radius, 3px);
+    font-size: var(--tilie-font-small, 12px);
+    color: var(--tilie-text-muted, #595959);
   }
 </style>

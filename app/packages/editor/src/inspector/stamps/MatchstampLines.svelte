@@ -163,14 +163,14 @@ function named(items: readonly { readonly name: string }[]): string {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
-    padding: 0.3rem 0 0.3rem 0.5rem;
-    border-left: 2px dashed #c8c8c8;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
+    padding: var(--tilie-space-1) 0 var(--tilie-space-1) var(--tilie-space-2);
+    border-left: 2px dashed var(--tilie-border);
   }
 
   /* An anchor's connector is set in, between the two timestamps it joins. */
   li.anchor {
-    margin-left: 1rem;
+    margin-left: var(--tilie-space-4);
   }
 
   .value {
@@ -183,17 +183,17 @@ function named(items: readonly { readonly name: string }[]): string {
     flex-basis: 100%;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
+    gap: var(--tilie-space-1) var(--tilie-space-2);
   }
 
   .groupstamp .hint {
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 
   .shared,
   .problem {
     flex-basis: 100%;
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 
   /* An anchor the current table no longer states: the drawing's red. */
@@ -207,6 +207,6 @@ function named(items: readonly { readonly name: string }[]): string {
   }
 
   .gone-word {
-    font-size: 0.75rem;
+    font-size: var(--tilie-font-small);
   }
 </style>
