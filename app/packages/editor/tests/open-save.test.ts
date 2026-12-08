@@ -12,7 +12,7 @@ import {
   writeWorkspace,
 } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import type { Snapshot } from "../src/autosave.ts";
@@ -74,9 +74,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function choose(label: string): void {
+/** Open the File menu, let it focus its first item as it does before a viewer chooses, and choose `label`. */
+async function choose(label: string): Promise<void> {
   document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.click();
-  flushSync();
+  await tick();
   const found = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
     (entry) => entry.querySelector("span")?.textContent === label,
   );
@@ -117,7 +118,7 @@ function addBlock(id: string): void {
 
 /** Open… with the fallback input answered by `bare.yaml`; the input. */
 async function openBare(): Promise<HTMLInputElement> {
-  choose("Open…");
+  await choose("Open…");
   let input: HTMLInputElement | undefined;
   await vi.waitFor(() => {
     input = pickFile("bare.yaml", fixtureText("bare"));
@@ -326,7 +327,7 @@ async function openHandle(handle: FileSystemFileHandle): Promise<void> {
     "showOpenFilePicker",
     vi.fn(async () => [handle]),
   );
-  choose("Open…");
+  await choose("Open…");
   await vi.waitFor(() => expect(fileName()).toBe(handle.name));
 }
 
@@ -451,7 +452,7 @@ describe("Open… once the server answered", () => {
 
   it("imports a manifest through the browser's input where the server offers no files", async () => {
     const asked = await startAnswering({ ...HEALTH, files: false });
-    choose("Import manifest…");
+    await choose("Import manifest…");
     await vi.waitFor(() => pickFile("bare.yaml", fixtureText("bare")));
     await vi.waitFor(() => expect(blocks()).toBe(1));
     expect([openTitles(), asked]).toEqual([[], ["api/health"]]);
@@ -464,7 +465,7 @@ describe("Open… once the server answered", () => {
     vi.stubGlobal("showSaveFilePicker", saving);
     addBlock("000000000a");
     const text = written();
-    choose("Save as…");
+    await choose("Save as…");
     await vi.waitFor(() => expect(picked.writes).toEqual([text]));
     expect([saving.mock.calls.length, fileName(), openTitles(), asked]).toEqual([
       1,
@@ -554,7 +555,7 @@ describe("MatchClaim tables through a server that offers no files", () => {
 
   it("reads a table picked with its workspace in Open… through the server", async () => {
     const { asked, bodies } = await startWithoutFiles();
-    choose("Open…");
+    await choose("Open…");
     await vi.waitFor(() => {
       const input = document.querySelector<HTMLInputElement>("input[type=file]");
       if (input === null) throw new Error("no file input is waiting");
