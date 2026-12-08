@@ -152,7 +152,10 @@ async function show(next: boolean): Promise<void> {
   }
 
   /* A share of the editor's width; the arranger takes the rest. */
+  /* Every number the inspector shows, coordinates, values and counts, in digits of one width,
+     so a column of them lines up and a count does not shift as it changes. */
   .inspector {
+    font-variant-numeric: tabular-nums;
     display: flex;
     flex: none;
     flex-direction: column;
