@@ -1006,22 +1006,70 @@ if (withTestHook) {
 <style>
   /* The whole editor fills the element the host gives it; its parts are sized by its width. */
   .editor {
-    /* The tokens of everything the editor holds, the canvas and the inspector alike, defined
-       here alone: the flags' opaque face covering what lies behind and their edge, and the
-       selection's colour. The canvas reads each with its own fallback, for a canvas mounted
-       without the editor. */
-    --tilie-flag-background: #fff;
-    --tilie-flag-border: #c8c8c8;
+    /* The editor's tokens, for everything it holds, the canvas and the inspector alike, defined
+       here alone. A host page overrides any of them on the editor's element
+       (`[data-tilie] > .editor { --tilie-selection: … }`, loaded after `tilie.css`); the canvas
+       reads each with its own fallback, for a canvas mounted without the editor. They style the
+       editor's own controls only: what the canvas draws takes its colours from the drawing.
+
+       Neutrals: text, muted text (7.0:1 on white), greyed text that stays readable (5.3:1),
+       the edges of panels, fields and flags, the tint of a hovered or pressed control, and the
+       page behind the panels; white is the face of panels, fields and flags. */
+    --tilie-text: #1a1a1a;
+    --tilie-text-muted: #595959;
+    --tilie-text-greyed: #6b6b6b;
+    --tilie-border: #c8c8c8;
+    --tilie-tint: #ececec;
+    --tilie-background: #fafafa;
+    --tilie-surface: #fff;
+    /* The accent is the selection's colour; text in the accent takes its darker shade, which
+       stays readable on white (6.5:1), and a chosen row or item its light tint. */
     --tilie-selection: #0a84ff;
+    --tilie-accent-text: #0b57d0;
+    --tilie-accent-tint: #e8f2ff;
+    /* Red only for errors and destructive actions; green for success; amber for warnings. */
+    --tilie-danger: #b00020;
+    --tilie-danger-tint: #fdecea;
+    --tilie-success: #1e7e34;
+    --tilie-warning: #8a6d00;
+    --tilie-warning-edge: #c9a227;
+    --tilie-warning-tint: #fff8e1;
+    /* Three type sizes, and a fourth for the smallest labels of the canvas's chrome. */
+    --tilie-font-tiny: 0.7rem;
+    --tilie-font-small: 12px;
+    --tilie-font-body: 0.85rem;
+    --tilie-font-large: 16px;
+    /* Spacing, radii, and the one focus ring every control shows. */
+    --tilie-space-1: 4px;
+    --tilie-space-2: 8px;
+    --tilie-space-3: 12px;
+    --tilie-space-4: 16px;
+    --tilie-radius: 3px;
+    --tilie-radius-large: 6px;
+    --tilie-focus-ring: 2px solid var(--tilie-selection);
+    --tilie-focus-offset: 2px;
+    /* A menu's or a popup's shadow, and the shade behind a modal dialog. */
+    --tilie-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+    --tilie-backdrop: rgb(0 0 0 / 25%);
+    /* A flag's opaque face covering what lies behind, and its edge. */
+    --tilie-flag-background: var(--tilie-surface);
+    --tilie-flag-border: var(--tilie-border);
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     height: 100%;
     font-family: system-ui, sans-serif;
-    color: #1a1a1a;
-    background: #fafafa;
+    color: var(--tilie-text);
+    background: var(--tilie-background);
     container-type: inline-size;
+  }
+
+  /* The one focus ring of every control the editor holds, native or custom, a menu's items
+     included; a control drawn where an outer ring would be cut off moves it inside. */
+  :where(.editor) :global(:focus-visible) {
+    outline: var(--tilie-focus-ring);
+    outline-offset: var(--tilie-focus-offset);
   }
 
   /* A whole number of pixels high, so the canvas below starts on a pixel boundary. */
@@ -1073,11 +1121,6 @@ if (withTestHook) {
 
   .about-button:hover {
     background: #ececec;
-  }
-
-  .about-button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
   }
 
   /* Over the whole editor while files are dragged over it; the drag's events pass through it. */
