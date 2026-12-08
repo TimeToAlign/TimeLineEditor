@@ -159,7 +159,7 @@ export class PackageExporter {
    * Nothing without a server exporting packages.
    */
   async exportPackage(scope: PackageScope): Promise<void> {
-    const server = this.#options.server() ?? null;
+    const server = this.#options.server();
     const { view } = this.#host.store;
     const ids = this.exportedBlocks(scope);
     if (server === null || ids.length === 0) return;

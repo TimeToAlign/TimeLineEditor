@@ -52,11 +52,6 @@ export class TableLoader {
   readonly #host: TableHost;
   readonly #options: TableLoaderOptions;
 
-  constructor(host: TableHost, options: TableLoaderOptions) {
-    this.#host = host;
-    this.#options = options;
-  }
-
   /** Whether a load of named tables is under way (`#loadTables`). */
   #loadingTables = false;
   /**
@@ -66,9 +61,14 @@ export class TableLoader {
    */
   #askedMeanwhile: { all: boolean; readonly ids: BlockId[] } | null = null;
 
+  constructor(host: TableHost, options: TableLoaderOptions) {
+    this.#host = host;
+    this.#options = options;
+  }
+
   /**
    * Read the MatchClaim tables that were waiting for the folder granted as
-   * `as` (`MatchClaimTables.loadWaiting`), what they say posted (`report`),
+   * `as` (`MatchClaimTables.loadWaiting`), what they say posted (`#report`),
    * a failure posted as an error.
    */
   loadWaiting(as: string): void {
