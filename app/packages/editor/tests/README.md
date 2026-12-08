@@ -322,7 +322,8 @@ fallback input accepting `.yaml,.yml,.json`. The fallback file
 input opens the chosen file's exact text and leaves no input behind, a
 download writes exactly the given text; with File System Access a file is
 saved back into its handle, a save without one picks one, a cancelled
-picker gives nothing and any other failure is thrown. About shows
+picker gives nothing and any other failure is thrown. About, loaded when
+first opened (the tests await its dialog), shows
 "TimeLineEditor `<version>`" from the app's `package.json`, "tilie-server
 0.1.0 (timetoalign 1.2.0)" from the health ("tilie-server 0.1.0
 (timetoalign not installed)" when the health's `timetoalign` is `null`), the installed TimeToShare's
@@ -7151,8 +7152,9 @@ not called), holds what is `set` and posts nothing. An embedded editor with `sto
 null` whose "Type profiles…" dialog (awaited: it is loaded when first
 opened) adds a profile and saves calls neither
 `getItem` nor `setItem` and leaves `localStorage` empty; the page (`App`)
-reads a profile file stored under `tilie.profiles` at mount (its dialog
-lists it) and stores the saved profiles there.
+reads a profile file stored under `tilie.profiles` at mount (its dialog,
+loaded when first opened and awaited by the test, lists it) and stores the
+saved profiles there.
 
 **The services' lookup** (`profiles.test.ts`), through `createLookup` with
 the services given and the replaying `fetch` of "Looking values up",

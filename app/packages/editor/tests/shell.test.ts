@@ -1192,19 +1192,22 @@ describe("type profiles", () => {
     localStorage.removeItem("tilie.profiles");
   });
 
-  function profilesDialog(): HTMLDialogElement {
-    const dialog = [...document.querySelectorAll("dialog")].find(
-      (candidate) => candidate.querySelector("h2")?.textContent === "Type profiles",
-    );
-    if (dialog === undefined) throw new Error("no Type profiles dialog");
-    return dialog;
+  /** The dialog once its module is loaded (it is loaded when first opened). */
+  function profilesDialog(): Promise<HTMLDialogElement> {
+    return vi.waitFor(() => {
+      const dialog = [...document.querySelectorAll("dialog")].find(
+        (candidate) => candidate.querySelector("h2")?.textContent === "Type profiles",
+      );
+      if (dialog === undefined) throw new Error("no Type profiles dialog");
+      return dialog;
+    });
   }
 
-  it("reads the profiles stored under tilie.profiles and stores the saved ones there", () => {
+  it("reads the profiles stored under tilie.profiles and stores the saved ones there", async () => {
     localStorage.setItem("tilie.profiles", profilesText({ profiles: [LECTURE], services: [] }));
     start();
     choose("Type profiles…");
-    const dialog = profilesDialog();
+    const dialog = await profilesDialog();
     expect(dialog.open).toBe(true);
     expect(
       Array.from(dialog.querySelectorAll("[data-profile]"), (entry) => entry.textContent),
@@ -1249,22 +1252,25 @@ describe("the About pane", () => {
     return document.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? "";
   }
 
-  function openAbout(): HTMLDialogElement {
+  /** The About dialog once its module is loaded (it is loaded when first opened). */
+  function openAbout(): Promise<HTMLDialogElement> {
     const button = [...document.querySelectorAll<HTMLButtonElement>("header button")].find(
       (entry) => entry.textContent === "About",
     );
     button?.click();
     flushSync();
-    const dialog = document.querySelector<HTMLDialogElement>("dialog.about");
-    if (dialog === null) throw new Error("no About dialog");
-    return dialog;
+    return vi.waitFor(() => {
+      const dialog = document.querySelector<HTMLDialogElement>("dialog.about");
+      if (dialog === null) throw new Error("no About dialog");
+      return dialog;
+    });
   }
 
   it("shows the versions, the server and the packages", async () => {
     start(() => Response.json(health));
     await vi.waitFor(() => expect(hook().health()).toEqual(health));
     flushSync();
-    const dialog = openAbout();
+    const dialog = await openAbout();
     expect(dialog.open).toBe(true);
     expect(dialog.querySelector("h2")?.textContent).toBe("About TimeLineEditor");
     expect(shown("about-editor")).toBe(`TimeLineEditor ${appVersion}`);
@@ -1299,14 +1305,14 @@ describe("the About pane", () => {
     start(() => Response.json({ ...health, timetoalign: null }));
     await vi.waitFor(() => expect(hook().health()).toEqual({ ...health, timetoalign: null }));
     flushSync();
-    openAbout();
+    await openAbout();
     expect(shown("about-server")).toBe("tilie-server 0.1.0 (timetoalign not installed)");
   });
 
   it("shows the server offline with the reason", async () => {
     start(() => new Response(null, { status: 502, statusText: "Bad Gateway" }));
     await vi.waitFor(() => expect(document.querySelectorAll("header .offline").length).toBe(1));
-    openAbout();
+    await openAbout();
     expect(shown("about-server")).toBe(
       "offline: The server did not answer the health check (502 Bad Gateway).",
     );
