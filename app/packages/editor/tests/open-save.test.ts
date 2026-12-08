@@ -732,7 +732,7 @@ describe("a folder the server was started on", () => {
       [],
     ]);
     record.reads.length = 0;
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect([record.reads, questions]).toEqual([[TABLE], []]);
     expect(said).toEqual({
       info: ["Loaded the MatchClaims of step1.match_claims.parquet."],

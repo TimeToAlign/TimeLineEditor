@@ -19,14 +19,12 @@
 import type { LiveStore, Pane, Selection } from "@timetoalign/tilie-arranger";
 import {
   addCommand,
-  blocksInOrder,
   editedSelection,
   existing,
   isSelected,
   liveStore,
   NOTHING_SELECTED,
   selectionOf,
-  shownBlocksInOrder,
   withoutHidden,
 } from "@timetoalign/tilie-arranger";
 import type { FileServer } from "@timetoalign/tilie-client";
@@ -55,7 +53,6 @@ import {
   WORKSPACE,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
-import { stacksFromMatchClaims, statesStacks } from "@timetoalign/tilie-core/drawing";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
 import type { Example } from "./examples.ts";
@@ -78,16 +75,9 @@ import { sameSelection } from "./inspector/selection.ts";
 import { editorName } from "./inspector/words.ts";
 import {
   type AskTables,
-  fileNameOf,
-  HOW_TO_START_A_SERVER,
-  type LoadedTable,
   type MatchClaimServer,
   MatchClaimTables,
-  NO_MATCHES,
-  namedTable,
-  notShownMessage,
   saveFailure,
-  type TableMessages,
   unsavedQuestion,
 } from "./matchClaims.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
@@ -95,6 +85,7 @@ import type { PackageServer } from "./packageExporter.svelte.ts";
 import { PackageExporter } from "./packageExporter.svelte.ts";
 import type { FolderSource, ServerFiles } from "./sources.ts";
 import { baseName, folderOf, fromServer, resolveIn, sha256Of } from "./sources.ts";
+import { TableLoader } from "./tableLoader.svelte.ts";
 
 /** A workspace file the reader refused, with its problems. */
 export class WorkspaceRefusedError extends Error {
@@ -368,13 +359,6 @@ export interface SessionOptions {
   readonly matchesShown?: () => boolean;
 }
 
-/** The IDs of the blocks of `before` that were hidden and are shown in `after`, in the canvas's order of blocks. */
-function shownAgain(before: View, after: View): readonly BlockId[] {
-  return blocksInOrder(after)
-    .filter(({ id, hidden }) => hidden !== true && before.blocks[id]?.hidden === true)
-    .map(({ id }) => id);
-}
-
 /**
  * The open workspace of one editor: its store, its file, its unsaved changes, the selection and
  * the MatchClaim tables held for its blocks.
@@ -408,6 +392,8 @@ export class WorkspaceSession {
   readonly folders: FolderGrants;
   /** The open workspace's exports: Export manifest… and Export package…. */
   readonly exporter: PackageExporter;
+  /** The loads of the MatchClaim tables the open workspace's manifests name. */
+  readonly tableLoader: TableLoader;
 
   #selection: Selection = $state.raw(NOTHING_SELECTED);
   /** The view the session last followed: a block hidden there and shown now is shown again (`#changed`). */
@@ -421,21 +407,17 @@ export class WorkspaceSession {
   #listeners = new Set<() => void>();
   #unsubscribe: () => void;
   #saving = false;
-  /** Whether a load of named tables is under way (`#loadTables`). */
-  #loadingTables = false;
-  /**
-   * What was asked while a load was under way, run once it settles
-   * (`#loadTables`): Show matches turned on (`all`), blocks shown again
-   * (`ids`); `null` while nothing was.
-   */
-  #askedMeanwhile: { all: boolean; readonly ids: BlockId[] } | null = null;
   readonly #options: SessionOptions;
 
   constructor(options: SessionOptions) {
     this.#options = options;
+    this.tableLoader = new TableLoader(this, {
+      post: options.post,
+      matchesShown: () => options.matchesShown?.(),
+    });
     this.folders = new FolderGrants({
       view: () => this.store.view,
-      granted: (name) => this.#loadWaiting(name),
+      granted: (name) => this.tableLoader.loadWaiting(name),
     });
     this.tables = new MatchClaimTables(options.matchClaims ?? null, {
       ask: options.askTables ?? null,
@@ -444,7 +426,7 @@ export class WorkspaceSession {
       grant: (source, name) => this.folders.grant(source, name),
       failure: options.healthFailure,
       manifestOf: (block) => this.store.view.blocks[block]?.manifest,
-      held: (block, loaded) => this.#recordStacks(block, loaded),
+      held: (block, loaded) => this.tableLoader.recordStacks(block, loaded),
     });
     this.exporter = new PackageExporter(this, {
       post: options.post,
@@ -511,10 +493,10 @@ export class WorkspaceSession {
     }
     this.#unsubscribe();
     this.selection = NOTHING_SELECTED;
-    // A load under way stops at its next step (`#loadTables`); what was asked
+    // A load under way stops at its next step (`TableLoader`); what was asked
     // for the old workspace meanwhile is dropped, what is asked from now on runs.
     this.tables.clear();
-    this.#askedMeanwhile = null;
+    this.tableLoader.clear();
     // A workspace's folders are its own: the next one names its own, granted anew.
     this.folders.clear();
     this.store = next;
@@ -614,24 +596,6 @@ export class WorkspaceSession {
   }
 
   /**
-   * Read the MatchClaim tables that were waiting for the folder granted as
-   * `as` (`MatchClaimTables.loadWaiting`), what they say posted (`report`),
-   * a failure posted as an error.
-   */
-  #loadWaiting(as: string): void {
-    this.tables
-      .loadWaiting(as, (block) => this.store.view.blocks[block]?.manifest)
-      .then(
-        (messages) => this.report(messages),
-        (error: unknown) =>
-          this.#options.post(
-            "error",
-            `The MatchClaim tables waiting for ${as === "" ? "the workspace's folder" : `the folder ${as}`} were not loaded: ${messageOf(error)}`,
-          ),
-      );
-  }
-
-  /**
    * Rename the workspace to `name` (`set {} {name}`, journalled): `null`
    * when it is renamed or already so called, else the store's refusal's
    * message (an empty name; a rename inside an editor).
@@ -646,22 +610,6 @@ export class WorkspaceSession {
     const command = nameCommand(field, name);
     if (command === null) return null;
     return this.store.dispatch(command)?.message ?? null;
-  }
-
-  /**
-   * Record on block `block`'s manifest the stacks its MatchClaims `loaded`
-   * give (core's `stacksFromMatchClaims`), by one `set` of the block's
-   * `stacks`, journaled and undoable, so that the drawing keeps them
-   * without the table: only where the manifest states no stacks
-   * (`statesStacks`; stated ones are kept as stated, never computed again)
-   * and the MatchClaims give any.
-   */
-  #recordStacks(block: string, loaded: LoadedTable): void {
-    const manifest = this.store.view.blocks[block]?.manifest;
-    if (manifest === undefined || statesStacks(manifest)) return;
-    const stacks = stacksFromMatchClaims(manifest, loaded.table.columns);
-    if (stacks.length === 0) return;
-    this.store.dispatch({ type: "set", changes: [{ target: { block }, values: { stacks } }] });
   }
 
   /** The open workspace as Save writes it. */
@@ -781,7 +729,7 @@ export class WorkspaceSession {
         manifests.map(({ file }) => file),
       );
       const blocks = await this.importChosen(choice, new Set(choice.loose), canvas, metrics);
-      await this.readTables(picked, blocks);
+      await this.tableLoader.readTables(picked, blocks);
     } catch (error) {
       this.#options.post("error", `The file could not be imported: ${messageOf(error)}`);
     }
@@ -999,165 +947,6 @@ export class WorkspaceSession {
   }
 
   /**
-   * Read the tables among `picked` as tables of `blocks`: every one is a
-   * MatchClaim table, read through the server as the table of the block
-   * whose manifest names a MatchClaim table of its file name, else of the
-   * only block; a table no block takes is reported. A block whose table is
-   * not among them says nothing: Show matches loads it.
-   */
-  async readTables(picked: readonly Opened[], blocks: readonly string[]): Promise<void> {
-    const manifestOf = (block: string) => this.store.view.blocks[block]?.manifest;
-    const naming = (name: string) =>
-      blocks.filter((block) => {
-        const manifest = manifestOf(block);
-        const url = manifest === undefined ? null : namedTable(manifest);
-        return url !== null && fileNameOf(url) === name;
-      });
-    for (const opened of picked) {
-      if (!isMatchClaimTable(opened.name)) continue;
-      const named = naming(opened.name);
-      const [block] = named.length > 0 ? named : blocks.length === 1 ? blocks : [];
-      const manifest = block === undefined ? undefined : manifestOf(block);
-      if (block === undefined || manifest === undefined) {
-        this.#options.post(
-          "warning",
-          `${opened.name} was not loaded: no manifest picked with it names it.`,
-        );
-        continue;
-      }
-      const failure = await this.tables.load(block, manifest, [opened.file], opened.name);
-      if (failure !== null) this.#options.post("error", failure);
-      const notShown = failure === null ? notShownMessage(this.tables.of(block)) : null;
-      if (notShown !== null) this.#options.post("info", notShown);
-    }
-  }
-
-  /**
-   * Load the MatchClaim table every block's manifest names where it is not
-   * loaded (what turning Show matches on asks), block after block in
-   * the canvas's one order of blocks (the arranger's `blocksInOrder`): from
-   * the manifest's folder, silently, else as the user chooses it
-   * (`MatchClaimTables.loadNamed`), a folder not granted asked for once
-   * (the other blocks in it wait for it, `grant`); what each
-   * load says is posted (`report`). Where no block holds a table then, the
-   * message bar says so as information (`NO_MATCHES`). While no server can
-   * read a table nothing is asked: where no block holds a table or a
-   * block's manifest names one the block does not hold, the message bar
-   * says as information that matches need a running server and how to
-   * start one (`HOW_TO_START_A_SERVER`), in place of every question. While the
-   * server given has not answered its health check yet
-   * (`MatchClaimTables.waiting`) nothing is said: it may be slow rather
-   * than missing, and the editor calls this again once it answers. A call
-   * while a load is under way returns at once; once that load settles, it
-   * is run, unless Show matches was turned off meanwhile (`matchesShown`).
-   * It never rejects: what a load throws is posted as an error.
-   */
-  loadNamedTables(): Promise<void> {
-    return this.#loadTables(true, []);
-  }
-
-  /**
-   * Run one load of named tables: of every shown block (`all`, what Show
-   * matches asks, `#loadShown`), else of the blocks `ids` (shown again).
-   * While a load is under way it is kept for when that one settles
-   * (`#askedMeanwhile`) and this resolves at once; the load under way then
-   * runs it, while Show matches is still on. Each round belongs to the
-   * workspace open when it began (the tables' `generation`): another
-   * workspace opened meanwhile stops it at its next step, saying nothing
-   * (`replace` drops what was asked for the old one meanwhile). What a load
-   * throws is posted once as an error ("The MatchClaim tables were not
-   * loaded: …"), so this never rejects.
-   */
-  async #loadTables(all: boolean, ids: readonly BlockId[]): Promise<void> {
-    if (this.#loadingTables) {
-      const meanwhile = this.#askedMeanwhile ?? { all: false, ids: [] };
-      meanwhile.all ||= all;
-      meanwhile.ids.push(...ids.filter((id) => !meanwhile.ids.includes(id)));
-      this.#askedMeanwhile = meanwhile;
-      return;
-    }
-    this.#loadingTables = true;
-    try {
-      let next: { readonly all: boolean; readonly ids: readonly BlockId[] } | null = { all, ids };
-      while (next !== null) {
-        const generation = this.tables.generation;
-        try {
-          if (next.all) await this.#loadShown(generation);
-          else await this.#loadTablesOf(next.ids, generation);
-        } catch (error) {
-          if (this.tables.generation === generation)
-            this.#options.post(
-              "error",
-              `The MatchClaim tables were not loaded: ${messageOf(error)}`,
-            );
-        }
-        next = this.#askedMeanwhile;
-        this.#askedMeanwhile = null;
-        if (this.#options.matchesShown?.() === false) next = null;
-      }
-    } finally {
-      this.#loadingTables = false;
-      this.#askedMeanwhile = null;
-    }
-  }
-
-  /**
-   * What `loadNamedTables` does once no other load is under way, as a round
-   * of the tables' `generation` `generation` (`#loadTablesOf`).
-   */
-  async #loadShown(generation: number): Promise<void> {
-    if (this.tables.unavailable !== null) {
-      if (!this.tables.waiting && (!this.#holdsTable() || this.#namesUnheldTable()))
-        this.#options.post("info", HOW_TO_START_A_SERVER);
-      return;
-    }
-    await this.#loadTablesOf(
-      shownBlocksInOrder(this.store.view).map(({ id }) => id),
-      generation,
-    );
-    if (this.tables.generation === generation && !this.#holdsTable())
-      this.#options.post("info", NO_MATCHES);
-  }
-
-  /**
-   * Load the tables the manifests of the blocks `ids` name, block after
-   * block (`MatchClaimTables.loadNamed`), one question per folder not
-   * granted; what each load says is posted. The blocks are those of the
-   * workspace open under the tables' `generation` `generation`: once
-   * another is opened the round stops, saying nothing more.
-   */
-  async #loadTablesOf(ids: readonly BlockId[], generation: number): Promise<void> {
-    // One question per folder not granted: the blocks after the first in it wait for it.
-    const asked = new Set<string>();
-    for (const id of ids) {
-      if (this.tables.generation !== generation) return;
-      const manifest = this.store.view.blocks[id]?.manifest;
-      if (manifest === undefined) continue;
-      const messages = await this.tables.loadNamed(id, manifest, asked);
-      if (this.tables.generation !== generation) return;
-      this.report(messages);
-    }
-  }
-
-  /** Whether a shown block's manifest names a MatchClaim table the block does not hold. */
-  #namesUnheldTable(): boolean {
-    return shownBlocksInOrder(this.store.view).some(
-      (block) => namedTable(block.manifest) !== null && this.tables.of(block.id) === null,
-    );
-  }
-
-  /** Whether a block of the open workspace holds a MatchClaim table. */
-  #holdsTable(): boolean {
-    return Object.keys(this.store.view.blocks).some((id) => this.tables.of(id) !== null);
-  }
-
-  /** Post what a load of tables says: its information, then its failures as errors. */
-  report(messages: TableMessages): void {
-    for (const text of messages.informed) this.#options.post("info", text);
-    for (const text of messages.failed) this.#options.post("error", text);
-  }
-
-  /**
    * Open the workspace file among `picked` (`isWorkspaceFile`) as saved
    * (`open`), the MatchClaim tables picked beside it read as its blocks'
    * (`readTables`); the reader's refusal, or `null` when it opened. Every
@@ -1183,7 +972,7 @@ export class WorkspaceSession {
     }
     const refusal = this.open(await workspace.file.text(), workspace.name, workspace.handle);
     if (refusal !== null) return refusal;
-    await this.readTables(picked, Object.keys(this.store.view.blocks));
+    await this.tableLoader.readTables(picked, Object.keys(this.store.view.blocks));
     return null;
   }
 
@@ -1395,19 +1184,8 @@ export class WorkspaceSession {
         : existing(store.view, this.selection, innermost);
     const before = this.#lastView;
     this.#lastView = store.view;
-    if (before !== store.view && this.#options.matchesShown?.() === true)
-      this.#loadShownAgain(shownAgain(before, store.view));
+    this.tableLoader.viewChanged(before, store.view);
     this.#notify();
-  }
-
-  /**
-   * Load the tables of the blocks `ids`, shown again while Show matches is
-   * on (`#loadTables`: once a load under way settles, if one is); nothing
-   * while no server can read a table.
-   */
-  #loadShownAgain(ids: readonly BlockId[]): void {
-    if (ids.length === 0 || this.tables.unavailable !== null) return;
-    void this.#loadTables(false, ids);
   }
 
   #notify(): void {

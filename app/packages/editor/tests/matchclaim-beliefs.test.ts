@@ -880,7 +880,7 @@ describe("a table two blocks share", () => {
     const { tables } = session;
     // Each table is read against its manifest as it was before loading recorded its stacks.
     const sent = [textOf(bach), textOf(handel)];
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     expect(calls.tables.map(([text]) => text)).toEqual(sent);
     expect(await bytesOf(calls.tables[0]?.[1])).toEqual([[...PART]]);
     expect(calls.tables[1]?.[1]).toBe(tables.of(bach)?.files);

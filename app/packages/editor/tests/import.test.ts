@@ -306,7 +306,7 @@ describe("folders a workspace names", () => {
       },
     });
     expect(session.open(await sharedWorkspace())).toBe(null);
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     expect(questions.map(({ manifest, question }) => [manifest, question])).toEqual([
       [
         "Bach",
@@ -342,7 +342,7 @@ describe("folders a workspace names", () => {
       ask: async () => ({ folder }),
     });
     expect(session.open(await sharedWorkspace())).toBe(null);
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     await expect.poll(() => posted.length).toBe(1);
     expect(session.folders.missingFolders()).toEqual([]);
     expect(posted).toEqual([["info", "Loaded the MatchClaims of tables/MatchClaim/."]]);
@@ -359,7 +359,7 @@ describe("granting what was handed over", () => {
       ask: async () => answer,
     });
     expect(session.open(await sharedWorkspace())).toBe(null);
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     posted.length = 0;
     const held = (file: string) => new Blob([readFileSync(path.join(SHARED, file))]);
     const tableless = heldFolder("shared", {
@@ -451,7 +451,7 @@ describe("granting what was handed over", () => {
     const second = listed("data", part("two"));
     await importing(session, await session.scan([first], []), ["m.tts.yaml"]);
     await importing(session, await session.scan([second], []), ["m.tts.yaml"]);
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     expect(await Promise.all(files.map(([file]) => file?.text()))).toEqual(["one", "two"]);
   });
 
@@ -497,7 +497,7 @@ describe("granting what was handed over", () => {
       ask: async () => null,
     });
     expect(session.open(await sharedWorkspace())).toBe(null);
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     posted.length = 0;
     const choice = await session.scan([sharedFolder()], []);
     expect(session.folders.missingFolders()).toEqual([]);
@@ -518,7 +518,7 @@ describe("granting what was handed over", () => {
       });
       expect(session.open(await sharedWorkspace())).toBe(null);
       session.folders.grant(sharedFolder(), "shared");
-      await session.loadNamedTables();
+      await session.tableLoader.loadNamedTables();
       expect([files.length, posted]).toEqual([
         1,
         [["info", "Loaded the MatchClaims of tables/MatchClaim/."]],
@@ -536,7 +536,7 @@ describe("granting what was handed over", () => {
       } else {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(files).toHaveLength(1);
-        await session.loadNamedTables();
+        await session.tableLoader.loadNamedTables();
         expect(files).toHaveLength(2);
       }
       expect(session.tables.of(handel)).not.toBe(null);
@@ -858,7 +858,7 @@ describe("a folder without package.yaml", () => {
     ]);
     expect(posted).toEqual([]);
 
-    await session.loadNamedTables();
+    await session.tableLoader.loadNamedTables();
     const part = readFileSync(path.join(SHARED, "tables", "MatchClaim", "part_a.parquet"));
     expect(
       await Promise.all(

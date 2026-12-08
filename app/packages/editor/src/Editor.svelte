@@ -419,7 +419,7 @@ async function openManifests(picked: readonly Opened[]): Promise<void> {
     manifests.map(({ file }) => file),
   );
   const blocks = await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
-  await session.readTables(picked, blocks);
+  await session.tableLoader.readTables(picked, blocks);
 }
 
 /**
@@ -470,7 +470,7 @@ async function openDropped(items: DataTransferItemList): Promise<void> {
     }
     const where = [...sources.map(({ name }) => name), ...manifests.map(({ name }) => name)];
     const blocks = await importFrom(await session.scan(sources, manifests), where.join(", "));
-    await session.readTables(picked, blocks);
+    await session.tableLoader.readTables(picked, blocks);
   } catch (error) {
     post("error", `What was dropped could not be opened: ${messageOf(error)}`);
   }
@@ -791,7 +791,7 @@ let matchesShown = false;
  * while it had not answered yet, so nothing was asked or said), its
  * outcome is followed as a press now would be: answered, the named tables
  * are loaded; failed, the message bar says once, as information, that
- * matches need a running server (`WorkspaceSession.loadNamedTables`).
+ * matches need a running server (`TableLoader.loadNamedTables`).
  */
 async function checkHealth(calls: Server): Promise<void> {
   try {
@@ -799,7 +799,7 @@ async function checkHealth(calls: Server): Promise<void> {
   } catch (error) {
     offline = `The server did not answer the health check (${messageOf(error)}).`;
   }
-  if (matchesShown) void session.loadNamedTables();
+  if (matchesShown) void session.tableLoader.loadNamedTables();
   const asked = untrack(() => opening);
   if (asked === null || serverFiles === null || unmounted) return;
   // A restore answered after the opening would replace what it opened.
@@ -976,7 +976,7 @@ if (withTestHook) {
         onmatchstamppin={drawer.pinMatchStamp}
         onmatches={(shown) => {
           matchesShown = shown;
-          if (shown) void session.loadNamedTables();
+          if (shown) void session.tableLoader.loadNamedTables();
         }}
       />
       <MessageBar messages={messages.shown} ondismiss={(id) => messages.dismiss(id)} />

@@ -199,7 +199,7 @@ describe("loading through the session", () => {
     expect(posted).toEqual([]);
 
     opened.tables.clear();
-    await opened.readTables([], [bare, tables]);
+    await opened.tableLoader.readTables([], [bare, tables]);
     expect(posted).toEqual([]);
   });
 
@@ -602,7 +602,7 @@ describe("the table a manifest names", () => {
       computes: () => true,
     });
     expect(opened.open(workspaceOf(tableManifest()))).toBe(null);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(questions.map(({ question }) => question.kind)).toEqual(["table"]);
     expect(opened.tables.of("0000000000")?.name).toBe("m.parquet");
     expect(posted).toEqual([["info", "Loaded the MatchClaims of m.parquet."]]);
@@ -633,7 +633,7 @@ describe("the table a manifest names", () => {
         }),
       ).toBeNull();
     }
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(questions.map(({ manifest }) => manifest)).toEqual(["B", "C", "A"]);
   });
 
@@ -714,7 +714,7 @@ describe("no server reading a table", () => {
   async function postedInSteps(opened: WorkspaceSession, posted: Posted): Promise<Posted[]> {
     const after: Posted[] = [];
     const turnOn = async () => {
-      await opened.loadNamedTables();
+      await opened.tableLoader.loadNamedTables();
       after.push([...posted]);
     };
     await turnOn();
@@ -812,7 +812,7 @@ describe("no server reading a table", () => {
       () => answeredYet,
     );
     addTwoBlocks(opened);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect([questions, posted]).toEqual([[], []]);
     expect(await opened.tables.choose("000000000a", NAMED)).toEqual({
       informed: [],
@@ -820,7 +820,7 @@ describe("no server reading a table", () => {
     });
     answeredYet = true;
     expect([opened.tables.unavailable, opened.tables.waiting]).toEqual([null, false]);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(questions.map(({ manifest, question }) => [manifest, question.kind])).toEqual([
       ["A", "table"],
       ["B", "table"],
@@ -839,14 +839,14 @@ describe("no server reading a table", () => {
     let failure: string | null = null;
     const { opened, questions, requests, posted } = sessionIn(true, () => failure);
     addTwoBlocks(opened);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(posted).toEqual([]);
     failure = FAILURE;
     expect([opened.tables.unavailable, opened.tables.waiting]).toEqual([
       `${FAILURE} ${NO_SERVER}`,
       false,
     ]);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(posted).toEqual([NEEDED]);
     expect([questions, requests]).toEqual([[], []]);
   });
@@ -1009,7 +1009,7 @@ describe("a manifest in no folder", () => {
     });
     expect(opened.open(workspaceOf(withTableStacks(tableManifest())))).toBe(null);
     const before = opened.text();
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(questions.map(({ question }) => question)).toEqual([TABLE]);
     expect(posted).toEqual([["info", "Loaded the MatchClaims of mine.parquet."]]);
     expect(opened.tables.of("0000000000")?.name).toBe("mine.parquet");
@@ -1472,10 +1472,10 @@ describe("reads under way", () => {
     const { server, requests, answer } = held();
     const { opened, posted, questions } = showing(server);
     addBlock(opened, "000000000a", "A", "a0");
-    const first = opened.loadNamedTables();
+    const first = opened.tableLoader.loadNamedTables();
     await requested(requests, 1);
     addBlock(opened, "000000000b", "B", "a1");
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(questions.map(({ manifest }) => manifest)).toEqual(["A"]);
     answer(0);
     await requested(requests, 2);
@@ -1497,10 +1497,10 @@ describe("reads under way", () => {
     let shown = true;
     const { opened, questions } = showing(server, () => shown);
     addBlock(opened, "000000000a", "A", "a0");
-    const first = opened.loadNamedTables();
+    const first = opened.tableLoader.loadNamedTables();
     await requested(requests, 1);
     addBlock(opened, "000000000b", "B", "a1");
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     shown = false;
     answer(0);
     await first;
@@ -1519,7 +1519,7 @@ describe("reads under way", () => {
     const { opened, posted, questions } = showing(server);
     expect(opened.open(A_AND_B)).toBe(null);
     const blocks = Object.keys(opened.store.view.blocks);
-    const first = opened.loadNamedTables();
+    const first = opened.tableLoader.loadNamedTables();
     await requested(requests, 1);
     expect(opened.open(A_AND_B)).toBe(null);
     expect(Object.keys(opened.store.view.blocks)).toEqual(blocks);
@@ -1536,10 +1536,10 @@ describe("reads under way", () => {
     const { server, requests, answer } = held();
     const { opened, posted, questions } = showing(server);
     expect(opened.open(A_AND_B)).toBe(null);
-    const first = opened.loadNamedTables();
+    const first = opened.tableLoader.loadNamedTables();
     await requested(requests, 1);
     expect(opened.open(A_AND_B)).toBe(null);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     answer(0);
     await requested(requests, 2);
     answer(1);
@@ -1654,16 +1654,16 @@ describe("a load that throws", () => {
     const { opened, posted, calls } = throwing(async () => {
       throw new Error("the dialog broke");
     });
-    await expect(opened.loadNamedTables()).resolves.toBeUndefined();
+    await expect(opened.tableLoader.loadNamedTables()).resolves.toBeUndefined();
     expect(posted).toEqual([["error", "The MatchClaim tables were not loaded: the dialog broke"]]);
     expect(opened.tables.pending("000000000a")).toBe(null);
-    await opened.loadNamedTables();
+    await opened.tableLoader.loadNamedTables();
     expect(calls.length).toBe(2);
   });
 
   it("says so for a folder chosen where the question asked for a table", async () => {
     const { opened, posted } = throwing(async () => ({ folder: heldFolder("f", {}, []) }));
-    await expect(opened.loadNamedTables()).resolves.toBeUndefined();
+    await expect(opened.tableLoader.loadNamedTables()).resolves.toBeUndefined();
     expect(posted).toEqual([
       [
         "error",
