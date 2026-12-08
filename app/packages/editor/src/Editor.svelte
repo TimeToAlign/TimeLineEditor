@@ -20,7 +20,7 @@ import { Canvas, isTextInput, KEYS, Pane, selectionOf, within } from "@timetoali
 import type { Health, Server } from "@timetoalign/tilie-client";
 import { connect } from "@timetoalign/tilie-client";
 import type { Address, FlowReading, LoadError, Problem, Store } from "@timetoalign/tilie-core";
-import { emptyWorkspace, isCommandError, readAddress, sameView } from "@timetoalign/tilie-core";
+import { isCommandError, readAddress, sameView } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Snippet } from "svelte";
 import { onMount, tick, untrack } from "svelte";
@@ -33,16 +33,13 @@ import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
 import { DrawerState, provideDrawer } from "./drawer.svelte.ts";
 import ExportDialog from "./ExportDialog.svelte";
 import { editMenuItems } from "./editMenu.ts";
-import type { Example } from "./examples.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { MenuItem } from "./FileMenu.svelte";
 import FileMenu from "./FileMenu.svelte";
-import type { Opened } from "./files.ts";
-import { isMatchClaimTable, isWorkspaceFile, OPENABLE_FILE, openFiles, UNTITLED } from "./files.ts";
+import { UNTITLED } from "./files.ts";
 import { flowServerOf } from "./flowServer.ts";
-import ImportDialog, { withoutOpen } from "./ImportDialog.svelte";
+import ImportDialog from "./ImportDialog.svelte";
 import InspectorDrawer from "./InspectorDrawer.svelte";
-import type { ImportChoice } from "./importer.svelte.ts";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
 import { askDeletion } from "./inspector/properties.ts";
@@ -51,6 +48,7 @@ import MessageBar from "./MessageBar.svelte";
 import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
 import { measureMapsOf } from "./measureMaps.ts";
 import { type MessageLevel, Messages, messageOf, providePost } from "./messages.svelte.ts";
+import { WorkspaceOpener } from "./opening.svelte.ts";
 import type { TimeLineEditorOptions } from "./options.ts";
 import type { PackageServer } from "./packageExporter.svelte.ts";
 import type { Opening } from "./page.ts";
@@ -62,7 +60,6 @@ import ShortcutsDialog from "./ShortcutsDialog.svelte";
 import { ServerWarnings } from "./serverWarnings.ts";
 import type { ShortcutName } from "./shortcuts.ts";
 import { editorShortcuts, MAC, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
-import { fromDroppedEntries } from "./sources.ts";
 import TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
 import { bandsOf, boxesOf, installTestHook, TEST_HOOK } from "./testHook.ts";
@@ -319,270 +316,14 @@ if (initial !== undefined) {
 
 // --- Files ------------------------------------------------------------------
 
-/**
- * Whether the open workspace, and with it the MatchClaim tables held for
- * it, may be replaced: nothing is unsaved (the workspace, a table a belief
- * changed), or the viewer saves all of it (and every save is made) or
- * discards it. One question for New, Open and a workspace example (or
- * fixture).
- */
-async function mayReplace(): Promise<boolean> {
-  const question = session.unsaved();
-  if (question === null) return true;
-  const answer = await confirm?.ask(question, ["Save", "Discard", "Cancel"], "Cancel", {
-    destructive: "Discard",
-  });
-  if (answer === "Discard") return true;
-  if (answer !== "Save") return false;
-  return session.saveUnsaved();
-}
-
-async function newWorkspace(): Promise<void> {
-  if (await mayReplace()) session.replace(emptyWorkspace(), UNTITLED, null, true);
-}
-
-/**
- * Open `example`: a manifest is imported as one more block, as Import adds
- * a file; a workspace replaces the open one (`mayReplace`), opened as saved
- * under no file.
- */
-async function openExample(example: Example): Promise<void> {
-  if (example.kind === "manifest") {
-    if (canvas !== undefined) await session.importer.importExample(example, canvas, fontMetrics);
-    return;
-  }
-  if (!(await mayReplace())) return;
-  try {
-    const refusal = session.open(await example.text(), UNTITLED);
-    if (refusal !== null)
-      post("error", `The example ${example.label} could not be opened.`, refusal.problems);
-  } catch (error) {
-    post("error", `The example ${example.label} could not be opened: ${messageOf(error)}`);
-  }
-}
-
-/** Open the files the viewer picks (`openPicked`). */
-async function openFromFile(): Promise<void> {
-  try {
-    await openPicked(await openFiles(OPENABLE_FILE, true));
-  } catch (error) {
-    post("error", `The file could not be opened: ${messageOf(error)}`);
-  }
-}
-
-/**
- * Open the files `picked` (or dropped): a workspace file replaces the open
- * workspace (`openWorkspace`), manifest files are imported
- * (`openManifests`), each with the MatchClaim tables picked beside it.
- */
-async function openPicked(picked: readonly Opened[]): Promise<void> {
-  if (picked.length === 0) return;
-  if (picked.some(({ name }) => isWorkspaceFile(name))) await openWorkspace(picked);
-  else if (picked.some(({ name }) => !isMatchClaimTable(name))) await openManifests(picked);
-  else
-    post(
-      "warning",
-      "No workspace or manifest was picked: a MatchClaim table opens with one of them.",
-    );
-}
-
-/**
- * Replace the open workspace (`mayReplace`) by the workspace file among
- * `picked`, then ask for the folders its blocks name (`askMissingFolders`).
- */
-async function openWorkspace(picked: readonly Opened[]): Promise<void> {
-  if (!(await mayReplace())) return;
-  const refusal = await session.openPicked(picked);
-  if (refusal !== null) {
-    const name = picked.find((opened) => isWorkspaceFile(opened.name))?.name ?? "The file";
-    post("error", `${name} is not a workspace file TimeLineEditor can open.`, refusal.problems);
-    return;
-  }
-  await askMissingFolders();
-}
-
-/**
- * Import the manifest files among `picked`, each a file given alone
- * (`scan`), so a manifest the workspace holds already is refused as in a
- * folder: into an empty workspace at once; otherwise the viewer is asked
- * whether to add them to the open workspace or to open them in a new,
- * empty one, before which the open workspace, if unsaved, is saved (the
- * save dialog, then each changed MatchClaim table's); a save not made keeps
- * it open and imports nothing. The MatchClaim tables picked beside them are
- * read as the new blocks' (`readTables`).
- */
-async function openManifests(picked: readonly Opened[]): Promise<void> {
-  if (canvas === undefined) return;
-  const manifests = picked.filter(({ name }) => !isMatchClaimTable(name));
-  if (!(await mayAdd(manifests.map(({ name }) => name)))) return;
-  const choice = await session.importer.scan(
-    [],
-    manifests.map(({ file }) => file),
-  );
-  const blocks = await session.importer.importChosen(
-    choice,
-    new Set(choice.loose),
-    canvas,
-    fontMetrics,
-  );
-  await session.tableLoader.readTables(picked, blocks);
-}
-
-/**
- * Let the viewer choose what to import of `choice` in the import dialog
- * and import it (`importChosen`), passing over what the workspace holds
- * already, as the dialog shows; `where` names what was scanned where it
- * holds no manifest. The new blocks.
- */
-async function importFrom(choice: ImportChoice, where: string): Promise<readonly string[]> {
-  if (canvas === undefined) return [];
-  if (choice.packages.length === 0 && choice.loose.length === 0 && choice.problems.length === 0) {
-    post("warning", `No manifest was found in ${where}.`);
-    return [];
-  }
-  const checked = (await importDialog?.ask(choice)) ?? null;
-  if (checked === null || canvas === undefined) return [];
-  return session.importer.importChosen(withoutOpen(choice), checked, canvas, fontMetrics);
-}
-
-/** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
-async function openFolder(): Promise<void> {
-  try {
-    const source = await session.folders.chooseFolder();
-    if (source !== null) await importFrom(await session.importer.scan([source], []), source.name);
-  } catch (error) {
-    post("error", `The folder could not be opened: ${messageOf(error)}`);
-  }
-}
-
-/**
- * Open what was dropped on the editor (`fromDroppedEntries`): a workspace
- * file among the files as Open… opens it (`openPicked`); otherwise the
- * folders, the zip files and the manifest files, all in one scan, in one
- * import dialog (`importFrom`), the MatchClaim tables dropped with them
- * read as the new blocks' (`readTables`).
- */
-async function openDropped(items: DataTransferItemList): Promise<void> {
-  try {
-    const { sources, files } = await fromDroppedEntries(items);
-    const picked = files.map((file) => ({ name: file.name, file, handle: null }));
-    const manifests = files.filter(({ name }) => !isMatchClaimTable(name));
-    if (
-      picked.some(({ name }) => isWorkspaceFile(name)) ||
-      sources.length + manifests.length === 0
-    ) {
-      await openPicked(picked);
-      return;
-    }
-    const where = [...sources.map(({ name }) => name), ...manifests.map(({ name }) => name)];
-    const blocks = await importFrom(
-      await session.importer.scan(sources, manifests),
-      where.join(", "),
-    );
-    await session.tableLoader.readTables(picked, blocks);
-  } catch (error) {
-    post("error", `What was dropped could not be opened: ${messageOf(error)}`);
-  }
-}
-
-/**
- * Ask, folder after folder, for every folder the open workspace's blocks
- * name that is not granted (`missingFolders`), once: chosen in the
- * system's folder dialog, or given as the zip file packing it, it is
- * granted under the name asked for, whatever its own; "Not now" asks no
- * more.
- */
-async function askMissingFolders(): Promise<void> {
-  for (const name of session.folders.missingFolders()) {
-    const question =
-      name === ""
-        ? "Choose the folder this workspace was saved in."
-        : `The manifests of this workspace lie in the folder ${name}. Choose it.`;
-    const answer = await confirm?.ask(
-      question,
-      ["Choose folder…", "Choose zip file…", "Not now"],
-      "Choose folder…",
-    );
-    if (answer !== "Choose folder…" && answer !== "Choose zip file…") return;
-    try {
-      const source =
-        answer === "Choose folder…"
-          ? await session.folders.chooseFolder()
-          : await session.folders.chooseZip();
-      if (source === null) return;
-      session.folders.grant(source, name);
-    } catch (error) {
-      post("error", `The folder could not be opened: ${messageOf(error)}`);
-      return;
-    }
-  }
-}
-
-/**
- * Open what `tilie PATH` asked for in the server's folder, named `folder`
- * (`openServerPath`, which grants that folder), into the workspace as it
- * stands once the autosave's restore question is settled: a workspace file
- * replaces the open workspace (`mayReplace`), saved back there, then the
- * folders its blocks name beyond the server's are asked for; a manifest is
- * imported as Open… imports one (`mayAdd`); the folder itself or a
- * `package.yaml` goes to the import dialog (`importFrom`).
- */
-async function openAtStart({ folder, open }: Opening): Promise<void> {
-  const path = open ?? "";
-  try {
-    if (isWorkspaceFile(path)) {
-      if (!(await mayReplace())) return;
-      const opened = await session.openServerPath(path, folder);
-      if (opened.kind !== "workspace") return;
-      if (opened.refusal === null) await askMissingFolders();
-      else
-        post(
-          "error",
-          `${path} is not a workspace file TimeLineEditor can open.`,
-          opened.refusal.problems,
-        );
-      return;
-    }
-    const name = path.split("/").at(-1) ?? path;
-    const whole = path === "" || name === "package.yaml";
-    if (!whole && !(await mayAdd([name]))) return;
-    const opened = await session.openServerPath(path, folder);
-    if (opened.kind !== "folder" || canvas === undefined) return;
-    const { choice } = opened;
-    if (whole) {
-      await importFrom(choice, path === "" ? folder : path);
-    } else if (choice.loose.length === 0) {
-      post("warning", `No manifest was found at ${path}.`);
-    } else {
-      await session.importer.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
-    }
-  } catch (error) {
-    post("error", `${path === "" ? folder : path} could not be opened: ${messageOf(error)}`);
-  }
-}
-
-/**
- * Whether the manifests `names` are to be imported: at once into an empty
- * workspace; otherwise the viewer is asked whether to add them to the open
- * workspace or to open them in a new, empty one, before which the open
- * workspace, if unsaved, is saved; a save not made keeps it open and
- * imports nothing.
- */
-async function mayAdd(names: readonly string[]): Promise<boolean> {
-  if (Object.keys(session.store.view.blocks).length === 0) return true;
-  const them = names.length === 1 ? "it" : "them";
-  const answer = await confirm?.ask(
-    `Add ${names.join(", ")} to the open workspace, or open ${them} in a new, empty workspace?`,
-    ["Add", "New workspace", "Cancel"],
-    "Add",
-  );
-  if (answer !== "Add" && answer !== "New workspace") return false;
-  if (answer === "New workspace") {
-    if (session.unsaved() !== null && !(await session.saveUnsaved())) return false;
-    session.replace(emptyWorkspace(), UNTITLED, null, true);
-  }
-  return true;
-}
+/** What the viewer opens, imports and starts on, and the questions that go with it. */
+const opener = new WorkspaceOpener(session, {
+  post,
+  ask,
+  chooseImports: async (choice) => (await importDialog?.ask(choice)) ?? null,
+  canvas: () => canvas,
+  metrics: fontMetrics,
+});
 
 // --- Shortcuts --------------------------------------------------------------
 
@@ -591,7 +332,7 @@ const SHORTCUTS = editorShortcuts(MAC);
 
 /** What each shortcut does. */
 const ACTIONS: Readonly<Record<ShortcutName, () => void>> = {
-  open: () => void openFromFile(),
+  open: () => void opener.openFromFile(),
   save: () => void session.save(false),
   saveAs: () => void session.save(true),
   undo: () => session.step(true),
@@ -647,7 +388,7 @@ function carriesFiles(event: DragEvent): boolean {
 }
 
 /**
- * Take files dropped anywhere on the editor (`openDropped`), showing the
+ * Take files dropped anywhere on the editor (`WorkspaceOpener.openDropped`), showing the
  * drop target while they are dragged over it; every other drag is left to
  * the page.
  */
@@ -674,7 +415,7 @@ function listenDrops(element: HTMLElement): () => void {
       event.preventDefault();
       entered = 0;
       dragging = false;
-      void openDropped(event.dataTransfer.items);
+      void opener.openDropped(event.dataTransfer.items);
     }),
   ];
   return () => {
@@ -694,9 +435,9 @@ function listenClicks(element: HTMLElement): () => void {
 }
 
 const fileItems: readonly MenuItem[] = $derived([
-  { label: "New workspace", run: newWorkspace },
+  { label: "New workspace", run: () => opener.newWorkspace() },
   { label: "Open…", shortcut: SHORTCUTS.open.label, keys: SHORTCUTS.open.keys, run: ACTIONS.open },
-  { label: "Open folder…", run: () => void openFolder() },
+  { label: "Open folder…", run: () => void opener.openFolder() },
   {
     label: "Save",
     shortcut: SHORTCUTS.save.label,
@@ -761,7 +502,7 @@ async function exportPackage(): Promise<void> {
 
 const exampleItems: readonly MenuItem[] = EXAMPLES.map((example) => ({
   label: example.label,
-  run: () => void openExample(example),
+  run: () => void opener.openExample(example),
 }));
 
 // --- Matches ------------------------------------------------------------------
@@ -815,7 +556,7 @@ async function checkHealth(calls: Server): Promise<void> {
   await autosaving?.settled;
   // Unmounted meanwhile (the autosave's stop settles the question): the session is gone.
   if (unmounted) return;
-  void openAtStart(asked);
+  void opener.openAtStart(asked);
 }
 
 let autosaving: Autosaving | null = null;
@@ -954,7 +695,7 @@ if (withTestHook) {
     </span>
     <span class="spacer"></span>
     {#if withTestHook && fixtureMenu !== null}
-      {#await fixtureMenu then { default: FixtureMenu }}<FixtureMenu onopen={openExample} />{/await}
+      {#await fixtureMenu then { default: FixtureMenu }}<FixtureMenu onopen={(example) => opener.openExample(example)} />{/await}
     {/if}
     <button type="button" class="about-button" onclick={() => about?.open()}>About</button>
   </header>
