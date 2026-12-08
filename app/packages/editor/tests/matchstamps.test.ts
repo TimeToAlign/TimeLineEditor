@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { claimEntryLine } from "../src/inspector/claimProvenance.ts";
 import type { StampCoordinate } from "../src/inspector/matchstamps.ts";
 import {
+  cachedIndex,
   claimDetails,
   claimLines,
   differencesOf,
@@ -27,6 +28,7 @@ import {
   namedStamp,
   pinnedMatchStampOf,
   potentialStamp,
+  RECENT_INDEXES,
   removeCommand,
   SENTINEL_TITLES,
   stampToName,
@@ -92,6 +94,10 @@ describe("the indexes", () => {
     expect(matchIndexes(table, DEFAULT_MATCH_CLAIM_FILTER, ME, CONTEXT).compared).toBe(
       plain.compared,
     );
+    // Asked while the default filter's index is among the four kept (README item 1).
+    const narrowed = matchIndexes(table, NARROWED, ME, CONTEXT);
+    expect(narrowed.compared).toBe(plain.compared);
+    expect(narrowed.shown.anchors.count).toBe(2);
 
     const counts = (beliefs: readonly BeliefState[]) =>
       matchIndexes(table, { timelines: null, beliefs }, ME, CONTEXT).compared.anchors.count;
@@ -106,10 +112,48 @@ describe("the indexes", () => {
 
     expect(Array.from(plain.beliefs)).toEqual([2, 2, 0, 2, 3]);
     expect(falseOnly.beliefs).toBe(plain.beliefs);
+  });
 
-    const narrowed = matchIndexes(table, NARROWED, ME, CONTEXT);
-    expect(narrowed.compared).toBe(plain.compared);
-    expect(narrowed.shown.anchors.count).toBe(2);
+  it("keeps per table the indexes of the four keys used last", () => {
+    const table = matchTable();
+    const index = matchIndexes(table, DEFAULT_MATCH_CLAIM_FILTER, ME, CONTEXT).compared;
+    let builds = 0;
+    const build = () => {
+      builds += 1;
+      return index;
+    };
+    const ask = (key: string) => cachedIndex(table, key, build);
+    expect(RECENT_INDEXES).toBe(4);
+    for (const key of ["k1", "k2", "k3", "k4", "k5"]) ask(key);
+    expect(builds).toBe(5);
+    ask("k1");
+    expect(builds).toBe(6);
+    ask("k1");
+    expect(builds).toBe(6);
+    // Kept now: k3, k4, k5, k1. A hit on k3 makes k4 the one used least recently.
+    ask("k3");
+    ask("k6");
+    expect(builds).toBe(7);
+    ask("k3");
+    expect(builds).toBe(7);
+    ask("k4");
+    expect(builds).toBe(8);
+  });
+
+  it("builds a timelines filter's index again once four other keys were used since", () => {
+    const table = matchTable();
+    const filter = (timelines: readonly string[]) => ({
+      timelines,
+      beliefs: DEFAULT_MATCH_CLAIM_FILTER.beliefs,
+    });
+    const first = matchIndexes(table, filter(["clt_1"]), ME, CONTEXT);
+    for (const timelines of [["cpt_1"], ["dpt_1"], ["clt_1", "dpt_1"]]) {
+      expect(matchIndexes(table, filter(timelines), ME, CONTEXT).compared).toBe(first.compared);
+    }
+    const again = matchIndexes(table, filter(["clt_1"]), ME, CONTEXT);
+    expect(again.compared).toBe(first.compared);
+    expect(again.shown).not.toBe(first.shown);
+    expect(again.shown).toEqual(first.shown);
   });
 });
 

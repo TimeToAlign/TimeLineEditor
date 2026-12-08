@@ -111,18 +111,35 @@ export function timelineMask(
   return rows;
 }
 
+/** How many indexes of one table are kept: those of the keys used last. */
+export const RECENT_INDEXES = 4;
+
+/** Per table, the indexes of the keys used last, by key, the latest last. */
 const indexCache = new WeakMap<MatchClaimTable, Map<string, AnchorIndex>>();
 
-function cachedIndex(table: MatchClaimTable, key: string, build: () => AnchorIndex): AnchorIndex {
-  let cached = indexCache.get(table);
-  if (cached === undefined) {
-    cached = new Map();
-    indexCache.set(table, cached);
+/**
+ * The index of `table` under `key`, built by `build` where it is not kept:
+ * per table the `RECENT_INDEXES` keys used last keep theirs, and the key
+ * used least recently is let go (a table of tens of thousands of
+ * MatchClaims holds a full set of typed arrays per index).
+ */
+export function cachedIndex(
+  table: MatchClaimTable,
+  key: string,
+  build: () => AnchorIndex,
+): AnchorIndex {
+  let recent = indexCache.get(table);
+  if (recent === undefined) {
+    recent = new Map();
+    indexCache.set(table, recent);
   }
-  const known = cached.get(key);
-  if (known !== undefined) return known;
-  const index = build();
-  cached.set(key, index);
+  const index = recent.get(key) ?? build();
+  recent.delete(key);
+  recent.set(key, index);
+  for (const oldest of recent.keys()) {
+    if (recent.size <= RECENT_INDEXES) break;
+    recent.delete(oldest);
+  }
   return index;
 }
 
@@ -130,7 +147,8 @@ function cachedIndex(table: MatchClaimTable, key: string, build: () => AnchorInd
  * The indexes of `table` under `filter` for the believer `believer` (the
  * editor's one user), the actors compared as their IRIs under `context`
  * (the block's manifest's `@context`, `undefined` for none: `actorIri`),
- * each built once per table, filter and context.
+ * each built once per table, filter and context while among the
+ * `RECENT_INDEXES` used last (`cachedIndex`).
  */
 export function matchIndexes(
   table: MatchClaimTable,
