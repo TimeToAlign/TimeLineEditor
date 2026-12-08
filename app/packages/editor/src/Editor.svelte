@@ -195,7 +195,6 @@ provideAsk(ask);
 
 // --- The workspace ----------------------------------------------------------
 
-/** The server's calls; `null` without a server. */
 /** The server's warnings, each reported once this session. */
 const serverWarnings = new ServerWarnings(post);
 const client = untrack(() =>
@@ -1027,7 +1026,7 @@ if (withTestHook) {
        surface and 3.3:1 on the background, above the 3:1 a control's boundary needs. */
     --tilie-control-edge: #8a8a8a;
     /* The accent is the selection's colour; text in the accent takes its darker shade, which
-       stays readable on white (6.5:1), and a chosen row or item its light tint. */
+       stays readable on white (6.4:1), and a chosen row or item its light tint. */
     --tilie-selection: #0a84ff;
     --tilie-accent-text: #0b57d0;
     --tilie-accent-tint: #e8f2ff;
