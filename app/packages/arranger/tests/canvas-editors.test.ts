@@ -877,7 +877,7 @@ describe("the resize toolbar in an editor", () => {
 
   /** The transform placing the mode menu, as its element carries it. */
   function menuTransform(): string {
-    const menu = document.querySelector('[role="toolbar"][aria-label="Resize mode"]');
+    const menu = document.querySelector('[role="radiogroup"][aria-label="Resize mode"]');
     const placed = menu?.parentElement;
     if (placed == null) throw new Error("no mode menu");
     return placed.style.transform;
