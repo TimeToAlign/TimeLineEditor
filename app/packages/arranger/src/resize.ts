@@ -3,7 +3,14 @@
  * around the content, or stretch the content's lengths and distances.
  */
 
-import type { Block, Change, ItemPlace, Places, SetCommand } from "@timetoalign/tilie-core";
+import type {
+  Block,
+  Change,
+  ItemPlace,
+  Places,
+  ReadonlyView,
+  SetCommand,
+} from "@timetoalign/tilie-core";
 import { ITEM_PLACE_MEMBERS, placeEntries, withPlaceAt } from "@timetoalign/tilie-core";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
 import { blockBox, verticalStretchOf } from "./boxes.ts";
@@ -376,7 +383,7 @@ export function kept(request: number | null, content: number, stretched: number)
  */
 export function resize(
   block: Block,
-  graphical: Graphical,
+  graphical: ReadonlyView<Graphical>,
   metrics: FontMetrics,
   mode: ResizeMode,
   handle: Handle,

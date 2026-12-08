@@ -31,7 +31,7 @@ import type {
  * `T` with every object member, every list and every pair read-only, at
  * every depth; a `JsonFloat` is a number, kept as the reader returns it.
  */
-type ReadonlyView<T> = unknown extends T
+export type ReadonlyView<T> = unknown extends T
   ? T
   : T extends JsonFloat | bigint | number | string | boolean | null | undefined
     ? T
@@ -150,7 +150,7 @@ export type Elision = ReadonlyView<CompleteElision>;
  * A stack of a bundle's items: the IDs of two or more of them, top to bottom,
  * an entry of the schema's `graphical.stacks` (core's `stacksOf`).
  */
-export type Stack = NonNullable<Graphical["stacks"]>[number];
+export type Stack = ReadonlyView<NonNullable<Graphical["stacks"]>[number]>;
 
 /**
  * A manifest's styling, its display and band orders, its named timestamps,
@@ -160,10 +160,12 @@ export type Stack = NonNullable<Graphical["stacks"]>[number];
  * double it equals; a named timestamp's coordinate and an elision's values
  * are own-axis values and stay as read.
  */
-export type ManifestGraphical = Omit<Graphical, "timestamps" | "matchstamps" | "elisions"> & {
-  timestamps?: readonly NamedTimestamp[];
-  matchstamps?: readonly NamedMatchStamp[];
-  elisions?: readonly Elision[];
+export type ManifestGraphical = ReadonlyView<
+  Omit<Graphical, "timestamps" | "matchstamps" | "elisions">
+> & {
+  readonly timestamps?: readonly NamedTimestamp[];
+  readonly matchstamps?: readonly NamedMatchStamp[];
+  readonly elisions?: readonly Elision[];
 };
 
 /**

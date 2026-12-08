@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ManifestGraphical } from "../src/manifest/types.ts";
 import type { Block } from "../src/workspace/blocks.ts";
 import type { View } from "../src/workspace/view.ts";
 import { checkWorkspace, createView, DEFAULT_SETTINGS } from "../src/workspace/view.ts";
@@ -57,6 +58,42 @@ describe("workspace creation", () => {
         "manifest",
       ].sort(),
     );
+  });
+
+  it("types a view's and a manifest's graphical data read-only at every depth", () => {
+    const view: View = {
+      ...createView(),
+      graphical: { rules: [{ select: { element: "label" }, set: "plain" }], stacks: [["a", "b"]] },
+    };
+    // @ts-expect-error A view's styles are read-only: the store keeps the view uncopied.
+    view.graphical.styles = {};
+    // @ts-expect-error A view's list of rules is read-only.
+    view.graphical.rules?.push({ select: {}, set: "plain" });
+    const [rule] = view.graphical.rules ?? [];
+    // @ts-expect-error A rule's selector is read-only.
+    if (rule !== undefined) rule.select.element = "name";
+    // @ts-expect-error A stack is read-only.
+    view.graphical.stacks?.[0]?.push("c");
+    expect(view.graphical).toEqual({
+      styles: {},
+      rules: [
+        { select: { element: "name" }, set: "plain" },
+        { select: {}, set: "plain" },
+      ],
+      stacks: [["a", "b", "c"]],
+    });
+    const graphical: ManifestGraphical = { stacks: [["a", "b"]], order: { a: ["c"] } };
+    // @ts-expect-error A manifest's stacks are read-only.
+    graphical.stacks?.push(["c", "d"]);
+    // @ts-expect-error A manifest's order is read-only.
+    if (graphical.order !== undefined) graphical.order.a = ["b"];
+    expect(graphical).toEqual({
+      stacks: [
+        ["a", "b"],
+        ["c", "d"],
+      ],
+      order: { a: ["b"] },
+    });
   });
 });
 

@@ -192,6 +192,7 @@ export type {
   NamedMatchStamp,
   NamedTimestamp,
   ProvenanceEntry,
+  ReadonlyView,
   Region,
   Statements,
   TimelineManifest,

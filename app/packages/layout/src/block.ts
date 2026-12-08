@@ -12,6 +12,7 @@ import {
   indexOf,
   isNamed,
   type Manifest,
+  type ReadonlyView,
   TITLE_ADDRESS,
 } from "@timetoalign/tilie-core";
 import {
@@ -83,7 +84,7 @@ import type { Context, Holder } from "./traversal.ts";
 export function draw(
   manifest: Manifest,
   placement: Placement,
-  layers: readonly (Graphical | undefined)[],
+  layers: readonly (ReadonlyView<Graphical> | undefined)[],
   metrics: FontMetrics,
   reading: FlowReading | null = null,
 ): Drawing {
@@ -199,7 +200,7 @@ const ABSENT = {};
  * immutable, so a cascade kept answers as a new one would.
  */
 function cascadeOf(
-  layers: readonly (Graphical | undefined)[],
+  layers: readonly (ReadonlyView<Graphical> | undefined)[],
   ancestry: ReadonlyMap<string, readonly string[]>,
   groups: ReadonlySet<string>,
 ): Cascade {

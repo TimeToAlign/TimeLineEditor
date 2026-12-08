@@ -1,6 +1,6 @@
 /** A block's drawing, memoized by the identity of its inputs and by its placement, and where its node lies. */
 
-import type { Block, FlowReading } from "@timetoalign/tilie-core";
+import type { Block, FlowReading, ReadonlyView } from "@timetoalign/tilie-core";
 import { containersOf } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, DrawnElement, View } from "@timetoalign/tilie-layout";
 import { DEFAULT_LAYER, draw, manifestLayer, sizedDrawing } from "@timetoalign/tilie-layout";
@@ -11,7 +11,7 @@ import { isAncestorCard } from "./boxes.ts";
 import type { PaneSource } from "./pane.ts";
 
 interface Memo {
-  readonly graphical: Graphical;
+  readonly graphical: ReadonlyView<Graphical>;
   readonly metrics: FontMetrics;
   /** The pane it was drawn for; `undefined` for layout's default view. */
   readonly view: View | undefined;
@@ -67,9 +67,9 @@ function placementKey(
 
 /** The style layers a block is drawn with: the defaults, the workspace's rules, then its manifest's. */
 export function styleLayers(
-  graphical: Graphical,
+  graphical: ReadonlyView<Graphical>,
   manifest: Block["manifest"],
-): (Graphical | undefined)[] {
+): (ReadonlyView<Graphical> | undefined)[] {
   return [DEFAULT_LAYER, graphical, manifestLayer(manifest)];
 }
 
@@ -96,7 +96,7 @@ export function styleLayers(
  */
 export function drawingOf(
   block: Block,
-  graphical: Graphical,
+  graphical: ReadonlyView<Graphical>,
   metrics: FontMetrics,
   overrides?: Partial<Block>,
   pane?: PaneSource,

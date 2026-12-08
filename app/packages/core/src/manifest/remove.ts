@@ -28,7 +28,7 @@
 import type { Rule } from "@timetoalign/timetoshare";
 import { ENTRY_KINDS, entriesOf, isStack } from "./files.ts";
 import { withoutReferencesTo } from "./statements.ts";
-import type { Manifest, ManifestGraphical, TimelineManifest } from "./types.ts";
+import type { Manifest, ManifestGraphical, ReadonlyView, TimelineManifest } from "./types.ts";
 
 /** The IDs of every map, region and flow-control element of one timeline. */
 function entryIds(timeline: TimelineManifest): string[] {
@@ -159,7 +159,10 @@ export function removedBy(manifest: Manifest, elements: Iterable<string>): Set<s
  * timeline, so the cards it switched are drawn as written again;
  * `undefined` where it sets nothing else.
  */
-function withoutRemovedFlow(rule: Rule, removed: ReadonlySet<string>): Rule | undefined {
+function withoutRemovedFlow(
+  rule: ReadonlyView<Rule>,
+  removed: ReadonlySet<string>,
+): ReadonlyView<Rule> | undefined {
   const { set } = rule;
   if (typeof set === "string" || set.flow === undefined || !removed.has(set.flow)) return rule;
   const { flow: _, ...rest } = set;
@@ -243,7 +246,7 @@ export function withoutElements(manifest: Manifest, elements: Iterable<string>):
   }
   if (graphical.stacks !== undefined) {
     changed.stacks = graphical.stacks
-      .map((stack) => stack.filter((id) => !removed.has(id)))
+      .map((stack): readonly string[] => stack.filter((id) => !removed.has(id)))
       .filter(isStack);
   }
   if (graphical.timestamps !== undefined) {

@@ -9,7 +9,7 @@ import { ErrorCode, problem } from "../errors.ts";
 import { canonicalText } from "../json.ts";
 import { addressKey } from "../manifest/address.ts";
 import { couldMatch } from "../manifest/elements.ts";
-import type { ManifestGraphical } from "../manifest/types.ts";
+import type { ManifestGraphical, ReadonlyView } from "../manifest/types.ts";
 import { indexOf } from "../workspace/address.ts";
 import type { Block } from "../workspace/blocks.ts";
 import type { View } from "../workspace/view.ts";
@@ -43,11 +43,11 @@ export function embedRule(
   name?: string,
 ): ManifestGraphical {
   const styles: { [name: string]: Declaration } = { ...(graphical?.styles ?? {}) };
-  let rules: Rule[] = [...(graphical?.rules ?? [])];
+  let rules: ReadonlyView<Rule>[] = [...(graphical?.rules ?? [])];
   const key = canonicalText(select);
   const index = rules.findIndex((rule) => canonicalText(rule.select) === key);
   const existing = rules[index];
-  const place = (rule: Rule) => {
+  const place = (rule: ReadonlyView<Rule>) => {
     if (index >= 0) rules[index] = rule;
     else rules.push(rule);
   };

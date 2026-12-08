@@ -12,7 +12,13 @@
  * it is part of the block's drawing or written with an address.
  */
 
-import type { Block, Manifest, PlaceKey, VirtualTimeline } from "@timetoalign/tilie-core";
+import type {
+  Block,
+  Manifest,
+  PlaceKey,
+  ReadonlyView,
+  VirtualTimeline,
+} from "@timetoalign/tilie-core";
 import { FlowMapError, resolveFlowMap, samePlaceKey } from "@timetoalign/tilie-core";
 import { realOf, toAxisValue, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type {
@@ -266,7 +272,7 @@ function rowIds(manifest: Manifest, count: number): string[] {
 export function flowPaneOf(
   block: Block,
   drawing: Drawing,
-  graphical: Graphical,
+  graphical: ReadonlyView<Graphical>,
   metrics: FontMetrics,
   root: string,
   rows: readonly FlowRow[],

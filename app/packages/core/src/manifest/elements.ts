@@ -52,6 +52,7 @@ import type {
   FlowControlElement,
   Manifest,
   NamedTimestamp,
+  ReadonlyView,
   Region,
   TimelineManifest,
 } from "./types.ts";
@@ -455,7 +456,7 @@ export function namedTimestamps(manifest: Manifest, timeline: string): readonly 
  * the three never meet on one ID.
  */
 export function selectorMatches(
-  select: Selector,
+  select: ReadonlyView<Selector>,
   element: ElementKey,
   ancestry: ReadonlyMap<string, readonly string[]>,
 ): boolean {
@@ -513,7 +514,7 @@ export function withinIds(
  * key. What a `style` without blocks reaches and what an editor's rule lies inside are judged so.
  */
 export function couldMatch(
-  select: Selector,
+  select: ReadonlyView<Selector>,
   element: ElementKey,
   ancestry: ReadonlyMap<string, readonly string[]>,
 ): boolean {

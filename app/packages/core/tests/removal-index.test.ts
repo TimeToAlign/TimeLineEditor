@@ -13,7 +13,12 @@ import { manifestElements } from "../src/manifest/elements.ts";
 import { ENTRY_KINDS, entriesOf } from "../src/manifest/files.ts";
 import { removedBy, withoutElements } from "../src/manifest/remove.ts";
 import { withoutReferencesTo } from "../src/manifest/statements.ts";
-import type { Manifest, ManifestGraphical, TimelineManifest } from "../src/manifest/types.ts";
+import type {
+  Manifest,
+  ManifestGraphical,
+  ReadonlyView,
+  TimelineManifest,
+} from "../src/manifest/types.ts";
 import { allFixtures, loadText } from "./support.ts";
 
 // The definition the index replaced, kept as the oracle: it walks the whole manifest.
@@ -72,7 +77,10 @@ function oracleRemovedBy(manifest: Manifest, elements: Iterable<string>): Set<st
 }
 
 /** A rule without its `flow` where that names a removed FlowMap or virtual timeline, as the definition cut it. */
-function oracleWithoutRemovedFlow(rule: Rule, removed: ReadonlySet<string>): Rule | undefined {
+function oracleWithoutRemovedFlow(
+  rule: ReadonlyView<Rule>,
+  removed: ReadonlySet<string>,
+): ReadonlyView<Rule> | undefined {
   const { set } = rule;
   if (typeof set === "string" || set.flow === undefined || !removed.has(set.flow)) return rule;
   const { flow: _, ...rest } = set;

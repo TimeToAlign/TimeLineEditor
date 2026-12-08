@@ -21,7 +21,7 @@ import { contains, containsIn } from "../manifest/contains.ts";
 import type { ElementKey } from "../manifest/elements.ts";
 import { couldMatch } from "../manifest/elements.ts";
 import { ENTRY_KINDS, entriesOf } from "../manifest/files.ts";
-import type { Manifest, TimelineManifest } from "../manifest/types.ts";
+import type { Manifest, ReadonlyView, TimelineManifest } from "../manifest/types.ts";
 import type { Address, ResolvedAddress } from "./address.ts";
 import {
   addressWords,
@@ -163,7 +163,8 @@ function placeInside(scopes: readonly Scope[]): (key: PlaceKey) => boolean {
     });
 }
 
-const rulesOf = (manifest: Manifest): readonly Rule[] => manifest.graphical?.rules ?? [];
+const rulesOf = (manifest: Manifest): readonly ReadonlyView<Rule>[] =>
+  manifest.graphical?.rules ?? [];
 
 /**
  * Whether a rule lies inside in each scope. A rule whose selector's
@@ -173,7 +174,9 @@ const rulesOf = (manifest: Manifest): readonly Rule[] => manifest.graphical?.rul
  * ancestor line in the frame carries its ancestor's); any other rule lies
  * inside where the edited element contains every element it matches.
  */
-function insideAll(scopes: readonly Scope[]): (rule: Pick<Rule, "select">) => boolean {
+function insideAll(
+  scopes: readonly Scope[],
+): (rule: Pick<ReadonlyView<Rule>, "select">) => boolean {
   return ({ select }) =>
     scopes.every(({ manifest, keys, ancestry, inside }) => {
       const { within } = select;
@@ -204,7 +207,7 @@ function drawnInside(key: ElementKey, inside: (element: ElementAddress) => boole
 export function ruleInside(
   manifests: readonly Manifest[],
   element: string,
-): (rule: Pick<Rule, "select">) => boolean {
+): (rule: Pick<ReadonlyView<Rule>, "select">) => boolean {
   return insideAll(manifests.map((manifest) => scopeOf(manifest, element)));
 }
 
@@ -244,7 +247,7 @@ function project(
   element: string,
   inside: (key: string) => boolean,
   contained: (id: string) => boolean,
-  rules: readonly Rule[],
+  rules: readonly ReadonlyView<Rule>[],
   styles: readonly string[],
 ): Projection {
   const group = manifest.groups.find((item) => item.id === element);

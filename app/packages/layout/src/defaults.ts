@@ -1,6 +1,6 @@
 /** The default style layer (`docs/drawing.md` in TimeToShare, section 4) and a manifest's own. */
 
-import type { Manifest } from "@timetoalign/tilie-core";
+import type { Manifest, ReadonlyView } from "@timetoalign/tilie-core";
 import type { Graphical } from "@timetoalign/timetoshare";
 
 /**
@@ -11,7 +11,7 @@ import type { Graphical } from "@timetoalign/timetoshare";
 export const FADED_OPACITY = 0.35;
 
 /** The lowest layer of every drawing. */
-export const DEFAULT_LAYER: Graphical = {
+export const DEFAULT_LAYER: ReadonlyView<Graphical> = {
   styles: {
     "graphical-domain": { stroke: "#FF0000", fill: "#FF0000" },
     "logical-domain": { stroke: "#00CC00", fill: "#00CC00" },
@@ -171,7 +171,7 @@ export const DEFAULT_LAYER: Graphical = {
  * display orders of its groups and the band orders of its timelines);
  * `undefined` without a block.
  */
-export function manifestLayer(manifest: Manifest): Graphical | undefined {
+export function manifestLayer(manifest: Manifest): ReadonlyView<Graphical> | undefined {
   if (manifest.graphical === undefined) return undefined;
   const { styles, rules } = manifest.graphical;
   return {

@@ -10,11 +10,10 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Graphical } from "@timetoalign/timetoshare";
 import { drawingOf } from "../packages/arranger/src/drawing.ts";
 import { flowRows } from "../packages/arranger/src/flowEditor.ts";
 import { flowPaneOf } from "../packages/arranger/src/flowEditorRows.ts";
-import type { Block } from "../packages/core/src/index.ts";
+import type { Block, View } from "../packages/core/src/index.ts";
 import { isLoadError, readWorkspace } from "../packages/core/src/index.ts";
 import type { Drawing, TextElement } from "../packages/layout/src/index.ts";
 import { TextMeasure } from "../packages/layout/src/index.ts";
@@ -55,7 +54,7 @@ const CARD_NAMES = [
 async function drawnNow(
   page: Page,
   block: string,
-): Promise<{ found: Block; graphical: Graphical; drawing: Drawing }> {
+): Promise<{ found: Block; graphical: View["graphical"]; drawing: Drawing }> {
   await settledDrawing(page, block);
   const workspace = readWorkspace(await page.evaluate(() => window.__tilie.text()));
   if (isLoadError(workspace)) throw new Error("the workspace is refused");

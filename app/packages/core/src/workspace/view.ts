@@ -14,6 +14,7 @@ import {
   placeMembersOf,
 } from "../manifest/containers.ts";
 import { manifestProblems, NEW_MANIFEST_FILE } from "../manifest/io.ts";
+import type { ReadonlyView } from "../manifest/types.ts";
 import { BELIEF_STATES, type BeliefState, DEFAULT_BELIEFS } from "../matches/beliefs.ts";
 import {
   readBoolean,
@@ -142,7 +143,7 @@ export interface View {
   readonly name: string;
   readonly settings: WorkspaceSettings;
   /** The workspace's default rules, between the built-in defaults and each manifest's own. */
-  readonly graphical: Graphical;
+  readonly graphical: ReadonlyView<Graphical>;
   /**
    * How the blocks are arranged; absent where they stand at their places, as
    * a file without the member and a `set` of `null` leave it.

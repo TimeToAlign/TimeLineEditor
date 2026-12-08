@@ -6,7 +6,7 @@
  * "Switched cards".
  */
 
-import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
+import type { ElementAddress, Manifest, ReadonlyView } from "@timetoalign/tilie-core";
 import {
   BLOCK_KEY,
   elementKey,
@@ -76,7 +76,7 @@ function drawn(manifest: Manifest, extra: readonly Graphical[] = []): Drawing {
 }
 
 /** `manifest` with the rules of its own layer replaced by `rules`. */
-function withRules(manifest: Manifest, rules: readonly Rule[]): Manifest {
+function withRules(manifest: Manifest, rules: readonly ReadonlyView<Rule>[]): Manifest {
   return { ...manifest, graphical: { ...manifest.graphical, rules: [...rules] } };
 }
 

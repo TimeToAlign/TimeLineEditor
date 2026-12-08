@@ -12,6 +12,7 @@ import { isJsonObject, showJson } from "./json.ts";
 import type { CardPlace, ItemPlace, Place, Places } from "./manifest/containers.ts";
 import { ITEM_PLACE_MEMBERS } from "./manifest/containers.ts";
 import { plainDeclaration, plainGraphical, plainSelector, schemaChecked } from "./manifest/io.ts";
+import type { ReadonlyView } from "./manifest/types.ts";
 import { parsedInteger } from "./number/coordinate.ts";
 import { isIndex } from "./workspace/order.ts";
 
@@ -302,7 +303,10 @@ function located(
  * named MatchStamp (`alignment_anchor`: its anchors name timestamps) and
  * every elision (`elision_timeline`), and it reads as a plain `Graphical`.
  */
-export function readGraphical(value: unknown, path: readonly PathSegment[]): Graphical | Problem {
+export function readGraphical(
+  value: unknown,
+  path: readonly PathSegment[],
+): ReadonlyView<Graphical> | Problem {
   const read = readObject(value, path);
   if (isCommandError(read)) return read;
   const checked = schemaChecked({ timetoshare: SCHEMA_VERSION, timelines: [], graphical: read });

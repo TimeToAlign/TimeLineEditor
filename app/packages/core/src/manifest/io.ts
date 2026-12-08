@@ -70,7 +70,7 @@ import {
 } from "./statements.ts";
 import type { Located } from "./tree.ts";
 import { findTimeline } from "./tree.ts";
-import type { Manifest, MeasureMap, Stack } from "./types.ts";
+import type { Manifest, MeasureMap, ReadonlyView, Stack } from "./types.ts";
 
 /**
  * The problem a schema refusal is reported as, at the path the validators
@@ -369,10 +369,10 @@ function checkedStack(ids: string[]): Stack {
  * named timestamps and the elisions, whose coordinates are own-axis values,
  * and the named MatchStamps are left to the caller.
  */
-export function plainGraphical(graphical: Lossless<Styling>): Styling | Problem {
+export function plainGraphical(graphical: Lossless<Styling>): ReadonlyView<Styling> | Problem {
   const { styles, rules, stacks, ...rest } = graphical;
   const kept: typeof rest = graphical;
-  const result: { -readonly [P in keyof Styling]: Styling[P] } = { ...kept };
+  const result: { -readonly [P in keyof Styling]: ReadonlyView<Styling[P]> } = { ...kept };
   if (stacks !== undefined) result.stacks = stacks.map(checkedStack);
   if (styles !== undefined) {
     const plain: { [name: string]: Declaration } = {};
@@ -514,9 +514,10 @@ function normalized(checked: LosslessManifest): Manifest | LoadError {
   if (manifest.graphical === undefined) return known(manifest);
   // completeStyles issues the one warning naming every missing style and adds it to the
   // styles, the one member it changes; it reads the styling alone, never the named timestamps,
-  // MatchStamps and elisions.
+  // MatchStamps and elisions. It writes only into its own copy of what it is given, but its
+  // parameter is the schema's mutable type, which this read-only styling is not.
   const { timestamps: _, matchstamps: __, elisions: ___, ...styling } = manifest.graphical;
-  const { styles } = completeStyles(styling).graphical;
+  const { styles } = completeStyles(styling as Graphical).graphical;
   return known(
     styles === undefined ? manifest : { ...manifest, graphical: { ...manifest.graphical, styles } },
   );

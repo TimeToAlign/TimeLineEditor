@@ -31,7 +31,7 @@
  * (`cardFlow`, `switchOf`), and the cascade leaves it unset.
  */
 
-import { addressKey } from "@timetoalign/tilie-core";
+import { addressKey, type ReadonlyView } from "@timetoalign/tilie-core";
 import { type ElementKey, selectorMatches } from "@timetoalign/tilie-core/drawing";
 import type { Declaration, ElementType, Graphical, Selector } from "@timetoalign/timetoshare";
 
@@ -241,7 +241,7 @@ const PROPERTIES: readonly StyleProperty[] = Object.values(STYLE_PROPERTIES);
 const INHERITED = PROPERTIES.filter((property) => property.inherits);
 
 interface Ranked {
-  readonly select: Selector;
+  readonly select: ReadonlyView<Selector>;
   readonly set: Declaration;
   readonly rank: readonly number[];
   readonly order: number;
@@ -355,7 +355,7 @@ export class Cascade {
   >();
 
   constructor(
-    layers: readonly (Graphical | undefined)[],
+    layers: readonly (ReadonlyView<Graphical> | undefined)[],
     ancestry: ReadonlyMap<string, readonly string[]>,
     groups: ReadonlySet<string> = NO_GROUPS,
   ) {
@@ -449,7 +449,7 @@ export class Cascade {
   }
 
   /** Whether an element matches every member present in a selector. */
-  matches(select: Selector, element: ElementKey): boolean {
+  matches(select: ReadonlyView<Selector>, element: ElementKey): boolean {
     return selectorMatches(select, element, this.#ancestry);
   }
 

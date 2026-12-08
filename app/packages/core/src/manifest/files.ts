@@ -324,7 +324,7 @@ export function stacksOf(manifest: Manifest): readonly (readonly string[])[] {
 }
 
 /** Whether `ids` form a stack (`Stack`): two IDs or more. */
-export function isStack(ids: string[]): ids is Stack {
+export function isStack(ids: readonly string[]): ids is Stack {
   return ids.length >= 2;
 }
 
@@ -348,7 +348,7 @@ export function withItemsOnlyListed(manifest: Manifest): Manifest {
       : { order: { ...graphical.order, [id]: kept } };
   const stacks = graphical.stacks ?? [];
   const keptStacksOf = stacks
-    .map((stack) => stack.filter((item) => items.has(item)))
+    .map((stack): readonly string[] => stack.filter((item) => items.has(item)))
     .filter(isStack);
   const stacksChanged =
     keptStacksOf.length !== stacks.length ||

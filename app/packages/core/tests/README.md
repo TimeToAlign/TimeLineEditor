@@ -1764,6 +1764,20 @@ no kind; a band order is no placement but the manifest's.
 4. **Fractional indices** are compatible with `fractional-indexing` 4.0.0:
    its four published vectors, refusal of invalid keys and unordered
    bounds, and generated keys strictly between their bounds.
+5. **Graphical data is read-only at every depth.** The store keeps the
+   values it is given uncopied, so a write into a view's `graphical` (the
+   workspace's rules) or a manifest's `graphical` would change history in
+   place; their types refuse every such write. The proof is the
+   compiler's, read by the test project's `tsc`, each write marked
+   `@ts-expect-error`: on a view's `graphical`, replacing its `styles`,
+   pushing a rule onto its `rules`, setting a rule's selector's `element`
+   and pushing an ID onto a stack of its `stacks`; on a manifest's
+   `graphical`, pushing a stack onto its `stacks` and replacing an entry of
+   its `order`. The writes run on a value the test builds itself, so the
+   last proves only that types, not the run time, refuse them: the value
+   holds every write afterwards (`styles` `{}`, two rules, the first
+   selecting `name`, the stack `["a", "b", "c"]`; the stacks `[["a", "b"],
+   ["c", "d"]]` and the order `{a: ["b"]}`).
 
 ## Minted IDs (`minting.test.ts`)
 
