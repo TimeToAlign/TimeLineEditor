@@ -109,9 +109,10 @@ export class DrawerState {
   pin: ShownPin | null = $state.raw(null);
   /**
    * The inspector while the drawer shows it, which a click outside the
-   * canvas and an editor entered ask; `undefined` while the drawer is closed.
+   * canvas and an editor entered ask; `undefined` until it is first shown,
+   * `null` once the drawer is closed (`bind:this` unsets it).
    */
-  inspector: InspectorView | undefined = undefined;
+  inspector: InspectorView | null | undefined = undefined;
 
   #source: DrawerSource;
   /** The tab chosen; `null` until one is set, the first pick standing for it. */
