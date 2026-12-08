@@ -101,7 +101,7 @@ function show(level: Level, mode: ResizeMode, address: ElementAddress, locked = 
   const label = (button: Element) => button.textContent ?? "";
   return {
     buttons: buttons.map(label),
-    pressed: buttons.filter((b) => b.getAttribute("aria-pressed") === "true").map(label),
+    pressed: buttons.filter((b) => b.getAttribute("aria-checked") === "true").map(label),
     disabled: buttons.filter((b) => (b as HTMLButtonElement).disabled).map(label),
     handles: [...document.querySelectorAll("[data-testid^='handle-']")].map(
       (handle) => handle.getAttribute("data-testid")?.slice("handle-".length) ?? "",

@@ -130,7 +130,7 @@ test.describe("the blocks of small", () => {
         expect(await page.evaluate(() => window.__tilie.mode())).toBe(mode);
         for (const other of ["scale", "box", "stretch"] as const) {
           await expect(page.locator(`[data-testid="mode-${other}"]`)).toHaveAttribute(
-            "aria-pressed",
+            "aria-checked",
             other === mode ? "true" : "false",
           );
         }
@@ -141,7 +141,7 @@ test.describe("the blocks of small", () => {
         await page.keyboard.press(key === "1" ? "2" : "1");
         await chooseMode(page, mode);
         await expect(page.locator(`[data-testid="mode-${mode}"]`)).toHaveAttribute(
-          "aria-pressed",
+          "aria-checked",
           "true",
         );
       });

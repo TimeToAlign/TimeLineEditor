@@ -174,7 +174,7 @@ function gestureOf(handle: Handle): Attachment<Element> {
 <ModeMenu
   label="Resize mode"
   {entries}
-  pressed={(value) => shown === value}
+  chosen={shown}
   disabled={locked}
   {bounds}
   testid="mode"

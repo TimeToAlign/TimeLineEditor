@@ -6160,7 +6160,7 @@ order, `default` (entry 2) selected; choosing entry 4 (`single`)
 dispatches exactly that command once; a locked canvas disables it; above
 `switched_frame`'s frame no select is mounted while the resize modes are.
 It stands in the mode menu's row, right of Scale, Box and Stretch: in the DOM the switch's panel is the next sibling of the modes'
-toolbar in the menu's one positioned element, so both follow the one
+radio group in the menu's one positioned element, so both follow the one
 transform; the browser's geometry (the list's box right of Stretch's, the
 two boxes on one row) is `e2e/flowlist.spec.ts`'s. Its width never
 follows the names: the select states the one width `SWITCH_WIDTH`
@@ -6984,7 +6984,9 @@ from its corners, the edited block and its cards in the bundle editor,
 the edited frame and its held cards in a group's editor, and the edited
 card in a timeline editor. Nothing is shown where the level does not
 resize the box, and a locked canvas shows no handle and disables the
-modes. A handle's drag by (60, 0) shows, at the next animation frame and
+modes. The modes are one choice: the shared segmented control, a radio
+group "Resize mode" whose buttons of role `radio` are Scale, Box and
+Stretch, the mode in effect alone `aria-checked` "true". A handle's drag by (60, 0) shows, at the next animation frame and
 not before, the motion of the block as stored with its box at the
 pointer, (0, 0, 160, 50) from the bounds (0, 0, 100, 50); once the pointer has rested `REST` (120 ms) it previews, and
 on release stores, exactly the command the resize sections derive for

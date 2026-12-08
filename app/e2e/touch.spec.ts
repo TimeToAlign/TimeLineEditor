@@ -164,7 +164,7 @@ test("the resize mode buttons respond to taps and show their handles", async ({ 
   ] as const) {
     const button = page.locator(`[data-testid="mode-${mode}"]`);
     await tap(page, await centre(button));
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveAttribute("aria-checked", "true");
     expect(await page.evaluate(() => window.__tilie.mode())).toBe(mode);
     await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(handles);
   }

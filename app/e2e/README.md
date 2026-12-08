@@ -92,8 +92,9 @@ own, imported, never copied.
   `addressKey` of the element address it marks (`{}` for the block) and
   `data-box` the container it outlines (`block`, `frame`, `card`, `band`;
   none on a boundary's mark), `[data-affected]`, `[data-contains-selection]` on a
-  block's node, the mode buttons `[data-testid="mode-scale"
-  | "mode-box" | "mode-stretch"]` and the canvas controls' `[data-testid="lock"
+  block's node, the mode radios `[data-testid="mode-scale"
+  | "mode-box" | "mode-stretch"]` with `aria-checked` (one choice, a radio
+  group "Resize mode") and the canvas controls' `[data-testid="lock"
   | "marquee" | "coordinates"]` with `aria-pressed`,
   handles `[data-testid="handle-<handle>"]`, guides
   `[data-testid="snap-guide"]`. A refusal of the canvas is information in

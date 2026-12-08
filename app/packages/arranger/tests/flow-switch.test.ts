@@ -181,7 +181,7 @@ describe("the select above a card", () => {
 
   it("stands in the mode menu's row, right of the modes", () => {
     mountOn(SWITCHED, cardAddress(ROOT));
-    const modes = document.querySelector("[role='toolbar'][aria-label='Resize mode']");
+    const modes = document.querySelector("[role='radiogroup'][aria-label='Resize mode']");
     const panel = select()?.closest("label");
     expect(modes?.nextElementSibling).toBe(panel);
     expect(

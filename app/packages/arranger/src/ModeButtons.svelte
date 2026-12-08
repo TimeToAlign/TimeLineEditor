@@ -9,11 +9,18 @@ export interface ModeEntry<Value extends string> {
   /** Why this one button takes no press; absent where it takes one. */
   readonly refused?: string;
 }
+
+/** A mode's title: its label and what it does, with its key; a refused one says why instead. */
+export function modeTitle<Value extends string>(entry: ModeEntry<Value>): string {
+  if (entry.refused !== undefined) return `${entry.label}: ${entry.refused}`;
+  return `${entry.label}: ${entry.hint}${entry.key === undefined ? "" : ` (${entry.key})`}`;
+}
 </script>
 
 <script lang="ts" generics="Value extends string">
 /*
- * A toolbar of toggle buttons, one per mode: the body of every mode menu.
+ * A toolbar of toggle buttons, one per mode, of which one or more may be
+ * pressed: the gap modes of a mode menu and the Arrange menu.
  * It reads nothing of the canvas, so it is drawn on the canvas (`ModeMenu`
  * places it there) and outside it alike (the Arrange menu in the
  * inspector). What a press does is its owner's.
@@ -36,12 +43,6 @@ interface Props {
 }
 
 let { label, entries, pressed, disabled, testid, onpress }: Props = $props();
-
-/** A button's title: its label and what it does, with its key; a refused one says why instead. */
-function titleOf(entry: ModeEntry<Value>): string {
-  if (entry.refused !== undefined) return `${entry.label}: ${entry.refused}`;
-  return `${entry.label}: ${entry.hint}${entry.key === undefined ? "" : ` (${entry.key})`}`;
-}
 </script>
 
 <div class="tilie-menu" role="toolbar" aria-label={label} {@attach roving}>
@@ -51,7 +52,7 @@ function titleOf(entry: ModeEntry<Value>): string {
       class="tilie-menu-item"
       data-testid="{testid}-{entry.value}"
       aria-pressed={pressed(entry.value)}
-      title={titleOf(entry)}
+      title={modeTitle(entry)}
       disabled={disabled || entry.refused !== undefined}
       onclick={() => onpress(entry.value)}>{entry.label}</button
     >

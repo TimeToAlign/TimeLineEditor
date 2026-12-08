@@ -78,7 +78,7 @@ test("the list stands right of Scale, Box and Stretch, on their row", async ({ p
   await allegroSelected(page, "flow/switched_card");
   const flow = page.getByTestId("flow-switch");
   await expect(flow).toBeVisible();
-  const modes = await boxOf(page, '[role="toolbar"][aria-label="Resize mode"]');
+  const modes = await boxOf(page, '[role="radiogroup"][aria-label="Resize mode"]');
   const panel = await boxOf(page, 'label:has([data-testid="flow-switch"])');
   const stretch = await boxOf(page, '[data-testid="mode-stretch"]');
   const list = await boxOf(page, '[data-testid="flow-switch"]');

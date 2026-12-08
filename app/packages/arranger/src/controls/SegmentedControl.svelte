@@ -84,7 +84,7 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLButtonElement }):
 </script>
 
 <div
-  class={["segments", size]}
+  class={["tilie-segments", size]}
   role="radiogroup"
   aria-label={label}
   aria-describedby={describedby}
@@ -108,7 +108,7 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLButtonElement }):
 </div>
 
 <style>
-  .segments {
+  .tilie-segments {
     display: inline-flex;
     border: 1px solid var(--tilie-control-edge, #8a8a8a);
     border-radius: var(--tilie-radius, 3px);
@@ -116,7 +116,10 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLButtonElement }):
     overflow: hidden;
   }
 
+  /* A host sets the least size of a segment (a canvas menu's, which a finger takes). */
   .segment {
+    min-width: var(--tilie-segment-size, auto);
+    min-height: var(--tilie-segment-size, auto);
     margin: 0;
     padding: 0.15rem var(--tilie-space-2, 8px);
     border: 0;
