@@ -33,8 +33,8 @@ export function drawingPointOf({ origin, scale }: Placed, point: Point): Point {
   return { x: (point.x - origin.x) / scale, y: (point.y - origin.y) / scale };
 }
 
-/** A flag's foot and the top of what it marks, in canvas pixels. */
-export interface FlagPlace {
+/** A flag's foot and the top of what it marks, in canvas pixels; `flagPlace` (`coordinates.ts`) turns it into the flag's own place. */
+export interface ScreenFlagPlace {
   readonly x: number;
   readonly y: number;
   readonly top: number;
@@ -45,12 +45,12 @@ export interface FlagPlace {
  * top lies at the flow ordinate `top`, in canvas pixels; with `placed`, both
  * are drawing points of the drawing placed there.
  */
-export function flagPlace(
+export function screenFlagPlace(
   view: ViewTransform,
   at: Point,
   top: number,
   placed: Placed | null = null,
-): FlagPlace {
+): ScreenFlagPlace {
   const screen = (point: Point) =>
     toScreen(view, placed === null ? point : placedPoint(placed, point));
   const foot = screen(at);

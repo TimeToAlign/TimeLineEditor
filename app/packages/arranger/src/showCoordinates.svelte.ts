@@ -12,8 +12,8 @@ import { MeasureKnotsSource } from "./coordinates.ts";
 import { gapHoverAt } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { CanvasNodes } from "./nodes.svelte.ts";
-import type { FlagPlace, ViewTransform } from "./viewTransform.ts";
-import { flagPlace, toFlow } from "./viewTransform.ts";
+import type { ScreenFlagPlace, ViewTransform } from "./viewTransform.ts";
+import { screenFlagPlace, toFlow } from "./viewTransform.ts";
 
 /** What "Show coordinates" reads of the canvas holding it, each read when needed. */
 export interface CoordinatesHost {
@@ -81,12 +81,12 @@ export class ShowCoordinates {
   });
 
   /** The flag's place in canvas pixels, from the shown node of the read block. */
-  readonly flag: FlagPlace | null = $derived.by(() => {
+  readonly flag: ScreenFlagPlace | null = $derived.by(() => {
     const { reading } = this;
     const node = reading === null ? undefined : this.#host.nodes.shown(reading.block);
     if (reading === null || node === undefined) return null;
     const placed = { origin: node.position, scale: node.data.block.scale };
-    return flagPlace(this.#host.view(), reading.at, reading.top, placed);
+    return screenFlagPlace(this.#host.view(), reading.at, reading.top, placed);
   });
 
   /**

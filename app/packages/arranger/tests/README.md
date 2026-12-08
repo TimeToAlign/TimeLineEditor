@@ -7305,7 +7305,7 @@ display: wedge, name label, cross-section line).
   line at 85.18359375, its markers band below its line), with a
   `coordinate-line`. What would be wrong: a mark on a line the user does
   not see, or none where the card is seen.
-- **The flag on the canvas.** The flag's place is `flagPlace` (above) of
+- **The flag on the canvas.** The flag's place is `screenFlagPlace` of
   the reading turned into canvas pixels: the node's position plus the
   drawing point, times the zoom, plus the view's offset. Hovering
   `melody` at 4 on a canvas 1000 pixels wide, with the flag 180 wide, `top`

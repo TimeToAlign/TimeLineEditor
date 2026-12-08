@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { drawingPointOf, flagPlace, placedPoint, toFlow, toScreen } from "../src/viewTransform.ts";
+import {
+  drawingPointOf,
+  placedPoint,
+  screenFlagPlace,
+  toFlow,
+  toScreen,
+} from "../src/viewTransform.ts";
 
 /** The canvas shows flow (0, 0) at pixel (40, -24), two pixels per flow unit. */
 const VIEW = { x: 40, y: -24, zoom: 2 };
@@ -18,8 +24,8 @@ describe("the view transform", () => {
   });
 
   it("places a flag at its foot and the top of its mark, in a drawing or in the flow", () => {
-    expect(flagPlace(VIEW, { x: 10, y: 6 }, 2)).toEqual({ x: 60, y: -12, top: -20 });
+    expect(screenFlagPlace(VIEW, { x: 10, y: 6 }, 2)).toEqual({ x: 60, y: -12, top: -20 });
     // Drawing (8, 4) is flow (104, 52), pixel (248, 80); drawing ordinate 0 is flow 50, pixel 76.
-    expect(flagPlace(VIEW, { x: 8, y: 4 }, 0, PLACED)).toEqual({ x: 248, y: 80, top: 76 });
+    expect(screenFlagPlace(VIEW, { x: 8, y: 4 }, 0, PLACED)).toEqual({ x: 248, y: 80, top: 76 });
   });
 });

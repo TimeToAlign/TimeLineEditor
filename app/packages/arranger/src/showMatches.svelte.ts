@@ -22,7 +22,7 @@ import {
 import type { Point } from "./gesture.ts";
 import type { CanvasNodes } from "./nodes.svelte.ts";
 import type { ViewTransform } from "./viewTransform.ts";
-import { drawingPointOf, flagPlace, toFlow } from "./viewTransform.ts";
+import { drawingPointOf, screenFlagPlace, toFlow } from "./viewTransform.ts";
 
 /** What "Show matches" reads of the canvas holding it, each read when needed. */
 export interface MatchesHost {
@@ -202,7 +202,7 @@ export class ShowMatches {
     const shown = this.#blocks.find(({ node }) => node.data.block.id === hovered.block);
     if (shown === undefined) return null;
     const { at } = hovered.hit;
-    return { groups, ...flagPlace(this.#host.view(), at, at.top, shown.placed) };
+    return { groups, ...screenFlagPlace(this.#host.view(), at, at.top, shown.placed) };
   });
 
   constructor(host: MatchesHost) {

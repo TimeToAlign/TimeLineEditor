@@ -93,7 +93,7 @@ import ResizeToolbar from "./ResizeToolbar.svelte";
 import SnapGuides from "./SnapGuides.svelte";
 import { ShowCoordinates } from "./showCoordinates.svelte.ts";
 import { ShowMatches } from "./showMatches.svelte.ts";
-import { flagPlace } from "./viewTransform.ts";
+import { screenFlagPlace } from "./viewTransform.ts";
 
 interface Props {
   /** The workspace store, read through `liveStore`; replacing it shows the new workspace, fitted into view. */
@@ -732,18 +732,18 @@ const matchHover = $derived(showMatches.hovered);
 /** The gap flag in canvas pixels: the dragged handle's, else the hovered gap's; `null` for none. */
 const gapFlag = $derived.by(() => {
   if (gapDrag !== null) {
-    return { ...flagPlace(viewport, gapDrag.at, gapDrag.top), text: gapDrag.text };
+    return { ...screenFlagPlace(viewport, gapDrag.at, gapDrag.top), text: gapDrag.text };
   }
   const { gapHover } = showCoordinates;
   if (gapHover === null) return null;
   const at = { x: gapHover.x, y: gapHover.top };
-  return { ...flagPlace(viewport, at, gapHover.top), text: gapHover.text };
+  return { ...screenFlagPlace(viewport, at, gapHover.top), text: gapHover.text };
 });
 
 /** The flag of a dragged region handle in canvas pixels, as a gap handle's; `null` for none. */
 const regionFlag = $derived.by(() => {
   if (regionDrag === null) return null;
-  return { ...flagPlace(viewport, regionDrag.at, regionDrag.top), text: regionDrag.text };
+  return { ...screenFlagPlace(viewport, regionDrag.at, regionDrag.top), text: regionDrag.text };
 });
 
 /** What a screen reader hears when a click pins a timestamp; the moving flag is not announced. */
