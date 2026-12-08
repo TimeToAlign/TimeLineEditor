@@ -71,7 +71,9 @@ Every answer of a computing route (measure maps, both flow routes, the four
 MatchClaim routes, the package export) carries the Python warnings raised
 while it was computed, each `{"category": <the warning class's name>,
 "message": <its text>}`, each distinct pair once, in the order first raised,
-at most 20 entries, the list empty when none was and always present: a JSON answer as its member `warnings`, the MatchClaim
+at most 20 entries, each message at most 500 characters (a longer one cut
+to its first 499 and `…`), the list's compact ASCII JSON at most 4,000
+bytes, the list empty when none was and always present: a JSON answer as its member `warnings`, the MatchClaim
 table route as the member `warnings` of its JSON header, and the routes
 answering a file (the manifest of `flows/flow-maps`, the Parquet file of
 `match-claims/belief`, the zip of `packages`) in the response header
@@ -89,12 +91,28 @@ holds `"warnings": []` unless it names a warning.
   `UserWarning("w0")` to `UserWarning("w29")`, answers exactly 20 entries:
   `w0` to `w18` in that order, then `{"category": "UserWarning",
   "message": "… and 11 more warnings"}`, the 11 being `w19` to `w29`, left
-  out. This is asserted for one route of each carrier, measure maps (JSON
+  out of the answer and handed, each once and in that order, to the display
+  the server replaced (observed by replacing that display), so none is
+  lost. This is asserted for one route of each carrier, measure maps (JSON
   member), the MatchClaim table (its header's member) and
   `flows/flow-maps` (`Tilie-Warnings`), each answering no warning of its
   own: the bound is applied where the answer is made, the same for all.
   With repeats interleaved (`a`, `b`, `a`, `c`, `b`) the entries are `a`,
   `b`, `c`: the order of first raising.
+- **Long messages are cut, and the header stays below its bound.** A
+  request whose input reader first raises 10 distinct warnings, each
+  `UserWarning(f"{i}" + "x" * 600)` for `i` from 0 to 9, answers exactly 8
+  entries: for `i` from 0 to 6 the message's first 499 characters and `…`
+  (500 characters), then `"… and 3 more warnings"`. The arithmetic: in
+  compact ASCII JSON a cut entry is 39 bytes of frame and 499 + 6 of
+  message (`…` is `\u2026`), 544 bytes; the count entry 65; with brackets
+  and commas `k` cut entries and the count take 67 + 545 `k` bytes, at most
+  4,000 for `k` = 7 (3,882 bytes), not for 8. The three left out (`7`,
+  `8`, `9`, their messages whole) reach the replaced display. Asserted for
+  measure maps (JSON member) and `match-claims/belief` (`Tilie-Warnings`,
+  whose value is checked to parse and to be 3,882 bytes): the per-message
+  and byte bounds are applied where the answer is made, so every carrier
+  gives the same list.
 
 - **Every computing route records.** For each route the client calls, its
   recorded request (the recording script's) is sent once as it is and once
@@ -123,7 +141,18 @@ holds `"warnings": []` unless it names a warning.
   standard error. The same holds for an expansion that warns
   (`UserWarning("before the failure")`) and then raises `KeyError("x")`:
   the answer is the 500 of an unexpected failure, and the warning reaches
-  the replaced display once.
+  the replaced display once. When the computation succeeds and encoding
+  its answer raises (`answered` called directly, its computation warning
+  `UserWarning("before the encoding")`, its `respond` raising
+  `RuntimeError`), the `RuntimeError` goes on and the warning reaches the
+  replaced display once.
+- **The recorder comes back.** A `warnings.catch_warnings` block ending
+  after another one begun later puts back a display that is not the
+  server's for good. With `warnings.showwarning` replaced after the
+  application is built (a stand-in for that), a measure-map request whose
+  expansion raises `UserWarning("recorded again")` answers it in its
+  `warnings`, the stand-in is handed nothing, and the server's recorder is
+  in place afterwards: each request puts it back before it computes.
 - **Outside a request a warning is displayed as before.** The display the
   server installs hands a warning raised outside any request to the display
   it replaced, and a warning inside one to that request's list alone.

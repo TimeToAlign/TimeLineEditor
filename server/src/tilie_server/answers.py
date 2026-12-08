@@ -4,16 +4,20 @@ A computing route answers with the Python warnings raised while it
 computed, so that what timetoalign or timetoshare warn about reaches the
 editor instead of the server's standard error. Each warning is
 ``{"category": <the warning class's name>, "message": <its text>}``; a pair
-raised again is given once, in the order first raised, and the list holds
-at most :data:`MOST_WARNINGS` entries (:meth:`Recording.answer`). The list
-is empty when nothing was raised and is always given. A route answering
+raised again is given once, in the order first raised. The list holds at
+most :data:`MOST_WARNINGS` entries, each message at most
+:data:`MOST_MESSAGE_LENGTH` characters, and its compact ASCII JSON at most
+:data:`MOST_WARNINGS_BYTES` bytes (:meth:`Recording.answer`); the warnings
+left out are handed to the display the server replaced. The list is empty
+when nothing was raised and is always given. A route answering
 JSON gives it as the member ``warnings`` of the answer's object, the
 MatchClaim table route as the member ``warnings`` of its answer's JSON
 header, and a route answering a file (a manifest, a Parquet table, a zip)
 in the response header :data:`WARNINGS_HEADER`, the same list as JSON, so
 the file stays exactly what it is. A refusal carries no warnings; those
 raised before it, or before an unexpected failure, are handed to the
-display the server replaced, as any warning outside a request.
+display the server replaced, as any warning outside a request, and so are
+those recorded when encoding the answer fails.
 
 An exception no route expects is answered by :class:`Failures` as 500 with
 the body of a refusal, ``{"detail": {"path": [], "message"}}``, the message
@@ -45,8 +49,11 @@ which is one per process:
   in place are that block's for the whole process. A warning raised then by
   another request's computation reaches the block's display, not the
   :class:`Recorder`, and is missing from that request's answer; with
-  ``record=True`` it lands in the block's list. The block puts the
-  :class:`Recorder` back when it ends.
+  ``record=True`` it lands in the block's list. The block puts back the
+  display it found when it ends; two blocks on two threads ending in the
+  order they began would put back the first block's display for good, so
+  :func:`answered` puts the :class:`Recorder` back before each request
+  computes.
 - A warning reaches ``showwarning`` only where the filters let it through,
   and under the fallback action ``"default"`` only the first time from each
   place in the code, which would leave a second request with the same
@@ -69,9 +76,9 @@ from __future__ import annotations
 import json
 import logging
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar, Token
-from typing import Any, TextIO, TypedDict, TypeVar
+from typing import Any, NamedTuple, TextIO, TypedDict, TypeVar
 
 from fastapi import Response
 from fastapi.responses import JSONResponse
@@ -95,6 +102,51 @@ class RaisedWarning(TypedDict):
 MOST_WARNINGS = 20
 """The most warnings an answer gives; beyond them the last entry counts the
 others (:meth:`Recording.answer`)."""
+
+MOST_MESSAGE_LENGTH = 500
+"""The most characters of a warning's message an answer gives; a longer one
+is cut and ends in ``…``."""
+
+MOST_WARNINGS_BYTES = 4000
+"""The most bytes of the warnings' compact ASCII JSON, the value of
+:data:`WARNINGS_HEADER`: proxies and browsers refuse long headers."""
+
+
+def encoded(raised: list[RaisedWarning]) -> str:
+    """The warnings as compact JSON, ASCII, since a header value is Latin-1."""
+    return json.dumps(raised, separators=(",", ":"))
+
+
+def shown(message: str) -> str:
+    """``message``, cut to :data:`MOST_MESSAGE_LENGTH` characters."""
+    if len(message) <= MOST_MESSAGE_LENGTH:
+        return message
+    return message[: MOST_MESSAGE_LENGTH - 1] + "…"
+
+
+def display(raised: Iterable[warnings.WarningMessage]) -> None:
+    """Hand each of ``raised`` to the display in place.
+
+    Called outside a :class:`Recording`, where the :class:`Recorder` hands
+    them to the display it replaced: they reach the server's standard error
+    as any other warning.
+    """
+    for warning in raised:
+        warnings.showwarning(
+            warning.message,
+            warning.category,
+            warning.filename,
+            warning.lineno,
+            warning.file,
+            warning.line,
+        )
+
+
+class Answer(NamedTuple):
+    """The warnings an answer gives, and the warnings it leaves out."""
+
+    given: list[RaisedWarning]
+    left_out: list[warnings.WarningMessage]
 
 
 class Recording:
@@ -123,39 +175,39 @@ class Recording:
         key = (warning.category.__name__, str(warning.message))
         self.raised.setdefault(key, warning)
 
-    def answer(self) -> list[RaisedWarning]:
-        """The warnings as an answer gives them, in the order first raised.
+    def answer(self) -> Answer:
+        """The warnings as an answer gives them, in the order first raised,
+        and those it leaves out.
 
-        At most :data:`MOST_WARNINGS` entries: when more distinct warnings
-        were raised, the last entry is a ``UserWarning`` saying how many
-        were left out.
+        Each message is cut to :data:`MOST_MESSAGE_LENGTH` characters. When
+        more than :data:`MOST_WARNINGS` distinct warnings were raised, or
+        their JSON (:func:`encoded`) would exceed
+        :data:`MOST_WARNINGS_BYTES`, the answer keeps the first ones that
+        fit and ends in a ``UserWarning`` saying how many were left out.
         """
         given: list[RaisedWarning] = [
-            {"category": category, "message": message}
+            {"category": category, "message": shown(message)}
             for category, message in self.raised
         ]
-        if len(given) <= MOST_WARNINGS:
-            return given
-        kept = MOST_WARNINGS - 1
-        more = f"… and {len(given) - kept} more warnings"
-        return [*given[:kept], {"category": "UserWarning", "message": more}]
+        everything = list(self.raised.values())
+        if len(given) <= MOST_WARNINGS and len(encoded(given)) <= MOST_WARNINGS_BYTES:
+            return Answer(given, [])
+        kept = min(len(given) - 1, MOST_WARNINGS - 1)
+        while True:
+            more: RaisedWarning = {
+                "category": "UserWarning",
+                "message": f"… and {len(given) - kept} more warnings",
+            }
+            bounded = [*given[:kept], more]
+            if kept == 0 or len(encoded(bounded)) <= MOST_WARNINGS_BYTES:
+                return Answer(bounded, everything[kept:])
+            kept -= 1
 
     def display(self) -> None:
-        """Hand the warnings, each kept one once, to the display in place.
-
-        Called outside the block, where the :class:`Recorder` hands them to
-        the display it replaced: the warnings of a request answered without
-        them reach the server's standard error as any other.
-        """
-        for warning in self.raised.values():
-            warnings.showwarning(
-                warning.message,
-                warning.category,
-                warning.filename,
-                warning.lineno,
-                warning.file,
-                warning.line,
-            )
+        """Hand the warnings, each kept one once, to the display in place
+        (:func:`display`): the warnings of a request answered without them
+        reach the server's standard error as any other."""
+        display(self.raised.values())
 
 
 RECORDED: ContextVar[Recording | None] = ContextVar(
@@ -190,6 +242,10 @@ class Recorder:
         )
 
 
+INSTALLED: list[Recorder] = []
+"""The :class:`Recorder` :func:`install` put in place, once it did."""
+
+
 def install() -> None:
     """Record the warnings of every request from now on; once is enough.
 
@@ -200,7 +256,16 @@ def install() -> None:
     """
     if not isinstance(warnings.showwarning, Recorder):
         warnings.showwarning = Recorder(warnings.showwarning)
+    INSTALLED[:] = [warnings.showwarning]
     warnings.filterwarnings("always", append=True)
+
+
+def reinstall() -> None:
+    """Put the installed :class:`Recorder` back where something replaced it
+    (a ``warnings.catch_warnings`` block ending out of order); nothing
+    before :func:`install`."""
+    if INSTALLED and warnings.showwarning is not INSTALLED[0]:
+        warnings.showwarning = INSTALLED[0]
 
 
 def answered(
@@ -215,8 +280,11 @@ def answered(
             before a refusal or any other exception are displayed
             (:meth:`Recording.display`); the other exception goes on.
         respond: The answer of what ``compute`` returned and the warnings
-            (:meth:`Recording.answer`).
+            (:meth:`Recording.answer`); those the answer leaves out are
+            displayed before it is called, and those it gives are when it
+            raises, which goes on.
     """
+    reinstall()
     recorded = Recording()
     try:
         with recorded:
@@ -227,7 +295,14 @@ def answered(
     except Exception:
         recorded.display()
         raise
-    return respond(value, recorded.answer())
+    given, left_out = recorded.answer()
+    display(left_out)
+    try:
+        return respond(value, given)
+    except Exception:
+        everything = list(recorded.raised.values())
+        display(everything[: len(everything) - len(left_out)])
+        raise
 
 
 def json_answer(value: dict[str, Any], raised: list[RaisedWarning]) -> Response:
@@ -242,10 +317,8 @@ def file_answer(
     it is, the warnings in :data:`WARNINGS_HEADER`."""
 
     def respond(content: bytes | str, raised: list[RaisedWarning]) -> Response:
-        # ASCII JSON, since a header value is Latin-1.
-        header = json.dumps(raised, separators=(",", ":"))
         return Response(
-            content, media_type=media_type, headers={WARNINGS_HEADER: header}
+            content, media_type=media_type, headers={WARNINGS_HEADER: encoded(raised)}
         )
 
     return respond

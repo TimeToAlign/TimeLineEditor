@@ -26,7 +26,12 @@ import tilie_server.routers.flows
 import tilie_server.routers.match_claims
 import tilie_server.routers.measure_maps
 import tilie_server.routers.packages
-from tilie_server.answers import WARNINGS_HEADER, Recorder, Recording
+from tilie_server.answers import (
+    WARNINGS_HEADER,
+    Recorder,
+    Recording,
+    answered,
+)
 from tilie_server.app import create_app
 from tilie_server.manifests import Refusal
 from tilie_server.settings import ServerSettings
@@ -236,6 +241,49 @@ def test_a_failure_displays_the_warnings_raised_before(
     assert displayed == [("before the failure", UserWarning)]
 
 
+def test_a_failing_encoding_displays_the_warnings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    client(tmp_path)
+    displayed = displayed_by(monkeypatch)
+
+    def compute() -> dict[str, Any]:
+        warnings.warn("before the encoding", UserWarning, stacklevel=1)
+        return {}
+
+    def respond(_value: dict[str, Any], _raised: Any) -> Any:
+        raise RuntimeError("cannot encode")
+
+    with pytest.raises(RuntimeError, match="cannot encode"):
+        answered(compute, respond)
+    assert displayed == [("before the encoding", UserWarning)]
+
+
+def test_the_recorder_is_put_back_before_a_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def expanded(_manifest: Any, _measure_map: Any) -> list[Any]:
+        warnings.warn("recorded again", UserWarning, stacklevel=1)
+        return []
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", expanded
+    )
+    app = client(tmp_path)
+    recorder = warnings.showwarning
+    assert isinstance(recorder, Recorder)
+    stood_in: list[Any] = []
+    monkeypatch.setattr(warnings, "showwarning", lambda *shown: stood_in.append(shown))
+    response = app.post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "measure_maps": [],
+        "warnings": [{"category": "UserWarning", "message": "recorded again"}],
+    }
+    assert stood_in == []
+    assert warnings.showwarning is recorder
+
+
 def test_a_warning_raised_again_is_answered_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -285,9 +333,54 @@ def test_the_warnings_are_bounded_in_every_carrier(
         return read(*args, **kwargs)
 
     monkeypatch.setattr(module, reader, warned)
-    response = request(client(tmp_path))
+    app = client(tmp_path)
+    displayed = displayed_by(monkeypatch)
+    response = request(app)
     assert response.status_code == 200, response.text
     assert warnings_of(carrier, response)[0] == BOUNDED
+    assert displayed == [(f"w{index}", UserWarning) for index in range(19, 30)]
+
+
+def long_message(index: int) -> str:
+    """The message of the ``index``-th long warning: 601 or more characters."""
+    return f"{index}" + "x" * 600
+
+
+LONG_BOUNDED = [
+    *(
+        {"category": "UserWarning", "message": long_message(index)[:499] + "…"}
+        for index in range(7)
+    ),
+    {"category": "UserWarning", "message": "… and 3 more warnings"},
+]
+"""The warnings answered for ten long ones: seven cut, and a count."""
+
+
+@pytest.mark.parametrize("name", ["measure-maps", "match-claims-belief"])
+def test_long_messages_are_cut_and_bounded_in_bytes(
+    script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    module, reader, carrier = COMPUTING[name]
+    _, _, request = script.RECORDINGS[name]
+    read = getattr(module, reader)
+
+    def warned(*args: Any, **kwargs: Any) -> Any:
+        for index in range(10):
+            warnings.warn(long_message(index), UserWarning, stacklevel=1)
+        return read(*args, **kwargs)
+
+    monkeypatch.setattr(module, reader, warned)
+    app = client(tmp_path)
+    displayed = displayed_by(monkeypatch)
+    response = request(app)
+    assert response.status_code == 200, response.text
+    assert warnings_of(carrier, response)[0] == LONG_BOUNDED
+    if carrier == HEADER:
+        assert len(response.headers[WARNINGS_HEADER]) == 3882
+    assert displayed == [(long_message(index), UserWarning) for index in (7, 8, 9)]
 
 
 def test_repeats_keep_the_order_first_raised() -> None:
@@ -295,7 +388,7 @@ def test_repeats_keep_the_order_first_raised() -> None:
     with Recording() as recorded:
         for index, message in enumerate("abacb"):
             recorder(UserWarning(message), UserWarning, "file.py", index)
-    assert recorded.answer() == [
+    assert recorded.answer().given == [
         {"category": "UserWarning", "message": message} for message in "abc"
     ]
 
@@ -312,7 +405,9 @@ def test_a_warning_outside_a_request_is_displayed_as_before() -> None:
         recorder(RuntimeWarning("inside"), RuntimeWarning, "file.py", 2)
     recorder(UserWarning("after"), UserWarning, "file.py", 3)
     assert displayed == [("outside", UserWarning), ("after", UserWarning)]
-    assert recorded.answer() == [{"category": "RuntimeWarning", "message": "inside"}]
+    assert recorded.answer().given == [
+        {"category": "RuntimeWarning", "message": "inside"}
+    ]
 
 
 JSON_ROUTES = [
