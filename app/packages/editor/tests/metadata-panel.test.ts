@@ -14,7 +14,7 @@ import type { UserContext } from "../src/user.svelte.ts";
 import { UserState } from "../src/user.svelte.ts";
 import { stubEditor } from "./dom.ts";
 import { holder } from "./holder.svelte.ts";
-import { fixture, posting, providing, storeOf, userContext } from "./support.ts";
+import { fixture, posting, providing, storeOf, unexpectedPost, userContext } from "./support.ts";
 
 const A = "0000000000";
 const G = "tag:timetoalign.github.io,2026:tilie:user:Gerhardt";
@@ -735,7 +735,7 @@ describe("the composer", () => {
 
 describe("the user", () => {
   it("is asked through the dialog and believes by the iD", async () => {
-    const state = new UserState(null);
+    const state = new UserState(null, unexpectedPost);
     const dialogTarget = document.createElement("div");
     document.body.append(dialogTarget);
     const dialog = mount(UserDialog, { target: dialogTarget });

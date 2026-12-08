@@ -7,7 +7,7 @@ import { ProfilesState } from "../src/profiles/profiles.svelte.ts";
 import type { Profile } from "../src/profiles/profiles.ts";
 import { profilesText } from "../src/profiles/profiles.ts";
 import { stubEditor } from "./dom.ts";
-import { providing, userContext } from "./support.ts";
+import { providing, unexpectedPost, userContext } from "./support.ts";
 
 /** What the stubbed file picker hands over next, and what was saved. */
 const files = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ const KEY = "tilie.profiles";
 
 let mounted: ReturnType<typeof mount> | undefined;
 /** The editor's profiles the dialogue edits, kept under the page's key. */
-let held = new ProfilesState(KEY);
+let held = new ProfilesState(KEY, unexpectedPost);
 
 /** The profiles in force. */
 const profilesState = () => held;
@@ -46,7 +46,7 @@ const profilesState = () => held;
 beforeEach(() => {
   stubEditor();
   localStorage.clear();
-  held = new ProfilesState(KEY);
+  held = new ProfilesState(KEY, unexpectedPost);
   files.next = null;
   files.saved = [];
 });

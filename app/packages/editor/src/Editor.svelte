@@ -147,7 +147,10 @@ providePane(pane);
 // --- The user, the type profiles and the lookup ---------------------------------
 
 /** The one user: the viewer's own, read from storage once, at mount; never written to the workspace. */
-const user = new UserState(untrack(() => storage?.userKey ?? null));
+const user = new UserState(
+  untrack(() => storage?.userKey ?? null),
+  post,
+);
 
 /** Ask for the user's name and iD; a saved answer becomes the user and the open store's author. */
 async function askUser(): Promise<void> {
@@ -160,7 +163,10 @@ async function askUser(): Promise<void> {
 provideUser({ state: user, ask: askUser });
 
 /** The viewer's type profiles and lookup services, kept only where the host's storage options say. */
-const profiles = new ProfilesState(untrack(() => storage?.profilesKey ?? null));
+const profiles = new ProfilesState(
+  untrack(() => storage?.profilesKey ?? null),
+  post,
+);
 provideProfiles(profiles);
 
 // Lookups leave the browser only where the host allows them; the services are the profiles' own.

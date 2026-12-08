@@ -32,7 +32,7 @@ import type { MatchIndexes } from "../src/inspector/matchstamps.ts";
 import type { Lookup } from "../src/lookup/index.ts";
 import { NO_LOOKUP, provideLookup } from "../src/lookup/index.ts";
 import { MatchClaimTables } from "../src/matchClaims.svelte.ts";
-import { type MessageLevel, postContext } from "../src/messages.svelte.ts";
+import { type MessageLevel, type Post, postContext } from "../src/messages.svelte.ts";
 import { ProfilesState, provideProfiles } from "../src/profiles/profiles.svelte.ts";
 import type { TestHook } from "../src/testHook.ts";
 import type { UserContext } from "../src/user.svelte.ts";
@@ -379,8 +379,13 @@ export function noMatchClaims(): {
   return { tables: new MatchClaimTables(null), indexesOf: () => null };
 }
 
+/** A `post` for a state that must post nothing: any message fails the test. */
+export const unexpectedPost: Post = (level, text) => {
+  throw new Error(`unexpected ${level} message: ${text}`);
+};
+
 /** The editor's user context over `state` (the default user, kept nowhere), whose question does nothing. */
-export function userContext(state: UserState = new UserState(null)): UserContext {
+export function userContext(state: UserState = new UserState(null, unexpectedPost)): UserContext {
   return { state, ask: async () => undefined };
 }
 
@@ -394,7 +399,7 @@ export function providing<C extends (...args: never[]) => unknown>(
   component: C,
   user: UserContext = userContext(),
   lookup: Lookup = NO_LOOKUP,
-  profiles: ProfilesState = new ProfilesState(null),
+  profiles: ProfilesState = new ProfilesState(null, unexpectedPost),
 ): C {
   return ((...args: Parameters<C>) => {
     provideUser(user);

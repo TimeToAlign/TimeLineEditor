@@ -12,7 +12,7 @@ import {
 } from "../src/inspector/metadata/catalogue.ts";
 import { createLookup } from "../src/lookup/index.ts";
 import type { Service } from "../src/lookup/services.ts";
-import { ProfilesState } from "../src/profiles/profiles.svelte.ts";
+import { ProfilesState, unreadableKey } from "../src/profiles/profiles.svelte.ts";
 import type { Profile, Profiles } from "../src/profiles/profiles.ts";
 import {
   isAChoices,
@@ -30,6 +30,7 @@ import {
 } from "../src/profiles/profiles.ts";
 import { follow } from "./follow.svelte.ts";
 import { RECORDED_SERVER, recorded, replay } from "./lookup-replay.ts";
+import { unexpectedPost } from "./support.ts";
 
 const SHIPPED = defaultCatalogue();
 /** The key the page keeps the profiles under. */
@@ -62,11 +63,11 @@ const LECTURE_FILE = [
 ].join("\n");
 
 /** The profiles of an editor without storage, in which the catalogue tests set theirs. */
-let state = new ProfilesState(null);
+let state = new ProfilesState(null, unexpectedPost);
 
 beforeEach(() => {
   localStorage.clear();
-  state = new ProfilesState(null);
+  state = new ProfilesState(null, unexpectedPost);
 });
 
 afterEach(() => {
@@ -366,44 +367,98 @@ describe("the vocabularies a subject prefers", () => {
 
 describe("kept where the host says", () => {
   it("reads no profiles when nothing is stored", () => {
-    expect(new ProfilesState(KEY).profiles).toEqual(NO_PROFILES);
+    expect(new ProfilesState(KEY, unexpectedPost).profiles).toEqual(NO_PROFILES);
   });
 
   it("stores the file under its key and reads it back", () => {
-    new ProfilesState(KEY).set({ profiles: [LECTURE], services: [] });
+    new ProfilesState(KEY, unexpectedPost).set({ profiles: [LECTURE], services: [] });
     expect(localStorage.getItem(KEY)).toBe(LECTURE_FILE);
-    expect(new ProfilesState(KEY).profiles).toEqual({ profiles: [LECTURE], services: [] });
+    expect(new ProfilesState(KEY, unexpectedPost).profiles).toEqual({
+      profiles: [LECTURE],
+      services: [],
+    });
   });
 
-  it("reads a stored text that is no profile file as no profiles", () => {
+  it("reads a stored text that is no profile file as no profiles, kept aside with a warning", () => {
     for (const text of ["profiles: [", "[]", LECTURE_FILE.replace("performed_by,", "recorded,")]) {
+      localStorage.clear();
       localStorage.setItem(KEY, text);
-      expect(new ProfilesState(KEY).profiles).toEqual(NO_PROFILES);
+      const posted: [string, string][] = [];
+      const state = new ProfilesState(KEY, (level, message) => {
+        posted.push([level, message]);
+      });
+      expect(state.profiles).toEqual(NO_PROFILES);
+      expect([localStorage.getItem(KEY), localStorage.getItem(unreadableKey(KEY))]).toEqual([
+        text,
+        text,
+      ]);
+      expect(unreadableKey(KEY)).toBe("tilie.profiles.unreadable");
+      const reason = parseProfiles(text, defaultCatalogue());
+      expect(posted).toEqual([
+        [
+          "warning",
+          `The type profiles stored in this browser could not be read (${reason}), so none are in force; their text was kept aside.`,
+        ],
+      ]);
     }
+  });
+
+  it("says so when an unreadable text cannot be kept aside", () => {
+    localStorage.setItem(KEY, "[]");
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === unreadableKey(KEY)) throw new Error("denied");
+      setItem.call(this, key, value);
+    });
+    const posted: [string, string][] = [];
+    const state = new ProfilesState(KEY, (level, message) => {
+      posted.push([level, message]);
+    });
+    expect(state.profiles).toEqual(NO_PROFILES);
+    expect(posted).toEqual([
+      [
+        "warning",
+        `The type profiles stored in this browser could not be read (${parseProfiles("[]", defaultCatalogue())}), so none are in force, and their text could not be kept aside (denied): the next change of the type profiles replaces it.`,
+      ],
+    ]);
   });
 
   it("touches no storage without a key, and holds what is set", () => {
     localStorage.setItem(KEY, LECTURE_FILE);
     const read = vi.spyOn(Storage.prototype, "getItem");
     const written = vi.spyOn(Storage.prototype, "setItem");
-    const kept = new ProfilesState(null);
+    const kept = new ProfilesState(null, unexpectedPost);
     expect(kept.profiles).toEqual(NO_PROFILES);
     kept.set({ profiles: [], services: [MB] });
     expect(kept.profiles).toEqual({ profiles: [], services: [MB] });
     expect([read.mock.calls, written.mock.calls]).toEqual([[], []]);
   });
 
-  it("holds the profiles in memory when storage throws", () => {
+  it("holds the profiles in memory when storage throws, and warns of the failed write", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("denied", "SecurityError");
     });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("denied", "SecurityError");
+      throw new Error("denied");
     });
-    const stored = new ProfilesState(KEY);
+    const posted: [string, string][] = [];
+    const stored = new ProfilesState(KEY, (level, message) => {
+      posted.push([level, message]);
+    });
     expect(stored.profiles).toEqual(NO_PROFILES);
+    expect(posted).toEqual([]);
     stored.set({ profiles: [LECTURE], services: [] });
     expect(stored.profiles).toEqual({ profiles: [LECTURE], services: [] });
+    expect(posted).toEqual([
+      [
+        "warning",
+        "The type profiles could not be stored in this browser, so they hold only until the editor is closed: denied",
+      ],
+    ]);
   });
 });
 

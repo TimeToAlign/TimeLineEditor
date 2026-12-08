@@ -5,12 +5,14 @@
  * viewer, never to a workspace: it is remembered in the browser's
  * `localStorage` under a key the host gives, as JSON `{name, orcid}`; a
  * stored text that is not that, no key, or storage that is unavailable
- * gives the default user, and a change then holds until the editor goes.
+ * gives the default user, and a change then holds until the editor goes; a
+ * change that cannot be stored is reported as a warning.
  */
 
 import type { User } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, readOrcid, statedBy } from "@timetoalign/tilie-core";
 import { createContext } from "svelte";
+import { messageOf, type Post } from "./messages.svelte.ts";
 
 /** The user stored under `key`, or `null` without a key, a stored user or storage. */
 function stored(key: string | null): User | null {
@@ -38,10 +40,15 @@ export class UserState {
   /** The user's bare ORCID iD; `null` without one. */
   orcid: string | null = $state(null);
   readonly #key: string | null;
+  readonly #post: Post;
 
-  /** The user stored under `key` (`null` stores nothing); the default user without one. */
-  constructor(key: string | null) {
+  /**
+   * The user stored under `key` (`null` stores nothing); the default user
+   * without one. A change storage refuses is reported through `post`.
+   */
+  constructor(key: string | null, post: Post) {
     this.#key = key;
+    this.#post = post;
     const user = stored(key) ?? DEFAULT_USER;
     this.name = user.name;
     this.orcid = user.orcid;
@@ -64,8 +71,11 @@ export class UserState {
     if (this.#key === null) return;
     try {
       localStorage.setItem(this.#key, JSON.stringify({ name: user.name, orcid: user.orcid }));
-    } catch {
-      // Without storage the user holds until the editor goes.
+    } catch (error) {
+      this.#post(
+        "warning",
+        `Your name could not be stored in this browser, so it holds only until the editor is closed: ${messageOf(error)}`,
+      );
     }
   }
 }
