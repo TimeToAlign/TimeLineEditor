@@ -40,7 +40,7 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
-import { keyedBox } from "@timetoalign/tilie-layout";
+import { keyedBox, reorderCommand } from "@timetoalign/tilie-layout";
 import { drawingOf, isAffordance } from "@timetoalign/tilie-writers";
 import type { Rule } from "@timetoalign/timetoshare";
 import { flushSync, mount, tick, unmount } from "svelte";
@@ -55,7 +55,6 @@ import { CUBIC_OUT } from "../src/motion.ts";
 import type { BlockNodeData } from "../src/node.ts";
 import type { NodeActions } from "../src/nodeActions.ts";
 import { project } from "../src/project.ts";
-import { reorderCommand } from "../src/reorder.ts";
 import type { Call } from "./dom.ts";
 import {
   drag,

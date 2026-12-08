@@ -9,7 +9,6 @@
 import type {
   Address,
   BlockId,
-  CanvasDirection,
   ContainerKind,
   Editing,
   EditorKind,
@@ -18,17 +17,14 @@ import type {
   View,
 } from "@timetoalign/tilie-core";
 import {
-  addressParts,
   assertNever,
   bandAddress,
   cardAddress,
-  columnsOf,
   ITEM_PLACE_MEMBERS,
   isCommandError,
   resolveAddress,
 } from "@timetoalign/tilie-core";
-import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Drawing, DrawnBox, PaneSource } from "@timetoalign/tilie-layout";
+import type { Arranged, Drawing, DrawnBox, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockBox,
   boxOf,
@@ -39,7 +35,6 @@ import {
 } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { sideBySideRefusal } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
 
 /** A level of the canvas: the arranger, or an editor of one kind. */
@@ -87,50 +82,6 @@ export interface LevelRules {
    * place of the arrangement.
    */
   readonly arranged?: Arranged;
-}
-
-/**
- * The arrangement the contents of a level stand in: blocks on the arranger
- * (`vertical`, `horizontal` or a `matrix` of `columns` columns), the items
- * of a block in its bundle editor (`vertical` or `horizontal`, `columns` 1).
- */
-export interface Arranged {
-  readonly direction: CanvasDirection;
-  /** The number of columns of a matrix; 1 otherwise. */
-  readonly columns: number;
-}
-
-/** The number of blocks of `view` the canvas draws: every block but the hidden ones. */
-export function shownBlockCount(view: View): number {
-  return Object.values(view.blocks).filter((block) => block.hidden !== true).length;
-}
-
-/**
- * How the contents of the level under `editing` are arranged, as drawn: on
- * the arranger the workspace's arrangement of its blocks (a matrix's columns
- * `columnsOf` the number of shown blocks, `shownBlockCount`: a hidden one
- * takes no place); in the bundle editor of a block its
- * items' arrangement in effect (core's `arrangementInEffect`: side by side
- * where none is stated and a root is shared), `vertical` where `horizontal` is stated but the rules
- * refuse it (the block is then drawn one item under another,
- * `sideBySideRefusal`); `null` where the contents lie at their places, and in a group
- * or timeline editor, whose cards keep their own order.
- */
-export function arrangedOf(view: View, editing: Editing | null): Arranged | null {
-  if (editing === null) {
-    const { arrangement } = view;
-    if (arrangement === undefined) return null;
-    const count = shownBlockCount(view);
-    const columns = arrangement.direction === "matrix" ? columnsOf(arrangement, count) : 1;
-    return { direction: arrangement.direction, columns };
-  }
-  if (editing.kind !== "bundle") return null;
-  const block = view.blocks[addressParts(editing.target).block];
-  if (block === undefined) return null;
-  const arrangement = arrangementInEffect(block.manifest, block.arrangement);
-  if (arrangement === null) return null;
-  const refused = sideBySideRefusal(block) !== null;
-  return { direction: refused ? "vertical" : arrangement.direction, columns: 1 };
 }
 
 const NONE = {

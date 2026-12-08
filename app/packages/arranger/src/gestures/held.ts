@@ -6,11 +6,15 @@
 import type { BlockId, IdMinter, PlaceKey, View } from "@timetoalign/tilie-core";
 import { cardAddress, inBlock, sameSequence } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import { keyedBox } from "@timetoalign/tilie-layout";
+import {
+  keyedBox,
+  memberOrderAt,
+  reorderCommand,
+  sideBySideRefusal,
+} from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { GestureStrategy, Point } from "../gesture.ts";
-import { memberOrderAt, reorderCommand, sideBySideRefusal } from "../reorder.ts";
 import type { NodeHost } from "./host.ts";
 import { previewCommand, previewed } from "./host.ts";
 

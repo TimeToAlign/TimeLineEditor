@@ -10,7 +10,7 @@
  * canvas's controls and the inspector's selection tab draw it alike, both from
  * `arrangeMenuOf`, which says what is stated and what a choice stores.
  */
-import type { ArrangeMenuProps } from "./arrangeMenu.ts";
+import type { ArrangeMenuProps } from "@timetoalign/tilie-layout";
 import ModeButtons from "./ModeButtons.svelte";
 
 let { level, chosen, free, columns, refused, disabled, onchoose, oncolumns }: ArrangeMenuProps =

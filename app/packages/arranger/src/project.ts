@@ -10,12 +10,16 @@ import {
   type Selection,
   sameEditing,
 } from "@timetoalign/tilie-core";
-import type { Drawing, LivePlacement, PackedSize, PaneSource } from "@timetoalign/tilie-layout";
-import { affordancesOf, packed, raisedRoot } from "@timetoalign/tilie-layout";
+import type {
+  Arranged,
+  Drawing,
+  LivePlacement,
+  PackedSize,
+  PaneSource,
+} from "@timetoalign/tilie-layout";
+import { affordancesOf, arrangedOf, packed, raisedRoot } from "@timetoalign/tilie-layout";
 import { descriptorsOf, drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import type { Arranged } from "./containers.ts";
-import { arrangedOf } from "./containers.ts";
 import type { BlockNode } from "./node.ts";
 
 const NO_ELEMENTS: ReadonlySet<string> = new Set();

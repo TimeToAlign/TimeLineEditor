@@ -6,9 +6,9 @@
 
 import type { Command, Editing, View } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, WORKSPACE } from "@timetoalign/tilie-core";
+import type { ArrangeMenuProps } from "@timetoalign/tilie-layout";
+import { arrangeMenuOf } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import type { ArrangeMenuProps } from "../src/arrangeMenu.ts";
-import { arrangeMenuOf } from "../src/arrangeMenu.ts";
 import { A, B, C, changed, viewOf } from "./support.ts";
 
 const ARRANGED_ROOTS = "bundles/bundle_arranged_roots";

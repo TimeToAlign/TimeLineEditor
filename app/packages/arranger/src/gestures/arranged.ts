@@ -9,16 +9,16 @@ import type { PlaceKey, View } from "@timetoalign/tilie-core";
 import { inBlock, sameSequence } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import { itemOf } from "@timetoalign/tilie-layout";
-import type { Descriptor } from "@timetoalign/tilie-writers";
-import type { GestureStrategy, Point } from "../gesture.ts";
 import {
   arrangedOrderAt,
   itemArrangementCommand,
+  itemOf,
   rowRefusal,
   shownColumns,
   shownItemOrder,
-} from "../reorder.ts";
+} from "@timetoalign/tilie-layout";
+import type { Descriptor } from "@timetoalign/tilie-writers";
+import type { GestureStrategy, Point } from "../gesture.ts";
 import { cardDrawing, endReorder } from "./held.ts";
 import type { NodeHost } from "./host.ts";
 import { previewCommand } from "./host.ts";

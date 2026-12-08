@@ -7,8 +7,6 @@
 export const name = "@timetoalign/tilie-arranger" as const;
 
 export { default as ArrangeMenu } from "./ArrangeMenu.svelte";
-export type { ArrangeChoice, ArrangeMenuProps } from "./arrangeMenu.ts";
-export { arrangeMenuOf } from "./arrangeMenu.ts";
 export { default as Canvas } from "./Canvas.svelte";
 export type { DeleteQuestion } from "./commands.ts";
 export {

@@ -14,6 +14,8 @@ export const name = "@timetoalign/tilie-layout" as const;
 export type { Domain, ElementKey, Modality } from "@timetoalign/tilie-core/drawing";
 export type { AnchorLine } from "./anchors.ts";
 export { anchorLine } from "./anchors.ts";
+export type { ArrangeChoice, ArrangeMenuProps } from "./arrangeMenu.ts";
+export { arrangeMenuOf } from "./arrangeMenu.ts";
 export type { PackedDirection, PackedOffset, PackedSize, Packing } from "./arrangement.ts";
 export { packed } from "./arrangement.ts";
 export type { CrossSection, CrossSectionSegment, LineAxis, WedgeMark } from "./axes.ts";
@@ -175,6 +177,22 @@ export {
   timelinePin,
   virtualCards,
 } from "./reading.ts";
+export type { Arranged, OrderEntry } from "./reorder.ts";
+export {
+  arrangedOf,
+  arrangedOrderAt,
+  blockIndexCommand,
+  itemArrangementCommand,
+  memberOrderAt,
+  orderAt,
+  reorderCommand,
+  rowRefusal,
+  shownColumns,
+  shownItemOrder,
+  sideBySideRefusal,
+  steppedItems,
+  steppedOrder,
+} from "./reorder.ts";
 export type { WedgeCorner } from "./rotation.ts";
 export type { Box, Guide } from "./snap.ts";
 export { snap } from "./snap.ts";

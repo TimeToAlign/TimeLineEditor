@@ -13,8 +13,12 @@ import {
   isArrangementConflict,
   rowOf,
 } from "@timetoalign/tilie-core/drawing";
-import { shownBlockCount } from "./containers.ts";
-import { canvasArrangementCommand, itemArrangementCommand, shownItemOrder } from "./reorder.ts";
+import {
+  canvasArrangementCommand,
+  itemArrangementCommand,
+  shownBlockCount,
+  shownItemOrder,
+} from "./reorder.ts";
 
 /** A choice of the menu: no arrangement, or a direction. */
 export type ArrangeChoice = "free" | CanvasDirection;

@@ -18,14 +18,22 @@ import {
   selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
-import { cardAxisAt, gapsOf } from "@timetoalign/tilie-layout";
+import type { Arranged, Drawing, OrderEntry } from "@timetoalign/tilie-layout";
+import {
+  arrangedOf,
+  cardAxisAt,
+  gapsOf,
+  orderAt,
+  rowRefusal,
+  shownColumns,
+  steppedItems,
+  steppedOrder,
+} from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { ArrangedDrop, NodeDrag } from "../src/blockDrag.ts";
 import { arrangedDrop, BlockDrag } from "../src/blockDrag.ts";
-import type { Arranged } from "../src/containers.ts";
-import { arrangedOf, LEVELS, rulesOf } from "../src/containers.ts";
+import { LEVELS, rulesOf } from "../src/containers.ts";
 import { elidedReach } from "../src/focus.ts";
 import { DEFAULT_GAP_MODES, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";
@@ -35,8 +43,6 @@ import type { KeyContext } from "../src/keys.ts";
 import { arrangedStep, handleKey } from "../src/keys.ts";
 import type { BlockNode } from "../src/node.ts";
 import { blocksInOrder, project } from "../src/project.ts";
-import type { OrderEntry } from "../src/reorder.ts";
-import { orderAt, rowRefusal, shownColumns, steppedItems, steppedOrder } from "../src/reorder.ts";
 import { recordingActions } from "./dom.ts";
 import { A, B, blockIn, C, CHILD_MEMBER, changed, metrics, NUMBERS, viewOf } from "./support.ts";
 

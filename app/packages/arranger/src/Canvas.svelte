@@ -27,10 +27,9 @@ import type {
   LivePlacement,
   Opening,
 } from "@timetoalign/tilie-layout";
-import { editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
+import { arrangedOf, arrangeMenuOf, editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
 import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
-import { arrangeMenuOf } from "./arrangeMenu.ts";
 import BlockNode from "./BlockNode.svelte";
 import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
@@ -38,7 +37,7 @@ import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
 import type { DeleteQuestion, Visible } from "./commands.ts";
 import type { Level } from "./containers.ts";
-import { arrangedOf, levelOf, rulesOf } from "./containers.ts";
+import { levelOf, rulesOf } from "./containers.ts";
 import type { MeasureMapsAnswer } from "./coordinates.ts";
 import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";

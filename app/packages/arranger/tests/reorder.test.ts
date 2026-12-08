@@ -7,10 +7,10 @@ import {
   preview,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import { memberOrderAt, reorderCommand } from "@timetoalign/tilie-layout";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { releaseMotion } from "../src/gestures/held.ts";
-import { memberOrderAt, reorderCommand } from "../src/reorder.ts";
 import {
   A,
   blockIn,
