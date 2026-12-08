@@ -141,7 +141,7 @@ test("a click on a card with a cut name shows no flag once the pointer has left 
   await expect(flag).toHaveCount(0);
 });
 
-test("a flow row's cut name shows whole while the focus is in its row", async ({ page }) => {
+test("a flow row's cut name shows whole while it has the keyboard focus", async ({ page }) => {
   const block = await start(page);
   const place = await page.evaluate((id) => {
     const found = window.__tilie.store().view.blocks[id];
@@ -163,9 +163,28 @@ test("a flow row's cut name shows whole while the focus is in its row", async ({
   await expect(row).toHaveAttribute("aria-label", LONG_ROW);
   const name = row.getByTestId("flow-row-name");
   const after = () => name.evaluate((found) => getComputedStyle(found, "::after").content);
+  const whole = JSON.stringify(LONG_ROW);
   expect(await after()).toBe("none");
-  await row.getByRole("button", { name: "Place as card" }).focus();
-  await expect.poll(after).toBe(JSON.stringify(LONG_ROW));
+  // The focus on the row's button or chunk, which the whole name would cover: still cut.
+  const placeButton = row.getByRole("button", { name: "Place as card" });
+  await placeButton.focus();
+  expect(await after()).toBe("none");
+  await row.getByTestId("flow-entry").first().focus();
+  expect(await after()).toBe("none");
+  // The name, the tab stop after the row's buttons, focused by the keyboard: shown whole.
+  await placeButton.focus();
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  await expect.poll(after).toBe(whole);
+  await expect(name).toBeInViewport({ ratio: 1 });
+  // Escape hides it, the focus staying on the name; the focus coming back shows it again.
+  await page.keyboard.press("Escape");
+  await expect.poll(after).toBe("none");
+  await expect(name).toBeFocused();
+  await placeButton.focus();
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  await expect.poll(after).toBe(whole);
   await arranger(page).focus();
   await expect.poll(after).toBe("none");
 });

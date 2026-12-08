@@ -186,12 +186,45 @@ const paneWidth = $derived.by(() => {
 /** The pane's element, read by the drags as they measure it: no reaction follows it. */
 let paneElement: HTMLElement | undefined;
 
-/** Keep the pane's element while it is mounted. */
+/** The FlowMap of the row whose cut name the pointer is on; `null` while it is on none. */
+let hoveredName: string | null = null;
+
+/**
+ * The FlowMap of the row whose whole name Escape hid, until the pointer enters
+ * that name again or the keyboard focuses it again; `null` while none is hidden.
+ */
+let hiddenWhole: string | null = $state(null);
+
+/**
+ * Escape hides the whole name shown: the focused name's, else the hovered one's.
+ * The key is read as it bubbles and never taken, so whatever else Escape does in
+ * the pane (closing the gap's field) it still does.
+ */
+function hideWhole(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    return;
+  }
+  const focused =
+    event.target instanceof Element && event.target.matches(".name[data-whole]")
+      ? (event.target.closest<HTMLElement>("[data-flow-map]")?.dataset.flowMap ?? null)
+      : null;
+  const shown = focused ?? hoveredName;
+  if (shown !== null) hiddenWhole = shown;
+}
+
+/** Keep the pane's element while it is mounted, and read Escape in it (`hideWhole`). */
 function holdPane(element: HTMLElement): () => void {
   paneElement = element;
+  element.addEventListener("keydown", hideWhole);
   return () => {
+    element.removeEventListener("keydown", hideWhole);
     if (paneElement === element) paneElement = undefined;
   };
+}
+
+/** A row's name, shown again whole as the pointer enters it or the keyboard focuses it. */
+function showWhole(row: PaneRow): void {
+  if (hiddenWhole === row.row.id) hiddenWhole = null;
 }
 
 /** The translucent twin a drag lifts: its text or its row's drawing, where it is and how opaque. */
@@ -707,15 +740,45 @@ function focusInput(element: HTMLInputElement): void {
     </div>
     <div class="drawing">
       {@render rowDrawing(row)}
-      <span
-        class="name"
-        role="presentation"
-        data-testid="flow-row-name"
-        data-whole={row.name.whole ?? undefined}
-        style:left="{pane.nameX * s}px"
-        style:top="{row.lineY * s}px"
-        onpointerdown={(event) => pressRow(event, row)}>{row.name.text}</span
-      >
+      {#if row.name.whole === null}
+        <span
+          class="name"
+          role="presentation"
+          data-testid="flow-row-name"
+          style:left="{pane.nameX * s}px"
+          style:top="{row.lineY * s}px"
+          onpointerdown={(event) => pressRow(event, row)}>{row.name.text}</span
+        >
+      {:else}
+        <!--
+          A cut name is a tab stop of its own, so the keyboard can show it whole (on its
+          focus, never on the row's buttons or chunks, which it would cover), as a tooltip's
+          trigger is; a screen reader reads the whole name, never the cut one. It does
+          nothing on a key: its drag's keyboard way is the row's "Place as card".
+        -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
+        <span
+          class="name"
+          tabindex="0"
+          data-testid="flow-row-name"
+          data-whole={row.name.whole}
+          data-hidden={hiddenWhole === row.row.id ? "" : undefined}
+          style:left="{pane.nameX * s}px"
+          style:top="{row.lineY * s}px"
+          onpointerdown={(event) => pressRow(event, row)}
+          onpointerenter={() => {
+            hoveredName = row.row.id;
+            showWhole(row);
+          }}
+          onpointerleave={() => {
+            if (hoveredName === row.row.id) hoveredName = null;
+          }}
+          onfocus={() => showWhole(row)}
+          ><span aria-hidden="true">{row.name.text}</span><span class="whole-text"
+            >{row.name.whole}</span
+          ></span
+        >
+      {/if}
       {#each row.chunks as span (span.index)}
         {@const entry = row.row.entries[span.index]}
         {#if entry !== undefined}
@@ -935,16 +998,33 @@ function focusInput(element: HTMLInputElement): void {
   }
 
   /*
-   * A cut name shown whole under the pointer and while the keyboard focus is in its row (on its
-   * buttons or its chunks; the row itself takes none), on an opaque face over what lies behind.
+   * A cut name shown whole under the pointer and while it holds the keyboard focus, never while
+   * the focus is on its row's buttons or chunks (the whole name would cover the chunks), on an
+   * opaque face over what lies behind; Escape hides it (`data-hidden`). The overlay is the
+   * focused name's own, so it never covers the focused element.
    */
-  .name[data-whole]:hover,
-  .row:focus-within .name[data-whole] {
+  .name[data-whole]:not([data-hidden]):hover,
+  .name[data-whole]:not([data-hidden]):focus-visible {
     z-index: 2;
   }
 
-  .name[data-whole]:hover::after,
-  .row:focus-within .name[data-whole]::after {
+  .name[data-whole]:focus-visible {
+    outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+    outline-offset: 1px;
+  }
+
+  /* Read by a screen reader in place of the cut text, never drawn. */
+  .whole-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .name[data-whole]:not([data-hidden]):hover::after,
+  .name[data-whole]:not([data-hidden]):focus-visible::after {
     content: attr(data-whole);
     position: absolute;
     top: 0;

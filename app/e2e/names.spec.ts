@@ -226,7 +226,11 @@ test("the flow editor's rows cut their names before their lines", async ({ page 
   }
   const long = pane.locator('[data-testid="flow-row"][data-flow-map="by_hand"]');
   const name = long.getByTestId("flow-row-name");
-  await expect(name).toHaveText("Practice: the opening four times, …");
+  // The cut text is drawn and hidden from a screen reader, which reads the whole name instead.
+  await expect(name.locator('[aria-hidden="true"]')).toHaveText(
+    "Practice: the opening four times, …",
+  );
+  await expect(name.locator(".whole-text")).toHaveText(LONG_ROW);
   await expect(name).toHaveAttribute("data-whole", LONG_ROW);
   await expect(
     pane.locator('[data-testid="flow-row"][data-flow-map="default"]').getByTestId("flow-row-name"),

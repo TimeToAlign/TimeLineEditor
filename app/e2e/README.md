@@ -2827,8 +2827,10 @@ wide, so every line starts at `8 + 159.55224609375 + G' =
 each row's first entry there; on the page, the block at scale 1, each
 name's inline `left` is `8px` and each first entry's `175.55224609375px`
 as the browser writes that length back (Chromium `175.552px`, read from a
-probe element given exactly that value); `by_hand`'s name reads `Practice: the opening four times, …` (cut
-at the pane's font size 9, arranger README "The rows' names") and carries
+probe element given exactly that value); `by_hand`'s name draws `Practice: the opening four times, …` (cut
+at the pane's font size 9, arranger README "The rows' names"), hidden from
+a screen reader (`aria-hidden`), which reads the whole name from a visually
+hidden text beside it, and carries
 its whole name in `data-whole`, `default`'s none; its `::after` content is
 `none` until the pointer is on the name, then the whole name on an opaque
 white face.
@@ -2863,9 +2865,15 @@ focus the click gave kept the flag shown).
 opening four times, a breath, then the coda" and the editor of `allegro`
 opened as in `names.spec.ts`, the pointer off the pane: `by_hand`'s row
 carries the whole name as its accessible name (`aria-label`); its cut
-name's `::after` content is `none`, the whole name while the focus is on
-the row's "Place as card" button (the row itself takes no focus), and
-`none` again with the focus back on the canvas.
+name is a tab stop of its own. Its `::after` content is `none` with the
+focus on the row's "Place as card" button and on its first chunk (the
+whole name would cover the chunks; before, it showed for any focus in the
+row and hid the focused chunk); the whole name with the focus moved to the
+name by the keyboard (Tab from the button, which comes before it), the
+name's box wholly visible and no other element of the row focused; `none`
+after Escape, with the focus still on the name (the pane leaves Escape to
+whatever else reads it); the whole name again after the focus goes back
+to the button and Tab brings it to the name; and `none` with the focus on the canvas.
 
 **`embed.spec.ts`** (Chromium, Firefox, WebKit) proves the embed build in a
 host page it does not own. A route serves the host page at
