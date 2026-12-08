@@ -3,21 +3,28 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
+from collections.abc import Callable
 
 from fastapi import FastAPI, HTTPException
 
 from tilie_server import __version__, answers
+from tilie_server.manifests import Refusal, manifest_reader
 from tilie_server.musicbrainz import MusicBrainz
 from tilie_server.routers.claim_events import router as claim_events_router
+from tilie_server.routers.claim_provenance import provenance_model
 from tilie_server.routers.claim_provenance import router as claim_provenance_router
 from tilie_server.routers.files import router as files_router
+from tilie_server.routers.flows import flow_engine
 from tilie_server.routers.flows import router as flows_router
 from tilie_server.routers.health import router as health_router
 from tilie_server.routers.lookup import router as lookup_router
-from tilie_server.routers.match_claims import TableBounds
+from tilie_server.routers.match_claims import TableBounds, table_reader
 from tilie_server.routers.match_claims import router as match_claims_router
+from tilie_server.routers.measure_maps import measure_map_class
 from tilie_server.routers.measure_maps import router as measure_maps_router
 from tilie_server.routers.packages import router as packages_router
+from tilie_server.routers.packages import tools as packages_tools
 from tilie_server.security import BodyLimit, NoReferrer, OriginGuard
 from tilie_server.settings import (
     API_PREFIX,
@@ -57,6 +64,52 @@ def load_arrow() -> None:
         pass
 
 
+LIBRARIES: tuple[Callable[[], object], ...] = (
+    manifest_reader,
+    measure_map_class,
+    flow_engine,
+    lambda: table_reader(TableBounds()),
+    provenance_model,
+    packages_tools,
+)
+"""What imports each library module a computing route imports through a
+guard, raising the route's 501 refusal where the module cannot be
+imported."""
+
+MODULES = (
+    "timetoalign.core",
+    "timetoalign.core.ids",
+    "timetoalign.timelines",
+    "timetoshare.statements",
+    "timetoshare.validation.diagnostics",
+)
+"""The other library modules the routes import when a request needs them."""
+
+
+def load_libraries() -> None:
+    """Import, where they are installed, the modules the routes compute with.
+
+    A route imports timetoalign's and timetoshare's modules when a request
+    needs them, so that a server lacking one still starts and answers 501
+    there. A warning such a module raises while it is imported would then
+    be recorded into the answer of the first request that imported it, and
+    of no other. Importing them all once here, before any request, sends
+    those warnings to the server's standard error instead; a route then
+    finds each module imported. A module that cannot be imported is left
+    for its route to refuse, through the same guard, at each request.
+    """
+    for load in LIBRARIES:
+        try:
+            load()
+        except Refusal:
+            pass
+    for module in MODULES:
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            pass
+
+
 def create_app(
     settings: ServerSettings, *, musicbrainz: MusicBrainz | None = None
 ) -> FastAPI:
@@ -72,7 +125,8 @@ def create_app(
     class alone.
 
     Building it installs the recording of warnings for every request
-    (:func:`tilie_server.answers.install`), for the whole process.
+    (:func:`tilie_server.answers.install`), for the whole process, and
+    imports the libraries the routes compute with (:func:`load_libraries`).
 
     Args:
         settings: The run's hosts, token, editor files, root folder, file
@@ -82,6 +136,7 @@ def create_app(
     """
     load_arrow()
     answers.install()
+    load_libraries()
     static_dir = (
         DEFAULT_STATIC_DIR if settings.static_dir is None else settings.static_dir
     )
