@@ -371,7 +371,7 @@ export interface TablesOptions {
   readonly place?: ((block: string) => BlockPlace | null) | undefined;
   /**
    * The user chose `source` for the folder named `name` a question asked
-   * for: grant it under that name (`WorkspaceSession.grant`). Without it the
+   * for: grant it under that name (`FolderGrants.grant`). Without it the
    * folder is read for this table alone.
    */
   readonly grant?: ((source: FolderSource, name: string) => void) | undefined;
@@ -563,7 +563,7 @@ export class MatchClaimTables {
    * the load, a question open then included, the load stops: nothing is
    * granted, read, held, waited for or said. While no server can read a
    * table (`unavailable`) nothing is asked and nothing said: the caller
-   * says it once (`WorkspaceSession.loadNamedTables`).
+   * says it once (`TableLoader.loadNamedTables`).
    */
   async loadNamed(
     block: string,
