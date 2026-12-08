@@ -81,7 +81,7 @@ export class WorkspaceOpener {
 
   /**
    * Open `example`: a manifest is imported as one more block, as Import adds
-   * a file; a workspace replaces the open one (`mayReplace`), opened as saved
+   * a file; a workspace replaces the open one (`#mayReplace`), opened as saved
    * under no file.
    */
   async openExample(example: Example): Promise<void> {
@@ -107,7 +107,7 @@ export class WorkspaceOpener {
     }
   }
 
-  /** Open the files the viewer picks (`openPicked`). */
+  /** Open the files the viewer picks (`#openPicked`). */
   async openFromFile(): Promise<void> {
     try {
       await this.#openPicked(await openFiles(OPENABLE_FILE, true));
@@ -118,8 +118,8 @@ export class WorkspaceOpener {
 
   /**
    * Open the files `picked` (or dropped): a workspace file replaces the open
-   * workspace (`openWorkspace`), manifest files are imported
-   * (`openManifests`), each with the MatchClaim tables picked beside it.
+   * workspace (`#openWorkspace`), manifest files are imported
+   * (`#openManifests`), each with the MatchClaim tables picked beside it.
    */
   async #openPicked(picked: readonly Opened[]): Promise<void> {
     if (picked.length === 0) return;
@@ -133,8 +133,8 @@ export class WorkspaceOpener {
   }
 
   /**
-   * Replace the open workspace (`mayReplace`) by the workspace file among
-   * `picked`, then ask for the folders its blocks name (`askMissingFolders`).
+   * Replace the open workspace (`#mayReplace`) by the workspace file among
+   * `picked`, then ask for the folders its blocks name (`#askMissingFolders`).
    */
   async #openWorkspace(picked: readonly Opened[]): Promise<void> {
     if (!(await this.#mayReplace())) return;
@@ -200,7 +200,7 @@ export class WorkspaceOpener {
     );
   }
 
-  /** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
+  /** Let the viewer choose a folder in the system's folder dialog and import from it (`#importFrom`). */
   async openFolder(): Promise<void> {
     try {
       const source = await openFolder();
@@ -213,9 +213,9 @@ export class WorkspaceOpener {
 
   /**
    * Open what was dropped on the editor (`fromDroppedEntries`): a workspace
-   * file among the files as Open… opens it (`openPicked`); otherwise the
+   * file among the files as Open… opens it (`#openPicked`); otherwise the
    * folders, the zip files and the manifest files, all in one scan, in one
-   * import dialog (`importFrom`), the MatchClaim tables dropped with them
+   * import dialog (`#importFrom`), the MatchClaim tables dropped with them
    * read as the new blocks' (`readTables`).
    */
   async openDropped(items: DataTransferItemList): Promise<void> {
@@ -275,10 +275,10 @@ export class WorkspaceOpener {
    * Open what `tilie PATH` asked for in the server's folder, named `folder`
    * (`openServerPath`, which grants that folder), into the workspace as it
    * stands once the autosave's restore question is settled: a workspace file
-   * replaces the open workspace (`mayReplace`), saved back there, then the
+   * replaces the open workspace (`#mayReplace`), saved back there, then the
    * folders its blocks name beyond the server's are asked for; a manifest is
-   * imported as Open… imports one (`mayAdd`); the folder itself or a
-   * `package.yaml` goes to the import dialog (`importFrom`).
+   * imported as Open… imports one (`#mayAdd`); the folder itself or a
+   * `package.yaml` goes to the import dialog (`#importFrom`).
    */
   async openAtStart({ folder, open }: Opening): Promise<void> {
     const path = open ?? "";

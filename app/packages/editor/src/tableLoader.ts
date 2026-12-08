@@ -144,7 +144,7 @@ export class TableLoader {
    * the manifest's folder, silently, else as the user chooses it
    * (`MatchClaimTables.loadNamed`), a folder not granted asked for once
    * (the other blocks in it wait for it, `grant`); what each
-   * load says is posted (`report`). Where no block holds a table then, the
+   * load says is posted (`#report`). Where no block holds a table then, the
    * message bar says so as information (`NO_MATCHES`). While no server can
    * read a table nothing is asked: where no block holds a table or a
    * block's manifest names one the block does not hold, the message bar
