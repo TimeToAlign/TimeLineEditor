@@ -84,19 +84,28 @@ import {
   toFloat,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
-import type { AxisMap, Drawing, DrawnAxis, LineAxis, WedgeMark } from "@timetoalign/tilie-layout";
+import type {
+  AxisMap,
+  Covered,
+  Drawing,
+  DrawnAxis,
+  LineAxis,
+  Stacking,
+  WedgeMark,
+} from "@timetoalign/tilie-layout";
 import {
   abscissaOf,
   crossSection,
   crossSectionSegment,
   frameMemberLines,
   lineAxes,
+  raisedRoot,
   readsAcrossGroup,
+  stackingOf,
   wedgeAt,
   zeroOf,
 } from "@timetoalign/tilie-layout";
-import type { AffordanceSource, Covered, Stacking } from "./boxes.ts";
-import { raisedRoot, stackingOf } from "./boxes.ts";
+import type { AffordanceSource } from "@timetoalign/tilie-writers";
 import { gapAt } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";

@@ -87,6 +87,49 @@ export { widthAs } from "./elisions.ts";
 export type { Bounds, Circle, LineGeometry, LineMark } from "./geometry.ts";
 export { boundsOf, brace, lineGeometry, wedgePoints } from "./geometry.ts";
 export { frameMemberLines, groupSpans, readsAcrossGroup } from "./groupstamps.ts";
+export type {
+  BandBox,
+  CardBox,
+  Covered,
+  DrawingPoint,
+  Hit,
+  Holding,
+  Hover,
+  ItemBox,
+  Role,
+  Stacking,
+} from "./hits.ts";
+export {
+  bandAt,
+  bandUnder,
+  blockBox,
+  boxAt,
+  boxKey,
+  boxOf,
+  hitForAddress,
+  holdingOf,
+  hoverOf,
+  isAncestorCard,
+  isBand,
+  isCard,
+  isDisplayed,
+  isHeld,
+  isHoveredBand,
+  isItem,
+  itemHolding,
+  itemOf,
+  keyedBox,
+  NO_HOVER,
+  offeredBands,
+  pressSelection,
+  raisedRoot,
+  shapeBox,
+  showsContainedSelection,
+  showsSelection,
+  stackingOf,
+  verticalStretchOf,
+  workedBox,
+} from "./hits.ts";
 export { cleanText, TextMeasure } from "./metrics.ts";
 export type { CutText } from "./names.ts";
 export { cutText } from "./names.ts";

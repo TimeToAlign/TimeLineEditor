@@ -14,7 +14,6 @@ import type { KnotsOf, Pane } from "@timetoalign/tilie-arranger";
 import {
   drawingOf,
   namedPin,
-  raisedRoot,
   readsGroup,
   rereadPin,
   timelinePin,
@@ -66,6 +65,7 @@ import {
   realOf,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
+import { raisedRoot } from "@timetoalign/tilie-layout";
 import type { FontMetrics, NumberType, Selector } from "@timetoalign/timetoshare";
 import { DEFAULTS, isJsonObject, TIMESTAMP_DISPLAY } from "@timetoalign/timetoshare";
 import type { Format, Text } from "./formats.svelte.ts";

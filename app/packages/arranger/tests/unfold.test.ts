@@ -7,7 +7,13 @@
 
 import { indexOf, samePlaceKey } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
-import { boundsOf, lineAxes, TextMeasure } from "@timetoalign/tilie-layout";
+import {
+  boundsOf,
+  isAncestorCard,
+  keyedBox,
+  lineAxes,
+  TextMeasure,
+} from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import { placedAttributes } from "../src/animation/elide.ts";
 import { raiseUnfold } from "../src/animation/raise.ts";
@@ -25,7 +31,6 @@ import {
   spanAt,
   startOf,
 } from "../src/animation/unfold.ts";
-import { isAncestorCard, keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
 

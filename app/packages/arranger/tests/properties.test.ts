@@ -17,12 +17,11 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import type { CardBox, Drawing, DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
+import { isHeld, isItem, itemHolding, keyedBox } from "@timetoalign/tilie-layout";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { affectedBy } from "../src/affected.ts";
-import type { CardBox, ItemBox } from "../src/boxes.ts";
-import { isHeld, isItem, itemHolding, keyedBox } from "../src/boxes.ts";
 import type { ZOrderAction } from "../src/commands.ts";
 import { moveCommand, nudgeCommand, removeCommand, zOrderCommand } from "../src/commands.ts";
 import { drawingOf } from "../src/drawing.ts";

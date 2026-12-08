@@ -2,10 +2,10 @@
 
 import type { View } from "@timetoalign/tilie-core";
 import { bandOrderOf, inBlock } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
+import { isBand } from "@timetoalign/tilie-layout";
+import { hitOf } from "@timetoalign/tilie-writers";
 import { bandDrop, bandMoveCommand } from "../bands.ts";
-import type { BandBox } from "../boxes.ts";
-import { hitOf, isBand } from "../boxes.ts";
 import type { GestureStrategy } from "../gesture.ts";
 import { sourceAt } from "../gesture.ts";
 import { sameSequence } from "../numbers.ts";

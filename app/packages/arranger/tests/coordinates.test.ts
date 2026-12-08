@@ -34,10 +34,9 @@ import {
   toRational,
 } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
-import { lineAxes, wedgeAt } from "@timetoalign/tilie-layout";
+import { lineAxes, raisedRoot, stackingOf, wedgeAt } from "@timetoalign/tilie-layout";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { raisedRoot, stackingOf } from "../src/boxes.ts";
 import {
   affordancesOf,
   axesOf,

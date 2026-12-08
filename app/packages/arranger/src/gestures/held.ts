@@ -6,8 +6,8 @@
 import type { BlockId, IdMinter, PlaceKey, View } from "@timetoalign/tilie-core";
 import { cardAddress, inBlock } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { keyedBox } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
-import { keyedBox } from "../boxes.ts";
 import { drawingOf } from "../drawing.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import { sameSequence } from "../numbers.ts";

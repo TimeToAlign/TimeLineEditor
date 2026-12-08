@@ -14,10 +14,9 @@ import {
   selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
+import type { DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
+import { boxOf, itemHolding, itemOf, keyedBox } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import type { ItemBox } from "../src/boxes.ts";
-import { boxOf, itemHolding, itemOf, keyedBox } from "../src/boxes.ts";
 import type { Level } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";
 import type { PlaceChanges, PlaceValues } from "../src/items.ts";

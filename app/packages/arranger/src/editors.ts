@@ -36,7 +36,7 @@ import {
   type Hit,
   isAncestorCard,
   isBand,
-} from "./boxes.ts";
+} from "@timetoalign/tilie-layout";
 
 /** The facet of the band whose double-click opens the flow-control editor of its root. */
 const FLOW_BAND = "flow_control";

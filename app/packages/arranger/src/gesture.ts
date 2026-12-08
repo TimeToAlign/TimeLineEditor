@@ -22,8 +22,8 @@
  */
 
 import type { Command } from "@timetoalign/tilie-core";
+import type { CanvasSource } from "@timetoalign/tilie-writers";
 import type { Attachment } from "svelte/attachments";
-import type { CanvasSource } from "./boxes.ts";
 import { drawingMatrix, pointIn } from "./motion.ts";
 
 /**

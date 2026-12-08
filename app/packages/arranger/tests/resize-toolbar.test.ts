@@ -18,9 +18,9 @@ import {
   preview,
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
+import { boxOf } from "@timetoalign/tilie-layout";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boxOf } from "../src/boxes.ts";
 import type { Level } from "../src/containers.ts";
 import { LEVELS } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";

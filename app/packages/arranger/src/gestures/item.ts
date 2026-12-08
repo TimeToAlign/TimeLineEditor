@@ -6,7 +6,7 @@
 
 import type { PlaceKey, View } from "@timetoalign/tilie-core";
 import { inBlock } from "@timetoalign/tilie-core";
-import { itemOf } from "../boxes.ts";
+import { itemOf } from "@timetoalign/tilie-layout";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import { itemMoveCommand, itemsMovedWith } from "../items.ts";
 import { GRID_FREE, quantize } from "../numbers.ts";

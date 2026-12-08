@@ -6,16 +6,16 @@
  * root's ancestor card behind a frame (`isAncestorCard`) and the bands
  * of each timeline (section 6.4), which the drawing records and never
  * draws: a band is hit and selected only in its timeline's editor, and
- * highlighted under the pointer in every view (`bandUnder`). Layout records every one of them,
+ * highlighted under the pointer in every view (`bandUnder`). The drawing records every one of them,
  * the block first, as `Drawing.boxes`; this module is the one reader of that
- * list and of the descriptors' sources, and derives nothing from where
- * elements lie or from the order of descriptors.
+ * list, and derives nothing from where elements lie or from the order of
+ * the elements.
  *
  * It decides what a press hits, what it selects, what the pointer
  * highlights, and which boxes hold part of the selection, by what each box
  * draws, never by where it lies. While an editor is open, only what lies
- * inside the edited element is selected and highlighted. The editor a
- * double-click on a hit opens is `editorTargetOf`'s (`editors.ts`).
+ * inside the edited element is selected and highlighted. What a drawn
+ * element's descriptor hits is the writers' `hitOf`.
  */
 
 import type {
@@ -30,37 +30,17 @@ import type {
 import {
   addressKey,
   addressParts,
-  assertNever,
   BUNDLE_ADDRESS,
   bandTimelineOf,
   frameGroupOf,
   idAddress,
-  inBlock,
   indexOf as manifestIndex,
   placeKeyText,
   samePlaceKey,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, DrawnElement, LineAxis } from "@timetoalign/tilie-layout";
-import type { Descriptor, DescriptorSource } from "@timetoalign/tilie-writers";
-
-/**
- * What an affordance of the canvas stands for: a named timestamp the
- * drawing draws nothing of (`affordancesOf`), shown by the canvas alone, so
- * it names no element of the drawing, only the timestamp's address.
- */
-export interface AffordanceSource {
-  readonly kind: "affordance";
-  /** The named timestamp's address `{id}`. */
-  readonly address: ElementAddress;
-}
-
-/** What an element of a block node draws: a descriptor of the drawing, or an affordance. */
-export type CanvasSource = DescriptorSource | AffordanceSource;
-
-/** Whether `source` is an affordance's rather than a descriptor's. */
-export function isAffordance(source: CanvasSource): source is AffordanceSource {
-  return "kind" in source;
-}
+import type { LineAxis } from "./axes.ts";
+import type { DrawnBox } from "./boxes.ts";
+import type { Drawing, DrawnElement } from "./elements.ts";
 
 /** A frame or a block-held card: a box placed freely in the block. */
 export type ItemBox = DrawnBox & {
@@ -503,48 +483,6 @@ export function boxAt(
   );
 }
 
-/**
- * What a descriptor draws, read from its source: the block's background, a
- * frame, a card's own rectangle, a card's shadow, a segment's boundary line,
- * else an element.
- */
-export function roleOf(descriptor: Descriptor): Role {
-  const { type, role } = descriptor.source;
-  switch (type) {
-    case "block":
-      return "block";
-    case "frame":
-      return "frame";
-    case "card":
-    case "ancestor_card":
-      return role === "shadow" ? "shadow" : "card";
-    case "boundary":
-      return "boundary";
-    case "timeline":
-    case "child":
-    case "ancestor":
-    case "map":
-    case "region":
-    case "jump":
-    case "break":
-    case "section_break":
-    case "barline":
-    case "cross_section":
-    case "wedge":
-    case "alignment_anchor":
-    case "leader":
-    case "elision":
-    case "ellipsis":
-    case "symbol":
-    case "fork":
-    case "name":
-    case "label":
-      return "element";
-    default:
-      return assertNever(type);
-  }
-}
-
 const offered = new WeakMap<Drawing, Map<string, readonly BandBox[]>>();
 
 /**
@@ -583,70 +521,6 @@ export function bandAt(drawing: Drawing, timeline: string, point: DrawingPoint):
       (band) => band.x <= x && x <= band.x + band.width && band.y <= y && y <= band.y + band.height,
     ) ?? null
   );
-}
-
-/**
- * What the element of source `source` hits in block `block`, drawn as
- * `drawing`: the frame or card a descriptor draws (its rectangle, or a
- * card's shadow), else the element it draws, classified by the drawing's
- * containers; for an affordance the element of its address, the named
- * timestamp (no box, no boundary); the block itself where nothing carrying
- * an element's address is hit (`source` null, or the block's background).
- * With `point` (in the drawing's units), also the displayed frame or card
- * on top under it (`boxAt`).
- *
- * A band is hit only in the timeline editor of its timeline, when `editing`,
- * the innermost open editor, is that editor in this block
- * (`bandTimelineOf`): where the hit is a container (the block, a frame, a
- * card), the band of the edited timeline whose rectangle holds
- * `point` (`bandAt`) is hit instead, so a drawn element is always hit before
- * a band.
- */
-export function hitOf(
-  block: BlockId,
-  drawing: Drawing,
-  source: CanvasSource | null,
-  point?: DrawingPoint,
-  editing: Editing | null = null,
-): Hit {
-  const within = point === undefined ? null : boxAt(drawing, point);
-  const descriptor = source === null || isAffordance(source) ? null : source;
-  const element = source === null || descriptor?.type === "block" ? null : source.address;
-  const box =
-    element === null
-      ? (blockBox(drawing) ?? null)
-      : descriptor?.type === "frame" ||
-          descriptor?.type === "card" ||
-          descriptor?.type === "ancestor_card"
-        ? (shapeBox(drawing, descriptor.element) ?? null)
-        : null;
-  const timeline = bandTimelineOf(block, editing);
-  const band =
-    box === null || point === undefined || timeline === null
-      ? null
-      : bandAt(drawing, timeline, point);
-  if (band !== null) {
-    return {
-      block,
-      kind: "band",
-      address: inBlock(block, band.address),
-      box: band,
-      boundary: false,
-      within,
-    };
-  }
-  if (element === null) {
-    return { block, kind: "block", address: { block }, box, boundary: false, within };
-  }
-  return {
-    block,
-    kind: box?.kind ?? "element",
-    address: inBlock(block, element),
-    box,
-    // A mark may carry a boundary's `{id: S, part: ["start"]}` form, but it is no boundary line.
-    boundary: descriptor?.type === "boundary",
-    within,
-  };
 }
 
 /**

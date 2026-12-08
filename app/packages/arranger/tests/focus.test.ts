@@ -1,8 +1,7 @@
 import type { Address } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
-import { boundsOf, TextMeasure } from "@timetoalign/tilie-layout";
+import { boundsOf, boxOf, keyedBox, TextMeasure } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import { boxOf, keyedBox } from "../src/boxes.ts";
 import {
   elidedReach,
   FOCUS_DURATION,

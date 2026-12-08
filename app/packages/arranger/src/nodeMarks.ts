@@ -1,7 +1,6 @@
 import { addressKey } from "@timetoalign/tilie-core";
-import type { Drawing, TextMeasure } from "@timetoalign/tilie-layout";
-import type { BandBox, Holding, Hover } from "./boxes.ts";
-import { isBand, isHoveredBand, showsContainedSelection } from "./boxes.ts";
+import type { BandBox, Drawing, Holding, Hover, TextMeasure } from "@timetoalign/tilie-layout";
+import { isBand, isHoveredBand, showsContainedSelection } from "@timetoalign/tilie-layout";
 import type { Entry } from "./entries.svelte.ts";
 import { isBoxShape } from "./entries.svelte.ts";
 import type { MatchPaint } from "./matches.ts";

@@ -26,17 +26,17 @@ import {
   resolveElement,
   sameAddress,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
-import type { CanvasSource, Hit } from "./boxes.ts";
+import type { Drawing, DrawnBox, Hit } from "@timetoalign/tilie-layout";
 import {
   boxOf,
   hitForAddress,
-  hitOf,
   isBand,
   pressSelection,
   raisedRoot,
   workedBox,
-} from "./boxes.ts";
+} from "@timetoalign/tilie-layout";
+import type { CanvasSource } from "@timetoalign/tilie-writers";
+import { hitOf } from "@timetoalign/tilie-writers";
 import type { Level } from "./containers.ts";
 import { resizes } from "./containers.ts";
 import type { EditorChoice, Opening } from "./editors.ts";

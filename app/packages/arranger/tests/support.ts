@@ -34,12 +34,10 @@ import {
   sameAddress,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, DrawnElement } from "@timetoalign/tilie-layout";
-import { INITIAL_STYLE } from "@timetoalign/tilie-layout";
+import type { BandBox, Drawing, DrawnBox, DrawnElement } from "@timetoalign/tilie-layout";
+import { INITIAL_STYLE, isBand } from "@timetoalign/tilie-layout";
 import type { DescriptorSource } from "@timetoalign/tilie-writers";
 import { dumps, fontMetrics, loads, SCHEMA_VERSION } from "@timetoalign/timetoshare";
-import type { BandBox } from "../src/boxes.ts";
-import { isBand } from "../src/boxes.ts";
 
 export const metrics = fontMetrics;
 

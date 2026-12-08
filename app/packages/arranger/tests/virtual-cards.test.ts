@@ -11,8 +11,9 @@
 import type { ElementAddress, PlaceKey, View } from "@timetoalign/tilie-core";
 import { cardAddress, idAddress, inBlock, sameAddress } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { keyedBox } from "@timetoalign/tilie-layout";
+import { hitOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { hitOf, keyedBox } from "../src/boxes.ts";
 import { editorOf, editorTargetOf, openedFocus } from "../src/editors.ts";
 import { itemMoveCommand, itemResizeCommand, itemResizeValues } from "../src/items.ts";
 import type { Handle, ResizeMode } from "../src/resize.ts";

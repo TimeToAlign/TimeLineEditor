@@ -12,10 +12,10 @@
  */
 import type { Block } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
+import { isHeld } from "@timetoalign/tilie-layout";
 import { useStore, ViewportPortal } from "@xyflow/svelte";
 import { calcAutoPan } from "@xyflow/system";
 import type { Attachment } from "svelte/attachments";
-import { isHeld } from "./boxes.ts";
 import type { Level } from "./containers.ts";
 import { resizeModes } from "./containers.ts";
 import FlowSwitch from "./FlowSwitch.svelte";

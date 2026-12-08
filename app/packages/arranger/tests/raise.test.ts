@@ -9,9 +9,9 @@
 import type { Editing, Store, View } from "@timetoalign/tilie-core";
 import { idAddress, inBlock } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
+import { raisedRoot } from "@timetoalign/tilie-layout";
 import { mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { raisedRoot } from "../src/boxes.ts";
 import { placesAt } from "../src/coordinates.ts";
 import { drawingOf } from "../src/drawing.ts";
 import Harness from "./CanvasHarness.svelte";

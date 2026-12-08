@@ -38,9 +38,7 @@ import {
   samePlaceKey,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
-import type { FontMetrics } from "@timetoalign/timetoshare";
-import type { CardBox, ItemBox } from "./boxes.ts";
+import type { CardBox, Drawing, DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
 import {
   boxKey,
   isHeld,
@@ -49,7 +47,8 @@ import {
   itemOf,
   keyedBox,
   verticalStretchOf,
-} from "./boxes.ts";
+} from "@timetoalign/tilie-layout";
+import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Level, PlaceProperty, Resizing } from "./containers.ts";
 import { LEVELS, levelOf, RESIZED_BY, resizingOf, resolveSelection } from "./containers.ts";
 import { drawingOf } from "./drawing.ts";

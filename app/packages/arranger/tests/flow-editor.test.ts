@@ -21,10 +21,10 @@ import {
   typedValue,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import type { Hit } from "@timetoalign/tilie-layout";
+import { keyedBox } from "@timetoalign/tilie-layout";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import type { Hit } from "../src/boxes.ts";
-import { keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { editorOf, editorsUnder, editorTargetOf } from "../src/editors.ts";
 import { FlowEditorSession, type FlowServer, type FlowTarget } from "../src/flowEditor.svelte.ts";

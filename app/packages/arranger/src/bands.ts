@@ -24,10 +24,9 @@ import {
   offersBand,
   selectedBand,
 } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
+import { offeredBands } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import type { BandBox } from "./boxes.ts";
-import { offeredBands } from "./boxes.ts";
 import { drawingOf } from "./drawing.ts";
 import { sameSequence } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";

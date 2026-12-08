@@ -11,10 +11,9 @@ import {
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
+import type { DrawnBox, Hit } from "@timetoalign/tilie-layout";
+import { boxOf, keyedBox } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import type { Hit } from "../src/boxes.ts";
-import { boxOf, keyedBox } from "../src/boxes.ts";
 import type { Level, LevelRules } from "../src/containers.ts";
 import { fieldsOf, LEVELS, resizeModes, resizes, resizingOf, rulesOf } from "../src/containers.ts";
 import { drawingOf } from "../src/drawing.ts";

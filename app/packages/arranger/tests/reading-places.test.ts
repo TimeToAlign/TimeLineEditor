@@ -12,8 +12,8 @@
 import type { Editing, Manifest, TimelineManifest, View } from "@timetoalign/tilie-core";
 import { DEFAULT_GRANULARITY, idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
 import { axisCoordinate, Rational, realOf, toRational } from "@timetoalign/tilie-core/numbers";
+import { raisedRoot } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import { raisedRoot } from "../src/boxes.ts";
 import type { FlagPart } from "../src/coordinates.ts";
 import {
   axesOf,

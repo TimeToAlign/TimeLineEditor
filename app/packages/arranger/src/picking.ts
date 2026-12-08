@@ -9,7 +9,7 @@
 
 import type { Address, Manifest, ResolvedElement } from "@timetoalign/tilie-core";
 import { addressParts, assertNever, resolveElement } from "@timetoalign/tilie-core";
-import type { Hit } from "./boxes.ts";
+import type { Hit } from "@timetoalign/tilie-layout";
 import { gapOf } from "./gaps.ts";
 
 /** The ID of the timeline or region a resolved element stands for, or `null`. */

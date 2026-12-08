@@ -15,11 +15,10 @@ import {
   resolveAddress,
   selectionOf,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnElement } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnElement, Hit } from "@timetoalign/tilie-layout";
+import { hitOf } from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Hit } from "../src/boxes.ts";
-import { hitOf } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { pickable } from "../src/picking.ts";
 import Harness from "./CanvasHarness.svelte";

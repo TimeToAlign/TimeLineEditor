@@ -1,8 +1,8 @@
 <script lang="ts">
 import { addressKey, addressParts, bandTimelineOf } from "@timetoalign/tilie-core";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
-import { TextMeasure } from "@timetoalign/tilie-layout";
-import type { Descriptor } from "@timetoalign/tilie-writers";
+import type { DrawnBox, Hover } from "@timetoalign/tilie-layout";
+import { boxKey, holdingOf, NO_HOVER, raisedRoot, TextMeasure } from "@timetoalign/tilie-layout";
+import type { CanvasSource, Descriptor } from "@timetoalign/tilie-writers";
 import { attributeText } from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
@@ -18,8 +18,6 @@ import { AT_REST, composed, frameAt, framePlaced, rectAt } from "./animation/unf
 import { Unfolding } from "./animation/unfolding.svelte.ts";
 import BlockMarks from "./BlockMarks.svelte";
 import { ghostAttributesOf, haloOf, hitZoneOf, shapeOf, shapesOf } from "./blockShapes.ts";
-import type { CanvasSource, Hover } from "./boxes.ts";
-import { boxKey, holdingOf, NO_HOVER, raisedRoot } from "./boxes.ts";
 import { affordancesOf, HIT_TOLERANCE } from "./coordinates.ts";
 import { CullWindow, cullIndexOf, visibleRegion } from "./culling.ts";
 import { raisedLayers } from "./drawing.ts";

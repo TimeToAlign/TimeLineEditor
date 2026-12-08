@@ -1,8 +1,7 @@
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
+import { boxKey, isDisplayed, keyedBox } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { ADDRESS_ATTRIBUTES, attributeText } from "@timetoalign/tilie-writers";
-import type { BandBox } from "./boxes.ts";
-import { boxKey, isDisplayed, keyedBox } from "./boxes.ts";
 import type { Entry } from "./entries.svelte.ts";
 import { domValue } from "./entries.svelte.ts";
 import { SOURCE_ATTRIBUTE } from "./gesture.ts";

@@ -7,9 +7,9 @@ import {
   NOTHING_SELECTED,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import { keyedBox } from "@timetoalign/tilie-layout";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { GRID_FREE } from "../src/numbers.ts";
 import { project } from "../src/project.ts";

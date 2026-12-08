@@ -10,10 +10,9 @@ import {
   sameEditing,
 } from "@timetoalign/tilie-core";
 import type { Drawing, PackedSize } from "@timetoalign/tilie-layout";
-import { packed } from "@timetoalign/tilie-layout";
+import { packed, raisedRoot } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { affectedBy } from "./affected.ts";
-import { raisedRoot } from "./boxes.ts";
 import type { Arranged } from "./containers.ts";
 import { arrangedOf } from "./containers.ts";
 import { affordancesOf } from "./coordinates.ts";

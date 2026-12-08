@@ -1,5 +1,5 @@
 import type { Granularity, View } from "@timetoalign/tilie-core";
-import { raisedRoot } from "./boxes.ts";
+import { raisedRoot } from "@timetoalign/tilie-layout";
 import { groupScoped, HIT_TOLERANCE } from "./coordinates.ts";
 import type { Point } from "./gesture.ts";
 import type {

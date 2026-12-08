@@ -3,9 +3,15 @@
 import type { Address, ElementAddress } from "@timetoalign/tilie-core";
 import { addressKey, inBlock } from "@timetoalign/tilie-core";
 import type { Bounds, Drawing } from "@timetoalign/tilie-layout";
-import { boundsOf, lineAxes, TextMeasure } from "@timetoalign/tilie-layout";
+import {
+  boundsOf,
+  boxOf,
+  lineAxes,
+  raisedRoot,
+  stackingOf,
+  TextMeasure,
+} from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { boxOf, raisedRoot, stackingOf } from "./boxes.ts";
 import { affordancesOf } from "./coordinates.ts";
 import { gapOf } from "./gaps.ts";
 import type { BlockNode } from "./node.ts";

@@ -1,6 +1,6 @@
 import type { Granularity, Manifest, Pin } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import { raisedRoot } from "./boxes.ts";
+import { raisedRoot } from "@timetoalign/tilie-layout";
 import type { KnotsOf, MarkPlace, MeasureMapsAnswer, PlacedMarks, Reading } from "./coordinates.ts";
 import {
   MeasureKnotsSource,

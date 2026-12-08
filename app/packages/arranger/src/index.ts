@@ -9,8 +9,6 @@ export const name = "@timetoalign/tilie-arranger" as const;
 export { default as ArrangeMenu } from "./ArrangeMenu.svelte";
 export type { ArrangeChoice, ArrangeMenuProps } from "./arrangeMenu.ts";
 export { arrangeMenuOf } from "./arrangeMenu.ts";
-export type { CardBox, ItemBox } from "./boxes.ts";
-export { blockBox, boxOf, isAncestorCard, isHeld, isItem, keyedBox, raisedRoot } from "./boxes.ts";
 export { default as Canvas } from "./Canvas.svelte";
 export type { DeleteQuestion } from "./commands.ts";
 export {

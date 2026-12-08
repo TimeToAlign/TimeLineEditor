@@ -8,9 +8,9 @@
 
 import type { Address, Block, Store } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, selectionOf } from "@timetoalign/tilie-core";
+import { itemOf } from "@timetoalign/tilie-layout";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { itemOf } from "../src/boxes.ts";
 import Canvas from "../src/Canvas.svelte";
 import { drawingOf } from "../src/drawing.ts";
 import { REST } from "../src/gestures/resize.ts";

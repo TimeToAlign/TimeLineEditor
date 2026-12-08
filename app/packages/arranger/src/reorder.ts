@@ -38,9 +38,8 @@ import {
   structuresOf,
 } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
-import type { Drawing } from "@timetoalign/tilie-layout";
-import type { CardBox } from "./boxes.ts";
-import { isDisplayed, isHeld, isItem, keyedBox } from "./boxes.ts";
+import type { CardBox, Drawing } from "@timetoalign/tilie-layout";
+import { isDisplayed, isHeld, isItem, keyedBox } from "@timetoalign/tilie-layout";
 import { sameSequence } from "./numbers.ts";
 
 /** A content of a container where it is drawn: its ID and its rectangle. */

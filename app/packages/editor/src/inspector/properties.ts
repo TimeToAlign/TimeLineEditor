@@ -22,19 +22,7 @@ import type {
   PlaceProperty,
   Subject,
 } from "@timetoalign/tilie-arranger";
-import {
-  blockBox,
-  boxOf,
-  drawingOf,
-  fieldsOf,
-  isAncestorCard,
-  isHeld,
-  isItem,
-  keyedBox,
-  levelOf,
-  placeEdit,
-  shownValues,
-} from "@timetoalign/tilie-arranger";
+import { drawingOf, fieldsOf, levelOf, placeEdit, shownValues } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -74,6 +62,14 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate, subtractCoordinates } from "@timetoalign/tilie-core/numbers";
+import {
+  blockBox,
+  boxOf,
+  isAncestorCard,
+  isHeld,
+  isItem,
+  keyedBox,
+} from "@timetoalign/tilie-layout";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "../ConfirmDialog.svelte";
 import type { Result } from "./problems.ts";

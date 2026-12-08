@@ -28,8 +28,7 @@ import {
 import { switchOf } from "@timetoalign/tilie-core/drawing";
 import { realOf } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
-import { lineAxes } from "@timetoalign/tilie-layout";
-import { isAncestorCard } from "./boxes.ts";
+import { isAncestorCard, lineAxes } from "@timetoalign/tilie-layout";
 import { clippedOn, drawnChunks } from "./ribbons.ts";
 
 /** One entry of the list: a FlowMap `flow` of the card's root, or "As written" (`null`). */

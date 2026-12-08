@@ -3,11 +3,16 @@
 import type { Block, FlowReading, ReadonlyView } from "@timetoalign/tilie-core";
 import { containersOf } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, DrawnElement, View } from "@timetoalign/tilie-layout";
-import { DEFAULT_LAYER, draw, manifestLayer, sizedDrawing } from "@timetoalign/tilie-layout";
+import {
+  DEFAULT_LAYER,
+  draw,
+  isAncestorCard,
+  manifestLayer,
+  sizedDrawing,
+} from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { elementDescriptors } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
-import { isAncestorCard } from "./boxes.ts";
 import type { PaneSource } from "./pane.ts";
 
 interface Memo {

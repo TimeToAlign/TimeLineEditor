@@ -13,13 +13,12 @@
 
 import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
 import { addressKey } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnBox, Role } from "@timetoalign/tilie-layout";
+import { shapeBox, showsSelection } from "@timetoalign/tilie-layout";
 import type { AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
-import { attributeText } from "@timetoalign/tilie-writers";
+import { attributeText, roleOf } from "@timetoalign/tilie-writers";
 import type { AnimationConfig } from "svelte/animate";
 import type { Attachment } from "svelte/attachments";
-import type { Role } from "./boxes.ts";
-import { roleOf, shapeBox, showsSelection } from "./boxes.ts";
 import { SOURCE_ATTRIBUTE } from "./gesture.ts";
 import { type Owner, ownerOf } from "./selectionRules.ts";
 

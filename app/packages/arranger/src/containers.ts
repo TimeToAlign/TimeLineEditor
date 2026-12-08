@@ -29,8 +29,15 @@ import {
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import {
+  blockBox,
+  boxOf,
+  isAncestorCard,
+  isHeld,
+  isItem,
+  workedBox,
+} from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { blockBox, boxOf, isAncestorCard, isHeld, isItem, workedBox } from "./boxes.ts";
 import { drawingOf } from "./drawing.ts";
 import type { PaneSource } from "./pane.ts";
 import { sideBySideRefusal } from "./reorder.ts";

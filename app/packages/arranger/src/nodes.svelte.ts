@@ -13,8 +13,8 @@
 import type { BlockId, Editing, Selection, View } from "@timetoalign/tilie-core";
 import { samePlaceKey } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
+import { keyedBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { keyedBox } from "./boxes.ts";
 import { arrangedOf } from "./containers.ts";
 import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
 import type { Motion } from "./gestures/host.ts";

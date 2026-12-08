@@ -7,8 +7,7 @@
 import type { Manifest } from "@timetoalign/tilie-core";
 import { indexOf, samePlaceKey } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, TextMeasure } from "@timetoalign/tilie-layout";
-import { boundsOf, lineAxes } from "@timetoalign/tilie-layout";
-import { keyedBox } from "../boxes.ts";
+import { boundsOf, keyedBox, lineAxes } from "@timetoalign/tilie-layout";
 import { pairRows, type Rect, type Row, type RowMotion } from "./unfold.ts";
 
 /**

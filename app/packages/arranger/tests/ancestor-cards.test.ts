@@ -7,11 +7,8 @@
 import type { Editing, View } from "@timetoalign/tilie-core";
 import { cardAddress, idAddress, inBlock } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import type { Descriptor } from "@timetoalign/tilie-writers";
-import { describe, expect, it } from "vitest";
 import {
   boxAt,
-  hitOf,
   isAncestorCard,
   isCard,
   isHeld,
@@ -20,7 +17,10 @@ import {
   pressSelection,
   raisedRoot,
   workedBox,
-} from "../src/boxes.ts";
+} from "@timetoalign/tilie-layout";
+import type { Descriptor } from "@timetoalign/tilie-writers";
+import { hitOf } from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
 import { fieldsOf, type Level, resizeModes, resizes } from "../src/containers.ts";
 import { descriptorsOf, drawingOf, raisedLayers } from "../src/drawing.ts";
 import { editorTargetOf } from "../src/editors.ts";

@@ -10,10 +10,10 @@
 
 import type { Address, ElementAddress, Store, View } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, selectionOf } from "@timetoalign/tilie-core";
+import { boxOf } from "@timetoalign/tilie-layout";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boxOf } from "../src/boxes.ts";
 import { drawingOf, nodePosition } from "../src/drawing.ts";
 import Harness from "./CanvasHarness.svelte";
 import {

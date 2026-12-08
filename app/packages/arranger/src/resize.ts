@@ -17,8 +17,8 @@ import {
   placeEntries,
   withPlaceAt,
 } from "@timetoalign/tilie-core";
+import { blockBox, verticalStretchOf } from "@timetoalign/tilie-layout";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
-import { blockBox, verticalStretchOf } from "./boxes.ts";
 import { drawingOf, nodePosition } from "./drawing.ts";
 import { GRID_FREE, MIN_LENGTH, MIN_SCALE, quantize } from "./numbers.ts";
 import type { PaneSource } from "./pane.ts";

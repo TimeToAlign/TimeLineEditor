@@ -31,24 +31,28 @@ import {
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnElement, LineElement, TextElement } from "@timetoalign/tilie-layout";
-import { describe, expect, it } from "vitest";
-import { affectedBy } from "../src/affected.ts";
-import type { Hit } from "../src/boxes.ts";
+import type {
+  Drawing,
+  DrawnElement,
+  Hit,
+  LineElement,
+  TextElement,
+} from "@timetoalign/tilie-layout";
 import {
   bandUnder,
   blockBox,
   boxAt,
   boxOf,
   hitForAddress,
-  hitOf,
   holdingOf,
   hoverOf,
   keyedBox,
   pressSelection,
-  roleOf,
   workedBox,
-} from "../src/boxes.ts";
+} from "@timetoalign/tilie-layout";
+import { hitOf, roleOf } from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
+import { affectedBy } from "../src/affected.ts";
 import { removeCommand } from "../src/commands.ts";
 import { levelOf, resolveSelection } from "../src/containers.ts";
 import { affordancesOf } from "../src/coordinates.ts";

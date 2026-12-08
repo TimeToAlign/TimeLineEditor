@@ -50,16 +50,24 @@ import {
 import type {
   CardAxis,
   Drawing,
+  DrawingPoint,
   ElisionElement,
   ElisionExposure,
   ExposedGap,
   GapEdge,
+  Stacking,
   StoredWidth,
   WidthForm,
 } from "@timetoalign/tilie-layout";
-import { cardAxisOf, lineAxes, widthAs, zeroOf } from "@timetoalign/tilie-layout";
-import type { DrawingPoint, Stacking } from "./boxes.ts";
-import { keyedBox, raisedRoot, stackingOf } from "./boxes.ts";
+import {
+  cardAxisOf,
+  keyedBox,
+  lineAxes,
+  raisedRoot,
+  stackingOf,
+  widthAs,
+  zeroOf,
+} from "@timetoalign/tilie-layout";
 import { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "./edgeValues.ts";
 import type { BlockNode } from "./node.ts";
 

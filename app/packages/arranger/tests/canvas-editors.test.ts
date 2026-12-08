@@ -25,10 +25,10 @@ import {
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import { boxOf, itemOf } from "@timetoalign/tilie-layout";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boxOf, itemOf } from "../src/boxes.ts";
 import { removeCommand } from "../src/commands.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { LONG_PRESS_MS } from "../src/gestures/canvas.ts";
