@@ -62,11 +62,6 @@ let {
     width: 100%;
   }
 
-  .disclosure:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   .chevron {
     flex: none;
     fill: none;

@@ -161,11 +161,6 @@ function onwindowpointerdown(event: PointerEvent): void {
     cursor: pointer;
   }
 
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   [aria-haspopup] {
     padding: 0.1rem 0.5rem;
     border: 1px solid transparent;

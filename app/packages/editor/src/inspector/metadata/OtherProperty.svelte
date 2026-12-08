@@ -79,9 +79,4 @@ const KINDS: readonly { readonly kind: OtherKind; readonly label: string }[] = [
     border-radius: 4px;
     font: inherit;
   }
-
-  input:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

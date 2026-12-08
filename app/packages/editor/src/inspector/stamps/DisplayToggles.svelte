@@ -76,11 +76,6 @@ let { words, display, disabled, label, labelledby, describedby, ontoggle }: Prop
     border-color: #0a84ff;
   }
 
-  .toggle:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   .toggle:disabled {
     cursor: not-allowed;
     opacity: 0.5;

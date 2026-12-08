@@ -264,12 +264,6 @@ $effect(() => () => {
     border-color: #0a84ff;
   }
 
-  .stop:focus-visible,
-  .default:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   .default {
     padding: 0.1rem 0.4rem;
     border: 1px solid #c8c8c8;

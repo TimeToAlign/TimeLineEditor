@@ -50,9 +50,4 @@ function open(): void {
     color: inherit;
     cursor: pointer;
   }
-
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

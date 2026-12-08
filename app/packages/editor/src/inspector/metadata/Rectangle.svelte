@@ -142,11 +142,6 @@ const image = $derived(thumbnails.imageOf(rectangle.things));
     background: #fff;
   }
 
-  .rectangle:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   h3 {
     margin: 0;
     font-size: 0.85rem;
@@ -217,12 +212,6 @@ const image = $derived(thumbnails.imageOf(rectangle.things));
     font-size: 0.78rem;
     color: inherit;
     cursor: pointer;
-  }
-
-  button:focus-visible,
-  a:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
   }
 
   [hidden] {

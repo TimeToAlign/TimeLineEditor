@@ -761,11 +761,4 @@ onMount(() => {
     cursor: default;
     opacity: 0.6;
   }
-
-  button:focus-visible,
-  select:focus-visible,
-  input:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

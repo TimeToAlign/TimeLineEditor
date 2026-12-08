@@ -95,11 +95,6 @@ let { children }: { children: Snippet } = $props();
       border-color: #0a84ff;
     }
 
-    button.action:focus-visible {
-      outline: 2px solid #0a84ff;
-      outline-offset: 1px;
-    }
-
     button.action:disabled {
       cursor: not-allowed;
       opacity: 0.6;

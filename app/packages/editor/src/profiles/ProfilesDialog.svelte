@@ -643,11 +643,4 @@ function closed(): void {
     border-color: #0a84ff;
     background: #e8f2ff;
   }
-
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

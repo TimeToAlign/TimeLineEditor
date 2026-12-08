@@ -132,11 +132,6 @@ async function show(next: boolean): Promise<void> {
     cursor: pointer;
   }
 
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   /* The closed drawer's tab, protruding from the canvas's right edge near the top. */
   .tab {
     position: absolute;

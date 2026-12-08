@@ -175,11 +175,6 @@ const rows = $derived(line === null ? [] : paradataRows(line));
     color: #fff;
   }
 
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   button:disabled {
     cursor: not-allowed;
     opacity: 0.6;

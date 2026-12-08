@@ -108,9 +108,4 @@ function open(): void {
   .edit:hover {
     background: #f0f0f0;
   }
-
-  .edit:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

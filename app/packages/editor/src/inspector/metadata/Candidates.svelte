@@ -102,12 +102,6 @@ const user = userOf();
     color: #3d3d3d;
   }
 
-  summary:focus-visible,
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   ul {
     margin: 0.2rem 0;
     padding: 0;

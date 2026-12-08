@@ -199,11 +199,6 @@ function believe(belief: Belief): void {
     border-color: #0a84ff;
   }
 
-  .destinations button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   /* The parts of the place in one line, wrapped where the panel is narrow. */
   .place {
     display: flex;

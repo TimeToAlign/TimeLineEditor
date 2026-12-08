@@ -36,8 +36,8 @@
 }
 
 .tilie-canvas:focus-visible {
-  outline: 2px solid #0a84ff;
-  outline-offset: -2px;
+  outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+  outline-offset: calc(-1 * var(--tilie-focus-offset, 2px));
 }
 
 .tilie-canvas > .tilie-font-state {
@@ -54,8 +54,8 @@
 }
 
 .tilie-canvas .svelte-flow__controls-button:focus-visible {
-  outline: 2px solid #0a84ff;
-  outline-offset: -2px;
+  outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+  outline-offset: calc(-1 * var(--tilie-focus-offset, 2px));
 }
 
 /* The Arrange menu, beside the controls panel (15 px margin, 26 px wide). */
@@ -290,7 +290,7 @@
 }
 
 .tilie-canvas .svelte-flow__node.svelte-flow__node-block:focus-visible {
-  outline: 2px solid #0a84ff;
+  outline: var(--tilie-focus-ring, 2px solid #0a84ff);
   outline-offset: 4px;
 }
 

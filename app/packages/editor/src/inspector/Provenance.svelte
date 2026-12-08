@@ -106,9 +106,4 @@ let open = $state(false);
     color: inherit;
     cursor: pointer;
   }
-
-  .toggle:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
 </style>

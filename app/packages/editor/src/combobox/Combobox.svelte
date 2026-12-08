@@ -214,11 +214,6 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
     background: #fff;
   }
 
-  input:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   /* Below the field, over what follows it; no portal, so it stays inside the drawer. */
   .popup {
     position: absolute;

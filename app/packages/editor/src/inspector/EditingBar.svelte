@@ -67,11 +67,6 @@ async function cancel(): Promise<void> {
     cursor: pointer;
   }
 
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
-    outline-offset: 1px;
-  }
-
   .done {
     background: #1e7e34;
     color: #fff;

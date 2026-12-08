@@ -105,7 +105,12 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLElement }): void 
 
   button:hover,
   button:focus-visible {
-    background: #e8f0fe;
-    outline: none;
+    background: var(--tilie-accent-tint, #e8f0fe);
+  }
+
+  /* The editor's focus ring, inside the item, so the menu's edge does not cut it off. */
+  button:focus-visible {
+    outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+    outline-offset: calc(-1 * var(--tilie-focus-offset, 2px));
   }
 </style>

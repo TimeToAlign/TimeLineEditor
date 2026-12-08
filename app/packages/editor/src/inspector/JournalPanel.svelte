@@ -130,11 +130,6 @@ function idOf(entry: Entry, part: string): string | undefined {
     transform: rotate(90deg);
   }
 
-  .disclosure:focus-visible {
-    outline: 2px solid #0b57d0;
-    outline-offset: 1px;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .disclosure::before {
       transition: none;

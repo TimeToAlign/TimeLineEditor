@@ -63,8 +63,8 @@ const uid = $props.id();
   }
 
   .segment:has(input:focus-visible) {
-    outline: 2px solid #0a84ff;
-    outline-offset: -2px;
+    outline: var(--tilie-focus-ring);
+    outline-offset: calc(-1 * var(--tilie-focus-offset));
   }
 
   /* Disabled: greyed, the checked format still filled. */

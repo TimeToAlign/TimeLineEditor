@@ -169,11 +169,5 @@ function onclick(event: MouseEvent): void {
       color: #6b6b6b;
       cursor: default;
     }
-
-    button:focus-visible,
-    input:focus-visible {
-      outline: 2px solid #0a84ff;
-      outline-offset: 1px;
-    }
   }
 </style>

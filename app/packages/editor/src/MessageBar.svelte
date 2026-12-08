@@ -155,10 +155,6 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
     cursor: pointer;
   }
 
-  .details summary:focus-visible {
-    outline: 2px solid #0a84ff;
-  }
-
   .details ul {
     max-height: 12rem;
     margin: 0.2rem 0 0;
@@ -177,9 +173,5 @@ const staying = $derived(messages.filter((message) => message.level !== "info"))
     font-size: 1rem;
     color: inherit;
     cursor: pointer;
-  }
-
-  button:focus-visible {
-    outline: 2px solid #0a84ff;
   }
 </style>
