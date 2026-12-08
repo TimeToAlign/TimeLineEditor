@@ -599,7 +599,7 @@ function closed(): void {
   input[type="url"],
   select {
     padding: var(--tilie-space-1) 0.35rem;
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     font: inherit;
   }
@@ -622,7 +622,7 @@ function closed(): void {
 
   button {
     padding: var(--tilie-space-1) var(--tilie-space-3);
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     background: var(--tilie-background);
     font: inherit;

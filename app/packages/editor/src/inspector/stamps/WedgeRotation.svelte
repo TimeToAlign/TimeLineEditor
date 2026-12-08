@@ -244,7 +244,7 @@ $effect(() => () => {
     max-width: 3rem;
     padding: 0;
     transform: translateX(-50%);
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     background: var(--tilie-surface);
     font: inherit;
@@ -266,7 +266,7 @@ $effect(() => () => {
 
   .default {
     padding: 0.1rem var(--tilie-space-2);
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     background: var(--tilie-surface);
     font: inherit;

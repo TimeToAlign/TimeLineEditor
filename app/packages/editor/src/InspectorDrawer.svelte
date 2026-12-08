@@ -139,7 +139,7 @@ async function show(next: boolean): Promise<void> {
     right: 0;
     z-index: 10;
     padding: var(--tilie-space-2) var(--tilie-space-1);
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-right: none;
     border-radius: var(--tilie-radius) 0 0 var(--tilie-radius);
     background: var(--tilie-surface);

@@ -207,7 +207,7 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
     box-sizing: border-box;
     width: 100%;
     padding: var(--tilie-space-1) 0.4rem;
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     font: inherit;
     color: inherit;

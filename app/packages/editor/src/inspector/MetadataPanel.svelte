@@ -405,7 +405,7 @@ async function propose(at: Frame): Promise<void> {
 
   button {
     padding: 0.15rem var(--tilie-space-2);
-    border: 1px solid var(--tilie-border);
+    border: 1px solid var(--tilie-control-edge);
     border-radius: var(--tilie-radius);
     background: var(--tilie-background);
     font: inherit;

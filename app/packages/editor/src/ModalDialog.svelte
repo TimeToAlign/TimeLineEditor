@@ -154,7 +154,7 @@ function onclick(event: MouseEvent): void {
     /* A dialog's own buttons; the shared Button styles itself. */
     button:not(.tilie-button) {
       padding: var(--tilie-space-1) var(--tilie-space-3);
-      border: 1px solid var(--tilie-border);
+      border: 1px solid var(--tilie-control-edge);
       border-radius: var(--tilie-radius);
       background: var(--tilie-background);
       font: inherit;

@@ -141,7 +141,7 @@ const field: Attachment<HTMLInputElement> = (input) => {
   }
 
   button.name:hover {
-    border-color: var(--tilie-border);
+    border-color: var(--tilie-control-edge);
   }
 
   input.name {
