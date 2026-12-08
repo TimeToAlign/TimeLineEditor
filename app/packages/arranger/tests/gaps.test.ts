@@ -19,12 +19,12 @@ import {
   placeKeyText,
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { Drawing, GapEdge } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import { holdingOf } from "../src/boxes.ts";
 import { readingAt } from "../src/coordinates.ts";
 import { descriptorsOf, drawingOf } from "../src/drawing.ts";
-import type { GapContext, GapEdge, GapModes, GapSubject } from "../src/gaps.ts";
+import type { GapContext, GapModes, GapSubject } from "../src/gaps.ts";
 import {
   defaultsRemoval,
   defaultsStored,

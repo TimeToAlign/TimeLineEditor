@@ -25,8 +25,9 @@ import {
   toFloat,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
-import type { Drawing, ElisionExposure, ExposedGap, Run } from "@timetoalign/tilie-layout";
-import { lineAxes } from "@timetoalign/tilie-layout";
+import { lineAxes } from "./axes.ts";
+import type { ElisionExposure, ExposedGap, Run } from "./boxes.ts";
+import type { Drawing } from "./elements.ts";
 
 /** An edge of a gap: the start of its elided coordinates (its left edge) or their end (its right one). */
 export type GapEdge = "start" | "end";

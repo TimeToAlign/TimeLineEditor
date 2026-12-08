@@ -93,10 +93,10 @@ import {
   lineAxes,
   readsAcrossGroup,
   wedgeAt,
+  zeroOf,
 } from "@timetoalign/tilie-layout";
 import type { AffordanceSource, Covered, Stacking } from "./boxes.ts";
 import { raisedRoot, stackingOf } from "./boxes.ts";
-import { zeroOf } from "./cardAxis.ts";
 import { gapAt } from "./gaps.ts";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";

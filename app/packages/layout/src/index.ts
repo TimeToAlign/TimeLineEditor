@@ -44,6 +44,8 @@ export type {
   ExposedGap,
   Run,
 } from "./boxes.ts";
+export type { AxisBase, CardAxis, GapEdge } from "./cardAxis.ts";
+export { cardAxisAt, cardAxisOf, exposureAt, windowAxis, zeroOf } from "./cardAxis.ts";
 export type { Style } from "./cascade.ts";
 export { Cascade, INITIAL_STYLE } from "./cascade.ts";
 export { G, GAP_LINE_STROKE } from "./constants.ts";

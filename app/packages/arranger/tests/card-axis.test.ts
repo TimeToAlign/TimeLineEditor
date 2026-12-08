@@ -8,8 +8,8 @@ import type { View } from "@timetoalign/tilie-core";
 import { placeKeyText } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { cardAxisAt, zeroOf } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
-import { cardAxisAt, zeroOf } from "../src/cardAxis.ts";
 import { drawingOf } from "../src/drawing.ts";
 import { A, blockIn, changed, metrics, placed, viewOf } from "./support.ts";
 

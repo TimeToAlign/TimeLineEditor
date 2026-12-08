@@ -36,10 +36,8 @@
 
 import type { Subject } from "@timetoalign/tilie-arranger";
 import {
-  cardAxisAt,
   defaultsRemoval,
   defaultsStored,
-  exposureAt,
   piecesOf,
   stretchText,
 } from "@timetoalign/tilie-arranger";
@@ -96,6 +94,7 @@ import {
   toRational,
 } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, DrawnBox, ElisionExposure, ExposedGap } from "@timetoalign/tilie-layout";
+import { cardAxisAt, exposureAt } from "@timetoalign/tilie-layout";
 import type { Declaration, Selector } from "@timetoalign/timetoshare";
 import { ELISION_DISPLAY } from "@timetoalign/timetoshare";
 import type { Result } from "./problems.ts";

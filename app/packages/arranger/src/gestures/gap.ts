@@ -7,12 +7,12 @@
 import type { Granularity, View } from "@timetoalign/tilie-core";
 import { findTimeline, samePlaceKey } from "@timetoalign/tilie-core";
 import type { Real } from "@timetoalign/tilie-core/numbers";
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { Drawing, GapEdge } from "@timetoalign/tilie-layout";
 import { lineAxes } from "@timetoalign/tilie-layout";
 import { HIT_TOLERANCE } from "../coordinates.ts";
 import { drawingOf, nodePosition } from "../drawing.ts";
 import type { Viewport } from "../focus.ts";
-import type { GapChange, GapContext, GapEdge, GapModes, GapPiece, GapSubject } from "../gaps.ts";
+import type { GapChange, GapContext, GapModes, GapPiece, GapSubject } from "../gaps.ts";
 import { gapCommand, gapDrag, piecesOf, stretchText, subjectOf } from "../gaps.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import type { BlockNode } from "../node.ts";

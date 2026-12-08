@@ -12,9 +12,10 @@ import {
   isCommandError,
   NOTHING_SELECTED,
 } from "@timetoalign/tilie-core";
+import type { GapEdge } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import { LEVELS } from "../src/containers.ts";
-import type { GapEdge, GapModes } from "../src/gaps.ts";
+import type { GapModes } from "../src/gaps.ts";
 import { piecesOf } from "../src/gaps.ts";
 import type { GapLive } from "../src/gestures/gap.ts";
 import { gapGesture } from "../src/gestures/gap.ts";

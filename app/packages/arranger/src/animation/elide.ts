@@ -39,11 +39,10 @@ import type {
   Run,
   TextMeasure,
 } from "@timetoalign/tilie-layout";
-import { boundsOf, lineAxes } from "@timetoalign/tilie-layout";
+import { boundsOf, lineAxes, zeroOf } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { attributeText } from "@timetoalign/tilie-writers";
 import { isItem, keyedBox } from "../boxes.ts";
-import { zeroOf } from "../cardAxis.ts";
 import { holdsAt } from "../coordinates.ts";
 import { raiseUnfold } from "./raise.ts";
 import {

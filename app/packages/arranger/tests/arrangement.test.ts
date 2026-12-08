@@ -19,10 +19,10 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { cardAxisAt } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import type { ArrangedDrop, NodeDrag } from "../src/blockDrag.ts";
 import { arrangedDrop, BlockDrag } from "../src/blockDrag.ts";
-import { cardAxisAt } from "../src/cardAxis.ts";
 import type { Arranged } from "../src/containers.ts";
 import { arrangedOf, LEVELS, rulesOf } from "../src/containers.ts";
 import { drawingOf, nodePosition } from "../src/drawing.ts";

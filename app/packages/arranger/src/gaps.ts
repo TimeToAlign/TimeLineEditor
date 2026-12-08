@@ -48,22 +48,20 @@ import {
   toRational,
 } from "@timetoalign/tilie-core/numbers";
 import type {
+  CardAxis,
   Drawing,
   ElisionElement,
   ElisionExposure,
   ExposedGap,
+  GapEdge,
   StoredWidth,
   WidthForm,
 } from "@timetoalign/tilie-layout";
-import { lineAxes, widthAs } from "@timetoalign/tilie-layout";
+import { cardAxisOf, lineAxes, widthAs, zeroOf } from "@timetoalign/tilie-layout";
 import type { DrawingPoint, Stacking } from "./boxes.ts";
 import { keyedBox, raisedRoot, stackingOf } from "./boxes.ts";
-import type { CardAxis, GapEdge } from "./cardAxis.ts";
-import { cardAxisOf, zeroOf } from "./cardAxis.ts";
 import { axisValue, exactOn, max, min, snappedOn, timelineTargets } from "./edgeValues.ts";
 import type { BlockNode } from "./node.ts";
-
-export type { GapEdge } from "./cardAxis.ts";
 
 /**
  * One piece of an elision a drawing draws: its element, where it lies among
