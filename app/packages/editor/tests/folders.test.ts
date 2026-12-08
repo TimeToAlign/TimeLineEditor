@@ -338,6 +338,23 @@ describe("tilie PATH after a restore", () => {
     expect(blocks()).toEqual([[false, undefined, undefined]]);
   });
 
+  it("opens nothing when unmounted while the restore question is open", async () => {
+    await keepRecoverable();
+    start("/#token=t&folder=LayerIt", rootFiles());
+    expect((await asked()).question.startsWith("Restore the unsaved workspace")).toBe(true);
+    await vi.waitFor(() => expect(hook().health()).not.toBe(null), SETTLED);
+    const requests = vi.mocked(fetch);
+    const before = requests.mock.calls.length;
+    if (app !== undefined) unmount(app);
+    app = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const paths = requests.mock.calls
+      .slice(before)
+      .map(([input]) => new URL(String(input), "http://127.0.0.1/").pathname)
+      .filter((path) => path === "/api/folders" || path === "/api/files");
+    expect(paths).toEqual([]);
+  });
+
   it("opens the manifest into the empty workspace when the restore is discarded", async () => {
     await keepRecoverable();
     start(`/#token=t&folder=LayerIt&open=${STEP}`, rootFiles());

@@ -776,13 +776,17 @@ async function checkHealth(calls: Server): Promise<void> {
   }
   if (matchesShown) void session.loadNamedTables();
   const asked = untrack(() => opening);
-  if (asked === null || serverFiles === null) return;
+  if (asked === null || serverFiles === null || unmounted) return;
   // A restore answered after the opening would replace what it opened.
   await autosaving?.settled;
+  // Unmounted meanwhile (the autosave's stop settles the question): the session is gone.
+  if (unmounted) return;
   void openAtStart(asked);
 }
 
 let autosaving: Autosaving | null = null;
+/** Set when the editor is unmounted: what the startup was still waiting for opens nothing. */
+let unmounted = false;
 
 onMount(() => {
   if (autofocus) canvas?.focus();
@@ -798,6 +802,7 @@ onMount(() => {
   }
   if (client !== null) void checkHealth(client);
   return () => {
+    unmounted = true;
     autosaving?.stop();
     session.dispose();
     messages.dispose();

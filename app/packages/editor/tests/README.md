@@ -880,6 +880,12 @@ user saw, and each block records the folder it came from.
    restore question opens the manifest into the then empty workspace
    asking nothing, as item 1. Before, the opening ran as soon as the health
    check answered and a Restore answered later dropped it without a word.
+   Unmounted while the restore question is open (the health check
+   answered), the page opens nothing: the unmount stops the autosave,
+   which settles the question, and the server sees no request after the
+   unmount (0 requests to `/api/folders` and `/api/files` within 50 ms of
+   it, at `/#token=t&folder=LayerIt`, which would list the folder at once).
+   Before, the opening ran against the disposed session.
 
 ## The import dialog (`import-dialog.test.ts`)
 
