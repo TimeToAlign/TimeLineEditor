@@ -201,6 +201,12 @@ interface Props {
    */
   onrefuse?: (text: string) => void;
   /**
+   * Called with the text of every failed server operation the canvas
+   * started (the flow editor's Recompute). The canvas shows none of them
+   * itself; its host shows each where it shows its messages.
+   */
+  onfail?: (text: string) => void;
+  /**
    * The pane this canvas's drawings are fitted to, which the canvas measures:
    * given by a host that draws the same blocks beside it (the inspector),
    * so both draw at it; the canvas's own when not given.
@@ -244,6 +250,7 @@ let {
   onmatchstamppin,
   onmatches,
   onrefuse,
+  onfail,
   pane = new Pane(),
   flows,
   confirmDelete,
@@ -378,6 +385,7 @@ const flowSession = new FlowEditorSession({
   store: () => store,
   dispatch: (command) => dispatch(command),
   refuse: (message) => onrefuse?.(message),
+  fail: (message) => onfail?.(message),
   drawing: (block) => nodes.byId.get(block)?.data.drawing,
   server: () => flows,
 });

@@ -936,6 +936,7 @@ if (withTestHook) {
         {matches}
         {pinnedMatchStamp}
         onrefuse={(text) => post("info", text)}
+        onfail={(text) => post("error", text)}
         confirmDelete={(question) => askDeletion(ask, question)}
         onmatchstamppin={(pin) => drawer?.pinMatchStamp(pin)}
         onmatches={(shown) => {

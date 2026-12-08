@@ -600,6 +600,39 @@ describe("the flow editor's pane", () => {
     expect(document.querySelector('[data-testid="flow-findings-failure"]')).toBeNull();
   });
 
+  it("reports a Recompute the server failed as a failure, never as a refusal", async () => {
+    store = storeOf(viewOf({ id: A, fixture: "flow/virtual_cards", x: 40, y: 80 }));
+    const flows: FlowServer = {
+      withFlowMaps: async () => {
+        throw new Error("timetoalign cannot play the jump 'jump_1'");
+      },
+      findings: async () => new Map(),
+    };
+    const refusals: string[] = [];
+    const failures: string[] = [];
+    mounted = mount(Harness, {
+      target: document.body,
+      props: {
+        store,
+        metrics,
+        flows,
+        onrefuse: (text: string) => refusals.push(text),
+        onfail: (text: string) => failures.push(text),
+      },
+    });
+    await settle();
+    const refusal = store.open(allegro, "flow");
+    if (refusal !== null) throw new Error(refusal.message);
+    flushSync();
+    await settle();
+    button("Recompute").click();
+    await settle();
+    expect(failures).toEqual([
+      "The flows could not be recomputed: timetoalign cannot play the jump 'jump_1'",
+    ]);
+    expect(refusals).toEqual([]);
+  });
+
   it("says why no findings are shown where the server refuses them", async () => {
     store = storeOf(viewOf({ id: A, fixture: "flow/virtual_cards", x: 40, y: 80 }));
     const flows: FlowServer = {

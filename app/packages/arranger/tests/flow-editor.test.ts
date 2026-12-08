@@ -426,8 +426,8 @@ describe("the pane as drawn", () => {
 
 /**
  * A flow editor open on `allegro` of `from` (block A of `flow/virtual_cards`
- * by default), its session, and what it dispatched and reported; `server`
- * its flow routes.
+ * by default), its session, and what it dispatched, reported as refused
+ * (`said`) and reported as failed (`failed`); `server` its flow routes.
  */
 function opened(
   server?: FlowServer,
@@ -438,11 +438,13 @@ function opened(
   target: FlowTarget;
   sent: Command[];
   said: string[];
+  failed: string[];
 } {
   const store = storeOf(from);
   expect(store.open(allegro, "flow")).toBeNull();
   const sent: Command[] = [];
   const said: string[] = [];
+  const failed: string[] = [];
   const session = new FlowEditorSession({
     store: () => store,
     dispatch(command) {
@@ -452,6 +454,7 @@ function opened(
       return refused === null;
     },
     refuse: (message) => said.push(message),
+    fail: (message) => failed.push(message),
     drawing: (id) => {
       const shown = store.view.blocks[id];
       return shown === undefined ? undefined : drawingOf(shown, store.view.graphical, metrics);
@@ -466,6 +469,7 @@ function opened(
     target: { session: innermost.session, block: A, root: ROOT },
     sent,
     said,
+    failed,
   };
 }
 
@@ -881,6 +885,29 @@ describe("findings", () => {
 
 describe("recompute", () => {
   const manifest = block.manifest;
+
+  it("reports a failed request as a failure and an unchanged answer as a notice", async () => {
+    let fail = true;
+    const server: FlowServer = {
+      withFlowMaps: async (manifest) => {
+        if (fail) throw new Error("timetoalign cannot play the jump 'jump_1'");
+        return manifest;
+      },
+      findings: async () => new Map(),
+    };
+    const { store, session, target, said, failed } = opened(server);
+    const entries = store.entries.length;
+    await session.recompute(target);
+    expect(failed).toEqual([
+      "The flows could not be recomputed: timetoalign cannot play the jump 'jump_1'",
+    ]);
+    expect(said).toEqual([]);
+    expect(store.entries.length).toBe(entries);
+    fail = false;
+    await session.recompute(target);
+    expect(said).toEqual(["The computed FlowMaps are up to date"]);
+    expect(failed).toHaveLength(1);
+  });
 
   it("stores nothing where the server's flows are the manifest's", () => {
     expect(recomputeCommands(manifest, A, ROOT, manifest)).toEqual([]);

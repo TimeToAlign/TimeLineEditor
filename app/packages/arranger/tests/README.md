@@ -3096,6 +3096,18 @@ screen and stands whole in its title).
     provenance as before, and the virtual timelines applying them with the
     new played lengths: `allegro_default` `[3241, 1]` (2 × (953/2 + 1144)),
     `allegro_single` `[1644, 1]` (the whole written axis).
+12. What Recompute reports goes to the host by what the user lost (the
+    editor's message levels): a server rejecting with "timetoalign cannot
+    play the jump 'jump_1'" is a failed server operation, reported once
+    through `fail` as "The flows could not be recomputed: timetoalign
+    cannot play the jump 'jump_1'", nothing through `refuse` and nothing
+    stored; an answer equal to the manifest is a notice, reported through
+    `refuse` as "The computed FlowMaps are up to date" and nothing more
+    through `fail`. Every other report of the session (a drop refused, a
+    step the store refused) is a refusal and goes through `refuse`. On the
+    canvas the two arrive at the host as `onrefuse` and `onfail`
+    (`flow-editor-pane.test.ts`: Recompute pressed with that server
+    rejecting calls `onfail` once with that text and `onrefuse` never).
 
 **Carrying a twin.** Its opacity is a function of the pointer's distance
 `d` (screen pixels) inside the editor's border (`twinOpacity`): `0.2 +

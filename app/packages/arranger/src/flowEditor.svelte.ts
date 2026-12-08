@@ -44,8 +44,10 @@ export interface FlowEditorHost {
   store(): Store;
   /** Runs a command; reports a refusal and answers `false`. */
   dispatch(command: Command): boolean;
-  /** Reports a refusal or a notice to the canvas's host. */
+  /** Reports a refused change or a notice to the canvas's host. */
   refuse(message: string): void;
+  /** Reports a failed server operation to the canvas's host. */
+  fail(message: string): void;
   /** The drawing of block `block` as the canvas shows it; `undefined` where it shows none. */
   drawing(block: BlockId): Drawing | undefined;
   /** The server's flow routes; `undefined` without a server. */
@@ -382,8 +384,8 @@ export class FlowEditorSession {
   /**
    * Recompute: the server writes the flows of the root into the manifest,
    * and what changed is stored (`recomputeCommands`), command by command,
-   * stopping at the first refusal; a notice where nothing changed, the
-   * server's message where it fails. Then the findings are asked again
+   * stopping at the first refusal; a notice where nothing changed (`refuse`),
+   * the server's message where it fails (`fail`). Then the findings are asked again
    * (`askFindings`).
    */
   async recompute(target: FlowTarget): Promise<void> {
@@ -406,7 +408,7 @@ export class FlowEditorSession {
     try {
       answer = await server.withFlowMaps(manifest, target.root);
     } catch (error) {
-      this.#host.refuse(`The flows could not be recomputed: ${messageOf(error)}`);
+      this.#host.fail(`The flows could not be recomputed: ${messageOf(error)}`);
       return;
     }
     const now = this.#manifest(target);

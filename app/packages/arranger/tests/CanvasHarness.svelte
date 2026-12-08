@@ -20,6 +20,7 @@ let {
   matches: initialMatches = [],
   onmatchstamppin = () => {},
   onrefuse = () => {},
+  onfail = () => {},
   flows,
 }: {
   store: Store;
@@ -30,6 +31,7 @@ let {
   matches?: readonly MatchOverlayInput[];
   onmatchstamppin?: (pin: MatchStampPin | null) => void;
   onrefuse?: (text: string) => void;
+  onfail?: (text: string) => void;
   flows?: FlowServer;
 } = $props();
 
@@ -116,6 +118,7 @@ export function pin(next: Pin | null): void {
     {pinnedMatchStamp}
     {onmatchstamppin}
     {onrefuse}
+    {onfail}
     {flows}
   />
 </div>
