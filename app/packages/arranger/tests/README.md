@@ -3147,7 +3147,11 @@ right of the pointer (`dropIndex`), else at the end.
 jsdom on that store, the viewport at the identity, so a client point is
 a canvas point; block A at (40, 80), scale 1, the grid 8 and snapping): opening the flow editor shows the pane with four
 rows in the order above and Recompute disabled, saying "Recomputing needs
-a server", with no server; Add + shows the new row with Done and Cancel;
+a server", with no server; Add + shows the new row with Done and Cancel.
+Every action button of the pane is the shared `Button`, plain and small
+(`data-variant="plain"`, class `small`): Add + and Recompute in the head,
+Edit and Place as card on a hand-made row, Insert on another row while a
+row is edited, and "+ Gap" in the edited row; an entry is no such button. Then
 Enter on entry 0 of `default` lands it (the `add` of item 2's form with
 `section_a`); a press on the card's region brace moved past the click
 distance and released over the pane but outside the new row writes

@@ -15,7 +15,7 @@
  * (`claimed`) are set apart: the row bold and its group marked by a bar on
  * the left.
  */
-import { SegmentedControl } from "@timetoalign/tilie-arranger";
+import { Button, SegmentedControl } from "@timetoalign/tilie-arranger";
 import { postOf } from "../../messages.svelte.ts";
 import type { Format, Text } from "../formats.svelte.ts";
 import { FORMAT_LABELS, FORMATS, isLoaded, loadCodec } from "../formats.svelte.ts";
@@ -251,9 +251,7 @@ async function copy(copied: string, what: string): Promise<void> {
       {:else if text?.ok}
         {@const written = text.text}
         <div class="text-head">
-          <button type="button" class="action" onclick={() => copy(written, `the ${label}`)}
-            >Copy</button
-          >
+          <Button size="small" onclick={() => copy(written, `the ${label}`)}>Copy</Button>
         </div>
         <pre aria-label="{words.stamp} as {label}">{written}</pre>
       {/if}

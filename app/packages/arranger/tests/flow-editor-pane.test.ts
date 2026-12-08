@@ -210,11 +210,29 @@ describe("the flow editor's pane", () => {
     expect(button("Recompute").disabled).toBe(true);
     expect(one('[data-testid="flow-pane"]').textContent).toContain("Recomputing needs a server");
     expect(document.querySelector('[data-testid="flow-draft"]')).toBeNull();
+    /** Whether `element` is the shared Button, plain and small. */
+    const plainSmall = (element: HTMLButtonElement): boolean =>
+      element.dataset.variant === "plain" && element.classList.contains("small");
+    const byHand = one('[data-flow-map="by_hand"]');
+    expect(
+      [
+        button("Add +"),
+        button("Recompute"),
+        button("Edit", byHand),
+        button("Place as card", byHand),
+      ].map(plainSmall),
+    ).toEqual([true, true, true, true]);
     button("Add +").click();
     await settle();
     const draft = one('[data-testid="flow-draft"]');
     expect(button("Done", draft)).toBeDefined();
     expect(button("Cancel", draft)).toBeDefined();
+    expect([button("Insert", byHand), button("+ Gap", draft)].map(plainSmall)).toEqual([
+      true,
+      true,
+    ]);
+    const entry = one('[data-flow-map="default"] [data-testid="flow-entry"]') as HTMLButtonElement;
+    expect(entry.dataset.variant).toBeUndefined();
   });
 
   it("lands an entry with Enter, and Cancel undoes it", async () => {

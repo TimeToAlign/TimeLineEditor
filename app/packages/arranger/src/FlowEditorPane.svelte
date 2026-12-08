@@ -30,6 +30,7 @@ import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Viewport } from "@xyflow/svelte";
 import { ViewportPortal } from "@xyflow/svelte";
 import { isAffordance } from "./boxes.ts";
+import Button from "./controls/Button.svelte";
 import EditPair from "./controls/EditPair.svelte";
 import type { Draft, FlowEditorSession, FlowTarget } from "./flowEditor.svelte.ts";
 import type { Dragged, FlowEntry } from "./flowEditor.ts";
@@ -638,7 +639,7 @@ function focusInput(element: HTMLInputElement): void {
 {/snippet}
 
 {#snippet gapControl()}
-  <button type="button" onclick={addGap}>+ Gap</button>
+  <Button size="small" onclick={addGap}>+ Gap</Button>
   {#if gap !== null}
     <label class="gap">
       {gap.index === null ? "Gap length" : `Length of gap ${gap.index + 1}`}
@@ -654,7 +655,7 @@ function focusInput(element: HTMLInputElement): void {
         {@attach focusInput}
       />
     </label>
-    <button type="button" onclick={writeGap}>{gap.index === null ? "Add gap" : "Set gap"}</button>
+    <Button size="small" onclick={writeGap}>{gap.index === null ? "Add gap" : "Set gap"}</Button>
     {#if gap.error !== null}<span class="problem" role="alert">{gap.error}</span>{/if}
   {/if}
 {/snippet}
@@ -692,15 +693,15 @@ function focusInput(element: HTMLInputElement): void {
         {@render gapControl()}
       {:else}
         {#if draft !== null}
-          <button
-            type="button"
+          <Button
+            size="small"
             onclick={() => session.land(target, { kind: "row", flowMap: row.row.id })}
-            >Insert</button
+            >Insert</Button
           >
         {:else if !row.row.computed}
-          <button type="button" onclick={() => edit(row)}>Edit</button>
+          <Button size="small" onclick={() => edit(row)}>Edit</Button>
         {/if}
-        <button type="button" onclick={() => placeAtRow(row)}>Place as card</button>
+        <Button size="small" onclick={() => placeAtRow(row)}>Place as card</Button>
       {/if}
       {#if row.problem !== null}<span class="problem" role="status">{row.problem}</span>{/if}
     </div>
@@ -780,15 +781,13 @@ function focusInput(element: HTMLInputElement): void {
     style:font-size="{PANE_FONT_SIZE * s}px"
   >
     <div class="pane-head" style:height="{PANE_HEAD * s}px">
-      <button type="button" onclick={addRow} disabled={draft !== null}
-        >Add +</button
-      >
-      <button
-        type="button"
+      <Button size="small" onclick={addRow} disabled={draft !== null}>Add +</Button>
+      <Button
+        size="small"
         onclick={() => void session.recompute(target)}
         disabled={!server || session.recomputing}
         aria-describedby={server ? undefined : "tilie-flow-no-server"}
-        >{session.recomputing ? "Recomputing…" : "Recompute"}</button
+        >{session.recomputing ? "Recomputing…" : "Recompute"}</Button
       >
       {#if !server}
         <span class="reason" id="tilie-flow-no-server">Recomputing needs a server</span>
@@ -960,7 +959,9 @@ function focusInput(element: HTMLInputElement): void {
     top: 0;
     padding: 0;
     border: none;
+    border-radius: 3px;
     background: transparent;
+    font: inherit;
     cursor: grab;
     touch-action: none;
   }
@@ -1004,21 +1005,6 @@ function focusInput(element: HTMLInputElement): void {
     outline-offset: -2px;
   }
 
-  button {
-    padding: 0 0.5em;
-    border: 1px solid var(--tilie-border, #c8c8c8);
-    border-radius: 3px;
-    background: var(--tilie-background, #fafafa);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  button:focus-visible,
   input:focus-visible {
     outline: 2px solid var(--tilie-selection, #0a84ff);
     outline-offset: 1px;
