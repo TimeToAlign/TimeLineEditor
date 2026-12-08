@@ -1503,3 +1503,52 @@ describe("reads under way", () => {
     ]);
   });
 });
+
+describe("a load that throws", () => {
+  /** A session over one block "A", its table's file asked through `ask`; what it posted. */
+  function throwing(ask: AskTables) {
+    const posted: Posted = [];
+    const calls: TableRequest[] = [];
+    const opened = new WorkspaceSession({
+      post: (level, text) => void posted.push([level, text]),
+      author: () => DEFAULT_USER.name,
+      matchClaims: serving().server,
+      askTables: async (request) => {
+        calls.push(request);
+        return ask(request);
+      },
+      computes: () => true,
+    });
+    const manifest = { ...tableManifest(), name: "A" };
+    expect(
+      opened.store.dispatch({
+        type: "add",
+        into: {},
+        block: { id: "000000000a", manifest, x: 0, y: 0, index: "a0" },
+      }),
+    ).toBeNull();
+    return { opened, posted, calls };
+  }
+
+  it("is posted once as an error, and Show matches never rejects", async () => {
+    const { opened, posted, calls } = throwing(async () => {
+      throw new Error("the dialog broke");
+    });
+    await expect(opened.loadNamedTables()).resolves.toBeUndefined();
+    expect(posted).toEqual([["error", "The MatchClaim tables were not loaded: the dialog broke"]]);
+    expect(opened.tables.pending("000000000a")).toBe(null);
+    await opened.loadNamedTables();
+    expect(calls.length).toBe(2);
+  });
+
+  it("says so for a folder chosen where the question asked for a table", async () => {
+    const { opened, posted } = throwing(async () => ({ folder: heldFolder("f", {}, []) }));
+    await expect(opened.loadNamedTables()).resolves.toBeUndefined();
+    expect(posted).toEqual([
+      [
+        "error",
+        "The MatchClaim tables were not loaded: a folder was chosen where the question asked for a table",
+      ],
+    ]);
+  });
+});
