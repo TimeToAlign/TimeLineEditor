@@ -1,8 +1,7 @@
 <script lang="ts">
-import { attributeText } from "@timetoalign/tilie-writers";
-import { ViewportPortal } from "@xyflow/svelte";
-import type { MatchLayer } from "./matches.ts";
+import type { MatchLayer } from "@timetoalign/tilie-writers";
 import {
+  attributeText,
   fadedPathsOf,
   HOVERED_STROKE,
   MATCH_DASH,
@@ -10,7 +9,8 @@ import {
   POTENTIAL_OPACITY,
   POTENTIAL_STROKE,
   pathOf,
-} from "./matches.ts";
+} from "@timetoalign/tilie-writers";
+import { ViewportPortal } from "@xyflow/svelte";
 
 /**
  * "Show matches": per block, the potential MatchStamps' cross-section lines

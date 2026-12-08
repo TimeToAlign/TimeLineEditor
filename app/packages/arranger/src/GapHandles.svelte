@@ -14,13 +14,11 @@
  */
 import type { ElementAddress, Granularity } from "@timetoalign/tilie-core";
 import { placeKeyText } from "@timetoalign/tilie-core";
-import type { GapEdge, GapPiece } from "@timetoalign/tilie-layout";
-import { piecesOf } from "@timetoalign/tilie-layout";
+import type { GapEdge, GapModes, GapPiece } from "@timetoalign/tilie-layout";
+import { piecesOf, subjectOf } from "@timetoalign/tilie-layout";
 import { useStore, ViewportPortal } from "@xyflow/svelte";
 import type { Attachment } from "svelte/attachments";
 import EdgeHandle from "./EdgeHandle.svelte";
-import type { GapModes } from "./gaps.ts";
-import { subjectOf } from "./gaps.ts";
 import type { GestureOptions } from "./gesture.ts";
 import { pointerGesture } from "./gesture.ts";
 import type { GapHost, GapLive } from "./gestures/gap.ts";

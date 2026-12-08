@@ -1,10 +1,10 @@
 import { addressKey } from "@timetoalign/tilie-core";
 import type { BandBox, Drawing, Holding, Hover, TextMeasure } from "@timetoalign/tilie-layout";
 import { isBand, isHoveredBand, showsContainedSelection } from "@timetoalign/tilie-layout";
+import type { MatchPaint } from "@timetoalign/tilie-writers";
+import { OUT_OF_DATE_MARK } from "@timetoalign/tilie-writers";
 import type { Entry } from "./entries.svelte.ts";
 import { isBoxShape } from "./entries.svelte.ts";
-import type { MatchPaint } from "./matches.ts";
-import { OUT_OF_DATE_MARK } from "./matches.ts";
 
 /**
  * The marks a block node draws over its drawing, five kinds: a box holding

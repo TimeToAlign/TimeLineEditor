@@ -447,7 +447,7 @@ function chunkKeyOf(chunk: Extract<ResolvedAddress, { readonly kind: "chunk" }>)
  * own address or by its card's: its statement withdrawn, its FlowMap kept
  * (the Properties tab's "Delete virtual timeline"; Delete on the canvas
  * only hides a virtual card). Where other virtual timelines are made from
- * it, the arranger's `deleteQuestion` asks first (`askDeletion`). `null`
+ * it, core's `deleteQuestion` asks first (`askDeletion`). `null`
  * for any other selection.
  */
 export function virtualDeletionOf(subjects: readonly Subject[]): RemoveCommand | null {

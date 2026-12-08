@@ -7,7 +7,7 @@
 import type { AnchorIndex, ClaimTimeline, ClaimValues } from "@timetoalign/tilie-core";
 import { anchorIndexOf, checkMatchStamp, matchClaimColumns } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
-import type { NamedComparison } from "../src/matches.ts";
+import type { NamedComparison } from "@timetoalign/tilie-writers";
 
 /** A value of a claim's side, as core's `ClaimValues` takes it. */
 type Value = NonNullable<ClaimValues["start"]>[number];

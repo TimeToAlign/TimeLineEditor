@@ -1,6 +1,6 @@
 <script lang="ts">
+import type { MatchFlagGroup } from "@timetoalign/tilie-writers";
 import Flag from "./Flag.svelte";
-import type { MatchFlagGroup } from "./matches.ts";
 
 interface Props {
   /**

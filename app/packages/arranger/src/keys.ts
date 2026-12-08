@@ -33,9 +33,11 @@ import {
   zOrderCommand,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Arranged, GapEdge, PaneSource } from "@timetoalign/tilie-layout";
+import type { Arranged, GapEdge, GapModes, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockIndexCommand,
+  gapCommand,
+  gapStep,
   isDefaultGap,
   isGap,
   itemArrangementCommand,
@@ -45,14 +47,13 @@ import {
   shownItemOrder,
   steppedItems,
   steppedOrder,
+  subjectOf,
 } from "@timetoalign/tilie-layout";
 import type { LevelRules, ResizeMode } from "@timetoalign/tilie-writers";
 import { drawingOf, nudgeCommand } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
 import { bandStepCommand } from "./bands.ts";
-import type { GapModes } from "./gaps.ts";
-import { gapCommand, gapStep, subjectOf } from "./gaps.ts";
 
 /**
  * Whether `address` names cards that are ancestor cards alone (`docs/drawing.md` in TimeToShare,

@@ -2,11 +2,10 @@
 
 import type { Address, BlockId, Command, IdMinter, View } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
-import type { LevelRules } from "@timetoalign/tilie-writers";
+import type { LevelRules, MatchPaint } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { createContext } from "svelte";
 import type { GestureSlot } from "./gesture.ts";
-import type { MatchPaint } from "./matches.ts";
 
 /**
  * What a block is drawn with while a gesture is under way, before anything

@@ -7,11 +7,9 @@
 import type { ClaimTimeline, ClaimValues } from "@timetoalign/tilie-core";
 import { anchorIndexOf, matchClaimColumns } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
-import { drawingOf } from "@timetoalign/tilie-writers";
-import { describe, expect, it } from "vitest";
-import type { Point } from "../src/gesture.ts";
-import type { Screen } from "../src/matches.ts";
+import type { Screen } from "@timetoalign/tilie-writers";
 import {
+  drawingOf,
   matchFlag,
   matchHitAt,
   matchLinesOf,
@@ -19,7 +17,9 @@ import {
   overlayOf,
   pathOf,
   stampOverlay,
-} from "../src/matches.ts";
+} from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
+import type { Point } from "../src/gesture.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
 
 const TIMELINES: readonly ClaimTimeline[] = [

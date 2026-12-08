@@ -2055,7 +2055,7 @@ null}}}]}`, which the store accepts, the four virtual timelines kept;
 leaving `allegro_by_hand` and `allegro_single`; "Cancel" and `null`
 give `null`. The root `allegro` deleted (`remove` [A: allegro], without
 `again`) is asked with the three answers too, and "Hide instead" gives
-the arranger's `rootDisplayCommand(A, "allegro", true)`, which the store
+core's `rootDisplayCommand(A, "allegro", true)`, which the store
 accepts, `allegro` kept and hidden (`rootHidden`). **No "Delete all"
 where core refuses it:** with `again` and `loop` added (one more `add`
 into `allegro` of the FlowMap `{chunks: ["again"]}` with the ID `loop`,
@@ -3103,7 +3103,7 @@ each ungrouped root's card, then each virtual timeline no group names,
 whose card is drawn only while the block's `places` holds its ID (section
 8.10). A virtual timeline's row and a root's row have a Visible checkbox:
 a virtual card is hidden as Delete on the canvas hides it (its place
-unstated, the arranger's `hideCommand`), a root by the one rule the
+unstated, core's `hideCommand`), a root by the one rule the
 deletion dialog's "Hide instead" writes for it (the arranger's
 `rootDisplayCommand`: `display: none` on its card, its line and its five
 bands, section 2.4), and both are shown again from here; a frame is drawn
@@ -3470,12 +3470,12 @@ of the first row then sends one `remove` of the first minted ID, leaving
 two rows. Three undos give Automatic ticked, Proportional and three
 derived gaps back: the click is two journal entries, the store and then the
 mode, so two undos undo it (the third undoes the `×`). Where the derived
-gaps cannot be stored (the arranger's `defaultsStored` answers "The
+gaps cannot be stored (layout's `defaultsStored` answers "The
 automatic elisions cannot be stored."), unticking is refused as a whole, so
 the view does not jump. No manifest the schema accepts gives such a gap
-(every derived edge lies exactly on its axis), so the test has the
-arranger answer that refusal (a pass-through mock of the arranger's entry,
-answering as the arranger does everywhere else): `piece` (inside) reads
+(every derived edge lies exactly on its axis), so the test has
+layout answer that refusal (a pass-through mock of layout's entry,
+answering as layout does everywhere else): `piece` (inside) reads
 ticked, no commands and that reason; mounted, its click dispatches nothing,
 the journal keeps its length, the box stays ticked, the mode reads
 Proportional, the three gaps still read "derived", and the timeline's block
@@ -3696,7 +3696,7 @@ elisions are card elisions of its placed card where no group holds it,
 edited as an ungrouped root's are, and group elisions of each frame that
 holds it as a member otherwise. The oracle is that rule and the virtual
 timeline's stated length, unit and name; the drawing is layout's, the
-stretches written by the arranger's `stretchText` as every row is.
+stretches written by layout's `stretchText` as every row is.
 - **A placed virtual card.** `flow/virtual_cards` (`allegro_default`
   "Allegro, default", fraction quarters, 4241/2, in no group) with its
   card placed by one `set` of its `place` `{scale: 1}`: the root's block

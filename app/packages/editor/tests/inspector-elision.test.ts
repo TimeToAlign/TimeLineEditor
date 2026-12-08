@@ -4,7 +4,7 @@
  * derived in `README.md` ("The Elisions tab").
  */
 
-import { defaultsStored, liveStore, Pane, stretchText } from "@timetoalign/tilie-arranger";
+import { liveStore, Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -20,7 +20,7 @@ import { findTimeline, selectionOf } from "@timetoalign/tilie-core";
 import { virtualDrawing } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
-import { draw } from "@timetoalign/tilie-layout";
+import { defaultsStored, draw, stretchText } from "@timetoalign/tilie-layout";
 import type { Subject } from "@timetoalign/tilie-writers";
 import { drawingOf, resolveSelection, styleLayers } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
@@ -46,10 +46,10 @@ import { holder } from "./holder.svelte.ts";
 import { blockId, posting, providing, storeMints, storeOf, withElisionMode } from "./support.ts";
 
 const B = blockId(0);
-/** The arranger's entry as it is, `defaultsStored` answering as the arranger's until a test says otherwise. */
-vi.mock("@timetoalign/tilie-arranger", async (actual) => {
-  const arranger = await actual<typeof import("@timetoalign/tilie-arranger")>();
-  return { ...arranger, defaultsStored: vi.fn(arranger.defaultsStored) };
+/** Layout's entry as it is, `defaultsStored` answering as layout's until a test says otherwise. */
+vi.mock("@timetoalign/tilie-layout", async (actual) => {
+  const layout = await actual<typeof import("@timetoalign/tilie-layout")>();
+  return { ...layout, defaultsStored: vi.fn(layout.defaultsStored) };
 });
 
 const INSIDE = "groups/group_elided_inside";
@@ -1135,8 +1135,8 @@ describe("the Elisions tab", () => {
 
   it("refuses unticking Automatic as a whole where the derived gaps cannot be stored", async () => {
     const { defaultsStored: real } = await vi.importActual<
-      typeof import("@timetoalign/tilie-arranger")
-    >("@timetoalign/tilie-arranger");
+      typeof import("@timetoalign/tilie-layout")
+    >("@timetoalign/tilie-layout");
     const reason = "The automatic elisions cannot be stored.";
     vi.mocked(defaultsStored).mockImplementation(() => ({ refused: reason }));
     try {

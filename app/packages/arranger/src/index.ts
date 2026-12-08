@@ -17,25 +17,9 @@ export type { MeasureMapsAnswer } from "./coordinates.ts";
 export type { FlowServer } from "./flowEditor.svelte.ts";
 export type { FlowFindings } from "./flowEditor.ts";
 export type { Viewport } from "./focus.ts";
-export type { GapChange, GapSubject, StoredEntry } from "./gaps.ts";
-export {
-  defaultsRemoval,
-  defaultsStored,
-  gapCommand,
-  storedAs,
-  stretchText,
-  subjectOf,
-} from "./gaps.ts";
 export { whenIdle } from "./idle.ts";
 export type { KeyRow } from "./keys.ts";
 export { isTextInput, KEYS, keyLabels, within } from "./keys.ts";
 export type { LiveStore } from "./liveStore.svelte.ts";
 export { liveStore } from "./liveStore.svelte.ts";
-export type {
-  MatchOverlayInput,
-  MatchStampPin,
-  NamedComparison,
-  ScreenCoordinate,
-} from "./matches.ts";
-export { inScreenOrder, screenOrder, screenPlace } from "./matches.ts";
 export { PANE_SETTLE, Pane } from "./pane.ts";

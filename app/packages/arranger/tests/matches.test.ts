@@ -21,11 +21,16 @@ import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement, Drawing } from "@timetoalign/tilie-layout";
 import { groupCrossSections, lineAxes, raisedRoot, seenOn } from "@timetoalign/tilie-layout";
-import { drawingOf, holdingMatchStamp, ownerOf } from "@timetoalign/tilie-writers";
-import { describe, expect, it } from "vitest";
-import type { MatchLines, MatchOverlay, Screen, ScreenCoordinate } from "../src/matches.ts";
+import type {
+  MatchLines,
+  MatchOverlay,
+  Screen,
+  ScreenCoordinate,
+} from "@timetoalign/tilie-writers";
 import {
+  drawingOf,
   fadedPathsOf,
+  holdingMatchStamp,
   inScreenOrder,
   matchFlag,
   matchHitAt,
@@ -33,12 +38,14 @@ import {
   namedGroupstamps,
   namedPaint,
   overlayOf,
+  ownerOf,
   pathOf,
   pinnedOverlays,
   screenOrder,
   screenPlace,
   stampOverlay,
-} from "../src/matches.ts";
+} from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
 import { G, GROUPSTAMP_FIXTURE } from "./groupTable.ts";
 import { BELIEVED, D, NAMED, NAMED_IN_D, OTHER, SCORE, T, TAKE_1, TAKE_2 } from "./matchTables.ts";
 import {

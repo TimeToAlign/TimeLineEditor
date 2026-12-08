@@ -63,6 +63,47 @@ export {
   Stretch,
   shownValues,
 } from "./items.ts";
+export type {
+  BeliefOverlay,
+  FadedPath,
+  FlagGroups,
+  GroupstampAt,
+  MatchFlagGroup,
+  MatchHit,
+  MatchLayer,
+  MatchLines,
+  MatchOverlay,
+  MatchOverlayInput,
+  MatchPaint,
+  MatchStampPin,
+  NamedComparison,
+  Paint,
+  Screen,
+  ScreenCoordinate,
+} from "./matches.ts";
+export {
+  fadedPathsOf,
+  HOVERED_STROKE,
+  inScreenOrder,
+  MATCH_DASH,
+  MATCH_STROKE_WIDTH,
+  matchFlag,
+  matchHitAt,
+  matchLinesOf,
+  NO_PAINT,
+  NO_TABLES,
+  namedGroupstamps,
+  namedPaint,
+  OUT_OF_DATE_MARK,
+  overlayOf,
+  POTENTIAL_OPACITY,
+  POTENTIAL_STROKE,
+  pathOf,
+  pinnedOverlays,
+  screenOrder,
+  screenPlace,
+  stampOverlay,
+} from "./matches.ts";
 export type { Move, Visible } from "./moves.ts";
 export { addCommand, moveCommand, nudgeCommand } from "./moves.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";

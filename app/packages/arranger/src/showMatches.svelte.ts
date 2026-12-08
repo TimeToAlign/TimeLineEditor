@@ -1,6 +1,5 @@
 import type { Granularity, View } from "@timetoalign/tilie-core";
 import { groupScoped, HIT_TOLERANCE, raisedRoot } from "@timetoalign/tilie-layout";
-import type { Point } from "./gesture.ts";
 import type {
   MatchHit,
   MatchLayer,
@@ -8,7 +7,7 @@ import type {
   MatchPaint,
   MatchStampPin,
   Screen,
-} from "./matches.ts";
+} from "@timetoalign/tilie-writers";
 import {
   matchFlag,
   matchHitAt,
@@ -19,7 +18,8 @@ import {
   overlayOf,
   pinnedOverlays,
   stampOverlay,
-} from "./matches.ts";
+} from "@timetoalign/tilie-writers";
+import type { Point } from "./gesture.ts";
 import type { CanvasNodes } from "./nodes.svelte.ts";
 import type { ViewTransform } from "./viewTransform.ts";
 import { drawingPointOf, flagPlace, toFlow } from "./viewTransform.ts";

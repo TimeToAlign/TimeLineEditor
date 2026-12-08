@@ -14,11 +14,18 @@ import { anchorIndexOf, idAddress, inBlock, matchClaimColumns } from "@timetoali
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
-import { attributeText, descriptorsOf, drawingOf, ownerOf } from "@timetoalign/tilie-writers";
+import type { MatchOverlayInput, MatchStampPin } from "@timetoalign/tilie-writers";
+import {
+  attributeText,
+  descriptorsOf,
+  drawingOf,
+  matchFlag,
+  ownerOf,
+  pathOf,
+  stampOverlay,
+} from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
-import { matchFlag, pathOf, stampOverlay } from "../src/matches.ts";
 import Harness from "./CanvasHarness.svelte";
 import { settle, stubCanvasGlobals } from "./dom.ts";
 import { G, GROUPSTAMP_FIXTURE } from "./groupTable.ts";
@@ -26,8 +33,8 @@ import { BELIEVED, NAMED, NAMED_IN_D, T } from "./matchTables.ts";
 import { A, B, blockIn, changed, metrics, storeOf, viewOf } from "./support.ts";
 
 // The canvas's calls of what a hover costs are counted; each still does what it does.
-vi.mock("../src/matches.ts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../src/matches.ts")>();
+vi.mock("@timetoalign/tilie-writers", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@timetoalign/tilie-writers")>();
   return {
     ...original,
     matchFlag: vi.fn(original.matchFlag),

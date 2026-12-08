@@ -8,12 +8,12 @@
  *
  * A row's Visible checkbox stands where the card can be hidden and shown
  * again. A virtual timeline's card is hidden as Delete hides it on the
- * canvas (the arranger's `hideCommand`: every member of its stated place
+ * canvas (core's `hideCommand`: every member of its stated place
  * unstated, the virtual timeline kept) and shown again by stating its
  * place's default scale, so that it lies at its default position, below
  * the items drawn before it (section 8.6). A root's card is hidden by the
- * one rule the deletion dialog's "Hide instead" writes for a root (the
- * arranger's `rootDisplayCommand`, `display: none` on its card, its line
+ * one rule the deletion dialog's "Hide instead" writes for a root (core's
+ * `rootDisplayCommand`, `display: none` on its card, its line
  * and its bands), and shown again by removing that rule. A frame is drawn
  * while its group exists, so its row offers none.
  */

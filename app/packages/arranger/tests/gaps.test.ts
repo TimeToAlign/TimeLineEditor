@@ -19,29 +19,26 @@ import {
   placeKeyText,
 } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
-import type { Drawing, GapEdge } from "@timetoalign/tilie-layout";
-import {
-  gapOf,
-  gapsOf,
-  holdingOf,
-  isDefaultGap,
-  piecesOf,
-  readingAt,
-} from "@timetoalign/tilie-layout";
-import { descriptorsOf, drawingOf, pressedIn } from "@timetoalign/tilie-writers";
-import { describe, expect, it } from "vitest";
-import type { GapContext, GapModes, GapSubject } from "../src/gaps.ts";
+import type { Drawing, GapContext, GapEdge, GapModes, GapSubject } from "@timetoalign/tilie-layout";
 import {
   defaultsRemoval,
   defaultsStored,
   gapCommand,
   gapDrag,
-  gapHoverAt,
+  gapOf,
   gapStep,
+  gapsOf,
   gapText,
+  holdingOf,
+  isDefaultGap,
+  piecesOf,
+  readingAt,
   storedAs,
   subjectOf,
-} from "../src/gaps.ts";
+} from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf, pressedIn } from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
+import { gapHoverAt } from "../src/gaps.ts";
 import { elementsInRect } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import { pickable } from "../src/picking.ts";

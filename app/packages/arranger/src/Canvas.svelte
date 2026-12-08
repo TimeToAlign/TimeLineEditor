@@ -22,18 +22,34 @@ import { addressParts, positionStep, type Selection, selectionOf } from "@timeto
 import type {
   EditorChoice,
   GapEdge,
+  GapModes,
   Guide,
   KnotsOf,
   LivePlacement,
   Opening,
 } from "@timetoalign/tilie-layout";
-import { arrangedOf, arrangeMenuOf, editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
-import type { Level, Pressed, ResizeMode, Visible } from "@timetoalign/tilie-writers";
+import {
+  arrangedOf,
+  arrangeMenuOf,
+  DEFAULT_GAP_MODES,
+  editorOf,
+  isGap,
+  openedFocus,
+} from "@timetoalign/tilie-layout";
+import type {
+  Level,
+  MatchOverlayInput,
+  MatchStampPin,
+  Pressed,
+  ResizeMode,
+  Visible,
+} from "@timetoalign/tilie-writers";
 import {
   DONE,
   editorsAt,
   hitAt,
   levelOf,
+  NO_TABLES,
   openable,
   RECENTRE,
   resizableOf,
@@ -57,8 +73,6 @@ import { FlowEditorSession } from "./flowEditor.svelte.ts";
 import { flowRows } from "./flowEditor.ts";
 import { flowPaneOf, PANE_GAP, paneHeight } from "./flowEditorRows.ts";
 import GapHandles from "./GapHandles.svelte";
-import type { GapModes } from "./gaps.ts";
-import { DEFAULT_GAP_MODES } from "./gaps.ts";
 import { CLICK_DISTANCE, GestureSlot, listen, type Point } from "./gesture.ts";
 import { CanvasPointer } from "./gestures/canvas.ts";
 import type { GapLive } from "./gestures/gap.ts";
@@ -70,8 +84,6 @@ import { handleKey, inArrowControl, isTextInput, within } from "./keys.ts";
 import type { LiveStore } from "./liveStore.svelte.ts";
 import MatchFlag from "./MatchFlag.svelte";
 import MatchOverlay from "./MatchOverlay.svelte";
-import type { MatchOverlayInput, MatchStampPin } from "./matches.ts";
-import { NO_TABLES } from "./matches.ts";
 import { setNodeActions } from "./nodeActions.ts";
 import { CanvasNodes } from "./nodes.svelte.ts";
 import { Pane } from "./pane.ts";

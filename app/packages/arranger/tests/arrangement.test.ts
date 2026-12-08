@@ -23,19 +23,20 @@ import type { Arranged, Drawing, OrderEntry } from "@timetoalign/tilie-layout";
 import {
   arrangedOf,
   cardAxisAt,
+  DEFAULT_GAP_MODES,
   gapsOf,
   orderAt,
   rowRefusal,
   shownColumns,
   steppedItems,
   steppedOrder,
+  subjectOf,
 } from "@timetoalign/tilie-layout";
 import { drawingOf, LEVELS, nodePosition, rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { ArrangedDrop, NodeDrag } from "../src/blockDrag.ts";
 import { arrangedDrop, BlockDrag } from "../src/blockDrag.ts";
 import { elidedReach } from "../src/focus.ts";
-import { DEFAULT_GAP_MODES, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";
 import { heldGesture } from "../src/gestures/held.ts";
 import type { NodeHost } from "../src/gestures/host.ts";

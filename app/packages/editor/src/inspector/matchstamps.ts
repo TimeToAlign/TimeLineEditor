@@ -10,12 +10,6 @@
  * nothing here computes an anchor or a potential MatchStamp.
  */
 
-import type {
-  MatchOverlayInput,
-  MatchStampPin,
-  NamedComparison,
-} from "@timetoalign/tilie-arranger";
-import { inScreenOrder, screenOrder, screenPlace } from "@timetoalign/tilie-arranger";
 import type { ClaimEvents, ClaimNode, MatchClaimTable } from "@timetoalign/tilie-client";
 import type {
   AnchorDisplay,
@@ -54,6 +48,8 @@ import {
 import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import { axisValueOf, toRational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import type { MatchOverlayInput, MatchStampPin, NamedComparison } from "@timetoalign/tilie-writers";
+import { inScreenOrder, screenOrder, screenPlace } from "@timetoalign/tilie-writers";
 import type { Belief } from "@timetoalign/timetoshare";
 import {
   ANCHOR_DISPLAY,

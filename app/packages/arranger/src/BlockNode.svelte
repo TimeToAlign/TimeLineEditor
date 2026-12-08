@@ -11,7 +11,13 @@ import {
   TextMeasure,
 } from "@timetoalign/tilie-layout";
 import type { CanvasSource, Descriptor } from "@timetoalign/tilie-writers";
-import { attributeText, type Owner, ownerOf, raisedLayers } from "@timetoalign/tilie-writers";
+import {
+  attributeText,
+  OUT_OF_DATE_MARK,
+  type Owner,
+  ownerOf,
+  raisedLayers,
+} from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
@@ -47,7 +53,6 @@ import type { Ghost, NodeHost } from "./gestures/host.ts";
 import { prepareRegions } from "./gestures/region.ts";
 import { whenIdle } from "./idle.ts";
 import { focusOnCanvas, hidesNameFlag, keyboardFocusOnCanvas } from "./keys.ts";
-import { OUT_OF_DATE_MARK } from "./matches.ts";
 import NameFlag from "./NameFlag.svelte";
 import {
   type FlagDismissal,

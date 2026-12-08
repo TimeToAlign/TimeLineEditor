@@ -44,10 +44,15 @@ import {
 import { windowsOf } from "@timetoalign/tilie-core/drawing";
 import { Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { CardAxis, Drawing, GapEdge, RegionElement } from "@timetoalign/tilie-layout";
-import { cardAxisOf, HIT_TOLERANCE, windowAxis, zeroOf } from "@timetoalign/tilie-layout";
+import {
+  cardAxisOf,
+  HIT_TOLERANCE,
+  stretchText,
+  windowAxis,
+  zeroOf,
+} from "@timetoalign/tilie-layout";
 import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { Viewport } from "../focus.ts";
-import { stretchText } from "../gaps.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
 import type { BlockNode } from "../node.ts";
 import type { NodeActions } from "../nodeActions.ts";

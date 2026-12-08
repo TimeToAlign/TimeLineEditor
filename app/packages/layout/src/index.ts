@@ -90,8 +90,33 @@ export type { StoredWidth, WidthForm } from "./elisions.ts";
 export { widthAs } from "./elisions.ts";
 export type { Counting, FlagPart, FlowFlagPart, FlowFlagRow } from "./flagText.ts";
 export { flagParts, flowFlagParts, placeText, rowValueText } from "./flagText.ts";
-export type { GapPiece } from "./gaps.ts";
-export { gapAt, gapOf, gapsOf, isDefaultGap, isGap, piecesOf, storedElision } from "./gaps.ts";
+export type {
+  GapChange,
+  GapContext,
+  GapModes,
+  GapPiece,
+  GapSubject,
+  StoredEntry,
+} from "./gaps.ts";
+export {
+  DEFAULT_GAP_MODES,
+  defaultsRemoval,
+  defaultsStored,
+  gapAt,
+  gapCommand,
+  gapDrag,
+  gapOf,
+  gapStep,
+  gapsOf,
+  gapText,
+  isDefaultGap,
+  isGap,
+  piecesOf,
+  storedAs,
+  storedElision,
+  stretchText,
+  subjectOf,
+} from "./gaps.ts";
 export type { Bounds, Circle, LineGeometry, LineMark } from "./geometry.ts";
 export { boundsOf, brace, lineGeometry, wedgePoints } from "./geometry.ts";
 export { frameMemberLines, groupSpans, readsAcrossGroup } from "./groupstamps.ts";

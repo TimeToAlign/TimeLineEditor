@@ -14,11 +14,10 @@ import {
   type Selection,
   selectionOf,
 } from "@timetoalign/tilie-core";
-import type { GapEdge } from "@timetoalign/tilie-layout";
+import type { GapEdge, GapModes } from "@timetoalign/tilie-layout";
+import { DEFAULT_GAP_MODES } from "@timetoalign/tilie-layout";
 import { rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import type { GapModes } from "../src/gaps.ts";
-import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import { handleKey, type KeyContext } from "../src/keys.ts";
 import { A, metrics, storeOf, viewOf, withGrid } from "./support.ts";
 

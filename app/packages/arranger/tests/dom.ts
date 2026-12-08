@@ -8,11 +8,10 @@
 import type { Address, Command, View } from "@timetoalign/tilie-core";
 import { createIdMinter } from "@timetoalign/tilie-core";
 import type { LevelRules } from "@timetoalign/tilie-writers";
-import { LEVELS } from "@timetoalign/tilie-writers";
+import { LEVELS, NO_PAINT } from "@timetoalign/tilie-writers";
 import { flushSync, tick } from "svelte";
 import { vi } from "vitest";
 import { GestureSlot } from "../src/gesture.ts";
-import { NO_PAINT } from "../src/matches.ts";
 import type { Matrix } from "../src/motion.ts";
 import type { NodeActions, NodePreview } from "../src/nodeActions.ts";
 import { metrics } from "./support.ts";

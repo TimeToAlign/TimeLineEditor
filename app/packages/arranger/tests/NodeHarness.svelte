@@ -26,7 +26,7 @@ import { SvelteFlowProvider } from "@xyflow/svelte";
 import BlockNode from "../src/BlockNode.svelte";
 import { LEVELS } from "@timetoalign/tilie-writers";
 import { GestureSlot } from "../src/gesture.ts";
-import { NO_PAINT } from "../src/matches.ts";
+import { NO_PAINT } from "@timetoalign/tilie-writers";
 import type { BlockNodeData } from "../src/node.ts";
 import type { NodeActions } from "../src/nodeActions.ts";
 import { setNodeActions } from "../src/nodeActions.ts";

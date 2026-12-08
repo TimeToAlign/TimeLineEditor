@@ -43,7 +43,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import { toFloat, toRational } from "@timetoalign/tilie-core/numbers";
-import type { CrossSectionSegment, Drawing } from "@timetoalign/tilie-layout";
+import type { CrossSectionSegment, Drawing, DrawingPoint } from "@timetoalign/tilie-layout";
 import {
   anchorLine,
   crossSectionSegment,
@@ -54,8 +54,7 @@ import {
   seenOn,
   timelinePin,
 } from "@timetoalign/tilie-layout";
-import { attributeText } from "@timetoalign/tilie-writers";
-import type { Point } from "./gesture.ts";
+import { attributeText } from "./svg.ts";
 
 /**
  * A named MatchStamp of a block's manifest compared with the current table
@@ -352,7 +351,7 @@ export interface Screen {
 
 /** A block's node on the canvas: its top-left corner and its scale. */
 export interface Placed {
-  readonly origin: Point;
+  readonly origin: DrawingPoint;
   readonly scale: number;
 }
 
@@ -550,7 +549,7 @@ export interface MatchHit {
 }
 
 /** The point of the segment from `(x1, y1)` to `(x2, y2)` nearest to `point`. */
-function nearestOn(connector: OverlayConnector, point: Point): Point {
+function nearestOn(connector: OverlayConnector, point: DrawingPoint): DrawingPoint {
   const { x1, y1, x2, y2 } = connector;
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -575,7 +574,7 @@ export function matchHitAt(
   index: AnchorIndex,
   lines: MatchLines,
   connectors: readonly OverlayConnector[],
-  point: Point,
+  point: DrawingPoint,
   tolerance: number,
 ): MatchHit | null {
   let best: MatchHit | null = null;
@@ -670,8 +669,8 @@ export function screenPlace(
   drawing: Drawing,
   coordinate: ScreenCoordinate,
   raised: string | null = null,
-): Point | null {
-  let best: Point | null = null;
+): DrawingPoint | null {
+  let best: DrawingPoint | null = null;
   for (const { axis, x } of placesAt(
     drawing,
     coordinate.timeline,
@@ -690,7 +689,7 @@ export function screenPlace(
  * right; a place not drawn (`null`) after every drawn one. Negative where
  * `left` comes first, positive where `right` does, 0 for one place.
  */
-export function screenOrder(left: Point | null, right: Point | null): number {
+export function screenOrder(left: DrawingPoint | null, right: DrawingPoint | null): number {
   if (left === null || right === null) return left === null ? (right === null ? 0 : 1) : -1;
   return left.y - right.y || left.x - right.x;
 }
@@ -743,13 +742,13 @@ export function matchFlag(
   groups: FlagGroups | null = null,
 ): MatchFlagGroup[] {
   const { drawing, raised } = lines;
-  const rows: { timeline: string; row: MatchFlagRow; place: Point | null }[] = [];
+  const rows: { timeline: string; row: MatchFlagRow; place: DrawingPoint | null }[] = [];
   const known = new Set<string>();
   const add = (
     timeline: string,
     value: CoordinateValue,
     row: MatchFlagRow,
-    place: Point | null,
+    place: DrawingPoint | null,
   ) => {
     const key = JSON.stringify([timeline, toRational(value).toString()]);
     if (known.has(key)) return;
@@ -965,7 +964,7 @@ export interface MatchLayer {
   /** The block's drawing's size, in its units. */
   readonly width: number;
   readonly height: number;
-  readonly origin: Point;
+  readonly origin: DrawingPoint;
   readonly scale: number;
   readonly potential: MatchOverlay;
   readonly hovered: MatchOverlay | null;
