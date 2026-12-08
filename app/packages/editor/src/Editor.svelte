@@ -224,6 +224,20 @@ const packageServer: PackageServer | null = $derived(
   client === null || health === null ? null : client,
 );
 
+/**
+ * The inspector drawer's state, this editor's own, made before the session
+ * whose callbacks reach it. The tab it first shows follows the editors open
+ * when the drawer first reads its pick, after the workspace below is open.
+ */
+const drawer = new DrawerState({
+  live: () => session.live,
+  indexesOf: (block) => indexesOf(block),
+  knotsOf: (manifest) => canvas?.knotsOf(manifest),
+  storageKey: () => storage?.inspectorKey ?? null,
+  pane,
+});
+provideDrawer(drawer);
+
 const session = new WorkspaceSession({
   author: () => user.name,
   post,
@@ -301,21 +315,6 @@ if (initial !== undefined) {
   const refusal = session.open(initial);
   if (refusal !== null) post("error", "The workspace could not be opened.", refusal.problems);
 }
-
-/**
- * The inspector drawer's state, this editor's own, made once the workspace
- * is open (the tab it first shows follows the editors open then): opening
- * it selects nothing and follows no editor, so the session's callbacks above
- * first reach the drawer after this line.
- */
-const drawer = new DrawerState({
-  live: () => session.live,
-  indexesOf: (block) => indexesOf(block),
-  knotsOf: (manifest) => canvas?.knotsOf(manifest),
-  storageKey: () => storage?.inspectorKey ?? null,
-  pane,
-});
-provideDrawer(drawer);
 
 // --- Files ------------------------------------------------------------------
 

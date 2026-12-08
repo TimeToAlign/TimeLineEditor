@@ -100,12 +100,11 @@ function remembered(key: string | null): boolean {
 
 /**
  * The inspector drawer's state for one editor. Made while a component is
- * made (it drops a pin that no longer holds in an effect), once the editor's
- * workspace is open: the tab first shown follows the editors open then.
+ * made (it drops a pin that no longer holds in an effect), before the
+ * editor's workspace is open: the tab first shown follows the editors open
+ * when the pick is first read, not when the state is made.
  */
 export class DrawerState {
-  /** The tab chosen, and the tab shown before a pin or a MatchStamp chose another. */
-  picked: Picked;
   /** The pin held, with the tab shown before it; `null` for none. */
   pin: ShownPin | null = $state.raw(null);
   /**
@@ -115,6 +114,10 @@ export class DrawerState {
   inspector: InspectorView | undefined = undefined;
 
   #source: DrawerSource;
+  /** The tab chosen; `null` until one is set, the first pick standing for it. */
+  #picked: Picked | null = $state.raw(null);
+  /** The pick first read, from the editors open then; kept, so it never follows them later. */
+  #firstPick: Picked | null = null;
   /** The viewer's own state, never written to the workspace; read from storage once, when made. */
   #open: boolean;
   /**
@@ -158,14 +161,26 @@ export class DrawerState {
   });
 
   constructor(source: DrawerSource) {
-    const live = source.live();
-    this.picked = $state.raw(initialPick(live.editing.length, live.openings));
     this.#open = $state(remembered(source.storageKey()));
     this.#source = source;
     // A pin is dropped, the tab kept, once it no longer holds: its values were read from another manifest or granularity.
     $effect(() => {
       if (this.pin !== null && outlived(this.pin, this.live.view)) this.pin = null;
     });
+  }
+
+  /** The tab chosen, and the tab shown before a pin or a MatchStamp chose another. */
+  get picked(): Picked {
+    if (this.#picked !== null) return this.#picked;
+    if (this.#firstPick === null) {
+      const live = this.live;
+      this.#firstPick = initialPick(live.editing.length, live.openings);
+    }
+    return this.#firstPick;
+  }
+
+  set picked(next: Picked) {
+    this.#picked = next;
   }
 
   /** The editor's live store. */
