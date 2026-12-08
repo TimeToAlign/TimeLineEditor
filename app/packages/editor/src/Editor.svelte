@@ -189,8 +189,8 @@ const picking = new Picking();
 providePicking(picking);
 
 /** A question asked in the confirm dialog: the answer chosen, `null` when dismissed. */
-const ask: Ask = async (text, choices, focused) =>
-  (await confirm?.ask(text, choices, focused)) ?? null;
+const ask: Ask = async (text, choices, focused, options) =>
+  (await confirm?.ask(text, choices, focused, options)) ?? null;
 provideAsk(ask);
 
 // --- The workspace ----------------------------------------------------------
@@ -328,7 +328,9 @@ if (initial !== undefined) {
 async function mayReplace(): Promise<boolean> {
   const question = session.unsaved();
   if (question === null) return true;
-  const answer = await confirm?.ask(question, ["Save", "Discard", "Cancel"], "Cancel");
+  const answer = await confirm?.ask(question, ["Save", "Discard", "Cancel"], "Cancel", {
+    destructive: "Discard",
+  });
   if (answer === "Discard") return true;
   if (answer !== "Save") return false;
   return session.saveUnsaved();
@@ -817,8 +819,8 @@ onMount(() => {
       serverFolder: opening?.folder ?? null,
       delayMs: AUTOSAVE_DELAY_MS,
       post,
-      ask: async (question, answers, focused) =>
-        (await confirm?.ask(question, answers, focused)) ?? null,
+      ask: async (question, answers, focused, options) =>
+        (await confirm?.ask(question, answers, focused, options)) ?? null,
     });
   }
   if (client !== null) void checkHealth(client);

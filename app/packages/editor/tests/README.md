@@ -49,6 +49,16 @@ addresses, property, value and level (the edit a gesture makes); every
 drawn value (a frame's place, a card's size, a band's level and count) from
 the drawing's record, read in the test itself.
 
+## The question dialog (`confirm-dialog.test.ts`)
+
+`ConfirmDialog` mounted alone asks one question at a time. Which answer is
+destructive is named by whoever asks, never guessed from its word: asked
+"Keep the edit?" with Keep and Discard and no destructive answer named,
+both buttons are `plain` (`data-variant`), Discard included; asked the same
+with Discard named destructive, the buttons read `plain`, `danger`; the
+answer pressed resolves the question with its word ("Discard"), and the
+dialog closed as Escape closes it (its `close`) resolves it with `null`.
+
 ## The page (`App.test.ts`)
 
 The page is one caller of the editor: the page's one level-1 heading
@@ -191,8 +201,8 @@ TimeLineEditor") gain "• " after a command, lose it when undo returns to
 the opened view and regain it on redo. New workspace, Open… and a
 workspace example on unsaved changes ask one question, "untitled.tle.json
 has unsaved changes. Save them?", with Save, Discard and Cancel in that
-order, the focus on Cancel, Discard the one `danger` button (it destroys
-the changes) and Save and Cancel `plain`: Cancel and Escape keep the workspace, Discard
+order, the focus on Cancel, Discard the one `danger` button (the editor
+names it destructive as it asks, since it destroys the changes) and Save and Cancel `plain`: Cancel and Escape keep the workspace, Discard
 replaces it, Save saves it first (a download, as Save without a file
 handle writes in jsdom) and then replaces it; a save that writes nothing
 (a picker cancelled) keeps it. Without unsaved changes nothing is asked.
@@ -1215,7 +1225,8 @@ but no `folder` (written before the folder was kept), the path `null`
 
 The editor uses the slot `current`. A slot holding more than an empty
 workspace is offered with "Restore the unsaved workspace from 2026-10-12
-09:05?" (its last entry's time, in UTC); Restore opens it unsaved under its
+09:05?" (its last entry's time, in UTC), Restore `plain` and Discard the
+`danger` button (`shell.test.ts`); Restore opens it unsaved under its
 file's name, Discard empties the slot. An empty, saved or untouched
 workspace is never offered, and undo back to the saved view empties the
 slot, also where the saved view lies further back than the views the store
@@ -5978,7 +5989,8 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
     still changed, replacing refused); a cancelled table save refuses
     replacing and leaves the table changed; a failed one also warns "The
     MatchClaims were not saved: <the failure>". Load MatchClaims… on a
-    changed table asks the table's question below the button first:
+    changed table asks the table's question below the button first,
+    Discard its one `danger` button, Save and Cancel `plain`:
     Cancel asks for no table and keeps the table changed; Discard asks
     the tables dialog. The editor's own question before New is proved end to end
     (`e2e/matchclaim-beliefs.spec.ts`): after the belief, New asks the

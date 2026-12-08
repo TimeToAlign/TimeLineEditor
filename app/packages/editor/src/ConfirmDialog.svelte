@@ -1,6 +1,17 @@
 <script module lang="ts">
 import { createContext } from "svelte";
 
+/** How a question is asked, besides its text and answers. */
+export interface AskOptions<A extends string = string> {
+  /** The element the dialog opens below; centred without one. */
+  readonly anchor?: Element | null;
+  /**
+   * The answer that destroys what the user made (Discard), drawn as the
+   * danger button; without one every answer is a plain button.
+   */
+  readonly destructive?: A;
+}
+
 /**
  * A question asked of the user with its answers, the focus starting on
  * `focused`: the answer chosen, or `null` when the question is dismissed.
@@ -9,6 +20,7 @@ export type Ask = (
   text: string,
   choices: readonly string[],
   focused: string,
+  options?: AskOptions,
 ) => Promise<string | null>;
 
 /**
@@ -25,20 +37,19 @@ export const [askOf, provideAsk, hasAsk] = createContext<Ask>();
  * the editor's one dialog shell (`ModalDialog`). `ask` resolves the answer
  * chosen, or `null` when the dialog is dismissed with Escape. Asked about
  * an anchor, the dialog opens just below it rather than centred, and a
- * click on its backdrop dismisses it too. An answer that destroys
- * (`DESTRUCTIVE`, Discard) is the danger button, every other a plain one.
+ * click on its backdrop dismisses it too. The answer the caller names
+ * destructive (Discard) is the danger button, every other a plain one.
  */
 import { Button } from "@timetoalign/tilie-arranger";
 import type { Attachment } from "svelte/attachments";
 import ModalDialog from "./ModalDialog.svelte";
 
-/** The answers that destroy what the user made, wherever they are asked. */
-const DESTRUCTIVE: ReadonlySet<string> = new Set(["Discard"]);
-
 const id = $props.id();
 let shell: ReturnType<typeof ModalDialog> | undefined = $state();
 let question = $state("");
 let answers: readonly string[] = $state.raw([]);
+/** The answer of the question shown that the caller named destructive; `null` for none. */
+let destructive: string | null = $state(null);
 /** The answer buttons, in the order of `answers`, held by attachments; not state. */
 const buttons: (HTMLButtonElement | undefined)[] = [];
 
@@ -56,17 +67,19 @@ let chosen: string | null = null;
 
 /**
  * Ask `text` with `choices`, shown in that order; the focus starts on
- * `focused`, and `anchor`, when given, is the element the dialog opens
- * below. A question asked while another is open dismisses that one.
+ * `focused`, the dialog opens below `options.anchor` when given, and
+ * `options.destructive`, when given, is the danger button. A question
+ * asked while another is open dismisses that one.
  */
 export async function ask<const A extends string>(
   text: string,
   choices: readonly A[],
   focused: NoInfer<A>,
-  anchor: Element | null = null,
+  { anchor = null, destructive: named }: AskOptions<NoInfer<A>> = {},
 ): Promise<A | null> {
   question = text;
   answers = choices;
+  destructive = named ?? null;
   chosen = null;
   const answered = await shell?.show(anchor, () => buttons[choices.indexOf(focused)]);
   const value = chosen;
@@ -84,7 +97,7 @@ function choose(choice: string): void {
   <div class="answers">
     {#each answers as choice, index (choice)}
       <Button
-        variant={DESTRUCTIVE.has(choice) ? "danger" : "plain"}
+        variant={choice === destructive ? "danger" : "plain"}
         {@attach held(index)}
         onclick={() => choose(choice)}>{choice}</Button
       >

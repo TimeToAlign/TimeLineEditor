@@ -135,7 +135,7 @@ async function mayReplaceTable(id: string): Promise<boolean> {
     unsavedQuestion(null, [held.name]),
     ["Save", "Discard", "Cancel"],
     "Cancel",
-    loadButton ?? null,
+    { anchor: loadButton ?? null, destructive: "Discard" },
   );
   if (answer === "Discard") return true;
   if (answer !== "Save") return false;

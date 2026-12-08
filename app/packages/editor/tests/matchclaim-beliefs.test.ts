@@ -679,6 +679,12 @@ describe("an unsaved table", () => {
       }),
     );
     expect(document.activeElement?.textContent).toBe("Cancel");
+    expect(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>("dialog[open] button"),
+        (button) => button.dataset.variant,
+      ),
+    ).toEqual(["plain", "danger", "plain"]);
     answer("Cancel");
     await settled();
     expect([ask.mock.calls.length, tables.of(A)?.changed]).toEqual([0, true]);

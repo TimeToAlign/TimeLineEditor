@@ -36,11 +36,16 @@ export interface AutosavingOptions {
   readonly serverFolder: string | null;
   /** Show a message at its level (`Messages.post`). */
   readonly post: Post;
-  /** Ask `question` with `answers`, the focus on `focused`: the answer chosen, `null` when dismissed. */
+  /**
+   * Ask `question` with `answers`, the focus on `focused`, `destructive` the
+   * answer that destroys what the user made, if any: the answer chosen, `null`
+   * when dismissed.
+   */
   readonly ask: <const A extends string>(
     question: string,
     answers: readonly A[],
     focused: NoInfer<A>,
+    options?: { readonly destructive?: NoInfer<A> },
   ) => Promise<A | null>;
 }
 
@@ -166,6 +171,7 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
       `Restore the unsaved workspace${when === null ? "" : ` from ${when}`}?`,
       ["Restore", "Discard"],
       "Restore",
+      { destructive: "Discard" },
     );
     if (stopped) return;
     if (answer === "Discard") autosave.discard();

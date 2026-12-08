@@ -962,6 +962,12 @@ describe("autosave and recovery", () => {
     await keep(recoverable());
     start();
     await vi.waitFor(() => expect(openDialog()).toEqual(question));
+    expect(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>("dialog[open] button"),
+        (button) => button.dataset.variant,
+      ),
+    ).toEqual(["plain", "danger"]);
     answer("Discard");
     await vi.waitFor(async () => expect(await recoverWorkspace("current")).toBe(null));
     expect(hook().store().view).toEqual(createView());
