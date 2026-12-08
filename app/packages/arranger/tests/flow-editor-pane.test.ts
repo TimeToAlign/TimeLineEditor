@@ -8,10 +8,10 @@
 
 import type { Manifest, Store } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, type Selection, selectionOf } from "@timetoalign/tilie-core";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import type { FlowServer } from "../src/flowEditor.svelte.ts";
 import { flowRows } from "../src/flowEditor.ts";
 import type { FlowPane } from "../src/flowEditorRows.ts";

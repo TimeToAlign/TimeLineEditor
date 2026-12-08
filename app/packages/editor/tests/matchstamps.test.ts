@@ -1,6 +1,5 @@
 /** MatchStamps as the editor takes them; the expected values are derived in `README.md` ("MatchClaims and the Matchstamp tab"). */
 
-import { drawingOf } from "@timetoalign/tilie-arranger";
 import type { ClaimEvents, ClaimNode } from "@timetoalign/tilie-client";
 import type { AnchorIndex, BeliefState, Store } from "@timetoalign/tilie-core";
 import {
@@ -11,6 +10,7 @@ import {
   USER_TAG,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { compactJson, fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { claimEntryLine } from "../src/inspector/claimProvenance.ts";

@@ -41,13 +41,12 @@ import {
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { keyedBox } from "@timetoalign/tilie-layout";
-import { isAffordance } from "@timetoalign/tilie-writers";
+import { drawingOf, isAffordance } from "@timetoalign/tilie-writers";
 import type { Rule } from "@timetoalign/timetoshare";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { rulesOf } from "../src/containers.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { sourceAt } from "../src/gesture.ts";
 import { itemMoveCommand } from "../src/items.ts";
 import type { MatchPaint, Paint } from "../src/matches.ts";

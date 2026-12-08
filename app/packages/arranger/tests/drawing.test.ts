@@ -1,8 +1,8 @@
 import { type FlowReading, WORKSPACE } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
 import { DEFAULT_LAYER, type Drawing, draw, manifestLayer } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import {
   A,
   blockIn,

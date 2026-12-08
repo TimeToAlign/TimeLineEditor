@@ -8,9 +8,9 @@
  */
 
 import { draw } from "@timetoalign/tilie-layout";
+import { drawingOf, styleLayers } from "@timetoalign/tilie-writers";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { drawingOf, styleLayers } from "../src/drawing.ts";
 import { PANE_SETTLE, Pane } from "../src/pane.ts";
 import { A, blockIn, metrics, viewOf, withAutoElisions } from "./support.ts";
 

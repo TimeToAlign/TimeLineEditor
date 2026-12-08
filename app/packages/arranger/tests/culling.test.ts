@@ -8,11 +8,11 @@
 import type { View } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { boundsOf, TextMeasure } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Region } from "../src/culling.ts";
 import { CullWindow, cullIndexOf, SLACK, visibleRegion } from "../src/culling.ts";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import type { Entry } from "../src/entries.svelte.ts";
 import { entriesOf, isBoxShape, splitBelow } from "../src/entries.svelte.ts";
 import { A, blockIn, MIXED, metrics, skeletonView, viewOf } from "./support.ts";

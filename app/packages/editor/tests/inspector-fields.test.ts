@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Level } from "@timetoalign/tilie-arranger";
-import { drawingOf, liveStore, placeEdit, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore, placeEdit, resolveSelection } from "@timetoalign/tilie-arranger";
 import type {
   Block,
   CommandEntry,
@@ -23,6 +23,7 @@ import {
   sameAddress,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

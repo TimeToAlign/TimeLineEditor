@@ -16,10 +16,9 @@ import {
   selectionOf,
 } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnElement, Hit } from "@timetoalign/tilie-layout";
-import { hitOf } from "@timetoalign/tilie-writers";
+import { drawingOf, hitOf } from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import { pickable } from "../src/picking.ts";
 import Harness from "./CanvasHarness.svelte";
 import { IDENTITY, settle, stubCanvasGlobals, withScreenMatrix } from "./dom.ts";

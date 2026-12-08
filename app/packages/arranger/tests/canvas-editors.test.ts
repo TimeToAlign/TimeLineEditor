@@ -26,11 +26,11 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { boxOf, itemOf } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { removeCommand } from "../src/commands.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { LONG_PRESS_MS } from "../src/gestures/canvas.ts";
 import { PAN_SPEED } from "../src/gestures/wheel.ts";
 import { GRID_FREE, quantize } from "../src/numbers.ts";

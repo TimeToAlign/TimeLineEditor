@@ -6,9 +6,8 @@
  */
 
 import type { Block } from "@timetoalign/tilie-core";
-import { toDescriptors } from "@timetoalign/tilie-writers";
+import { descriptorsOf, drawingOf, toDescriptors } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import { entriesOf } from "../src/entries.svelte.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
 

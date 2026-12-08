@@ -6,9 +6,10 @@
  * `README.md` ("A timeline's line thickness").
  */
 
-import { drawingOf, liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
 import type { CommandEntry, ElementAddress, Store } from "@timetoalign/tilie-core";
 import { sameAddress, selectionOf } from "@timetoalign/tilie-core";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

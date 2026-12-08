@@ -26,8 +26,8 @@ import {
 } from "@timetoalign/tilie-core";
 import type { BandBox, Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import { offeredBands } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { drawingOf } from "./drawing.ts";
 import { sameSequence } from "./numbers.ts";
 
 /** The direction of a step (`bandStep`): the arrow pressed with Ctrl or Cmd. */

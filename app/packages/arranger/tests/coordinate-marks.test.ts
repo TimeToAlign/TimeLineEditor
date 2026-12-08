@@ -31,13 +31,18 @@ import {
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { abscissaOf, crossSection, groupCrossSections, wedgeAt } from "@timetoalign/tilie-layout";
-import { ADDRESS_ATTRIBUTES, attributeText, writeSvg } from "@timetoalign/tilie-writers";
+import {
+  ADDRESS_ATTRIBUTES,
+  attributeText,
+  descriptorsOf,
+  drawingOf,
+  writeSvg,
+} from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { KnotsOf } from "../src/coordinates.ts";
 import { axesOf, readingAt, timelinePin } from "../src/coordinates.ts";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import { project } from "../src/project.ts";
 import { ownerOf } from "../src/selectionRules.ts";
 import Harness from "./CanvasHarness.svelte";

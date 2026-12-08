@@ -63,10 +63,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { axesOf } from "../packages/arranger/src/coordinates.ts";
-import { drawingOf, nodePosition } from "../packages/arranger/src/drawing.ts";
 import { idAddress, isLoadError, partAddress, readWorkspace } from "../packages/core/src/index.ts";
 import { Rational } from "../packages/core/src/numbers.ts";
 import { abscissaOf } from "../packages/layout/src/axes.ts";
+import { drawingOf, nodePosition } from "../packages/writers/src/index.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {
   arranger,

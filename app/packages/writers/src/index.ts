@@ -28,6 +28,8 @@ export type {
   TextDescriptor,
 } from "./descriptors.ts";
 export { ADDRESS_ATTRIBUTES, elementDescriptors, toDescriptors } from "./descriptors.ts";
+export type { RaisedCard } from "./drawing.ts";
+export { descriptorsOf, drawingOf, nodePosition, raisedLayers, styleLayers } from "./drawing.ts";
 export type { AffordanceSource, CanvasSource } from "./hits.ts";
 export { hitOf, isAffordance, roleOf } from "./hits.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";

@@ -14,10 +14,9 @@ import { anchorIndexOf, idAddress, inBlock, matchClaimColumns } from "@timetoali
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { AnchorElement } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
-import { attributeText } from "@timetoalign/tilie-writers";
+import { attributeText, descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
 import { matchFlag, pathOf, stampOverlay } from "../src/matches.ts";
 import { ownerOf } from "../src/selectionRules.ts";

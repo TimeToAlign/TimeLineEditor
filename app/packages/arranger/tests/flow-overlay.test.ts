@@ -8,11 +8,10 @@
 
 import type { Editing, View } from "@timetoalign/tilie-core";
 import { idAddress, inBlock, NOTHING_SELECTED } from "@timetoalign/tilie-core";
-import { toDescriptors } from "@timetoalign/tilie-writers";
+import { drawingOf, toDescriptors } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { rulesOf } from "../src/containers.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { type FlowOverlay, flowOverlays } from "../src/flowOverlay.ts";
 import { project } from "../src/project.ts";
 import { recordingActions } from "./dom.ts";

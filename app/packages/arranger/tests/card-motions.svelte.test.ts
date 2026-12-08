@@ -8,13 +8,13 @@
 
 import type { View } from "@timetoalign/tilie-core";
 import { TextMeasure } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardMotions } from "../src/animation/cardMotions.svelte.ts";
 import type { Drawn } from "../src/animation/elide.ts";
 import { blockMotion } from "../src/animation/elide.ts";
 import { placedAt, UNFOLD_EASING } from "../src/animation/unfold.ts";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import {
   A,
   blockIn,

@@ -39,12 +39,12 @@ import { manifestElements, orderedChildren, virtualDrawing } from "@timetoalign/
 import { addReal, Rational, toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { crossedLines, lineAxes, zeroOf } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";
 import { affectedBy } from "../src/affected.ts";
 import { axesOf, crossSectionSpec } from "../src/coordinates.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { regionOf } from "../src/gestures/region.ts";
 import {
   A,

@@ -21,7 +21,7 @@ import type {
   PlaceProperty,
   Subject,
 } from "@timetoalign/tilie-arranger";
-import { drawingOf, fieldsOf, levelOf, placeEdit, shownValues } from "@timetoalign/tilie-arranger";
+import { fieldsOf, levelOf, placeEdit, shownValues } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -70,6 +70,7 @@ import {
   isItem,
   keyedBox,
 } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "../ConfirmDialog.svelte";
 import type { Result } from "./problems.ts";

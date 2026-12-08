@@ -6,7 +6,6 @@
  */
 
 import type { Pane, ResizeMode, Viewport } from "@timetoalign/tilie-arranger";
-import { drawingOf } from "@timetoalign/tilie-arranger";
 import type { Health } from "@timetoalign/tilie-client";
 import type {
   Address,
@@ -21,6 +20,7 @@ import type {
   View,
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 
 /** A rectangle in client pixels, left and top as `getBoundingClientRect` gives them. */

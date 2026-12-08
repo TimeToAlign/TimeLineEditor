@@ -20,12 +20,12 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { cardAxisAt } from "@timetoalign/tilie-layout";
+import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { ArrangedDrop, NodeDrag } from "../src/blockDrag.ts";
 import { arrangedDrop, BlockDrag } from "../src/blockDrag.ts";
 import type { Arranged } from "../src/containers.ts";
 import { arrangedOf, LEVELS, rulesOf } from "../src/containers.ts";
-import { drawingOf, nodePosition } from "../src/drawing.ts";
 import { elidedReach } from "../src/focus.ts";
 import { DEFAULT_GAP_MODES, gapsOf, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";

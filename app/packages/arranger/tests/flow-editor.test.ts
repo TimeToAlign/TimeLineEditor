@@ -23,9 +23,9 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Hit } from "@timetoalign/tilie-layout";
 import { keyedBox } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import { editorOf, editorsUnder, editorTargetOf } from "../src/editors.ts";
 import { FlowEditorSession, type FlowServer, type FlowTarget } from "../src/flowEditor.svelte.ts";
 import type { FlowEntry } from "../src/flowEditor.ts";

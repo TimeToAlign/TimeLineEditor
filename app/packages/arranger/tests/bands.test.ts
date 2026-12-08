@@ -30,12 +30,11 @@ import {
 } from "@timetoalign/tilie-core";
 import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
 import { bandAt, holdingOf, offeredBands } from "@timetoalign/tilie-layout";
-import { hitOf } from "@timetoalign/tilie-writers";
+import { drawingOf, hitOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { affectedBy } from "../src/affected.ts";
 import { bandDrop, bandMoveCommand, bandStep, bandStepCommand } from "../src/bands.ts";
 import { removeCommand } from "../src/commands.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { elementsInRect } from "../src/marquee.ts";
 import type { BlockNode } from "../src/node.ts";
 import {

@@ -14,6 +14,7 @@ import {
   lineAxes,
   TextMeasure,
 } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { placedAttributes } from "../src/animation/elide.ts";
 import { raiseUnfold } from "../src/animation/raise.ts";
@@ -31,7 +32,6 @@ import {
   spanAt,
   startOf,
 } from "../src/animation/unfold.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
 
 const FROM = [

@@ -10,9 +10,9 @@ import {
   manifestLayer,
   sizedDrawing,
 } from "@timetoalign/tilie-layout";
-import type { Descriptor } from "@timetoalign/tilie-writers";
-import { elementDescriptors } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
+import type { Descriptor } from "./descriptors.ts";
+import { elementDescriptors } from "./descriptors.ts";
 
 interface Memo {
   readonly graphical: ReadonlyView<Graphical>;

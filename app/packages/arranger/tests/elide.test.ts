@@ -10,12 +10,12 @@ import { placeKeyText, samePlaceKey } from "@timetoalign/tilie-core";
 import { toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { lineAxes, TextMeasure } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { CardMotion, Drawn } from "../src/animation/elide.ts";
 import { blockMotion, unfoldingMotion } from "../src/animation/elide.ts";
 import { raiseUnfold } from "../src/animation/raise.ts";
 import { placedAt, spanAt } from "../src/animation/unfold.ts";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import {
   A,
   blockIn,

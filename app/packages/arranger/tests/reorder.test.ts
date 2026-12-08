@@ -7,8 +7,8 @@ import {
   preview,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import { releaseMotion } from "../src/gestures/held.ts";
 import { memberOrderAt, reorderCommand } from "../src/reorder.ts";
 import {

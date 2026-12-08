@@ -8,10 +8,10 @@
 import type { Command, Selection, View, WorkspaceSettings } from "@timetoalign/tilie-core";
 import { blockOf, isSelected, selectionOf } from "@timetoalign/tilie-core";
 import type { LivePlacement, PaneSource } from "@timetoalign/tilie-layout";
+import { nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { moveCommand } from "./commands.ts";
 import type { Arranged } from "./containers.ts";
-import { nodePosition } from "./drawing.ts";
 import type { BlockNode } from "./node.ts";
 import { arrangedPlaces, livePlacement, packingOrigin } from "./project.ts";
 import { blockIndexCommand, orderAt } from "./reorder.ts";

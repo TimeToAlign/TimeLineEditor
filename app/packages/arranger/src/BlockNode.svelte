@@ -3,7 +3,7 @@ import { addressKey, addressParts, bandTimelineOf } from "@timetoalign/tilie-cor
 import type { DrawnBox, Hover } from "@timetoalign/tilie-layout";
 import { boxKey, holdingOf, NO_HOVER, raisedRoot, TextMeasure } from "@timetoalign/tilie-layout";
 import type { CanvasSource, Descriptor } from "@timetoalign/tilie-writers";
-import { attributeText } from "@timetoalign/tilie-writers";
+import { attributeText, raisedLayers } from "@timetoalign/tilie-writers";
 import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
@@ -20,7 +20,6 @@ import BlockMarks from "./BlockMarks.svelte";
 import { ghostAttributesOf, haloOf, hitZoneOf, shapeOf, shapesOf } from "./blockShapes.ts";
 import { affordancesOf, HIT_TOLERANCE } from "./coordinates.ts";
 import { CullWindow, cullIndexOf, visibleRegion } from "./culling.ts";
-import { raisedLayers } from "./drawing.ts";
 import type { Entry } from "./entries.svelte.ts";
 import {
   EntryFlags,

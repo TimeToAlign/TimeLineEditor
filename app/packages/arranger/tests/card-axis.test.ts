@@ -9,8 +9,8 @@ import { placeKeyText } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { cardAxisAt, zeroOf } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import { A, blockIn, changed, metrics, placed, viewOf } from "./support.ts";
 
 const STORED = viewOf({ id: A, fixture: "bundles/bundle_elisions_stored" });

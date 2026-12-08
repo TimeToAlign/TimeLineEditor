@@ -10,13 +10,13 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { drawingOf } from "../packages/arranger/src/drawing.ts";
 import { flowRows } from "../packages/arranger/src/flowEditor.ts";
 import { flowPaneOf } from "../packages/arranger/src/flowEditorRows.ts";
 import type { Block, View } from "../packages/core/src/index.ts";
 import { isLoadError, readWorkspace } from "../packages/core/src/index.ts";
 import type { Drawing, TextElement } from "../packages/layout/src/index.ts";
 import { TextMeasure } from "../packages/layout/src/index.ts";
+import { drawingOf } from "../packages/writers/src/index.ts";
 import { attributeText } from "../packages/writers/src/svg.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {

@@ -19,10 +19,10 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { drawingOf, nodePosition } from "../packages/arranger/src/drawing.ts";
 import type { ElementAddress } from "../packages/core/src/index.ts";
 import { cardAddress, idAddress, isLoadError, readWorkspace } from "../packages/core/src/index.ts";
 import { lineAxes } from "../packages/layout/src/axes.ts";
+import { drawingOf, nodePosition } from "../packages/writers/src/index.ts";
 import { attributeText } from "../packages/writers/src/svg.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {

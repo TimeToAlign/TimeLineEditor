@@ -34,8 +34,8 @@ import {
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import type { Drawing, PaneSource } from "@timetoalign/tilie-layout";
+import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Selector } from "@timetoalign/timetoshare";
-import { drawingOf, nodePosition } from "./drawing.ts";
 import { GRID_FREE, positionStep, quantize, sameSequence } from "./numbers.ts";
 import { blocksInOrder } from "./project.ts";
 

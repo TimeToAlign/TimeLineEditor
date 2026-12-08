@@ -19,11 +19,11 @@ import {
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { boxOf } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Level } from "../src/containers.ts";
 import { LEVELS } from "../src/containers.ts";
-import { drawingOf } from "../src/drawing.ts";
 import { motionOf } from "../src/gestures/host.ts";
 import { REST } from "../src/gestures/resize.ts";
 import { itemResizeCommand, itemResizeValues } from "../src/items.ts";

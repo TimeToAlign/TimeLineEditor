@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { KnotsOf } from "@timetoalign/tilie-arranger";
-import { drawingOf, liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
+import { liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
   Address,
@@ -31,6 +31,7 @@ import {
 } from "@timetoalign/tilie-core";
 import { fromFloat, Rational } from "@timetoalign/tilie-core/numbers";
 import { lineAxes } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import type { TimeUnit } from "@timetoalign/timetoshare";
 import { dumps, fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, type mount, unmount } from "svelte";

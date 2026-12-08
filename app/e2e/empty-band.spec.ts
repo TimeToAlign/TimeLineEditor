@@ -10,8 +10,8 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { drawingOf } from "../packages/arranger/src/drawing.ts";
 import { addressKey, bandAddress, isLoadError, readWorkspace } from "../packages/core/src/index.ts";
+import { drawingOf } from "../packages/writers/src/index.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {
   bandMarks,

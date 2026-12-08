@@ -2230,7 +2230,7 @@ not offered; an offered one is pressed as the cascade gives its elements,
 and is **inert**, disabled with its reason, where a press changes nothing
 drawn; a band's own Visible is never inert, its reason a hint ("The band
 list" below), since showing a band is how content is added to it. What a control shows is read from the cascade the canvas draws
-with (layout's `Cascade` over the arranger's `styleLayers`: the defaults,
+with (layout's `Cascade` over the writers' `styleLayers`: the defaults,
 the workspace's rules, the manifest's own) on core's keys of the
 manifest's elements; a press journals one `style` in the block's
 manifest, its effect read back through the same cascade. Whether a press
@@ -3083,7 +3083,9 @@ filter of every key (or one pass grouping every key) for each list:
    block (its cascade, the styles and bands present it caches, its
    drawing at the pane) is kept for the view, the block, the pane and the
    pane's settled size; counted through a passthrough mock of the
-   arranger's `drawingOf` on `bundles/bundle_mixed`: the band list of
+   writers' `drawingOf` on `bundles/bundle_mixed`, from after the
+   selection is resolved (which draws as well), so only the band list's
+   drawings are counted: the band list of
    `score` draws the block once, then that of `performance` and that of
    `score` again in the same view draw it 0 times (the same rows); after a
    `set` of the block's `x` (a new view and block) the band list of `score`
@@ -3578,7 +3580,7 @@ canvas's pane with the inspector's tabs through component context. Mounted
 with a `Pane` measured at 1100 × 800 on `group_elided_inside`
 (`elision-proportion: auto` on `piece`'s ancestor card), the panel's
 Proportion shows the six-decimal text of the proportion of the drawing the
-canvas shows at that pane (the arranger's `drawingOf` with that pane, the
+canvas shows at that pane (the writers' `drawingOf` with that pane, the
 oracle), which differs from the paneless drawing's 1/7; unticking
 Automatic states that drawn proportion exactly.
 
@@ -5322,7 +5324,7 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      MatchStamp's lines show exactly the states the potential one
      showed.
    **Screen order follows the raised card.** The tab reads every place
-   it shows under the innermost open editor (the arranger's `raisedRoot`
+   it shows under the innermost open editor (layout's `raisedRoot`
    of the shown block and that editor, passed to `potentialStamp`,
    `namedStamp`, `stampGroups` and `stampLines`), as the canvas draws the
    matches. On `groups/group_parent_both` with a table of
@@ -7263,7 +7265,7 @@ subjects, metrics, pane)` takes the selection resolved by the arranger
 (none in jsdom: layout's default view). The oracle of every drawing and
 position is the canvas's own: `drawingOf(block, view.graphical, metrics,
 undefined, pane)` and `nodePosition(block, drawing)` on a free canvas, and
-of a subject's rectangle the arranger's `boxOf`; the test proves the
+of a subject's rectangle layout's `boxOf`; the test proves the
 assembly. The positions are those the arranger's `blockPlaces` gives the
 canvas's nodes, so an export lands where the canvas draws; on an arranged
 workspace they follow the arranger's documented packing rule (its README,

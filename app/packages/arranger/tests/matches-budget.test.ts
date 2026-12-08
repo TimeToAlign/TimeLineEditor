@@ -7,8 +7,8 @@
 import type { ClaimTimeline, ClaimValues } from "@timetoalign/tilie-core";
 import { anchorIndexOf, matchClaimColumns } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { drawingOf } from "../src/drawing.ts";
 import type { Point } from "../src/gesture.ts";
 import type { Screen } from "../src/matches.ts";
 import {

@@ -9,7 +9,7 @@ import { idAddress, inBlock } from "@timetoalign/tilie-core";
 import { toFloat, toRational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { lineAxes } from "@timetoalign/tilie-layout";
-import { drawingOf } from "../src/drawing.ts";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { A, blockIn, changed, metrics, viewOf } from "./support.ts";
 
 export const ROOT = "allegro";

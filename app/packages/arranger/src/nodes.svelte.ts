@@ -14,9 +14,9 @@ import type { BlockId, Editing, Selection, View } from "@timetoalign/tilie-core"
 import { samePlaceKey } from "@timetoalign/tilie-core";
 import type { DrawnBox, LivePlacement, PaneSource } from "@timetoalign/tilie-layout";
 import { keyedBox } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { arrangedOf } from "./containers.ts";
-import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
 import type { Motion } from "./gestures/host.ts";
 import { motionOf } from "./gestures/host.ts";
 import type { Rect } from "./marquee.ts";

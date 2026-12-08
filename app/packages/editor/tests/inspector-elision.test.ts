@@ -7,12 +7,10 @@
 import type { Subject } from "@timetoalign/tilie-arranger";
 import {
   defaultsStored,
-  drawingOf,
   liveStore,
   Pane,
   resolveSelection,
   stretchText,
-  styleLayers,
 } from "@timetoalign/tilie-arranger";
 import type {
   Address,
@@ -30,6 +28,7 @@ import { virtualDrawing } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { draw } from "@timetoalign/tilie-layout";
+import { drawingOf, styleLayers } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";

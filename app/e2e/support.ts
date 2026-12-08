@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Download, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { drawingOf } from "../packages/arranger/src/drawing.ts";
 import type { Viewport } from "../packages/arranger/src/focus.ts";
 import type {
   Address,
@@ -28,6 +27,7 @@ import {
   TITLE_ADDRESS,
 } from "../packages/core/src/index.ts";
 import type { HookBand, HookBox, TestHook } from "../packages/editor/src/testHook.ts";
+import { drawingOf } from "../packages/writers/src/index.ts";
 import { FONT_METRICS, manifestFixture } from "./schema.ts";
 
 export type { Handle, ResizeMode } from "../packages/arranger/src/resize.ts";

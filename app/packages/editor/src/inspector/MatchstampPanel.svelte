@@ -20,9 +20,10 @@
  * to its sections.
  */
 import type { KnotsOf } from "@timetoalign/tilie-arranger";
-import { drawingOf, liveStore } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type { Block, Manifest, Store } from "@timetoalign/tilie-core";
 import { raisedRoot } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { MatchClaimTables } from "../matchClaims.svelte.ts";
 import { paneOf } from "../pane.ts";

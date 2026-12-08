@@ -1,8 +1,9 @@
 /** The drawer's state without a component; the expected values are derived in `README.md` ("The drawer's state"). */
 
 import type { LiveStore } from "@timetoalign/tilie-arranger";
-import { drawingOf, liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
+import { liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
 import type { Address, Pin, Store } from "@timetoalign/tilie-core";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

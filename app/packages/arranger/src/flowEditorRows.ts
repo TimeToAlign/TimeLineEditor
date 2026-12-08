@@ -30,9 +30,8 @@ import type {
   TextElement,
 } from "@timetoalign/tilie-layout";
 import { cleanText, cutText, draw, G, TextMeasure } from "@timetoalign/tilie-layout";
-import { toDescriptors } from "@timetoalign/tilie-writers";
+import { styleLayers, toDescriptors } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
-import { styleLayers } from "./drawing.ts";
 import type { FlowEntry, FlowRow } from "./flowEditor.ts";
 import type { OverlayItem } from "./flowOverlay.ts";
 import { overlayItem } from "./flowOverlay.ts";

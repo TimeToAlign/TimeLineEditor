@@ -8,11 +8,11 @@ import type { View } from "@timetoalign/tilie-core";
 import { placeKeyText, WORKSPACE } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import { TextMeasure } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { Drawn } from "../src/animation/elide.ts";
 import { blockMotion, itemMotions } from "../src/animation/elide.ts";
 import { AT_REST, placedAt } from "../src/animation/unfold.ts";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import { A, blockIn, changed, metrics, viewOf } from "./support.ts";
 
 const measure = new TextMeasure(metrics);

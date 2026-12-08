@@ -27,7 +27,6 @@ export { default as EditPair } from "./controls/EditPair.svelte";
 export { default as SegmentedControl } from "./controls/SegmentedControl.svelte";
 export type { KnotsOf, MeasureMapsAnswer } from "./coordinates.ts";
 export { namedPin, readsGroup, rereadPin, timelinePin } from "./coordinates.ts";
-export { drawingOf, nodePosition, styleLayers } from "./drawing.ts";
 export type { EditorToOpen } from "./editors.ts";
 export { editorOf, openedFocus } from "./editors.ts";
 export type { FlowServer } from "./flowEditor.svelte.ts";

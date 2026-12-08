@@ -28,6 +28,7 @@ import {
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { GapEdge, PaneSource } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
 import { bandStepCommand } from "./bands.ts";
@@ -40,7 +41,6 @@ import {
   zOrderCommand,
 } from "./commands.ts";
 import type { Arranged, LevelRules } from "./containers.ts";
-import { drawingOf } from "./drawing.ts";
 import type { GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, isDefaultGap, isGap, piecesOf, subjectOf } from "./gaps.ts";
 import { shownBlocksInOrder } from "./project.ts";

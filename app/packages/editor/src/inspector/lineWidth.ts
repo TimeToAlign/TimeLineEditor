@@ -11,11 +11,11 @@
  */
 
 import type { Subject } from "@timetoalign/tilie-arranger";
-import { styleLayers } from "@timetoalign/tilie-arranger";
 import type { Block, StyleCommand, View } from "@timetoalign/tilie-core";
 import { addressKey, canonicalText, indexOf, sameAddress } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { Cascade } from "@timetoalign/tilie-layout";
+import { styleLayers } from "@timetoalign/tilie-writers";
 import type { ElementType, Selector } from "@timetoalign/timetoshare";
 import { timelineOf } from "./display.ts";
 import { elementIndexOf } from "./elementIndex.ts";

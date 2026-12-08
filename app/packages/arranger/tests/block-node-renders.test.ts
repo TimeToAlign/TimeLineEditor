@@ -20,10 +20,10 @@ import {
   NOTHING_SELECTED,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { descriptorsOf, drawingOf } from "../src/drawing.ts";
 import {
   AFFECTED,
   EntryFlags,

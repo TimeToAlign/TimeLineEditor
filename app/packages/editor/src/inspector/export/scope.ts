@@ -8,8 +8,6 @@ import type { Pane, Subject } from "@timetoalign/tilie-arranger";
 import {
   blockPlaces,
   blocksInOrder,
-  drawingOf,
-  nodePosition,
   resolveSelection,
   shownBlocksInOrder,
 } from "@timetoalign/tilie-arranger";
@@ -17,6 +15,7 @@ import type { Block, BlockId, Editing, View } from "@timetoalign/tilie-core";
 import { assertNever, selectionOf } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import type { Cut, Placed } from "@timetoalign/tilie-writers";
+import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { inspectedSubject } from "../words.ts";
 

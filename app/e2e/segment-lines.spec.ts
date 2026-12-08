@@ -13,10 +13,9 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { drawingOf } from "../packages/arranger/src/drawing.ts";
 import { isLoadError, readWorkspace } from "../packages/core/src/index.ts";
 import type { Drawing, LineElement } from "../packages/layout/src/index.ts";
-import { formatNumber } from "../packages/writers/src/index.ts";
+import { drawingOf, formatNumber } from "../packages/writers/src/index.ts";
 import { FONT_METRICS } from "./schema.ts";
 import { dispatch, element, importFixture, paneOf, settledDrawing } from "./support.ts";
 

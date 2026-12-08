@@ -9,9 +9,8 @@ import {
   selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import { toDescriptors } from "@timetoalign/tilie-writers";
+import { drawingOf, nodePosition, toDescriptors } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { drawingOf, nodePosition } from "../src/drawing.ts";
 import type { BlockNode } from "../src/node.ts";
 import { blocksInOrder, livePlacement, project } from "../src/project.ts";
 import {

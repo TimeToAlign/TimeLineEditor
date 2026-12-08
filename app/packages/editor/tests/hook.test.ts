@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { drawingOf } from "@timetoalign/tilie-arranger";
 import type { Address, Block, CommandEntry, Facet, Manifest } from "@timetoalign/tilie-core";
 import {
   addressKey,
@@ -16,6 +15,7 @@ import {
   writeWorkspace,
 } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

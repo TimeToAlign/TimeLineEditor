@@ -10,7 +10,7 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { drawingOf, resolveSelection } from "@timetoalign/tilie-arranger";
+import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Facet, Manifest, Store } from "@timetoalign/tilie-core";
 import {
   addressKey,
@@ -21,6 +21,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { selectorMatches } from "@timetoalign/tilie-core/drawing";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics, SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it, vi } from "vitest";
 import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";
@@ -28,8 +29,8 @@ import { bandList } from "../src/inspector/display.ts";
 import { elementIndexOf, facetsBelow } from "../src/inspector/elementIndex.ts";
 import { blockId, fixture, storeOf } from "./support.ts";
 
-vi.mock("@timetoalign/tilie-arranger", async (original) => {
-  const module = await original<typeof import("@timetoalign/tilie-arranger")>();
+vi.mock("@timetoalign/tilie-writers", async (original) => {
+  const module = await original<typeof import("@timetoalign/tilie-writers")>();
   return { ...module, drawingOf: vi.fn(module.drawingOf) };
 });
 
@@ -171,13 +172,14 @@ describe("the band list's reading of a block", () => {
   const A = blockId(0);
   /** The band list of the timeline `id` of block A in the store's view; the drawings it asked for. */
   function listed(store: Store, id: string): { rows: number; drawn: number } {
-    draws.mockClear();
     const subjects = resolveSelection(
       store.view,
       selectionOf([{ block: A, id }]),
       null,
       fontMetrics,
     );
+    // Counted from here: the selection's resolution draws too, and only the band list's drawings are asked about.
+    draws.mockClear();
     const rows = bandList(store.view, subjects)?.length ?? 0;
     return { rows, drawn: draws.mock.calls.length };
   }

@@ -35,6 +35,7 @@ import {
 } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, LineAxis } from "@timetoalign/tilie-layout";
 import { lineAxes, raisedRoot, stackingOf, wedgeAt } from "@timetoalign/tilie-layout";
+import { drawingOf } from "@timetoalign/tilie-writers";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -59,7 +60,6 @@ import {
   rowValueText,
   timelinePin,
 } from "../src/coordinates.ts";
-import { drawingOf } from "../src/drawing.ts";
 import type { BlockNode } from "../src/node.ts";
 import { project } from "../src/project.ts";
 import {
