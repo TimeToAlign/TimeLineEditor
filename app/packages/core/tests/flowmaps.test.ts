@@ -20,6 +20,7 @@ import {
   addCoordinates,
   axisCoordinate,
   type Coordinate,
+  checkedCoordinate,
   compareCoordinates,
   subtractCoordinates,
 } from "../src/number/coordinate.ts";
@@ -86,7 +87,7 @@ const half = (length: Coordinate): Coordinate => {
     length.numberType,
   );
   if (value === undefined) throw new Error("no half");
-  return { ...length, value };
+  return checkedCoordinate(length.unit, length.numberType, value);
 };
 const covers = (stretch: Stretch, x: Coordinate) =>
   compareCoordinates(stretch.start, x) <= 0 && compareCoordinates(x, stretch.end) < 0;

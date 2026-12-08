@@ -148,6 +148,20 @@ workspace package does; the editor shell lists the names it links.
    different units or number types throws `AxisMismatchError` (code
    `axis_mismatch`); within one axis `int` arithmetic is bigint arithmetic,
    `float` is IEEE double arithmetic (as Python's), `fraction` is `Rational`.
+   A coordinate's number type selects its value's representation, and the
+   type `Coordinate` admits no other pairing: the test project's `tsc`
+   refuses `{unit: "ticks", numberType: "int", value: 1}` (a number where
+   `int` takes a `bigint`), marked `@ts-expect-error`, so the check passes
+   only while `tsc` refuses it. Where a number type and a value come from
+   data, `checkedCoordinate(unit, numberType, value)` pairs them and throws
+   a `CoordinateError` (`invalid_coordinate`, path `[]` by default) for any
+   other pairing: `("ticks", "int", 480n)`, `("seconds", "float", 0.5)` and
+   `("quarters", "fraction", 1/2)` give the coordinates of those three
+   members; on `ticks`, a number value as `int` is refused with "a number
+   value is not the representation of number type int", a bigint value as
+   `fraction` with "a bigint value is not the representation of number type
+   fraction", the Rational 1/2 as `float` with "a Rational value is not the
+   representation of number type float".
 6. **Values across number types.** A child has its parent's unit and
    number type (item 11 of "Manifest load and save"), but values of
    different number types still meet (the members of a group, a map's

@@ -10,6 +10,7 @@
 
 import type { NumberType, TimeUnit } from "@timetoalign/timetoshare";
 import { JsonFloat, jsonInteger } from "@timetoalign/timetoshare";
+import { assertNever } from "../errors.ts";
 import type { PathSegment } from "../json.ts";
 import { showJson } from "../json.ts";
 import type { AxisValue } from "../manifest/types.ts";
@@ -20,13 +21,13 @@ export type CoordinateValue = bigint | number | Rational;
 
 /**
  * A value on one axis: its unit, its number type and the value in the
- * representation that number type selects.
+ * representation that number type selects, `bigint` for `int`, `number` for
+ * `float` and `Rational` for `fraction`; no other pairing is a coordinate.
  */
-export interface Coordinate {
-  readonly unit: TimeUnit;
-  readonly numberType: NumberType;
-  readonly value: CoordinateValue;
-}
+export type Coordinate =
+  | { readonly unit: TimeUnit; readonly numberType: "int"; readonly value: bigint }
+  | { readonly unit: TimeUnit; readonly numberType: "float"; readonly value: number }
+  | { readonly unit: TimeUnit; readonly numberType: "fraction"; readonly value: Rational };
 
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;
@@ -160,6 +161,30 @@ export function parsedFloat(value: number): JsonFloat | number {
 }
 
 /**
+ * The coordinate of `value` on the axis of `unit` and `numberType`, a pair
+ * that comes from data: `value` must be the representation `numberType`
+ * selects (`bigint` for `int`, `number` for `float`, `Rational` for
+ * `fraction`).
+ *
+ * @throws {CoordinateError} at `path` when it is not.
+ */
+export function checkedCoordinate(
+  unit: TimeUnit,
+  numberType: NumberType,
+  value: CoordinateValue,
+  path: readonly PathSegment[] = [],
+): Coordinate {
+  if (numberType === "int" && typeof value === "bigint") return { unit, numberType, value };
+  if (numberType === "float" && typeof value === "number") return { unit, numberType, value };
+  if (numberType === "fraction" && value instanceof Rational) return { unit, numberType, value };
+  const kind = value instanceof Rational ? "Rational" : typeof value;
+  throw new CoordinateError(
+    `a ${kind} value is not the representation of number type ${numberType}`,
+    path,
+  );
+}
+
+/**
  * Read a bare value on an axis (`readAxisValue`) as a coordinate there.
  *
  * @throws {CoordinateError} at `path`.
@@ -169,11 +194,12 @@ export function axisCoordinate(
   axis: { readonly unit: TimeUnit; readonly number_type: NumberType },
   path: readonly PathSegment[] = [],
 ): Coordinate {
-  return {
-    unit: axis.unit,
-    numberType: axis.number_type,
-    value: readAxisValue(value, axis.number_type, path),
-  };
+  return checkedCoordinate(
+    axis.unit,
+    axis.number_type,
+    readAxisValue(value, axis.number_type, path),
+    path,
+  );
 }
 
 /** A coordinate's bare value as a manifest writes it on its own axis, numbers as `parse` reads them. */
@@ -195,18 +221,45 @@ export function sameAxis(left: Coordinate, right: Coordinate): boolean {
   return left.unit === right.unit && left.numberType === right.numberType;
 }
 
-function checkAxis(left: Coordinate, right: Coordinate): void {
-  if (!sameAxis(left, right)) throw new AxisMismatchError(left, right);
+/** The values of two coordinates on one axis, paired under its number type. */
+type SameAxisValues =
+  | { readonly numberType: "int"; readonly left: bigint; readonly right: bigint }
+  | { readonly numberType: "float"; readonly left: number; readonly right: number }
+  | { readonly numberType: "fraction"; readonly left: Rational; readonly right: Rational };
+
+/** @throws {AxisMismatchError} when the two axes differ. */
+function sameAxisValues(left: Coordinate, right: Coordinate): SameAxisValues {
+  if (left.unit === right.unit) {
+    if (left.numberType === "int" && right.numberType === "int") {
+      return { numberType: "int", left: left.value, right: right.value };
+    }
+    if (left.numberType === "float" && right.numberType === "float") {
+      return { numberType: "float", left: left.value, right: right.value };
+    }
+    if (left.numberType === "fraction" && right.numberType === "fraction") {
+      return { numberType: "fraction", left: left.value, right: right.value };
+    }
+  }
+  throw new AxisMismatchError(left, right);
+}
+
+function ordered<T extends bigint | number>(a: T, b: T): -1 | 0 | 1 {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** `-1`, `0` or `1`; both coordinates must be on one axis. */
 export function compareCoordinates(left: Coordinate, right: Coordinate): -1 | 0 | 1 {
-  checkAxis(left, right);
-  const a = left.value;
-  const b = right.value;
-  if (a instanceof Rational) return a.compare(b as Rational);
-  const other = b as typeof a;
-  return a < other ? -1 : a > other ? 1 : 0;
+  const values = sameAxisValues(left, right);
+  switch (values.numberType) {
+    case "int":
+      return ordered(values.left, values.right);
+    case "float":
+      return ordered(values.left, values.right);
+    case "fraction":
+      return values.left.compare(values.right);
+    default:
+      return assertNever(values);
+  }
 }
 
 /** Whether two coordinates on one axis have equal values. */
@@ -215,14 +268,24 @@ export function coordinatesEqual(left: Coordinate, right: Coordinate): boolean {
 }
 
 function combine(left: Coordinate, right: Coordinate, sign: 1 | -1): Coordinate {
-  checkAxis(left, right);
-  const a = left.value;
-  const b = right.value;
-  let value: CoordinateValue;
-  if (a instanceof Rational) value = sign === 1 ? a.add(b as Rational) : a.subtract(b as Rational);
-  else if (typeof a === "bigint") value = sign === 1 ? a + (b as bigint) : a - (b as bigint);
-  else value = sign === 1 ? a + (b as number) : a - (b as number);
-  return { unit: left.unit, numberType: left.numberType, value };
+  const values = sameAxisValues(left, right);
+  const unit = left.unit;
+  switch (values.numberType) {
+    case "int": {
+      const { left: a, right: b } = values;
+      return { unit, numberType: "int", value: sign === 1 ? a + b : a - b };
+    }
+    case "float": {
+      const { left: a, right: b } = values;
+      return { unit, numberType: "float", value: sign === 1 ? a + b : a - b };
+    }
+    case "fraction": {
+      const { left: a, right: b } = values;
+      return { unit, numberType: "fraction", value: sign === 1 ? a.add(b) : a.subtract(b) };
+    }
+    default:
+      return assertNever(values);
+  }
 }
 
 /**

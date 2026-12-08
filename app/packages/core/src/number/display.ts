@@ -34,7 +34,7 @@ import type { NumberType, TimeUnit } from "@timetoalign/timetoshare";
 import { compactJson, JsonFloat } from "@timetoalign/timetoshare";
 import type { AxisValue } from "../manifest/types.ts";
 import type { CoordinateValue } from "./coordinate.ts";
-import { toAxisValue } from "./coordinate.ts";
+import { axisValueOf } from "./coordinate.ts";
 import { parseAxisValue } from "./parse.ts";
 import { Rational, roundHalfEven } from "./rational.ts";
 import { roundFloat } from "./real.ts";
@@ -321,6 +321,6 @@ export function coordinateDict(
   return {
     unit,
     number_type: numberType,
-    value: toAxisValue({ unit, numberType, value: checked }),
+    value: axisValueOf(checked),
   };
 }

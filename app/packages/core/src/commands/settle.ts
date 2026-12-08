@@ -31,7 +31,7 @@ import { completeOrdered, normalizeManifest, schemaProblems } from "../manifest/
 import { withStatementContext } from "../manifest/statements.ts";
 import type { Manifest } from "../manifest/types.ts";
 import type { CoordinateValue } from "../number/coordinate.ts";
-import { toAxisValue } from "../number/coordinate.ts";
+import { axisValueOf } from "../number/coordinate.ts";
 import { Rational } from "../number/rational.ts";
 import type { Mint } from "../workspace/ids.ts";
 import { TIMELINE_PREFIX } from "../workspace/ids.ts";
@@ -65,7 +65,7 @@ function firstSegment(line: JsonObject, mint: Mint): JsonObject | undefined {
     stated === "int" || stated === "float" || stated === "fraction"
       ? stated
       : numberTypeOf({ unit });
-  const offset = toAxisValue({ unit, numberType, value: ZEROS[numberType] });
+  const offset = axisValueOf(ZEROS[numberType]);
   const id = mint(TIMELINE_PREFIX[timelineClass(unit)]);
   const own = stated === undefined ? {} : { number_type: stated };
   return { id, unit, ...own, offset, length };

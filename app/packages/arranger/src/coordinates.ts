@@ -75,6 +75,7 @@ import { memberDrawings, orderedChildren, virtualDrawing } from "@timetoalign/ti
 import {
   addReal,
   axisCoordinate,
+  checkedCoordinate,
   compareCoordinates,
   compareReal,
   Rational,
@@ -1961,7 +1962,7 @@ export function flowFlagParts(
   const [anchor] = pin.timestamp.parts;
   const resolved = anchor === undefined ? null : flowVirtual(manifest, anchor.timeline);
   if (anchor !== undefined && resolved !== null) {
-    const played = { unit: anchor.unit, numberType: anchor.numberType, value: anchor.position };
+    const played = checkedCoordinate(anchor.unit, anchor.numberType, anchor.position);
     parts.push({
       key: `written ${anchor.timeline}`,
       name: nameIn(manifest, resolved.source),
@@ -1971,7 +1972,7 @@ export function flowFlagParts(
   const cards = virtualCards(manifest, places);
   for (const part of pin.timestamp.parts) {
     if (!manifest.timelines.some((root) => root.id === part.timeline)) continue;
-    const written = { unit: part.unit, numberType: part.numberType, value: part.position };
+    const written = checkedCoordinate(part.unit, part.numberType, part.position);
     const rows = cards.flatMap(({ timeline, group }): FlowFlagRow[] => {
       const virtual = flowVirtual(manifest, timeline);
       if (virtual === null || virtual.source !== part.timeline) return [];

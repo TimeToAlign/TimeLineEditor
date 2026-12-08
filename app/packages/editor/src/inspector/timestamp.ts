@@ -60,9 +60,9 @@ import {
 import type { CoordinateValue } from "@timetoalign/tilie-core/numbers";
 import {
   axisCoordinate,
+  axisValueOf,
   Rational,
   realOf,
-  toAxisValue,
   toRational,
 } from "@timetoalign/tilie-core/numbers";
 import type { FontMetrics, NumberType, Selector } from "@timetoalign/timetoshare";
@@ -484,8 +484,7 @@ function anchorOf(pin: Pin): TimestampPart {
 
 /** The coordinate of `pin`'s timestamp on its anchor's own axis, as a bare value. */
 function anchorCoordinate(pin: Pin): AxisValue {
-  const { unit, numberType, position } = anchorOf(pin);
-  return toAxisValue({ unit, numberType, value: position });
+  return axisValueOf(anchorOf(pin).position);
 }
 
 /** The address of `pin`'s named timestamp; throws for an unnamed pin. */

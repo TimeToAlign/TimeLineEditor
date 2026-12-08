@@ -13,7 +13,7 @@ import { expressAs } from "../maps/express.ts";
 import { invert } from "../maps/invert.ts";
 import { isMapValue } from "../maps/values.ts";
 import type { Coordinate } from "../number/coordinate.ts";
-import { axisCoordinate } from "../number/coordinate.ts";
+import { axisCoordinate, checkedCoordinate } from "../number/coordinate.ts";
 import { realOf } from "../number/real.ts";
 import type { Axis, Occurrence, ResolvedFlowMap, Stretch } from "./flowmaps.ts";
 import {
@@ -210,7 +210,7 @@ export function unfoldVirtual(
   if (played === undefined) return [];
   return [
     {
-      played: { unit: resolved.unit, numberType: resolved.numberType, value: played },
+      played: checkedCoordinate(resolved.unit, resolved.numberType, played),
       occurrence: 1,
       of: 1,
       chunk: null,

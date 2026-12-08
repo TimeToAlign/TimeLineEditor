@@ -7,6 +7,7 @@ import {
   addCoordinates,
   axisCoordinate,
   CoordinateError,
+  checkedCoordinate,
   compareCoordinates,
   coordinatesEqual,
   readAxisValue,
@@ -153,9 +154,10 @@ describe("bare values mirror number_from_json and number_to_json", () => {
   });
 
   it("reads a fraction value only from a pair of integers with a positive denominator", () => {
-    const value = read("quarters", "fraction", [2n, 4n]).value as Rational;
-    expect(value.toFraction()).toEqual([1n, 2n]);
-    expect((read("quarters", "fraction", [3, 1]).value as Rational).toFraction()).toEqual([3n, 1n]);
+    const fractionOf = (coordinate: Coordinate) =>
+      coordinate.numberType === "fraction" ? coordinate.value.toFraction() : coordinate.numberType;
+    expect(fractionOf(read("quarters", "fraction", [2n, 4n]))).toEqual([1n, 2n]);
+    expect(fractionOf(read("quarters", "fraction", [3, 1]))).toEqual([3n, 1n]);
     expect(() => read("quarters", "fraction", 3n)).toThrow(CoordinateError);
     expect(() => read("quarters", "fraction", [1n, 0n])).toThrow(CoordinateError);
     expect(() => read("quarters", "fraction", [1n, -2n])).toThrow(CoordinateError);
@@ -257,6 +259,47 @@ describe("coordinate arithmetic stays on one axis", () => {
       caught = error;
     }
     expect((caught as AxisMismatchError).code).toBe("axis_mismatch");
+  });
+
+  it("pairs a number type with its one representation only", () => {
+    // @ts-expect-error An `int` coordinate's value is a bigint, never a number.
+    const plain: Coordinate = { unit: "ticks", numberType: "int", value: 1 };
+    expect(plain.value).toBe(1);
+    expect(checkedCoordinate("ticks", "int", 480n)).toEqual({
+      unit: "ticks",
+      numberType: "int",
+      value: 480n,
+    });
+    expect(checkedCoordinate("seconds", "float", 0.5)).toEqual({
+      unit: "seconds",
+      numberType: "float",
+      value: 0.5,
+    });
+    expect(checkedCoordinate("quarters", "fraction", Rational.of([1, 2]))).toEqual(fraction(1, 2));
+    const refusal = (numberType: NumberType, value: bigint | number | Rational) => {
+      try {
+        checkedCoordinate("ticks", numberType, value);
+      } catch (error) {
+        if (error instanceof CoordinateError) return [error.code, error.path, `${error}`];
+        throw error;
+      }
+      return null;
+    };
+    expect(refusal("int", 480)).toEqual([
+      "invalid_coordinate",
+      [],
+      "CoordinateError: a number value is not the representation of number type int",
+    ]);
+    expect(refusal("fraction", 1n)).toEqual([
+      "invalid_coordinate",
+      [],
+      "CoordinateError: a bigint value is not the representation of number type fraction",
+    ]);
+    expect(refusal("float", Rational.of([1, 2]))).toEqual([
+      "invalid_coordinate",
+      [],
+      "CoordinateError: a Rational value is not the representation of number type float",
+    ]);
   });
 });
 

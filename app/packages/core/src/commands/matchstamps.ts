@@ -33,7 +33,7 @@ import type {
 } from "../manifest/types.ts";
 import type { NamedMatchStampSpec } from "../matches/compare.ts";
 import type { CoordinateValue } from "../number/coordinate.ts";
-import { axisCoordinate } from "../number/coordinate.ts";
+import { axisCoordinate, checkedCoordinate } from "../number/coordinate.ts";
 import type { Real } from "../number/real.ts";
 import { compareReal, realOf } from "../number/real.ts";
 import { readObject, unknownMember } from "../values.ts";
@@ -198,7 +198,7 @@ export function namedAsGroupstamp(
 ): boolean {
   const found = timelineOrVirtual(manifest, timeline);
   if (found === undefined) return false;
-  const at = realOf({ unit: found.unit, numberType: found.number_type, value });
+  const at = realOf(checkedCoordinate(found.unit, found.number_type, value));
   const held = matchTimestampIn(manifest.graphical?.timestamps ?? [], found, at);
   return held?.groupstamp ?? isGroupMember(manifest, timeline);
 }

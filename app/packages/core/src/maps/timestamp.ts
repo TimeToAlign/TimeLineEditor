@@ -27,7 +27,7 @@ import type { Roots } from "../manifest/tree.ts";
 import { locateTimeline } from "../manifest/tree.ts";
 import type { ConversionMap, NamedTimestamp, TimelineManifest } from "../manifest/types.ts";
 import type { CoordinateValue } from "../number/coordinate.ts";
-import { axisCoordinate, axisValueOf, toAxisValue } from "../number/coordinate.ts";
+import { axisCoordinate, axisValueOf } from "../number/coordinate.ts";
 import { coordinateDict } from "../number/display.ts";
 import { clampValue, nearest, snapValue } from "../number/grid.ts";
 import { Rational } from "../number/rational.ts";
@@ -1056,11 +1056,7 @@ export function timestampJson(pin: Pin): Json {
   }
   const entry: JsonObject = pin.named ?? {
     timeline: anchor.timeline,
-    coordinate: toAxisValue({
-      unit: anchor.unit,
-      numberType: anchor.numberType,
-      value: anchor.position,
-    }),
+    coordinate: axisValueOf(anchor.position),
   };
   return { ...entry, mapping };
 }

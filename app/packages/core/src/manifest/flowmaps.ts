@@ -31,6 +31,7 @@ import type { Coordinate, CoordinateValue } from "../number/coordinate.ts";
 import {
   addCoordinates,
   axisCoordinate,
+  checkedCoordinate,
   compareCoordinates,
   subtractCoordinates,
 } from "../number/coordinate.ts";
@@ -161,7 +162,7 @@ export interface Axis {
 export function onAxis(axis: Axis, value: MapValue): Coordinate {
   const expressed = expressAs(value, axis.numberType);
   if (expressed === undefined) throw new RangeError(`${String(value)} lies on no axis`);
-  return { unit: axis.unit, numberType: axis.numberType, value: expressed };
+  return checkedCoordinate(axis.unit, axis.numberType, expressed);
 }
 
 /** Zero, written in any number type through `onAxis`. */

@@ -12,7 +12,7 @@ import type { Belief } from "@timetoalign/timetoshare";
 import { expressAs } from "../maps/express.ts";
 import { actorIri, BELIEF_STATES, type BeliefState } from "../matches/beliefs.ts";
 import type { Coordinate } from "../number/coordinate.ts";
-import { addCoordinates, axisCoordinate } from "../number/coordinate.ts";
+import { addCoordinates, axisCoordinate, checkedCoordinate } from "../number/coordinate.ts";
 import { Rational } from "../number/rational.ts";
 import { toRational } from "../number/real.ts";
 import { locateTimeline, type Roots } from "./tree.ts";
@@ -261,7 +261,7 @@ export type DestinationPlace =
 function originOf(timeline: TimelineManifest): Coordinate {
   const { unit, number_type: numberType } = timeline;
   const value = numberType === "int" ? 0n : numberType === "float" ? 0 : Rational.of(0n);
-  return { unit, numberType, value };
+  return checkedCoordinate(unit, numberType, value);
 }
 
 /**
@@ -322,7 +322,7 @@ function sectionStart(
     kind: "section",
     start: found.start,
     holder: found.holder,
-    at: { unit: timeline.unit, numberType: timeline.number_type, value },
+    at: checkedCoordinate(timeline.unit, timeline.number_type, value),
   };
 }
 
