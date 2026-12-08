@@ -43,7 +43,7 @@ import {
   packageRequest,
   ZIP_MEDIA_TYPE,
 } from "./packages.ts";
-import { headerWarningsOf, type ServerWarning, warningsOf } from "./warnings.ts";
+import { headerWarningsOf, type ServerAction, type ServerWarning, warningsOf } from "./warnings.ts";
 
 export type { ClaimEvents, ClaimNode } from "./claimEvents.ts";
 export type {
@@ -83,6 +83,12 @@ export interface ConnectOptions {
   readonly url: string;
   /** The run's token, sent as `Authorization: Bearer <token>`; `null` sends no header. */
   readonly token: string | null;
+  /**
+   * Called once after a successful answer of a computing route that lists
+   * warnings, with that answer's list, in the order raised, and the call
+   * that was answered; never for an empty list, a refusal or a failure.
+   */
+  readonly warned?: (warnings: readonly ServerWarning[], action: ServerAction) => void;
 }
 
 /** The body of `GET <url>health`. */
@@ -447,7 +453,7 @@ function measureMapsOf(body: unknown): readonly ExpandedMeasureMap[] | undefined
  * Nothing is requested before a call is made; a call the server does not
  * answer as its route does rejects with a `ServerError`.
  */
-export function connect({ url, token }: ConnectOptions): Server {
+export function connect({ url, token, warned }: ConnectOptions): Server {
   const headers: Record<string, string> =
     token === null ? {} : { Authorization: `Bearer ${token}` };
 
@@ -526,6 +532,12 @@ export function connect({ url, token }: ConnectOptions): Server {
     return warnings;
   }
 
+  /** `value`, once `warned` heard of the answer's `warnings`, if it lists any. */
+  function reported<T>(value: T, warnings: readonly ServerWarning[], action: ServerAction): T {
+    if (warnings.length > 0) warned?.(warnings, action);
+    return value;
+  }
+
   /** The server's health, its request aborted by `signal`. */
   async function checkHealth(signal: AbortSignal): Promise<Health> {
     const response = await request("health", { headers, signal });
@@ -579,8 +591,8 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      const { value } = await computed(response, measureMapsOf, MALFORMED_MEASURE_MAPS);
-      return value;
+      const { value, warnings } = await computed(response, measureMapsOf, MALFORMED_MEASURE_MAPS);
+      return reported(value, warnings, "measure maps");
     },
     async flows(manifest, timeline, options = {}) {
       const response = await request(
@@ -592,12 +604,12 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      const { value } = await computed(
+      const { value, warnings } = await computed(
         response,
         (body) => flowsOf(body, timeline, options.convention),
         MALFORMED_FLOWS,
       );
-      return value;
+      return reported(value, warnings, "flow findings");
     },
     async withFlowMaps(manifest, timeline, { reading, actor, date } = {}) {
       const response = await request(
@@ -626,8 +638,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isManifestText(text)) {
         throw new ServerError("status", response.status, MALFORMED_FLOW_MAPS);
       }
-      fileWarnings(response, MALFORMED_FLOW_MAPS);
-      return text;
+      return reported(text, fileWarnings(response, MALFORMED_FLOW_MAPS), "flow maps");
     },
     async matchClaims(manifest, table) {
       const response = await request(
@@ -648,7 +659,7 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (decoded === undefined) {
         throw new ServerError("status", response.status, MALFORMED_MATCH_CLAIMS);
       }
-      return decoded.table;
+      return reported(decoded.table, decoded.warnings, "MatchClaim table");
     },
     async matchClaimProvenance(manifest, table, claims) {
       const asked = [...claims];
@@ -661,12 +672,12 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      const { value } = await computed(
+      const { value, warnings } = await computed(
         response,
         (body) => provenanceOf(body, asked),
         MALFORMED_PROVENANCE,
       );
-      return value;
+      return reported(value, warnings, "MatchClaim provenance");
     },
     async matchClaimEvents(manifest, table, claims) {
       const asked = [...claims];
@@ -679,8 +690,12 @@ export function connect({ url, token }: ConnectOptions): Server {
         },
         true,
       );
-      const { value } = await computed(response, (body) => eventsOf(body, asked), MALFORMED_EVENTS);
-      return value;
+      const { value, warnings } = await computed(
+        response,
+        (body) => eventsOf(body, asked),
+        MALFORMED_EVENTS,
+      );
+      return reported(value, warnings, "MatchClaim events");
     },
     async exportPackage(header, parts) {
       const response = await request(
@@ -701,8 +716,8 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isZip(new Uint8Array(zip))) {
         throw new ServerError("status", response.status, MALFORMED_PACKAGE);
       }
-      fileWarnings(response, MALFORMED_PACKAGE);
-      return new Blob([zip], { type: ZIP_MEDIA_TYPE });
+      const warnings = fileWarnings(response, MALFORMED_PACKAGE);
+      return reported(new Blob([zip], { type: ZIP_MEDIA_TYPE }), warnings, "package export");
     },
     async believeMatchClaim(manifest, table, { claim, actor, belief, date }) {
       const response = await request(
@@ -723,8 +738,8 @@ export function connect({ url, token }: ConnectOptions): Server {
       if (!isParquet(new Uint8Array(file))) {
         throw new ServerError("status", response.status, MALFORMED_BELIEF_ANSWER);
       }
-      fileWarnings(response, MALFORMED_BELIEF_ANSWER);
-      return new Blob([file], { type: PARQUET_MEDIA_TYPE });
+      const warnings = fileWarnings(response, MALFORMED_BELIEF_ANSWER);
+      return reported(new Blob([file], { type: PARQUET_MEDIA_TYPE }), warnings, "beliefs");
     },
   };
 }

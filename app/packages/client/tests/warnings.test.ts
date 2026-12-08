@@ -158,8 +158,32 @@ const MALFORMED_LISTS: readonly (readonly [string, unknown])[] = [
   ["an entry with a third member", [{ category: "UserWarning", message: "m", line: 3 }]],
 ];
 
-describe.each(CASES)("the warnings of the $action", ({ ask, answer, malformed }) => {
-  it("resolve with a list to exactly the value without one", async () => {
+describe.each(CASES)("the warnings of the $action", ({ action, ask, answer, malformed }) => {
+  /** A server whose calls report to a fresh `warned`, and that `warned`. */
+  const warnedServer = () => {
+    const warned = vi.fn();
+    return { server: connect({ url: "api/", token: "t", warned }), warned };
+  };
+
+  it("resolve with a list to exactly the value without one, warned once with the list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer([])),
+    );
+    const quiet = warnedServer();
+    const without = await comparable(await ask(quiet.server));
+    expect(quiet.warned).not.toHaveBeenCalled();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer(TWO)),
+    );
+    const loud = warnedServer();
+    const withTwo = await comparable(await ask(loud.server));
+    expect(withTwo).toEqual(without);
+    expect(loud.warned.mock.calls).toEqual([[TWO, action]]);
+  });
+
+  it("resolve the same without warned", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => answer([])),
@@ -169,8 +193,30 @@ describe.each(CASES)("the warnings of the $action", ({ ask, answer, malformed })
       "fetch",
       vi.fn(async () => answer(TWO)),
     );
-    const withTwo = await comparable(await ask(connect({ url: "api/", token: "t" })));
-    expect(withTwo).toEqual(without);
+    expect(await comparable(await ask(connect({ url: "api/", token: "t" })))).toEqual(without);
+  });
+
+  it.each([
+    [
+      "a refusal",
+      async () => Response.json({ detail: { path: [], message: "m" } }, { status: 422 }),
+    ],
+    [
+      "a malformed answer",
+      async () =>
+        new Response("x", { status: 200, headers: { "Tilie-Warnings": JSON.stringify(TWO) } }),
+    ],
+    [
+      "an unreachable server",
+      async (): Promise<Response> => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ])("are never reported for %s", async (_case, answering) => {
+    vi.stubGlobal("fetch", vi.fn(answering));
+    const { server, warned } = warnedServer();
+    await rejection(ask(server));
+    expect(warned).not.toHaveBeenCalled();
   });
 
   it("are part of the answer's form: an answer without them is malformed", async () => {
