@@ -535,8 +535,9 @@ const editItems: readonly MenuItem[] = $derived.by(() => {
  * then export them (`PackageExporter.exportPackage`).
  */
 async function exportPackage(): Promise<void> {
-  const { view } = session.live;
   const dialog = await dialogs.export.opened(() => exportDialog);
+  // Read after the load: the workspace may have changed while it lasted.
+  const { view } = session.live;
   const scope = await dialog?.ask({
     workspace: session.exporter.wantedFileNames(session.exporter.exportedBlocks("workspace")),
     hidden: Object.values(view.blocks).filter((block) => block.hidden === true).length,
