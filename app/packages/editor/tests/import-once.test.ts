@@ -47,8 +47,13 @@ async function imported(name: string, text: string) {
   vi.mocked(loads).mockClear();
   vi.mocked(validate).mockClear();
   validatorChecks.mockClear();
-  const choice = await session.scan([], [new File([text], name)]);
-  const blocks = await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+  const choice = await session.importer.scan([], [new File([text], name)]);
+  const blocks = await session.importer.importChosen(
+    choice,
+    new Set(choice.loose),
+    canvas,
+    fontMetrics,
+  );
   return {
     loads: vi.mocked(loads).mock.calls.length,
     validate: vi.mocked(validate).mock.calls.length,

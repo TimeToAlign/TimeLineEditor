@@ -680,7 +680,7 @@ describe("a folder the server was started on", () => {
     if (opening.kind !== "folder") throw new Error("not a folder");
     const [candidate] = opening.choice.loose;
     if (candidate === undefined) throw new Error("no candidate");
-    const [block = ""] = await opened.importChosen(
+    const [block = ""] = await opened.importer.importChosen(
       opening.choice,
       new Set([candidate]),
       canvas,

@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import ImportDialog, { withoutOpen } from "../src/ImportDialog.svelte";
-import type { Candidate, ImportChoice } from "../src/workspaceSession.svelte.ts";
+import type { Candidate, ImportChoice } from "../src/importer.svelte.ts";
 import { stubEditor } from "./dom.ts";
 import { heldFolder } from "./matches.ts";
 

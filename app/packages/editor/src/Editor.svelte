@@ -42,6 +42,7 @@ import { isMatchClaimTable, isWorkspaceFile, OPENABLE_FILE, openFiles, UNTITLED 
 import { flowServerOf } from "./flowServer.ts";
 import ImportDialog, { withoutOpen } from "./ImportDialog.svelte";
 import InspectorDrawer from "./InspectorDrawer.svelte";
+import type { ImportChoice } from "./importer.svelte.ts";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
 import { askDeletion } from "./inspector/properties.ts";
@@ -69,7 +70,7 @@ import { provideTransient } from "./transient.ts";
 import UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
-import type { ImportChoice, SessionFiles } from "./workspaceSession.svelte.ts";
+import type { SessionFiles } from "./workspaceSession.svelte.ts";
 import { WorkspaceRefusedError, WorkspaceSession } from "./workspaceSession.svelte.ts";
 
 type Props = TimeLineEditorOptions & {
@@ -347,7 +348,7 @@ async function newWorkspace(): Promise<void> {
  */
 async function openExample(example: Example): Promise<void> {
   if (example.kind === "manifest") {
-    if (canvas !== undefined) await session.importExample(example, canvas, fontMetrics);
+    if (canvas !== undefined) await session.importer.importExample(example, canvas, fontMetrics);
     return;
   }
   if (!(await mayReplace())) return;
@@ -414,11 +415,16 @@ async function openManifests(picked: readonly Opened[]): Promise<void> {
   if (canvas === undefined) return;
   const manifests = picked.filter(({ name }) => !isMatchClaimTable(name));
   if (!(await mayAdd(manifests.map(({ name }) => name)))) return;
-  const choice = await session.scan(
+  const choice = await session.importer.scan(
     [],
     manifests.map(({ file }) => file),
   );
-  const blocks = await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+  const blocks = await session.importer.importChosen(
+    choice,
+    new Set(choice.loose),
+    canvas,
+    fontMetrics,
+  );
   await session.tableLoader.readTables(picked, blocks);
 }
 
@@ -436,14 +442,14 @@ async function importFrom(choice: ImportChoice, where: string): Promise<readonly
   }
   const checked = (await importDialog?.ask(choice)) ?? null;
   if (checked === null || canvas === undefined) return [];
-  return session.importChosen(withoutOpen(choice), checked, canvas, fontMetrics);
+  return session.importer.importChosen(withoutOpen(choice), checked, canvas, fontMetrics);
 }
 
 /** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
 async function openFolder(): Promise<void> {
   try {
     const source = await session.folders.chooseFolder();
-    if (source !== null) await importFrom(await session.scan([source], []), source.name);
+    if (source !== null) await importFrom(await session.importer.scan([source], []), source.name);
   } catch (error) {
     post("error", `The folder could not be opened: ${messageOf(error)}`);
   }
@@ -469,7 +475,10 @@ async function openDropped(items: DataTransferItemList): Promise<void> {
       return;
     }
     const where = [...sources.map(({ name }) => name), ...manifests.map(({ name }) => name)];
-    const blocks = await importFrom(await session.scan(sources, manifests), where.join(", "));
+    const blocks = await importFrom(
+      await session.importer.scan(sources, manifests),
+      where.join(", "),
+    );
     await session.tableLoader.readTables(picked, blocks);
   } catch (error) {
     post("error", `What was dropped could not be opened: ${messageOf(error)}`);
@@ -545,7 +554,7 @@ async function openAtStart({ folder, open }: Opening): Promise<void> {
     } else if (choice.loose.length === 0) {
       post("warning", `No manifest was found at ${path}.`);
     } else {
-      await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+      await session.importer.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
     }
   } catch (error) {
     post("error", `${path === "" ? folder : path} could not be opened: ${messageOf(error)}`);
@@ -703,7 +712,7 @@ const fileItems: readonly MenuItem[] = $derived([
   {
     label: "Import manifest…",
     run: () => {
-      if (canvas !== undefined) void session.importManifest(canvas, fontMetrics);
+      if (canvas !== undefined) void session.importer.importManifest(canvas, fontMetrics);
     },
   },
   {

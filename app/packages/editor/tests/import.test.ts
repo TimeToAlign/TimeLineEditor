@@ -9,11 +9,12 @@ import type { Address, Problem } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, isLoadError, readManifestFile } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
+import type { Candidate, ImportChoice } from "../src/importer.svelte.ts";
 import type { TableChoice, TableRequest } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";
 import { fromFileList } from "../src/sources.ts";
-import type { Candidate, ImportChoice, SessionFiles } from "../src/workspaceSession.svelte.ts";
+import type { SessionFiles } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { heldFolder, matchTable, SHARED, sharedFolder } from "./matches.ts";
 import { fixtureText } from "./support.ts";
@@ -81,14 +82,14 @@ const shown = ({ source, path: at, label, openAs }: Candidate) => [
 function importing(session: WorkspaceSession, choice: ImportChoice, checked: readonly string[]) {
   const all = [...choice.packages.flatMap(({ manifests }) => manifests), ...choice.loose];
   const ticked = new Set(all.filter((candidate) => checked.includes(candidate.path)));
-  return session.importChosen(choice, ticked, canvas, fontMetrics);
+  return session.importer.importChosen(choice, ticked, canvas, fontMetrics);
 }
 
 const PACKAGE_NAME = "Two manifests sharing their registry and tables";
 
 describe("a package", () => {
   it("is offered with its manifests in its order", async () => {
-    const choice = await sessionOf([]).scan([sharedFolder()], []);
+    const choice = await sessionOf([]).importer.scan([sharedFolder()], []);
     expect(
       choice.packages.map(({ source, path: at, name, manifests }) => [
         source.name,
@@ -128,7 +129,7 @@ describe("a package", () => {
       "",
     ].join("\n");
     const listed = heldFolder("p", { "package.yaml": new Blob([listing]), "bach.tts.yaml": bach });
-    const choice = await sessionOf([]).scan([listed], []);
+    const choice = await sessionOf([]).importer.scan([listed], []);
     expect(choice.packages.map(({ manifests }) => manifests.map(shown))).toEqual([
       [["p", "bach.tts.yaml", "Bach", null]],
     ]);
@@ -138,7 +139,7 @@ describe("a package", () => {
     ]);
 
     const unversioned = heldFolder("p", { "package.yaml": new Blob(["manifests: []\n"]) });
-    expect((await sessionOf([]).scan([unversioned], [])).problems).toEqual([
+    expect((await sessionOf([]).importer.scan([unversioned], [])).problems).toEqual([
       "p/package.yaml is not a package TimeLineEditor can read: #: not a TimeToShare package",
     ]);
   });
@@ -148,7 +149,7 @@ describe("importing what was chosen", () => {
   it("imports every manifest of a package, the unchecked ones hidden", async () => {
     const posted: Posted = [];
     const session = sessionOf(posted);
-    const choice = await session.scan([sharedFolder()], []);
+    const choice = await session.importer.scan([sharedFolder()], []);
     const blocks = await importing(session, choice, ["bach.tts.yaml"]);
     expect(blocks).toHaveLength(2);
     const [bach = "", handel = ""] = blocks;
@@ -185,10 +186,10 @@ describe("importing what was chosen", () => {
     const details: (readonly string[])[] = [];
     const session = sessionOf(posted, { details });
     const folder = sharedFolder();
-    const [bach, handel] = await importing(session, await session.scan([folder], []), [
+    const [bach, handel] = await importing(session, await session.importer.scan([folder], []), [
       "bach.tts.yaml",
     ]);
-    const again = await session.scan([folder], []);
+    const again = await session.importer.scan([folder], []);
     expect(again.packages.map(({ manifests }) => manifests.map(({ openAs }) => openAs))).toEqual([
       [bach, handel],
     ]);
@@ -217,7 +218,7 @@ describe("importing what was chosen", () => {
       "big.yaml": new Blob([`${bare}# ${"x".repeat(1024 * 1024)}\n`]),
     });
     const alone = new File([bare], "bare.yaml");
-    const choice = await session.scan([loose, plain], [alone]);
+    const choice = await session.importer.scan([loose, plain], [alone]);
     expect([choice.packages, choice.problems]).toEqual([[], []]);
     expect(choice.loose.map(shown)).toEqual([
       ["loose", "a.tts.yaml", "a.tts.yaml", null],
@@ -243,11 +244,11 @@ describe("importing what was chosen", () => {
     const posted: Posted = [];
     const session = sessionOf(posted);
     const pickAlone = async (texts: readonly string[]) => {
-      const choice = await session.scan(
+      const choice = await session.importer.scan(
         [],
         texts.map((text) => new File([text], "m.yaml")),
       );
-      return session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+      return session.importer.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
     };
     const blocks = await pickAlone([fixtureText("bare"), fixtureText("with_region")]);
     expect(blocks).toHaveLength(2);
@@ -271,7 +272,7 @@ describe("importing what was chosen", () => {
 /** The workspace of a session that imported the package `shared`, Bach checked, as Save writes it. */
 async function sharedWorkspace(): Promise<string> {
   const session = sessionOf([]);
-  await importing(session, await session.scan([sharedFolder()], []), ["bach.tts.yaml"]);
+  await importing(session, await session.importer.scan([sharedFolder()], []), ["bach.tts.yaml"]);
   return session.text();
 }
 
@@ -402,8 +403,10 @@ describe("granting what was handed over", () => {
     const session = sessionOf(posted);
     const first = listed("data", { "m.tts.yaml": fixtureText("bare"), "t.parquet": "one" });
     const second = listed("data", { "m.tts.yaml": fixtureText("with_region"), "t.parquet": "two" });
-    const [a = ""] = await importing(session, await session.scan([first], []), ["m.tts.yaml"]);
-    const choice = await session.scan([second], []);
+    const [a = ""] = await importing(session, await session.importer.scan([first], []), [
+      "m.tts.yaml",
+    ]);
+    const choice = await session.importer.scan([second], []);
     expect(choice.loose.map(shown)).toEqual([["data", "m.tts.yaml", "m.tts.yaml", null]]);
     const [b = ""] = await importing(session, choice, ["m.tts.yaml"]);
     const { manifests } = session.store.view.settings;
@@ -418,14 +421,14 @@ describe("granting what was handed over", () => {
       }),
     );
     expect(texts).toEqual(["one", "two"]);
-    const again = await session.scan(
+    const again = await session.importer.scan(
       [listed("data", { "m.tts.yaml": fixtureText("bare"), "t.parquet": "one" })],
       [],
     );
     expect(again.loose.map(({ openAs }) => openAs)).toEqual([a]);
 
     const both = sessionOf([]);
-    const together = await both.scan(
+    const together = await both.importer.scan(
       [
         listed("data", { "m.tts.yaml": fixtureText("bare") }),
         listed("data", { "m.tts.yaml": fixtureText("with_region") }),
@@ -449,8 +452,8 @@ describe("granting what was handed over", () => {
     });
     const first = listed("data", part("one"));
     const second = listed("data", part("two"));
-    await importing(session, await session.scan([first], []), ["m.tts.yaml"]);
-    await importing(session, await session.scan([second], []), ["m.tts.yaml"]);
+    await importing(session, await session.importer.scan([first], []), ["m.tts.yaml"]);
+    await importing(session, await session.importer.scan([second], []), ["m.tts.yaml"]);
     await session.tableLoader.loadNamedTables();
     expect(await Promise.all(files.map(([file]) => file?.text()))).toEqual(["one", "two"]);
   });
@@ -459,34 +462,50 @@ describe("granting what was handed over", () => {
     const bare = fixtureText("bare");
     const posted: Posted = [];
     const session = sessionOf(posted);
-    const alone = await session.scan([], [new File([bare], "m.yaml")]);
-    const [picked] = await session.importChosen(alone, new Set(alone.loose), canvas, fontMetrics);
-    const folder = await session.scan([heldFolder("f", { "m.tts.yaml": new Blob([bare]) })], []);
-    expect(folder.loose.map(({ openAs }) => openAs)).toEqual([picked]);
-    expect(await session.importChosen(folder, new Set(folder.loose), canvas, fontMetrics)).toEqual(
+    const alone = await session.importer.scan([], [new File([bare], "m.yaml")]);
+    const [picked] = await session.importer.importChosen(
+      alone,
+      new Set(alone.loose),
+      canvas,
+      fontMetrics,
+    );
+    const folder = await session.importer.scan(
+      [heldFolder("f", { "m.tts.yaml": new Blob([bare]) })],
       [],
     );
+    expect(folder.loose.map(({ openAs }) => openAs)).toEqual([picked]);
+    expect(
+      await session.importer.importChosen(folder, new Set(folder.loose), canvas, fontMetrics),
+    ).toEqual([]);
     expect(posted).toEqual([
       ["warning", 'm.tts.yaml is already open as "Anonymous bundle", which is now selected.'],
     ]);
 
     const other = sessionOf([]);
-    const inFolder = await other.scan([heldFolder("f", { "m.tts.yaml": new Blob([bare]) })], []);
-    const [held] = await other.importChosen(inFolder, new Set(inFolder.loose), canvas, fontMetrics);
-    const again = await other.scan([], [new File([bare], "m.yaml")]);
+    const inFolder = await other.importer.scan(
+      [heldFolder("f", { "m.tts.yaml": new Blob([bare]) })],
+      [],
+    );
+    const [held] = await other.importer.importChosen(
+      inFolder,
+      new Set(inFolder.loose),
+      canvas,
+      fontMetrics,
+    );
+    const again = await other.importer.scan([], [new File([bare], "m.yaml")]);
     expect(again.loose.map(({ openAs }) => openAs)).toEqual([held]);
 
     const two = sessionOf([]);
-    const choice = await two.scan(
+    const choice = await two.importer.scan(
       [
         heldFolder("f", { "m.tts.yaml": new Blob([bare]) }),
         heldFolder("g", { "m.tts.yaml": new Blob([bare]) }),
       ],
       [],
     );
-    expect(await two.importChosen(choice, new Set(choice.loose), canvas, fontMetrics)).toHaveLength(
-      2,
-    );
+    expect(
+      await two.importer.importChosen(choice, new Set(choice.loose), canvas, fontMetrics),
+    ).toHaveLength(2);
   });
 
   it("grants a folder handed over under the name of a missing one, importing nothing", async () => {
@@ -499,7 +518,7 @@ describe("granting what was handed over", () => {
     expect(session.open(await sharedWorkspace())).toBe(null);
     await session.tableLoader.loadNamedTables();
     posted.length = 0;
-    const choice = await session.scan([sharedFolder()], []);
+    const choice = await session.importer.scan([sharedFolder()], []);
     expect(session.folders.missingFolders()).toEqual([]);
     expect(choice.packages.map(({ manifests }) => manifests.map(({ openAs }) => openAs))).toEqual([
       [blockNamed(session, "Bach"), blockNamed(session, "Handel")],
@@ -689,7 +708,7 @@ describe("many manifests at once", () => {
       },
     };
     const importAll = async (choice: ImportChoice) =>
-      session.importChosen(choice, new Set(choice.loose), target, fontMetrics);
+      session.importer.importChosen(choice, new Set(choice.loose), target, fontMetrics);
     return { session, selections, focused: () => focused, importAll };
   }
 
@@ -708,7 +727,7 @@ describe("many manifests at once", () => {
   it("selects the imported blocks once, and focuses the canvas once", async () => {
     const bare = new Blob([fixtureText("bare")]);
     const { session, selections, focused, importAll } = counting([]);
-    const choice = await session.scan(
+    const choice = await session.importer.scan(
       [heldFolder("three", { "a.tts.yaml": bare, "b.tts.yaml": bare, "c.tts.yaml": bare })],
       [],
     );
@@ -723,14 +742,17 @@ describe("many manifests at once", () => {
     const said: Said[] = [];
     const { session, selections, importAll } = counting(said);
     const held = await importAll(
-      await session.scan([heldFolder("f", { "a.tts.yaml": bare, "b.tts.yaml": bare })], []),
+      await session.importer.scan(
+        [heldFolder("f", { "a.tts.yaml": bare, "b.tts.yaml": bare })],
+        [],
+      ),
     );
     const again = heldFolder("f", {
       "a.tts.yaml": bare,
       "b.tts.yaml": bare,
       "bad.tts.yaml": new Blob([BAD]),
     });
-    expect(await importAll(await session.scan([again], []))).toEqual([]);
+    expect(await importAll(await session.importer.scan([again], []))).toEqual([]);
     // The holders were selected already, so the selection did not change.
     expect([selections, [...session.selection.values()]]).toEqual([
       [held.map((block) => ({ block }))],
@@ -759,7 +781,7 @@ describe("many manifests at once", () => {
       "bad.tts.yaml": new Blob([BAD]),
       "worse.tts.yaml": new Blob([BAD]),
     });
-    expect(await importAll(await session.scan([folder], []))).toEqual([]);
+    expect(await importAll(await session.importer.scan([folder], []))).toEqual([]);
     expect(said).toEqual([
       [
         "error",
@@ -839,7 +861,7 @@ describe("a folder without package.yaml", () => {
         return null;
       },
     });
-    const choice = await session.scan([await looseFolder()], []);
+    const choice = await session.importer.scan([await looseFolder()], []);
     expect([choice.packages, choice.problems]).toEqual([[], []]);
     expect(choice.loose.map(shown)).toEqual([
       ["loose", "handel.tts.yaml", "Handel", null],

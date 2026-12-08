@@ -864,9 +864,9 @@ describe("a table two blocks share", () => {
       matchClaims: server,
       computes: () => true,
     });
-    const choice = await session.scan([sharedFolder()], []);
+    const choice = await session.importer.scan([sharedFolder()], []);
     const all = choice.packages.flatMap(({ manifests }) => manifests);
-    const [bach = "", handel = ""] = await session.importChosen(
+    const [bach = "", handel = ""] = await session.importer.importChosen(
       choice,
       new Set(all),
       canvas,

@@ -108,10 +108,10 @@ async function imported(
   files: readonly File[] = [],
   hidden: readonly string[] = [],
 ): Promise<readonly string[]> {
-  const choice = await session.scan(sources, files);
+  const choice = await session.importer.scan(sources, files);
   const all = [...choice.packages.flatMap(({ manifests }) => manifests), ...choice.loose];
   const checked = new Set(all.filter((candidate) => !hidden.includes(candidate.path)));
-  return session.importChosen(choice, checked, canvas, fontMetrics);
+  return session.importer.importChosen(choice, checked, canvas, fontMetrics);
 }
 
 /** The bytes of `blob` as text. */

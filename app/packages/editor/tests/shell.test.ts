@@ -707,14 +707,14 @@ describe("manifests", () => {
       text: async () => text,
     });
 
-    await session.importExample(example('{"meta": {}}'), canvas, fontMetrics);
+    await session.importer.importExample(example('{"meta": {}}'), canvas, fontMetrics);
     expect([
       store.editing.length,
       store.journal.length,
       post.mock.calls.map(([level]) => level),
     ]).toEqual([2, 1, ["error"]]);
 
-    await session.importExample(example(fixtureText("flow_control")), canvas, fontMetrics);
+    await session.importer.importExample(example(fixtureText("flow_control")), canvas, fontMetrics);
     const last = (store.journal.at(-1) as CommandEntry | undefined)?.command as {
       type: string;
       block: { id: string };

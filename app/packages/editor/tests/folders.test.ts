@@ -258,7 +258,12 @@ describe("tilie PATH", () => {
       visible: () => ({ x: 0, y: 0, zoom: 1, width: 0, height: 0 }),
       focus: () => undefined,
     };
-    await session.importChosen(opening.choice, new Set(opening.choice.loose), canvas, fontMetrics);
+    await session.importer.importChosen(
+      opening.choice,
+      new Set(opening.choice.loose),
+      canvas,
+      fontMetrics,
+    );
     held.set(SAVED, new Blob([session.text()]));
     start(`/#token=t&folder=LayerIt&open=${SAVED}`, held);
     await vi.waitFor(() => expect(blocks()).toEqual([[false, "LayerIt", STEP]]), SETTLED);
@@ -512,8 +517,8 @@ describe("dropping", () => {
       visible: () => ({ x: 0, y: 0, zoom: 1, width: 0, height: 0 }),
       focus: () => undefined,
     };
-    const choice = await session.scan([], [new File([fixtureText("bare")], "bare.yaml")]);
-    await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+    const choice = await session.importer.scan([], [new File([fixtureText("bare")], "bare.yaml")]);
+    await session.importer.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
     const dropped = new File([session.text()], "dropped.tle.json");
     editorRoot().dispatchEvent(dragEvent("drop", ["Files"], [dropped]));
     await vi.waitFor(
@@ -536,8 +541,8 @@ describe("the missing folder", () => {
       focus: () => undefined,
     };
     const shared = heldFolder("shared", { "a.tts.yaml": new Blob([fixtureText("bare")]) });
-    const choice = await session.scan([shared], []);
-    const [block = ""] = await session.importChosen(
+    const choice = await session.importer.scan([shared], []);
+    const [block = ""] = await session.importer.importChosen(
       choice,
       new Set(choice.loose),
       canvas,

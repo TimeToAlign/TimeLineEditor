@@ -45,9 +45,14 @@ describe("a folder of many manifests", () => {
       },
     };
     const started = performance.now();
-    const choice = await session.scan([fromFileList(files)], []);
+    const choice = await session.importer.scan([fromFileList(files)], []);
     const scanned = performance.now();
-    const blocks = await session.importChosen(choice, new Set(choice.loose), canvas, fontMetrics);
+    const blocks = await session.importer.importChosen(
+      choice,
+      new Set(choice.loose),
+      canvas,
+      fontMetrics,
+    );
     const imported = performance.now();
     console.info(
       `${MANIFESTS} manifests: scan ${Math.round(scanned - started)} ms, importChosen ${Math.round(imported - scanned)} ms`,

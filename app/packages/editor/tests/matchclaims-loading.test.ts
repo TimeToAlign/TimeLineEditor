@@ -160,7 +160,7 @@ describe("loading through the session", () => {
     const { server, requests } = serving();
     const posted: Posted = [];
     const opened = session(server, posted);
-    const importing = opened.importManifest(canvas, fontMetrics);
+    const importing = opened.importer.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     const file = new File([PARQUET], "match_claims.parquet");
     pickFiles([new File([NAMED_MANIFEST], "tables.yaml"), file]);
@@ -180,7 +180,7 @@ describe("loading through the session", () => {
     const { server } = serving();
     const posted: Posted = [];
     const opened = session(server, posted);
-    const importing = opened.importManifest(canvas, fontMetrics);
+    const importing = opened.importer.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     pickFiles([
       new File([fixtureText("bare")], "bare.yaml"),
@@ -206,7 +206,7 @@ describe("loading through the session", () => {
   it("says nothing on import without a server, and drops every table on another workspace", async () => {
     const posted: Posted = [];
     const offline = session(null, posted);
-    const importing = offline.importManifest(canvas, fontMetrics);
+    const importing = offline.importer.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     pickFiles([new File([NAMED_MANIFEST], "tables.yaml")]);
     await importing;
@@ -275,7 +275,7 @@ describe("every Parquet file picked beside a manifest", () => {
   it("is a MatchClaim table, the one its manifest names for the registry too", async () => {
     const { server, requests } = serving();
     const opened = session(server);
-    const importing = opened.importManifest(canvas, fontMetrics);
+    const importing = opened.importer.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     const registry = new File([PARQUET], "registry.parquet");
     pickFiles([new File([NAMED_MANIFEST], "tables.yaml"), registry]);
@@ -291,7 +291,7 @@ describe("the manifest naming the tables", () => {
   it("keeps every resource it names, unchanged, through import and loading", async () => {
     const { server } = serving();
     const opened = session(server);
-    const importing = opened.importManifest(canvas, fontMetrics);
+    const importing = opened.importer.importManifest(canvas, fontMetrics);
     await vi.waitFor(() => expect(document.querySelector("input[type=file]")).not.toBe(null));
     pickFiles([
       new File([TABLE_MANIFEST_TEXT], "tables.tts.yaml"),
