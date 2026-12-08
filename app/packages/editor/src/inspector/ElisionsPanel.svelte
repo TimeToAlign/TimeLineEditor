@@ -50,6 +50,7 @@ import type { Editing, LivePlacement, Subject } from "@timetoalign/tilie-arrange
 import type { Address, Block, Command, Store, View } from "@timetoalign/tilie-core";
 import { addressKey, sameAddress } from "@timetoalign/tilie-core";
 import type { Snippet } from "svelte";
+import { dispatchCommand } from "../dispatch.ts";
 import { paneOf } from "../pane.ts";
 import DisclosureButton from "./DisclosureButton.svelte";
 import type {
@@ -208,7 +209,7 @@ function send(key: string, commands: readonly (Command | null)[]): void {
   let message: string | null = null;
   for (const command of commands) {
     if (command === null) continue;
-    message = store.dispatch(command)?.message ?? null;
+    message = dispatchCommand(store, command)?.message ?? null;
     if (message !== null) break;
   }
   refusal = message === null ? null : { key, message };

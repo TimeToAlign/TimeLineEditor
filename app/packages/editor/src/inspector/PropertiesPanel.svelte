@@ -54,6 +54,7 @@ import type {
 import { sameAddress } from "@timetoalign/tilie-core";
 import type { Attachment } from "svelte/attachments";
 import { askOf, hasAsk } from "../ConfirmDialog.svelte";
+import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import { paneOf } from "../pane.ts";
 import BandList from "./BandList.svelte";
@@ -209,8 +210,7 @@ async function deleteVirtual(command: RemoveCommand): Promise<void> {
   const chosen =
     question === null ? command : ask === null ? question.remove : await askDeletion(ask, question);
   if (chosen === null) return;
-  const refusal = store.dispatch(chosen);
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, chosen, post);
 }
 
 /** A refusal of the store, and the selection it was refused for. */
@@ -231,7 +231,7 @@ const membershipProblem = $derived.by(() => {
 
 /** Dispatch a membership command, keeping the store's refusal to show below them. */
 function dispatchMembership(command: SetCommand | AddCommand): void {
-  const message = store.dispatch(command)?.message;
+  const message = dispatchCommand(store, command)?.message;
   const selected = subjects.map((subject) => subject.address);
   refusal = message === undefined ? null : { selected, message };
 }

@@ -15,6 +15,7 @@
  */
 import type { Subject } from "@timetoalign/tilie-arranger";
 import type { Address, Block, Command, Manifest, Store } from "@timetoalign/tilie-core";
+import { dispatchCommand } from "../dispatch.ts";
 import type { PropertyDrafts } from "./propertyDrafts.svelte.ts";
 import type { Listed, RegionField, RegionRow } from "./regions.ts";
 import { regionFieldCommand, regionsOf } from "./regions.ts";
@@ -81,7 +82,7 @@ const actionProblem = $derived(
 /** Dispatch Add region or Remove, keeping the store's refusal for the status line. */
 function send(command: Command | null): void {
   if (command === null || shown === null) return;
-  const message = store.dispatch(command)?.message;
+  const message = dispatchCommand(store, command)?.message;
   refusal =
     message === undefined
       ? null

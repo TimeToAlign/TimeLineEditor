@@ -80,7 +80,7 @@ function show(
     target: document.body,
     context: posting(),
     props: {
-      live,
+      store,
       block: store.view.blocks[A] ?? null,
       match,
       tables,
@@ -204,7 +204,7 @@ function timestampTabGroups(store: Store, timeline: string): unknown[] {
   mounted = mount(TimestampPanel, {
     target: document.body,
     context: posting(),
-    props: { live: liveStore(store), pin, onpin: () => undefined },
+    props: { store, pin, onpin: () => undefined },
   });
   flushSync();
   return withoutDisabled(shownGroups());
@@ -1497,7 +1497,7 @@ describe("the Timestamp tab", () => {
     mounted = mount(TimestampPanel, {
       target: document.body,
       context: posting(),
-      props: { live: liveStore(store), pin, onpin: () => undefined },
+      props: { store, pin, onpin: () => undefined },
     });
     flushSync();
     const list = document.querySelector("ul.matchstamps");
@@ -1538,7 +1538,7 @@ describe("the Timestamp tab", () => {
     mounted = mount(TimestampPanel, {
       target: document.body,
       context: posting(),
-      props: { live: liveStore(store), pin, onpin: () => undefined },
+      props: { store, pin, onpin: () => undefined },
     });
     flushSync();
     const field = document.querySelector("[data-testid=timestamp-groupstamp]");

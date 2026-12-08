@@ -10,6 +10,7 @@
  * posted to the message bar.
  */
 import type { Store } from "@timetoalign/tilie-core";
+import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import type { LineWidth } from "./lineWidth.ts";
 import { LINE_WIDTH_STEP, lineWidthCommand } from "./lineWidth.ts";
@@ -20,8 +21,7 @@ const uid = $props.id();
 const post = postOf();
 
 function send(width: number | null): void {
-  const refusal = store.dispatch(lineWidthCommand(line, width));
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, lineWidthCommand(line, width), post);
 }
 
 function onchange(event: Event & { currentTarget: HTMLInputElement }): void {

@@ -20,10 +20,11 @@
  * (`FlowControlPanel`). A choice the store refuses is posted as
  * information, as the canvas's Arrange menu posts its refusals.
  */
-import type { LiveStore, Selection } from "@timetoalign/tilie-arranger";
-import { ArrangeMenu, blocksInOrder } from "@timetoalign/tilie-arranger";
-import type { Address, Command } from "@timetoalign/tilie-core";
+import type { Selection } from "@timetoalign/tilie-arranger";
+import { ArrangeMenu, blocksInOrder, liveStore } from "@timetoalign/tilie-arranger";
+import type { Address, Command, Store } from "@timetoalign/tilie-core";
 import { addressKey } from "@timetoalign/tilie-core";
+import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import { childrenOf } from "./children.ts";
 import ExportSection from "./export/ExportSection.svelte";
@@ -37,7 +38,7 @@ import { arrangementOf, shownBlock, showsWorkspace } from "./selection.ts";
 import { selectionTitle } from "./words.ts";
 
 let {
-  live,
+  store,
   manifest,
   locked,
   selection,
@@ -45,8 +46,8 @@ let {
   exportSettings,
   onselect = () => {},
 }: {
-  /** The open workspace's store, read as Svelte state. */
-  live: LiveStore;
+  /** The open workspace's store. */
+  store: Store;
   /** The canvas's selection, whose rows are marked. */
   selection: Selection;
   /** What the tab shows: the selection's subjects, or the editor standing in for them (`effectiveSelection`). */
@@ -63,6 +64,8 @@ let {
 
 const uid = $props.id();
 
+/** The store, read as Svelte state. */
+const live = $derived(liveStore(store));
 const view = $derived(live.view);
 /** The innermost open editor, whose children or flow control the tab lists. */
 const innermost = $derived(live.editing.at(-1));
@@ -81,8 +84,7 @@ const flow = $derived(flowControlOf(view, innermost));
 
 /** Store `command`; a refusal goes to the message bar as information. */
 function send(command: Command): void {
-  const refusal = live.store.dispatch(command);
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, command, post);
 }
 
 /** The Arrange menu of what the tab shows: the canvas's blocks, one block's items, or none. */
@@ -151,7 +153,7 @@ const bundle = $derived(shownBlock(view, effective));
     <ManifestFileSwitches
       block={bundle}
       {view}
-      store={live.store}
+      {store}
       disabled={manifest.dirty}
       describedby={manifest.dirty ? `${uid}-file-hint` : undefined}
     />
@@ -192,7 +194,7 @@ const bundle = $derived(shownBlock(view, effective));
 {/if}
 
 {#if flow !== null}
-  <FlowControlPanel store={live.store} shown={flow} {selected} {onselect} />
+  <FlowControlPanel {store} shown={flow} {selected} {onselect} />
 {/if}
 
 <style>

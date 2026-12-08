@@ -9,6 +9,7 @@
  * (`controlCommand`); a refusal is posted as information.
  */
 import type { Block, Store, View } from "@timetoalign/tilie-core";
+import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import type { ControlGroup } from "./display.ts";
 import { controlCommand } from "./display.ts";
@@ -34,8 +35,7 @@ const post = postOf();
 function press(group: ControlGroup, word: string): void {
   const control = group.controls.find((item) => item.word === word);
   if (control === undefined || control.inert !== null) return;
-  const refusal = store.dispatch(controlCommand(view, block, control));
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, controlCommand(view, block, control), post);
 }
 </script>
 

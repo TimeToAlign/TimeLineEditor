@@ -6424,6 +6424,32 @@ read from a recording, never typed from the implementation; `T` is
   itself "The element shown cannot be its own value; pick another timeline
   or region."; Value stays empty. Closing the composer ends the picking.
 
+## Dispatching from a panel (`dispatch.test.ts`)
+
+Every inspector panel sends its commands through one helper,
+`dispatchCommand`, which dispatches a typed command and, where the panel
+reports refusals in the message bar, posts the refusal there as
+information: a refused change is information (mmt_specs
+`application/editor`, "Message levels follow what the user lost"). A
+panel that shows the refusal beside its fields (Regions, Elisions, the
+group memberships of Properties) passes no post. The helper returns the
+store's own refusal, so the panel reverts its field from it. The messages
+the panels post keep their texts and levels; the panels' own tests, listed
+under their sections, prove them unchanged. What proves the helper, on
+`bundles/bundle_ungrouped` with the `style` setting `stroke-width` 5 on
+the line of `score`:
+
+1. **Accepted.** Sent to block `A`, it returns `null`, journals exactly
+   that command (one entry more) and posts nothing.
+   What would be wrong: a message on success, or a command dispatched twice.
+2. **Refused.** Sent to the block `missing`, it returns exactly the
+   refusal a second store of the same workspace gives that command
+   (code, message and path), posts exactly `[["info", <its message>]]`,
+   once, and journals nothing.
+   What would be wrong: another level, a text other than the store's, a
+   post per field, or a refusal swallowed.
+3. **No post.** Without a post it returns the same refusal.
+
 ## The message bar (`messages.test.ts`, `shell.test.ts`)
 
 The editor has one message system (ADR 0037): one store (`Messages`), one

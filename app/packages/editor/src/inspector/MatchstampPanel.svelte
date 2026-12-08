@@ -19,9 +19,9 @@
  * (`MatchClaimFilter`). The tab reads what it shows here once and hands it
  * to its sections.
  */
-import type { KnotsOf, LiveStore } from "@timetoalign/tilie-arranger";
-import { drawingOf, raisedRoot } from "@timetoalign/tilie-arranger";
-import type { Block, Manifest } from "@timetoalign/tilie-core";
+import type { KnotsOf } from "@timetoalign/tilie-arranger";
+import { drawingOf, liveStore, raisedRoot } from "@timetoalign/tilie-arranger";
+import type { Block, Manifest, Store } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { MatchClaimTables } from "../matchClaims.svelte.ts";
 import { paneOf } from "../pane.ts";
@@ -54,8 +54,8 @@ import StampPane from "./stamps/StampPane.svelte";
 import type { HeldMatch } from "./tabs.ts";
 
 interface Props {
-  /** The open workspace's store, read as Svelte state. */
-  live: LiveStore;
+  /** The open workspace's store. */
+  store: Store;
   /** The block the selection lies in, whose MatchClaims are loaded and filtered while no MatchStamp is shown. */
   block: Block | null;
   /** The MatchStamp shown; `null` while none is. */
@@ -78,7 +78,10 @@ interface Props {
   knotsOf?: KnotsOf | undefined;
 }
 
-let { live, block, match, tables, indexesOf, onmatch, knotsOf }: Props = $props();
+let { store, block, match, tables, indexesOf, onmatch, knotsOf }: Props = $props();
+
+/** The store, read as Svelte state. */
+const live = $derived(liveStore(store));
 
 const uid = $props.id();
 /** The editor's one user, whose beliefs the MatchClaims list. */
@@ -207,9 +210,9 @@ function commitName(): void {
       return;
     }
     const command = nameCommand(naming, name);
-    const before = live.store.view.blocks[shown.block]?.manifest;
+    const before = store.view.blocks[shown.block]?.manifest;
     if (!drafts.send("name", () => dispatchMatchStamp(live, shown.block, command))) return;
-    const added = addedMatchStamp(before, live.store.view.blocks[shown.block]?.manifest);
+    const added = addedMatchStamp(before, store.view.blocks[shown.block]?.manifest);
     if (added !== null) onmatch({ kind: "named", block: shown.block, id: added.id });
   } else if (name === "") drafts.reverted("name", EMPTY_NAME);
   else if (name === shown.name) drafts.settled("name");

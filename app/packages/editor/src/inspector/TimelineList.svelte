@@ -9,6 +9,7 @@
  * Below, where the bundle has groups, how their members are reached.
  */
 import type { Store } from "@timetoalign/tilie-core";
+import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import type { TimelineRow, TimelineRowKind } from "./timelineList.ts";
 
@@ -36,8 +37,7 @@ const grouped = $derived(rows.some((row) => row.kind === "group"));
 function change(event: Event & { currentTarget: HTMLInputElement }, row: TimelineRow): void {
   if (row.visible === null) return;
   event.currentTarget.checked = row.visible.checked;
-  const refusal = store.dispatch(row.visible.command);
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, row.visible.command, post);
 }
 </script>
 

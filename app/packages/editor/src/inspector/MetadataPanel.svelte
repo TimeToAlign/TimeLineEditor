@@ -21,6 +21,7 @@ import type { Belief } from "@timetoalign/timetoshare";
 import { samePair } from "@timetoalign/timetoshare";
 import { onDestroy, tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { dispatchCommand } from "../dispatch.ts";
 import { lookupOf } from "../lookup/index.ts";
 import { postOf } from "../messages.svelte.ts";
 import { profilesOf } from "../profiles/profiles.svelte.ts";
@@ -150,10 +151,7 @@ function edit(at: Frame, change: () => Skeleton): boolean {
   }
   const command = commandOf(at, after);
   if (command === null) return false;
-  const refusal = store.dispatch(command);
-  if (refusal === null) return true;
-  post("info", refusal.message);
-  return false;
+  return dispatchCommand(store, command, post) === null;
 }
 
 /** The key of the rectangle now holding `pair` in the shown element, once the store has it. */

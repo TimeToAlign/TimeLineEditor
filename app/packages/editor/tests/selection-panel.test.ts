@@ -44,7 +44,7 @@ function show(
     target: document.body,
     context,
     props: {
-      live,
+      store,
       manifest,
       locked,
       exportSettings: new ExportSettings(),
@@ -499,7 +499,7 @@ describe("a refused choice", () => {
       mount(SelectionPanel, {
         target: document.body,
         props: {
-          live: liveStore(storeOf("bare")),
+          store: storeOf("bare"),
           manifest: new ManifestText(),
           locked: false,
           exportSettings: new ExportSettings(),

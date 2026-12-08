@@ -19,6 +19,7 @@
 import type { Address, Store, View } from "@timetoalign/tilie-core";
 import { addressWords, sameAddress } from "@timetoalign/tilie-core";
 import type { Belief } from "@timetoalign/timetoshare";
+import { dispatchCommand } from "../dispatch.ts";
 import { iriNames } from "../iris.ts";
 import { postOf } from "../messages.svelte.ts";
 import { profilesOf } from "../profiles/profiles.svelte.ts";
@@ -84,8 +85,7 @@ const words = $derived(addressWords(view, flow.target));
 /** Record the user's belief; the belief the user holds already is left as it is. */
 function believe(belief: Belief): void {
   if (provenance.mine === belief) return;
-  const refusal = store.dispatch(beliefCommand(flow, user.state.user, belief, dayOf(new Date())));
-  if (refusal !== null) post("info", refusal.message);
+  dispatchCommand(store, beliefCommand(flow, user.state.user, belief, dayOf(new Date())), post);
 }
 </script>
 

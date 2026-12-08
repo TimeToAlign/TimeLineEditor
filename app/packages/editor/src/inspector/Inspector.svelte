@@ -213,14 +213,14 @@ const hinted = $derived(block === null && !manifest.dirty);
         {#if tab !== item}
           <!-- A hidden panel renders nothing. -->
         {:else if item === "selection"}
-          <SelectionPanel {live} {manifest} {locked} {selection} {effective} {exportSettings} {onselect} />
+          <SelectionPanel store={live.store} {manifest} {locked} {selection} {effective} {exportSettings} {onselect} />
         {:else if item === "journal"}
           <JournalPanel rows={journalRows(live, view)} />
         {:else if item === "timestamp"}
-          <TimestampPanel {live} pin={timestamp} onpin={repinned} />
+          <TimestampPanel store={live.store} pin={timestamp} onpin={repinned} />
         {:else if item === "matchstamp"}
           <MatchstampPanel
-            {live}
+            store={live.store}
             {block}
             {match}
             {tables}

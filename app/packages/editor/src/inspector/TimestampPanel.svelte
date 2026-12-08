@@ -14,8 +14,8 @@
  * change of a named one is a command. Every value, row, position and text
  * is core's; the tab reads typed text and sends commands.
  */
-import type { LiveStore } from "@timetoalign/tilie-arranger";
-import type { Pin } from "@timetoalign/tilie-core";
+import { liveStore } from "@timetoalign/tilie-arranger";
+import type { Pin, Store } from "@timetoalign/tilie-core";
 import { parseAxisValue, pinAt, positionFor, uncountedValue } from "@timetoalign/tilie-core";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Format } from "./formats.svelte.ts";
@@ -36,15 +36,18 @@ import {
 } from "./timestamp.ts";
 
 interface Props {
-  /** The open workspace's store, read as Svelte state. */
-  live: LiveStore;
+  /** The open workspace's store. */
+  store: Store;
   /** The timestamp shown; `null` while none is. */
   pin: Pin | null;
   /** The timestamp shown is now `next`: an unnamed one moved, or named. */
   onpin: (next: Pin) => void;
 }
 
-let { live, pin, onpin }: Props = $props();
+let { store, pin, onpin }: Props = $props();
+
+/** The store, read as Svelte state. */
+const live = $derived(liveStore(store));
 
 const uid = $props.id();
 
@@ -88,7 +91,7 @@ function commitValue(row: ValueRow): void {
   }
   const command = moveCommand(pin, moved);
   if (command === null) drafts.settled(row.key);
-  else drafts.send(row.key, () => live.store.dispatch(command));
+  else drafts.send(row.key, () => store.dispatch(command));
 }
 
 /** Enter or leaving the name field: name an unnamed timestamp, storing it, or rename a named one. */
@@ -101,20 +104,20 @@ function commitName(): void {
       drafts.settled("name");
       return;
     }
-    const before = live.store.view;
+    const before = store.view;
     const shown = pin;
     const manifest = before.blocks[shown.spec.block]?.manifest;
     const groupstamp =
       manifest !== undefined && groupstampOf(manifest, shown, live.editing.at(-1)?.kind ?? null);
     const command = nameCommand(shown, name, groupstamp);
-    if (!drafts.send("name", () => live.store.dispatch(command))) return;
-    const added = addedTimestamp(before, live.store.view, shown.spec.block);
+    if (!drafts.send("name", () => store.dispatch(command))) return;
+    const added = addedTimestamp(before, store.view, shown.spec.block);
     if (added !== null) onpin({ ...shown, named: added });
   } else if (name === "") drafts.reverted("name", EMPTY_NAME);
   else if (name === named.name) drafts.settled("name");
   else {
     const shown = pin;
-    drafts.send("name", () => live.store.dispatch(nameCommand(shown, name)));
+    drafts.send("name", () => store.dispatch(nameCommand(shown, name)));
   }
 }
 </script>

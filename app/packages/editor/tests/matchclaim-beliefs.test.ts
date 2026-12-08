@@ -186,7 +186,7 @@ function show(store: Store, match: HeldMatch | null, tables: MatchClaimTables) {
     target: document.body,
     context: posting(informed, warned, failed),
     props: {
-      live,
+      store,
       block: store.view.blocks[A] ?? null,
       match,
       tables,
