@@ -81,7 +81,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from tilie_server.answers import answered, file_answer, file_answer_description
-from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.manifests import PostedBody, Refusal, lacking, read_manifest
 from tilie_server.paths import (
     is_relative_path,
     is_segment,
@@ -1423,16 +1423,22 @@ def tools() -> None:
 
     Raises:
         Refusal: 501, if pyarrow, timetoshare's tables or timetoalign's ID
-            minter cannot be imported.
+            minter cannot be imported, naming the package (:func:`lacking`)
+            and not the import's text, which may hold a path of the
+            server's disk.
     """
     try:
         import pyarrow  # noqa: F401
+    except ImportError as error:
+        raise lacking("pyarrow", "compose packages") from error
+    try:
         import timetoshare.tables  # noqa: F401
+    except ImportError as error:
+        raise lacking("timetoshare", "compose packages") from error
+    try:
         from timetoalign.core.ids import IdMinter  # noqa: F401
     except ImportError as error:
-        raise Refusal(
-            [], f"the server cannot compose packages: {error}", status_code=501
-        ) from error
+        raise lacking("timetoalign", "compose packages") from error
 
 
 def package_answer(body: bytes, bounds: TableBounds) -> bytes:

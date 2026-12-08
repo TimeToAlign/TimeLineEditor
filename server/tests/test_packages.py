@@ -26,7 +26,7 @@ from timetoshare.tables import (
 )
 
 from tilie_server.app import create_app
-from tilie_server.manifests import Refusal
+from tilie_server.manifests import Refusal, installed_version
 from tilie_server.paths import placed
 from tilie_server.settings import ServerSettings
 
@@ -1631,3 +1631,24 @@ def test_a_public_servers_body_bound_covers_the_carried_files(
     local = client.post("/api/packages", headers=AUTH, content=content)
     assert local.status_code == 200, local.text
     assert (public.status_code, public.content) == (200, local.content)
+
+
+def test_a_missing_package_is_named_without_the_import_text(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # None in sys.modules makes the import raise ImportError.
+    monkeypatch.setitem(sys.modules, "timetoshare.tables", None)
+    response = client.post(
+        "/api/packages", headers=AUTH, content=body(both(), [shared_files()])
+    )
+    version = installed_version("timetoshare")
+    assert (response.status_code, response.json()) == (
+        501,
+        {
+            "detail": {
+                "path": [],
+                "message": f"the installed timetoshare {version} "
+                "cannot compose packages",
+            }
+        },
+    )

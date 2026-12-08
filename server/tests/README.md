@@ -195,7 +195,20 @@ holds `"warnings": []` unless it names a warning.
   `{"detail": {"path": [], "message": "timetoalign is not installed, so the
   server cannot expand measure maps"}}` (the installed version where there
   is one, as each route section says): the route reports the missing
-  package instead of failing a second time on its version.
+  package instead of failing a second time on its version. The package
+  export names the package alone too, never the import's text, which can
+  hold a path of the server's disk: with `timetoshare.tables` made
+  unimportable, `POST /api/packages` (`test_packages.py`) answers 501 with
+  exactly `{"detail": {"path": [], "message": "the installed timetoshare
+  <version> cannot compose packages"}}`, the version the installed metadata
+  reports.
+- **A broken library does not stop the server.** A library module that
+  raises `RuntimeError` on import (one of the modules the server imports
+  before its first request, replaced by one raising
+  `RuntimeError("broken")`) does not stop the application from being built
+  (`test_app.py`): the failure is logged once at level ERROR on the logger
+  `tilie_server`, with its traceback, naming the module, and
+  `GET /api/health` answers 200. The module is left to its route's guard.
 - **The description.** Every `/api/` route of the generated OpenAPI description
   names the `500` answer with that body's schema.
 
