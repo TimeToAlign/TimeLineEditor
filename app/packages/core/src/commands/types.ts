@@ -477,3 +477,14 @@ export const COMMAND_TYPES = [
   "remove",
   "style",
 ] as const satisfies readonly CommandType[];
+
+/**
+ * A command the canvas shows applied to its block and never stores, while
+ * its host holds it: a control's value before it is committed (the wedge
+ * rotation's slider while dragged). Only that block's node is drawn again;
+ * a command the reducer refuses shows the block as stored.
+ */
+export interface TransientCommand {
+  readonly block: BlockId;
+  readonly command: Command;
+}

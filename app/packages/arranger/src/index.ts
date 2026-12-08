@@ -61,7 +61,6 @@ export type {
   ScreenCoordinate,
 } from "./matches.ts";
 export { inScreenOrder, screenOrder, screenPlace } from "./matches.ts";
-export type { LivePlacement, TransientCommand } from "./node.ts";
 export { PANE_SETTLE, Pane } from "./pane.ts";
 export { blockPlaces, blocksInOrder, shownBlocksInOrder } from "./project.ts";
 export type { ResizeMode } from "./resize.ts";

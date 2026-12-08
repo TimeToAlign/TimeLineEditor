@@ -24,12 +24,11 @@ import {
   offersBand,
   selectedBand,
 } from "@timetoalign/tilie-core";
-import type { BandBox, Drawing } from "@timetoalign/tilie-layout";
+import type { BandBox, Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import { offeredBands } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { drawingOf } from "./drawing.ts";
 import { sameSequence } from "./numbers.ts";
-import type { PaneSource } from "./pane.ts";
 
 /** The direction of a step (`bandStep`): the arrow pressed with Ctrl or Cmd. */
 export type BandDirection = "up" | "down";

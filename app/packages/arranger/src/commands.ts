@@ -33,11 +33,10 @@ import {
   TITLE_ADDRESS,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
-import type { Drawing } from "@timetoalign/tilie-layout";
+import type { Drawing, PaneSource } from "@timetoalign/tilie-layout";
 import type { FontMetrics, Selector } from "@timetoalign/timetoshare";
 import { drawingOf, nodePosition } from "./drawing.ts";
 import { GRID_FREE, positionStep, quantize, sameSequence } from "./numbers.ts";
-import type { PaneSource } from "./pane.ts";
 import { blocksInOrder } from "./project.ts";
 
 /** A block's node position after a gesture, before quantization. */

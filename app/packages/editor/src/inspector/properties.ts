@@ -16,7 +16,6 @@
 
 import type {
   DeleteQuestion,
-  LivePlacement,
   Pane,
   PlaceField,
   PlaceProperty,
@@ -62,6 +61,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate, subtractCoordinates } from "@timetoalign/tilie-core/numbers";
+import type { LivePlacement } from "@timetoalign/tilie-layout";
 import {
   blockBox,
   boxOf,

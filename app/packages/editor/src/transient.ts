@@ -6,7 +6,7 @@
  * nothing. A component mounted without the editor shows nothing.
  */
 
-import type { TransientCommand } from "@timetoalign/tilie-arranger";
+import type { TransientCommand } from "@timetoalign/tilie-core";
 import { getContext, setContext } from "svelte";
 
 /** Show `shown` on the canvas until the next call; `null` withdraws it. */

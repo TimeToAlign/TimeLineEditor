@@ -28,7 +28,7 @@ import {
   resolveAddress,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnBox, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockBox,
   boxOf,
@@ -39,7 +39,6 @@ import {
 } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { drawingOf } from "./drawing.ts";
-import type { PaneSource } from "./pane.ts";
 import { sideBySideRefusal } from "./reorder.ts";
 import type { ResizeMode } from "./resize.ts";
 

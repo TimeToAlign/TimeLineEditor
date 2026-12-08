@@ -1,12 +1,12 @@
 /** What a block node and the canvas's controls ask of the canvas while the user edits. */
 
 import type { Address, BlockId, Command, IdMinter, View } from "@timetoalign/tilie-core";
+import type { PaneSource } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { createContext } from "svelte";
 import type { LevelRules } from "./containers.ts";
 import type { GestureSlot } from "./gesture.ts";
 import type { MatchPaint } from "./matches.ts";
-import type { PaneSource } from "./pane.ts";
 
 /**
  * What a block is drawn with while a gesture is under way, before anything

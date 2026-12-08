@@ -15,11 +15,10 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { drawingOf, nodePosition } from "../packages/arranger/src/drawing.ts";
 import { FOCUS_DURATION, focusViewport } from "../packages/arranger/src/focus.ts";
-import type { PaneSource } from "../packages/arranger/src/pane.ts";
 import { PANE_SETTLE } from "../packages/arranger/src/pane.ts";
 import type { Address, ElementAddress } from "../packages/core/src/index.ts";
 import { addressKey, cardAddress, isLoadError, readWorkspace } from "../packages/core/src/index.ts";
-import type { Drawing } from "../packages/layout/src/index.ts";
+import type { Drawing, PaneSource } from "../packages/layout/src/index.ts";
 import { attributeText } from "../packages/writers/src/svg.ts";
 import { FONT_METRICS } from "./schema.ts";
 import {

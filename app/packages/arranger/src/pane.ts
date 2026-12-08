@@ -17,26 +17,11 @@
  */
 
 import type { Block, FlowReading } from "@timetoalign/tilie-core";
-import type { View } from "@timetoalign/tilie-layout";
+import type { PaneSource, View } from "@timetoalign/tilie-layout";
 import { createSubscriber } from "svelte/reactivity";
 
 /** How long, in milliseconds, a pane waits after the last size measured before it settles. */
 export const PANE_SETTLE = 150;
-
-/**
- * Where a drawing reads its pane: read only for a manifest drawing an
- * ancestor card, so a reaction drawing any other manifest never waits on it.
- */
-export interface PaneSource {
-  /** The size drawings are fitted to; `undefined` for layout's default view. */
-  readonly view: View | undefined;
-  /**
-   * The reading in force of flow control for `block`'s drawing, which fades
-   * what it does not read (`docs/drawing.md` in TimeToShare, section 1);
-   * none (`null`, or no such member) fades what some actor believes `false`.
-   */
-  readingOf?(block: Block): FlowReading | null;
-}
 
 /** A canvas's pane (`PaneSource`), settled from the sizes the canvas measures. */
 export class Pane implements PaneSource {

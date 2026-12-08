@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { KnotsOf, TransientCommand } from "@timetoalign/tilie-arranger";
+import type { KnotsOf } from "@timetoalign/tilie-arranger";
 import { drawingOf, liveStore, namedPin, timelinePin } from "@timetoalign/tilie-arranger";
 import { ServerError } from "@timetoalign/tilie-client";
 import type {
@@ -14,6 +14,7 @@ import type {
   MeasureKnots,
   Pin,
   Store,
+  TransientCommand,
 } from "@timetoalign/tilie-core";
 import {
   copyValue,

@@ -2,7 +2,7 @@
 
 import type { Block, FlowReading, ReadonlyView } from "@timetoalign/tilie-core";
 import { containersOf } from "@timetoalign/tilie-core";
-import type { Drawing, DrawnBox, DrawnElement, View } from "@timetoalign/tilie-layout";
+import type { Drawing, DrawnBox, DrawnElement, PaneSource, View } from "@timetoalign/tilie-layout";
 import {
   DEFAULT_LAYER,
   draw,
@@ -13,7 +13,6 @@ import {
 import type { Descriptor } from "@timetoalign/tilie-writers";
 import { elementDescriptors } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
-import type { PaneSource } from "./pane.ts";
 
 interface Memo {
   readonly graphical: ReadonlyView<Graphical>;

@@ -38,6 +38,7 @@ export type {
   RemoveCommand,
   SetCommand,
   StyleCommand,
+  TransientCommand,
 } from "./commands/types.ts";
 export { ADD_KINDS } from "./commands/types.ts";
 export type { CommandError, LoadError, Problem } from "./errors.ts";

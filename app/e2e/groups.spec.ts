@@ -9,7 +9,6 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { drawingOf } from "../packages/arranger/src/drawing.ts";
-import type { PaneSource } from "../packages/arranger/src/pane.ts";
 import type { Block, ElementAddress, Manifest } from "../packages/core/src/index.ts";
 import {
   addressKey,
@@ -23,7 +22,7 @@ import {
   TITLE_ADDRESS,
 } from "../packages/core/src/index.ts";
 import { manifestFileName } from "../packages/editor/src/files.ts";
-import type { Drawing } from "../packages/layout/src/index.ts";
+import type { Drawing, PaneSource } from "../packages/layout/src/index.ts";
 import { FONT_METRICS, manifestFixture } from "./schema.ts";
 import {
   BUNDLES,

@@ -12,7 +12,7 @@
 
 import type { BlockId, Editing, Selection, View } from "@timetoalign/tilie-core";
 import { samePlaceKey } from "@timetoalign/tilie-core";
-import type { DrawnBox } from "@timetoalign/tilie-layout";
+import type { DrawnBox, LivePlacement, PaneSource } from "@timetoalign/tilie-layout";
 import { keyedBox } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { arrangedOf } from "./containers.ts";
@@ -21,8 +21,7 @@ import type { Motion } from "./gestures/host.ts";
 import { motionOf } from "./gestures/host.ts";
 import type { Rect } from "./marquee.ts";
 import { rectOnCanvas } from "./marquee.ts";
-import type { BlockNode, LivePlacement } from "./node.ts";
-import type { PaneSource } from "./pane.ts";
+import type { BlockNode } from "./node.ts";
 import { livePlacement, project } from "./project.ts";
 
 /** What the projection reads. */

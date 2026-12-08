@@ -130,6 +130,7 @@ export {
   verticalStretchOf,
   workedBox,
 } from "./hits.ts";
+export type { LivePlacement, PaneSource } from "./live.ts";
 export { cleanText, TextMeasure } from "./metrics.ts";
 export type { CutText } from "./names.ts";
 export { cutText } from "./names.ts";

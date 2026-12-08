@@ -1,6 +1,13 @@
 <script lang="ts">
 /* The canvas on a store, its selection and viewport held here so a test can read and set them. */
-import type { Address, Manifest, MeasureKnots, Pin, Store } from "@timetoalign/tilie-core";
+import type {
+  Address,
+  Manifest,
+  MeasureKnots,
+  Pin,
+  Store,
+  TransientCommand,
+} from "@timetoalign/tilie-core";
 import { NOTHING_SELECTED, type Selection } from "@timetoalign/tilie-core";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Viewport } from "@xyflow/svelte";
@@ -8,7 +15,6 @@ import Canvas from "../src/Canvas.svelte";
 import type { FlowServer } from "../src/flowEditor.svelte.ts";
 import { liveStore } from "../src/liveStore.svelte.ts";
 import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
-import type { TransientCommand } from "../src/node.ts";
 import type { ResizeMode } from "../src/resize.ts";
 
 let {

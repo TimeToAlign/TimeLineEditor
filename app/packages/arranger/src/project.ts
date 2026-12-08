@@ -9,7 +9,7 @@ import {
   type Selection,
   sameEditing,
 } from "@timetoalign/tilie-core";
-import type { Drawing, PackedSize } from "@timetoalign/tilie-layout";
+import type { Drawing, LivePlacement, PackedSize, PaneSource } from "@timetoalign/tilie-layout";
 import { packed, raisedRoot } from "@timetoalign/tilie-layout";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { affectedBy } from "./affected.ts";
@@ -17,8 +17,7 @@ import type { Arranged } from "./containers.ts";
 import { arrangedOf } from "./containers.ts";
 import { affordancesOf } from "./coordinates.ts";
 import { descriptorsOf, drawingOf, nodePosition } from "./drawing.ts";
-import type { BlockNode, LivePlacement } from "./node.ts";
-import type { PaneSource } from "./pane.ts";
+import type { BlockNode } from "./node.ts";
 
 const NO_ELEMENTS: ReadonlySet<string> = new Set();
 

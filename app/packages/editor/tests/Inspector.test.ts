@@ -4,7 +4,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { LivePlacement } from "@timetoalign/tilie-arranger";
 import { drawingOf, liveStore } from "@timetoalign/tilie-arranger";
 import type {
   Address,
@@ -24,6 +23,7 @@ import {
   selectionOf,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
+import type { LivePlacement } from "@timetoalign/tilie-layout";
 import {
   dumps,
   fontMetrics,
