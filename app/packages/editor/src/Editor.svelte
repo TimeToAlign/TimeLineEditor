@@ -57,6 +57,7 @@ import { Picking, providePicking } from "./pick.svelte.ts";
 import ProfilesDialog from "./profiles/ProfilesDialog.svelte";
 import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
 import ShortcutsDialog from "./ShortcutsDialog.svelte";
+import { ServerWarnings } from "./serverWarnings.ts";
 import type { ShortcutName } from "./shortcuts.ts";
 import { editorShortcuts, MAC, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
 import { fromDroppedEntries } from "./sources.ts";
@@ -195,7 +196,13 @@ provideAsk(ask);
 // --- The workspace ----------------------------------------------------------
 
 /** The server's calls; `null` without a server. */
-const client = untrack(() => (server === null ? null : connect(server)));
+/** The server's warnings, each reported once this session. */
+const serverWarnings = new ServerWarnings(post);
+const client = untrack(() =>
+  server === null
+    ? null
+    : connect({ ...server, warned: (warnings, action) => serverWarnings.report(warnings, action) }),
+);
 
 /**
  * The server's health, kept for the About pane, the MatchClaim tables (the

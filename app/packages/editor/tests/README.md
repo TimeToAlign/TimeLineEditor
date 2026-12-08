@@ -6635,6 +6635,15 @@ message is a warning, and a warning stays until closed.
 - Two instances share nothing they have seen: "a" for the measure maps,
   reported by one, is reported again by the other, each through its own
   `post`.
+- The editor reports through it (`server-warnings.test.ts`, the
+  editor): mounted with a token and a `fetch` stub that answers the
+  health check and answers the measure-maps route with no measure map
+  and the one warning `{category: "UserWarning", message: "a bar is
+  missing"}`, the editor imports `conversion_maps__maps_quarters` (which
+  holds a MeasureMap) and selects its named timestamp `timestamp_1`,
+  which reads the MeasureMaps through the server. The message bar then
+  holds exactly one message at the level warning, its text "The library
+  warned while computing the measure maps: a bar is missing".
 
 ## Words (`inspector-subject.test.ts`, `journal.test.ts`)
 
