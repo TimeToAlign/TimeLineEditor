@@ -112,7 +112,7 @@ export class PackageExporter {
   }
 
   /** The blocks the selection lies in, in the canvas's order of blocks (the arranger's `blocksInOrder`). */
-  get selectedBlocks(): readonly BlockId[] {
+  get #selectedBlocks(): readonly BlockId[] {
     const blocks = new Set([...this.#host.selection.values()].map(blockOf));
     return blocksInOrder(this.#host.live.view)
       .map(({ id }) => id)
@@ -138,7 +138,7 @@ export class PackageExporter {
   exportedBlocks(scope: PackageScope): readonly BlockId[] {
     return scope === "workspace"
       ? blocksInOrder(this.#host.live.view).map(({ id }) => id)
-      : this.selectedBlocks;
+      : this.#selectedBlocks;
   }
 
   /**

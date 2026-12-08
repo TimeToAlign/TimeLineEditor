@@ -56,7 +56,7 @@ export class WorkspaceOpener {
    * discards it. One question for New, Open and a workspace example (or
    * fixture).
    */
-  async mayReplace(): Promise<boolean> {
+  async #mayReplace(): Promise<boolean> {
     const question = this.#session.unsaved();
     if (question === null) return true;
     const answer = await this.#options.ask(question, ["Save", "Discard", "Cancel"], "Cancel", {
@@ -68,7 +68,7 @@ export class WorkspaceOpener {
   }
 
   async newWorkspace(): Promise<void> {
-    if (await this.mayReplace()) this.#session.replace(emptyWorkspace(), UNTITLED, null, true);
+    if (await this.#mayReplace()) this.#session.replace(emptyWorkspace(), UNTITLED, null, true);
   }
 
   /**
@@ -82,7 +82,7 @@ export class WorkspaceOpener {
         await this.#session.importer.importExample(example, this.#canvas, this.#options.metrics);
       return;
     }
-    if (!(await this.mayReplace())) return;
+    if (!(await this.#mayReplace())) return;
     try {
       const refusal = this.#session.open(await example.text(), UNTITLED);
       if (refusal !== null)
@@ -102,7 +102,7 @@ export class WorkspaceOpener {
   /** Open the files the viewer picks (`openPicked`). */
   async openFromFile(): Promise<void> {
     try {
-      await this.openPicked(await openFiles(OPENABLE_FILE, true));
+      await this.#openPicked(await openFiles(OPENABLE_FILE, true));
     } catch (error) {
       this.#options.post("error", `The file could not be opened: ${messageOf(error)}`);
     }
@@ -113,10 +113,10 @@ export class WorkspaceOpener {
    * workspace (`openWorkspace`), manifest files are imported
    * (`openManifests`), each with the MatchClaim tables picked beside it.
    */
-  async openPicked(picked: readonly Opened[]): Promise<void> {
+  async #openPicked(picked: readonly Opened[]): Promise<void> {
     if (picked.length === 0) return;
-    if (picked.some(({ name }) => isWorkspaceFile(name))) await this.openWorkspace(picked);
-    else if (picked.some(({ name }) => !isMatchClaimTable(name))) await this.openManifests(picked);
+    if (picked.some(({ name }) => isWorkspaceFile(name))) await this.#openWorkspace(picked);
+    else if (picked.some(({ name }) => !isMatchClaimTable(name))) await this.#openManifests(picked);
     else
       this.#options.post(
         "warning",
@@ -128,8 +128,8 @@ export class WorkspaceOpener {
    * Replace the open workspace (`mayReplace`) by the workspace file among
    * `picked`, then ask for the folders its blocks name (`askMissingFolders`).
    */
-  async openWorkspace(picked: readonly Opened[]): Promise<void> {
-    if (!(await this.mayReplace())) return;
+  async #openWorkspace(picked: readonly Opened[]): Promise<void> {
+    if (!(await this.#mayReplace())) return;
     const refusal = await this.#session.openPicked(picked);
     if (refusal !== null) {
       const name = picked.find((opened) => isWorkspaceFile(opened.name))?.name ?? "The file";
@@ -140,7 +140,7 @@ export class WorkspaceOpener {
       );
       return;
     }
-    await this.askMissingFolders();
+    await this.#askMissingFolders();
   }
 
   /**
@@ -153,10 +153,10 @@ export class WorkspaceOpener {
    * it open and imports nothing. The MatchClaim tables picked beside them are
    * read as the new blocks' (`readTables`).
    */
-  async openManifests(picked: readonly Opened[]): Promise<void> {
+  async #openManifests(picked: readonly Opened[]): Promise<void> {
     if (this.#canvas === undefined) return;
     const manifests = picked.filter(({ name }) => !isMatchClaimTable(name));
-    if (!(await this.mayAdd(manifests.map(({ name }) => name)))) return;
+    if (!(await this.#mayAdd(manifests.map(({ name }) => name)))) return;
     const choice = await this.#session.importer.scan(
       [],
       manifests.map(({ file }) => file),
@@ -176,7 +176,7 @@ export class WorkspaceOpener {
    * already, as the dialog shows; `where` names what was scanned where it
    * holds no manifest. The new blocks.
    */
-  async importFrom(choice: ImportChoice, where: string): Promise<readonly string[]> {
+  async #importFrom(choice: ImportChoice, where: string): Promise<readonly string[]> {
     if (this.#canvas === undefined) return [];
     if (choice.packages.length === 0 && choice.loose.length === 0 && choice.problems.length === 0) {
       this.#options.post("warning", `No manifest was found in ${where}.`);
@@ -197,7 +197,7 @@ export class WorkspaceOpener {
     try {
       const source = await this.#session.folders.chooseFolder();
       if (source !== null)
-        await this.importFrom(await this.#session.importer.scan([source], []), source.name);
+        await this.#importFrom(await this.#session.importer.scan([source], []), source.name);
     } catch (error) {
       this.#options.post("error", `The folder could not be opened: ${messageOf(error)}`);
     }
@@ -219,11 +219,11 @@ export class WorkspaceOpener {
         picked.some(({ name }) => isWorkspaceFile(name)) ||
         sources.length + manifests.length === 0
       ) {
-        await this.openPicked(picked);
+        await this.#openPicked(picked);
         return;
       }
       const where = [...sources.map(({ name }) => name), ...manifests.map(({ name }) => name)];
-      const blocks = await this.importFrom(
+      const blocks = await this.#importFrom(
         await this.#session.importer.scan(sources, manifests),
         where.join(", "),
       );
@@ -240,7 +240,7 @@ export class WorkspaceOpener {
    * granted under the name asked for, whatever its own; "Not now" asks no
    * more.
    */
-  async askMissingFolders(): Promise<void> {
+  async #askMissingFolders(): Promise<void> {
     for (const name of this.#session.folders.missingFolders()) {
       const question =
         name === ""
@@ -279,10 +279,10 @@ export class WorkspaceOpener {
     const path = open ?? "";
     try {
       if (isWorkspaceFile(path)) {
-        if (!(await this.mayReplace())) return;
+        if (!(await this.#mayReplace())) return;
         const opened = await this.#session.openServerPath(path, folder);
         if (opened.kind !== "workspace") return;
-        if (opened.refusal === null) await this.askMissingFolders();
+        if (opened.refusal === null) await this.#askMissingFolders();
         else
           this.#options.post(
             "error",
@@ -293,12 +293,12 @@ export class WorkspaceOpener {
       }
       const name = path.split("/").at(-1) ?? path;
       const whole = path === "" || name === "package.yaml";
-      if (!whole && !(await this.mayAdd([name]))) return;
+      if (!whole && !(await this.#mayAdd([name]))) return;
       const opened = await this.#session.openServerPath(path, folder);
       if (opened.kind !== "folder" || this.#canvas === undefined) return;
       const { choice } = opened;
       if (whole) {
-        await this.importFrom(choice, path === "" ? folder : path);
+        await this.#importFrom(choice, path === "" ? folder : path);
       } else if (choice.loose.length === 0) {
         this.#options.post("warning", `No manifest was found at ${path}.`);
       } else {
@@ -324,7 +324,7 @@ export class WorkspaceOpener {
    * workspace, if unsaved, is saved; a save not made keeps it open and
    * imports nothing.
    */
-  async mayAdd(names: readonly string[]): Promise<boolean> {
+  async #mayAdd(names: readonly string[]): Promise<boolean> {
     if (Object.keys(this.#session.store.view.blocks).length === 0) return true;
     const them = names.length === 1 ? "it" : "them";
     const answer = await this.#options.ask(

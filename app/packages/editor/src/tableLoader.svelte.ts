@@ -75,7 +75,7 @@ export class TableLoader {
     this.#host.tables
       .loadWaiting(as, (block) => this.#host.store.view.blocks[block]?.manifest)
       .then(
-        (messages) => this.report(messages),
+        (messages) => this.#report(messages),
         (error: unknown) =>
           this.#options.post(
             "error",
@@ -240,7 +240,7 @@ export class TableLoader {
       if (manifest === undefined) continue;
       const messages = await this.#host.tables.loadNamed(id, manifest, asked);
       if (this.#host.tables.generation !== generation) return;
-      this.report(messages);
+      this.#report(messages);
     }
   }
 
@@ -259,7 +259,7 @@ export class TableLoader {
   }
 
   /** Post what a load of tables says: its information, then its failures as errors. */
-  report(messages: TableMessages): void {
+  #report(messages: TableMessages): void {
     for (const text of messages.informed) this.#options.post("info", text);
     for (const text of messages.failed) this.#options.post("error", text);
   }
