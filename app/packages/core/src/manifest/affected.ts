@@ -1,9 +1,9 @@
 /** What removing a selection takes away besides the selection itself. */
 
-import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import { resolveElement } from "../workspace/address.ts";
 import type { ElementAddress } from "./address.ts";
 import { addressKey, idAddress } from "./address.ts";
+import { manifestElements } from "./elements.ts";
 import { removedBy } from "./remove.ts";
 import type { Manifest } from "./types.ts";
 
