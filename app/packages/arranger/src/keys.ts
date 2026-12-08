@@ -7,6 +7,7 @@
 import type {
   Address,
   Command,
+  DeleteQuestion,
   Editing,
   ElementAddress,
   Granularity,
@@ -18,14 +19,18 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressParts,
+  deleteQuestion,
   holdingOf,
   isCommandError,
   isElementAddress,
   NOTHING_SELECTED,
+  removeCommand,
   resolveAddress,
   selectedBand,
   selectionOf,
   shownBlocksInOrder,
+  type ZOrderAction,
+  zOrderCommand,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
 import type { Arranged, GapEdge, PaneSource } from "@timetoalign/tilie-layout";
@@ -42,18 +47,10 @@ import {
   steppedOrder,
 } from "@timetoalign/tilie-layout";
 import type { LevelRules, ResizeMode } from "@timetoalign/tilie-writers";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import { drawingOf, nudgeCommand } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
 import { bandStepCommand } from "./bands.ts";
-import type { DeleteQuestion } from "./commands.ts";
-import {
-  deleteQuestion,
-  nudgeCommand,
-  removeCommand,
-  type ZOrderAction,
-  zOrderCommand,
-} from "./commands.ts";
 import type { GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, subjectOf } from "./gaps.ts";
 

@@ -18,9 +18,15 @@
  * while its group exists, so its row offers none.
  */
 
-import { hideCommand, rootDisplayCommand, rootHidden } from "@timetoalign/tilie-arranger";
 import type { Block, SetCommand, StyleCommand, View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, placeChange } from "@timetoalign/tilie-core";
+import {
+  hideCommand,
+  idAddress,
+  inBlock,
+  placeChange,
+  rootDisplayCommand,
+  rootHidden,
+} from "@timetoalign/tilie-core";
 import { memberDrawings, ungroupedVirtuals } from "@timetoalign/tilie-core/drawing";
 import type { Subject } from "@timetoalign/tilie-writers";
 

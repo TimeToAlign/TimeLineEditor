@@ -17,6 +17,14 @@ export const name = "@timetoalign/tilie-core" as const;
 
 export type { ManifestWarning, UnknownKey } from "@timetoalign/timetoshare";
 export { apply } from "./commands/apply.ts";
+export type { DeleteQuestion } from "./commands/delete.ts";
+export {
+  deleteQuestion,
+  hideCommand,
+  removeCommand,
+  rootDisplayCommand,
+  rootHidden,
+} from "./commands/delete.ts";
 export { isComputedFlowMap } from "./commands/flowmaps.ts";
 export type { AnchorValue } from "./commands/matchstamps.ts";
 export { matchStampSpec, namedAsGroupstamp } from "./commands/matchstamps.ts";
@@ -416,3 +424,5 @@ export {
   shownBlocksInOrder,
   UNTITLED_WORKSPACE,
 } from "./workspace/view.ts";
+export type { ZOrderAction } from "./workspace/zOrder.ts";
+export { zOrderCommand } from "./workspace/zOrder.ts";

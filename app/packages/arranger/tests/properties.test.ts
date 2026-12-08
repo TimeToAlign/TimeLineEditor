@@ -1,4 +1,4 @@
-import type { Address, Block, ElementAddress, View } from "@timetoalign/tilie-core";
+import type { Address, Block, ElementAddress, View, ZOrderAction } from "@timetoalign/tilie-core";
 import {
   addressKey,
   affectedBy,
@@ -11,11 +11,13 @@ import {
   placeAt,
   placeChange,
   placeKeyText,
+  removeCommand,
   removedBy,
   resolveElement,
   samePlaceKey,
   selectionOf,
   WORKSPACE,
+  zOrderCommand,
 } from "@timetoalign/tilie-core";
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import type { CardBox, Drawing, DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
@@ -27,13 +29,13 @@ import {
   itemHandlesFor,
   itemResizeCommand,
   itemResizeValues,
+  moveCommand,
+  nudgeCommand,
   resize,
   resizeCommand,
 } from "@timetoalign/tilie-writers";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { ZOrderAction } from "../src/commands.ts";
-import { moveCommand, nudgeCommand, removeCommand, zOrderCommand } from "../src/commands.ts";
 import { project } from "../src/project.ts";
 import {
   A,

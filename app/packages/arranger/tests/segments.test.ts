@@ -4,11 +4,11 @@ import {
   apply,
   createView,
   manifestIds,
+  removeCommand,
   selectionOf,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
-import { removeCommand } from "../src/commands.ts";
 import { A, blockIn, changed, loadUnlocked, viewOf } from "./support.ts";
 
 /** The address of the element `id` of block A, or of its part `words`. */

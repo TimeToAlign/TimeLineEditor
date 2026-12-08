@@ -17,7 +17,7 @@ import type { Viewport } from "@xyflow/svelte";
 import { SelectionMode, SvelteFlow } from "@xyflow/svelte";
 import "@xyflow/svelte/dist/style.css";
 import "./canvas.css";
-import type { TransientCommand } from "@timetoalign/tilie-core";
+import type { DeleteQuestion, TransientCommand } from "@timetoalign/tilie-core";
 import { addressParts, positionStep, type Selection, selectionOf } from "@timetoalign/tilie-core";
 import type {
   EditorChoice,
@@ -28,7 +28,7 @@ import type {
   Opening,
 } from "@timetoalign/tilie-layout";
 import { arrangedOf, arrangeMenuOf, editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
-import type { Level, Pressed, ResizeMode } from "@timetoalign/tilie-writers";
+import type { Level, Pressed, ResizeMode, Visible } from "@timetoalign/tilie-writers";
 import {
   DONE,
   editorsAt,
@@ -46,7 +46,6 @@ import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
-import type { DeleteQuestion, Visible } from "./commands.ts";
 import type { MeasureMapsAnswer } from "./coordinates.ts";
 import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";

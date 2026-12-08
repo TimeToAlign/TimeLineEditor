@@ -6,14 +6,15 @@
  * chunk").
  */
 
+import { liveStore } from "@timetoalign/tilie-arranger";
+import type { Address, Block, ElementAddress, Facet, Store, View } from "@timetoalign/tilie-core";
 import {
+  addressKey,
   deleteQuestion,
-  liveStore,
   rootDisplayCommand,
   rootHidden,
-} from "@timetoalign/tilie-arranger";
-import type { Address, Block, ElementAddress, Facet, Store, View } from "@timetoalign/tilie-core";
-import { addressKey, selectionOf } from "@timetoalign/tilie-core";
+  selectionOf,
+} from "@timetoalign/tilie-core";
 import type { DrawnBox, LivePlacement } from "@timetoalign/tilie-layout";
 import { drawingOf, resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";

@@ -9,9 +9,13 @@ import type { Command, Selection, View, WorkspaceSettings } from "@timetoalign/t
 import { blockOf, isSelected, selectionOf } from "@timetoalign/tilie-core";
 import type { Arranged, Box, Guide, LivePlacement, PaneSource } from "@timetoalign/tilie-layout";
 import { blockIndexCommand, livePlacement, orderAt, snap } from "@timetoalign/tilie-layout";
-import { arrangedPlaces, nodePosition, packingOrigin } from "@timetoalign/tilie-writers";
+import {
+  arrangedPlaces,
+  moveCommand,
+  nodePosition,
+  packingOrigin,
+} from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { moveCommand } from "./commands.ts";
 import type { BlockNode } from "./node.ts";
 
 /** How close, in screen pixels, a dragged block snaps to another block's edge or origin. */

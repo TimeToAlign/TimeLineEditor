@@ -35,7 +35,7 @@
  * deletion dialog asks first (`askDeletion`), as Delete on the canvas does.
  */
 
-import { Button, deleteQuestion, liveStore } from "@timetoalign/tilie-arranger";
+import { Button, liveStore } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -46,7 +46,7 @@ import type {
   Store,
   View,
 } from "@timetoalign/tilie-core";
-import { sameAddress } from "@timetoalign/tilie-core";
+import { deleteQuestion, sameAddress } from "@timetoalign/tilie-core";
 import type { LivePlacement } from "@timetoalign/tilie-layout";
 import type { PlaceField, PlaceProperty, Subject } from "@timetoalign/tilie-writers";
 import type { Attachment } from "svelte/attachments";

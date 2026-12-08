@@ -27,6 +27,7 @@ import {
   NOTHING_SELECTED,
   partAddress,
   placeKeyText,
+  removeCommand,
   sameAddress,
   selectionOf,
   TITLE_ADDRESS,
@@ -66,7 +67,6 @@ import {
   roleOf,
 } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { removeCommand } from "../src/commands.ts";
 import { project } from "../src/project.ts";
 import {
   A,

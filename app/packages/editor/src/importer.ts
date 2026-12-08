@@ -6,7 +6,6 @@
  */
 
 import type { Pane } from "@timetoalign/tilie-arranger";
-import { addCommand } from "@timetoalign/tilie-arranger";
 import type {
   BlockId,
   LoadError,
@@ -26,6 +25,7 @@ import {
   readManifestFile,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import { addCommand } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
 import type { Example } from "./examples.ts";

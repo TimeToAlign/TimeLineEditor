@@ -63,6 +63,8 @@ export {
   Stretch,
   shownValues,
 } from "./items.ts";
+export type { Move, Visible } from "./moves.ts";
+export { addCommand, moveCommand, nudgeCommand } from "./moves.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
 export type { NodeRect } from "./places.ts";

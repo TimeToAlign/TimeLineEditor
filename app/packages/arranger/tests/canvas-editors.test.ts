@@ -22,6 +22,7 @@ import {
   inBlock,
   partAddress,
   quantize,
+  removeCommand,
   type Selection,
   selectionOf,
   TITLE_ADDRESS,
@@ -32,7 +33,6 @@ import { drawingOf } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { removeCommand } from "../src/commands.ts";
 import { LONG_PRESS_MS } from "../src/gestures/canvas.ts";
 import { PAN_SPEED } from "../src/gestures/wheel.ts";
 import { PANE_SETTLE } from "../src/pane.ts";

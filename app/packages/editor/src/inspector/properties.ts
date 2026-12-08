@@ -14,13 +14,14 @@
  * container size the stored lock of the inspected timelines (`lockOf`).
  */
 
-import type { DeleteQuestion, Pane } from "@timetoalign/tilie-arranger";
+import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
   Change,
   CommandError,
   ContainerKind,
+  DeleteQuestion,
   Editing,
   Holding,
   Manifest,

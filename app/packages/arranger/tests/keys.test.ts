@@ -9,17 +9,18 @@ import type { Address, Command, Editing, Store } from "@timetoalign/tilie-core";
 import {
   cardAddress,
   DEFAULT_GRANULARITY,
+  deleteQuestion,
   findTimeline,
   idAddress,
   inBlock,
   NOTHING_SELECTED,
   partAddress,
+  rootHidden,
   type Selection,
   selectionOf,
 } from "@timetoalign/tilie-core";
 import { rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { deleteQuestion, rootHidden } from "../src/commands.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import {
   focusOnCanvas,

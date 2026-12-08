@@ -1,27 +1,22 @@
-import type { Address, Part, StyleCommand, View } from "@timetoalign/tilie-core";
+import type { Address, Part, StyleCommand, View, ZOrderAction } from "@timetoalign/tilie-core";
 import {
   addressKey,
   apply,
+  deleteQuestion,
   FACETS,
   isIndex,
   manifestIds,
   NOTHING_SELECTED,
-  selectionOf,
-  shownBlocksInOrder,
-  WORKSPACE,
-} from "@timetoalign/tilie-core";
-import { describe, expect, it } from "vitest";
-import type { ZOrderAction } from "../src/commands.ts";
-import {
-  addCommand,
-  deleteQuestion,
-  moveCommand,
-  nudgeCommand,
   removeCommand,
   rootDisplayCommand,
   rootHidden,
+  selectionOf,
+  shownBlocksInOrder,
+  WORKSPACE,
   zOrderCommand,
-} from "../src/commands.ts";
+} from "@timetoalign/tilie-core";
+import { addCommand, moveCommand, nudgeCommand } from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
 import {
   A,
   B,
