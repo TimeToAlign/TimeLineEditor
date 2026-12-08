@@ -1097,8 +1097,9 @@ function focusInput(element: HTMLInputElement): void {
     color: var(--tilie-text-muted, #595959);
   }
 
+  /* The warning's text colour, 4.9:1 on the pane's white, where the warning's edge is 2.4:1. */
   .chip[data-chip="findings"] {
-    border-color: var(--tilie-warning-edge, #c9a227);
+    border-color: var(--tilie-warning, #8a6d00);
   }
 
   .reason,
@@ -1126,8 +1127,10 @@ function focusInput(element: HTMLInputElement): void {
     box-shadow: inset 0 1px 0 var(--tilie-tint, #ececec);
   }
 
+  /* The edge every bordered control of the editor takes, 3.5:1 on white. */
   input {
     width: 6em;
+    border: 1px solid var(--tilie-control-edge, #8a8a8a);
     font: inherit;
   }
 
