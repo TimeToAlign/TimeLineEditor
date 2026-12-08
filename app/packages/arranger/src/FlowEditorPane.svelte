@@ -19,7 +19,8 @@
  * and whole rows into the edited row, within it, or (a row) onto the
  * canvas as a card of its own (`gestures/flowDrag.ts`); "Place as card"
  * places a row's card at the height of its row, right of the pane as
- * shown (`rowPlace`).
+ * shown (`rowPlace`). Where the findings are not known, a paragraph below
+ * the rows says why, whole (a refusal by the server, or a failure to ask it).
  * An overlay of the canvas: nothing in it is part of the drawing.
  */
 import type { Block, Granularity } from "@timetoalign/tilie-core";
@@ -36,6 +37,7 @@ import {
   draggedGapText,
   entryText,
   exactValue,
+  findingsFailureText,
   gapText,
   keptOrder,
   proposedGap,
@@ -142,7 +144,7 @@ const rows = $derived.by(() => {
   return order.flatMap((id) => pane.rows.find((row) => row.row.id === id) ?? []);
 });
 
-/** The server's message where it failed to answer this root's findings; `null` otherwise. */
+/** Why this root's findings are not known (refused, or not asked of the server); `null` otherwise. */
 const findingsFailure = $derived(session.findingsFailureOf(target));
 
 /** The entry a double-click on its chunk chose (`FlowEditorSession.choose`); `null` for none. */
@@ -780,12 +782,6 @@ function focusInput(element: HTMLInputElement): void {
       {#if !server}
         <span class="reason" id="tilie-flow-no-server">Recomputing needs a server</span>
       {/if}
-      {#if findingsFailure !== null}
-        {@const failure = `The flow control could not be played, so no findings are shown: ${findingsFailure}`}
-        <span class="reason problem failure" role="status" title={failure} data-testid="flow-findings-failure"
-          >{failure}</span
-        >
-      {/if}
     </div>
     <ul style:width="{pane.width * s}px">
       {#each rows as row (row.row.id)}
@@ -808,6 +804,11 @@ function focusInput(element: HTMLInputElement): void {
         </li>
       {/if}
     </ul>
+    {#if findingsFailure !== null}
+      <p class="reason problem failure" role="status" data-testid="flow-findings-failure"
+        >{findingsFailureText(findingsFailure)}</p
+      >
+    {/if}
   </section>
   {#if sweep !== null}
     <div
@@ -1046,10 +1047,14 @@ function focusInput(element: HTMLInputElement): void {
     color: #c62828;
   }
 
+  /* Below the rows, so the head stays the one line the pane's geometry counts; wraps, never cut; stays in view while the rows scroll sideways. */
   .failure {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    position: sticky;
+    left: 0;
+    padding: 0.2em 0.5em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-shadow: inset 0 1px 0 #e0e0e0;
   }
 
   input {

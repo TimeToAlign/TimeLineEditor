@@ -68,6 +68,28 @@ export type FlowFindings = ReadonlyMap<string, readonly string[]>;
 /** No findings known. */
 export const NO_FINDINGS: FlowFindings = new Map();
 
+/** The server's refusal to play a root's flow control: its message. */
+export interface FlowRefusal {
+  readonly refused: string;
+}
+
+/**
+ * Why no findings are shown: the server refused to play the flow control
+ * (`refused`), or they could not be asked of it (no server answered, or it
+ * failed otherwise); `message` is the server's or the failure's text.
+ */
+export interface FindingsFailure {
+  readonly refused: boolean;
+  readonly message: string;
+}
+
+/** The sentence the flow pane states for `failure`, its message kept whole. */
+export function findingsFailureText(failure: FindingsFailure): string {
+  return failure.refused
+    ? `The flow control could not be played, so no findings are shown: ${failure.message}`
+    : `The findings could not be asked of the server: ${failure.message}`;
+}
+
 /** One row of the pane: a FlowMap of the edited root. */
 export interface FlowRow {
   /** The FlowMap's ID. */

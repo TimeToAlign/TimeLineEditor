@@ -4,6 +4,7 @@
  */
 
 import type { Server } from "@timetoalign/tilie-client";
+import { ServerError } from "@timetoalign/tilie-client";
 import { readManifestFile, saveManifest } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import { flowServerOf, UNREAD_FLOW_MAPS } from "../src/flowServer.ts";
@@ -20,7 +21,7 @@ function manifest() {
 
 /** A server answering the two flow routes with `answers`, recording what it was asked. */
 function serverOf(answers: {
-  readonly flows?: Awaited<ReturnType<Server["flows"]>>;
+  readonly flows?: Awaited<ReturnType<Server["flows"]>> | ServerError;
   readonly text?: string;
 }): { server: Pick<Server, "flows" | "withFlowMaps">; asked: [string, string, string][] } {
   const asked: [string, string, string][] = [];
@@ -30,6 +31,7 @@ function serverOf(answers: {
       async flows(text, timeline) {
         asked.push(["flows", text, timeline]);
         if (answers.flows === undefined) throw new Error("no flows");
+        if (answers.flows instanceof ServerError) throw answers.flows;
         return answers.flows;
       },
       async withFlowMaps(text, timeline) {
@@ -73,10 +75,32 @@ describe("flowServerOf", () => {
     });
     const findings = await flowServerOf(server).findings(held, "allegro");
     expect(asked).toEqual([["flows", saveManifest(held), "allegro"]]);
+    if ("refused" in findings) throw new Error(findings.refused);
     expect([...findings]).toEqual([
       ["default", ["first", "second"]],
       ["single", []],
     ]);
+  });
+
+  it("answers the server's refusal to play the flow control as a refusal", async () => {
+    const message = "the jump 'jump_1' names no label 'coda'";
+    const refused = new ServerError("status", 422, message, undefined, {
+      path: ["timeline"],
+      message,
+      problems: [],
+    });
+    const { server } = serverOf({ flows: refused });
+    expect(await flowServerOf(server).findings(manifest(), "allegro")).toEqual({
+      refused: message,
+    });
+  });
+
+  it.each([
+    ["no server answered", new ServerError("unreachable", null, "Failed to fetch")],
+    ["it failed without a refusal", new ServerError("status", 500, "500 Internal Server Error")],
+  ])("rejects unchanged where %s", async (_, error) => {
+    const { server } = serverOf({ flows: error });
+    await expect(flowServerOf(server).findings(manifest(), "allegro")).rejects.toBe(error);
   });
 
   it("rejects a flow-maps answer it cannot read", async () => {

@@ -135,7 +135,14 @@ answer, a manifest file's text, as the manifest it holds (equal to
 convention's findings, their `message`s in order, keyed by convention, a
 convention without findings an empty list. A flow-maps answer TiLiE cannot
 read rejects with "the server's manifest with its flows written could not
-be read" followed by the first problem's message.
+be read" followed by the first problem's message. A flows request the server
+refuses (a `ServerError` carrying the server's refusal, here "the jump
+'jump_1' names no label 'coda'" at `["timeline"]`) answers
+`{refused: "the jump 'jump_1' names no label 'coda'"}`; one no server
+answered (a `ServerError` of kind `unreachable`, "Failed to fetch") and
+one that failed without a refusal (status 500, "500 Internal Server
+Error") reject with that error unchanged, so the flow editor tells a
+refusal of the flow control from a failure to ask.
 
 Done closes the innermost editor, one per click. Cancel without changes
 closes at once and opens no dialog. Cancel with changes asks "Are you sure

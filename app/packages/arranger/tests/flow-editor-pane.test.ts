@@ -633,14 +633,22 @@ describe("the flow editor's pane", () => {
     expect(refusals).toEqual([]);
   });
 
-  it("says why no findings are shown where the server refuses them", async () => {
-    store = storeOf(viewOf({ id: A, fixture: "flow/virtual_cards", x: 40, y: 80 }));
-    const flows: FlowServer = {
-      withFlowMaps: async (manifest) => manifest,
-      findings: async () => {
-        throw new Error("the jump 'jump_1' names no label 'coda'");
+  it.each([
+    [
+      "the server refuses to play the flow control",
+      async () => ({ refused: "the jump 'jump_1' names no label 'coda'" }),
+      "The flow control could not be played, so no findings are shown: the jump 'jump_1' names no label 'coda'",
+    ],
+    [
+      "no server answers",
+      async (): Promise<never> => {
+        throw new TypeError("Failed to fetch");
       },
-    };
+      "The findings could not be asked of the server: Failed to fetch",
+    ],
+  ])("says why no findings are shown where %s", async (_, findings, text) => {
+    store = storeOf(viewOf({ id: A, fixture: "flow/virtual_cards", x: 40, y: 80 }));
+    const flows: FlowServer = { withFlowMaps: async (manifest) => manifest, findings };
     mounted = mount(Harness, { target: document.body, props: { store, metrics, flows } });
     await settle();
     harness().select(selectionOf([{ block: A, id: "repeat_end", part: ["symbol"] }]));
@@ -650,8 +658,10 @@ describe("the flow editor's pane", () => {
     );
     await settle();
     expect(document.querySelector('[data-flow-map="default"] [data-chip="findings"]')).toBeNull();
-    expect(one('[data-testid="flow-findings-failure"]').textContent).toBe(
-      "The flow control could not be played, so no findings are shown: the jump 'jump_1' names no label 'coda'",
-    );
+    const failure = one('[data-testid="flow-findings-failure"]');
+    expect(failure.textContent).toBe(text);
+    expect(failure.getAttribute("role")).toBe("status");
+    expect(failure.hasAttribute("title")).toBe(false);
+    expect(one('[data-testid="flow-pane"] > .pane-head').contains(failure)).toBe(false);
   });
 });

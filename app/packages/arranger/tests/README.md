@@ -3053,25 +3053,37 @@ editor opens (the canvas's `openEditor`) and after Recompute; the pane's
 rows read the answer kept for the root (`findingsOf`), which never asks.
 With a server answering `{default: ["one"]}`, `findingsOf` is empty
 before `askFindings` and `{default: ["one"]}` after it, with no further
-request however often it is read; Recompute asks once more; a failed
-request keeps none, and keeps the server's message instead
-(`findingsFailureOf`, `"down"` for a rejection with that message), so a
-refusal (a jump that cannot be played) never reads as "no findings". A
-server rejecting with "the jump 'jump_1' names no label 'coda'" leaves
-`findingsFailureOf` that exact message and `findingsOf` empty; once it
-answers `{default: ["one"]}` the failure is `null` again (it is `null`
-before any request too). On the canvas (`flow-editor-pane.test.ts`, a server
-answering `{default: ["one"]}`), Enter on the selected repeat sign
-`{id: "repeat_end", part: ["symbol"]}`, an element the flow control band
-draws, opens the flow editor and sends the request once; the row
-`default` shows the chip "1 finding"; Add + and an entry landed by Enter
-change the manifest and send none, the chip kept, and no failure is
-stated. With a server rejecting with "the jump 'jump_1' names no label
-'coda'", opening the flow editor shows no findings chip and the pane's
-head states "The flow control could not be played, so no findings are
-shown: the jump 'jump_1' names no label 'coda'" (the server's text kept
-whole; the head is one line, so a long message is cut by an ellipsis on
-screen and stands whole in its title).
+request however often it is read; Recompute asks once more. The server's
+flow interface answers the findings or the server's refusal to play the
+root's flow control (`{refused: <message>}`); a rejection means the
+findings could not be asked of it at all (no server answered, or it failed
+otherwise). Either keeps no findings and keeps why instead
+(`findingsFailureOf`): a rejection with the message "down" gives
+`{refused: false, message: "down"}`, so an outage never reads as a refusal
+of the flow control; a server answering `{refused: "the jump 'jump_1'
+names no label 'coda'"}` gives `{refused: true, message: <that text>}`,
+so a refusal never reads as "no findings". `findingsOf` is empty in both;
+once the server answers `{default: ["one"]}` the failure is `null` again
+(it is `null` before any request too). On the canvas
+(`flow-editor-pane.test.ts`, a server answering `{default: ["one"]}`),
+Enter on the selected repeat sign `{id: "repeat_end", part: ["symbol"]}`,
+an element the flow control band draws, opens the flow editor and sends the
+request once; the row `default` shows the chip "1 finding"; Add + and an
+entry landed by Enter change the manifest and send none, the chip kept, and
+no failure is stated. With a server refusing with "the jump 'jump_1' names
+no label 'coda'", opening the flow editor shows no findings chip and the
+pane states "The flow control could not be played, so no findings are
+shown: the jump 'jump_1' names no label 'coda'"; with a server rejecting
+with "Failed to fetch" it shows no chip and states "The findings could not
+be asked of the server: Failed to fetch". The statement is the server's
+text kept whole, in a paragraph with `role="status"` below the rows that
+wraps instead of being cut, so it is read whole on screen and by assistive
+technology; it is no longer in the pane's head, which stays the one line
+the pane's geometry counts (`PANE_HEAD`), so every row and every card
+"Place as card" puts stays where the model puts it (before, the statement
+stood in the head, cut by an ellipsis, whole only in its `title`, and a
+network failure read as a refusal; the cases expecting that now expect the
+two texts above).
 10. A row placed as a card at (120, 400) is one step of the flow editor:
     one entry of its session, itself a session of two commands, its
     virtual timeline written where none is (`printed`, the `add` carrying

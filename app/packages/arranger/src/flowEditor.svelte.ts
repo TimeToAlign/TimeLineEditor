@@ -12,7 +12,13 @@ import type { BlockId, Command, Manifest, OpenEditor, Store, View } from "@timet
 import { addressKey, isComputedFlowMap } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { SvelteMap } from "svelte/reactivity";
-import type { Dragged, FlowEntry, FlowFindings } from "./flowEditor.ts";
+import type {
+  Dragged,
+  FindingsFailure,
+  FlowEntry,
+  FlowFindings,
+  FlowRefusal,
+} from "./flowEditor.ts";
 import {
   addedId,
   draftCommand,
@@ -32,11 +38,13 @@ import {
 /**
  * The flow routes of a server, as the flow editor asks them: the manifest
  * with the flows of a root written (`POST /api/flows/flow-maps`), and what
- * playing its flow control finds per convention (`POST /api/flows`).
+ * playing its flow control finds per convention (`POST /api/flows`), or the
+ * server's refusal to play it; `findings` rejects where the findings could
+ * not be asked (no server answered, or it failed otherwise).
  */
 export interface FlowServer {
   withFlowMaps(manifest: Manifest, timeline: string): Promise<Manifest>;
-  findings(manifest: Manifest, timeline: string): Promise<FlowFindings>;
+  findings(manifest: Manifest, timeline: string): Promise<FlowFindings | FlowRefusal>;
 }
 
 /** What the flow editor reads from the canvas and does through it. */
@@ -103,7 +111,7 @@ export class FlowEditorSession {
   /** What the server last answered for a root, by the key of its address `{block, id: root}`. */
   readonly #findings = new SvelteMap<string, FlowFindings>();
   /** The server's message where its last answer for a root was a failure, by the same key. */
-  readonly #findingsFailed = new SvelteMap<string, string>();
+  readonly #findingsFailed = new SvelteMap<string, FindingsFailure>();
 
   constructor(host: FlowEditorHost) {
     this.#host = host;
@@ -157,12 +165,13 @@ export class FlowEditorSession {
   }
 
   /**
-   * The server's message where it failed to answer the findings of the
-   * target's root when last asked (`askFindings`), a refusal such as a jump
-   * that cannot be played included; `null` where it answered or was not
-   * asked. Reads what was kept; never asks.
+   * Why the findings of the target's root are not known when last asked
+   * (`askFindings`): the server's refusal to play its flow control (a jump
+   * that cannot be played), or a failure to ask them (no server answered),
+   * with its message; `null` where it answered or was not asked. Reads what
+   * was kept; never asks.
    */
-  findingsFailureOf(target: FlowTarget): string | null {
+  findingsFailureOf(target: FlowTarget): FindingsFailure | null {
     return this.#findingsFailed.get(rootKey(target)) ?? null;
   }
 
@@ -170,21 +179,29 @@ export class FlowEditorSession {
    * Ask the server what playing the flow control of the target's root
    * finds per convention, in the manifest as stored now: when the flow
    * editor opens and after Recompute. Its answer replaces the one kept and
-   * clears a failure; a failure keeps no findings and keeps the server's
-   * message (`findingsFailureOf`). Nothing without a server.
+   * clears a failure; a refusal or a failure keeps no findings and keeps
+   * why (`findingsFailureOf`). Nothing without a server.
    */
   async askFindings(target: FlowTarget): Promise<void> {
     const server = this.#host.server();
     const manifest = this.#manifest(target);
     if (server === undefined || manifest === undefined) return;
     const key = rootKey(target);
+    let answer: FlowFindings | FlowRefusal;
     try {
-      this.#findings.set(key, await server.findings(manifest, target.root));
-      this.#findingsFailed.delete(key);
+      answer = await server.findings(manifest, target.root);
     } catch (error) {
       this.#findings.delete(key);
-      this.#findingsFailed.set(key, messageOf(error));
+      this.#findingsFailed.set(key, { refused: false, message: messageOf(error) });
+      return;
     }
+    if ("refused" in answer) {
+      this.#findings.delete(key);
+      this.#findingsFailed.set(key, { refused: true, message: answer.refused });
+      return;
+    }
+    this.#findings.set(key, answer);
+    this.#findingsFailed.delete(key);
   }
 
   /** Add +: the open flow editor `target` gets a new, empty FlowMap row; one edited row at a time. */
