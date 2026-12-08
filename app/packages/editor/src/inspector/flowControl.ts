@@ -21,7 +21,6 @@
  * timeline) is the store's check.
  */
 
-import { typedValue } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -49,6 +48,7 @@ import {
   isElementAddress,
   prettyUnit,
   resolveElement,
+  typedValue,
 } from "@timetoalign/tilie-core";
 import { axisCoordinate } from "@timetoalign/tilie-core/numbers";
 import type { Result } from "./problems.ts";

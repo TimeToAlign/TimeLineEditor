@@ -12,7 +12,6 @@
  */
 
 import type { Subject } from "@timetoalign/tilie-arranger";
-import { axisValueAt, typedValue } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -28,12 +27,14 @@ import type {
 import {
   addressKey,
   assertNever,
+  axisValueAt,
   copyValue,
   findTimeline,
   idAddress,
   inBlock,
   isAtomicSection,
   prettyUnit,
+  typedValue,
 } from "@timetoalign/tilie-core";
 import { reachOf } from "@timetoalign/tilie-core/drawing";
 import { axisCoordinate, Rational, realOf } from "@timetoalign/tilie-core/numbers";

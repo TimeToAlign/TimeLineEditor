@@ -28,6 +28,7 @@ import {
   resolveFlowMap,
   snapOnRow,
   timelineAxisOf,
+  typedValue,
 } from "@timetoalign/tilie-core";
 import {
   exactCoordinate,
@@ -42,7 +43,6 @@ import type { Drawing } from "@timetoalign/tilie-layout";
 import type { DescriptorSource } from "@timetoalign/tilie-writers";
 import type { NumberType } from "@timetoalign/timetoshare";
 import { JsonFloat } from "@timetoalign/timetoshare";
-import { typedValue } from "./axisValues.ts";
 import { cardAxisAt } from "./cardAxis.ts";
 import { placeChanges, placeCommand } from "./items.ts";
 

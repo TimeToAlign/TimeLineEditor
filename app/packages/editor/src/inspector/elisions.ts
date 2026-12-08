@@ -36,14 +36,12 @@
 
 import type { Subject } from "@timetoalign/tilie-arranger";
 import {
-  axisValueAt,
   cardAxisAt,
   defaultsRemoval,
   defaultsStored,
   exposureAt,
   piecesOf,
   stretchText,
-  typedValue,
 } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
@@ -64,6 +62,7 @@ import type {
 } from "@timetoalign/tilie-core";
 import {
   addressKey,
+  axisValueAt,
   canonicalText,
   copyValue,
   displayOrder,
@@ -79,6 +78,7 @@ import {
   resolveFlowMap,
   sameAddress,
   samePlaceKey,
+  typedValue,
 } from "@timetoalign/tilie-core";
 import {
   anchorsOf,

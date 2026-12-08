@@ -6,10 +6,12 @@
  * and a region.
  */
 
-import type { AxisValue, TimelineManifest } from "@timetoalign/tilie-core";
-import { parseAxisValue } from "@timetoalign/tilie-core";
-import type { Real } from "@timetoalign/tilie-core/numbers";
-import { exactCoordinate, Rational, toAxisValue, toFloat } from "@timetoalign/tilie-core/numbers";
+import type { AxisValue, TimelineManifest } from "../manifest/types.ts";
+import { toAxisValue } from "./coordinate.ts";
+import { parseAxisValue } from "./parse.ts";
+import { Rational } from "./rational.ts";
+import type { Real } from "./real.ts";
+import { exactCoordinate, toFloat } from "./real.ts";
 
 /** A value of the axis of `timeline` as the manifest writes it; `undefined` where it does not fit. */
 export function axisValueAt(value: Real, timeline: TimelineManifest): AxisValue | undefined {

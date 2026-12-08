@@ -5,10 +5,9 @@
  */
 
 import type { Address, Command, Facet, Manifest, Store, View } from "@timetoalign/tilie-core";
-import { idAddress, inBlock, isSessionEntry, WORKSPACE } from "@timetoalign/tilie-core";
+import { idAddress, inBlock, isSessionEntry, typedValue, WORKSPACE } from "@timetoalign/tilie-core";
 import { JsonFloat } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import { typedValue } from "../src/axisValues.ts";
 import type { Hit } from "../src/boxes.ts";
 import { keyedBox } from "../src/boxes.ts";
 import { drawingOf } from "../src/drawing.ts";

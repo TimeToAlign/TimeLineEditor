@@ -299,6 +299,7 @@ export type {
   NamedMatchStampSpec,
 } from "./matches/compare.ts";
 export { checkMatchStamp } from "./matches/compare.ts";
+export { axisValueAt, typedValue } from "./number/axisValues.ts";
 export type { Coordinate } from "./number/coordinate.ts";
 export type { CoordinateDict } from "./number/display.ts";
 export {
