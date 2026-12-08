@@ -124,10 +124,10 @@ export function placeChange(
 export function changedPlace(change: Change): PlaceKey | null {
   const { target, values } = change;
   if (target.id === undefined || target.facet !== undefined) return null;
-  const cards = values.cards;
-  if (cards !== undefined && cards !== null && typeof cards === "object") {
+  const cards = "cards" in values ? values.cards : undefined;
+  if (cards !== undefined) {
     const [member, ...others] = Object.keys(cards);
     return member === undefined || others.length > 0 ? null : { item: target.id, member };
   }
-  return values.place === undefined ? null : { item: target.id };
+  return "place" in values && values.place !== undefined ? { item: target.id } : null;
 }

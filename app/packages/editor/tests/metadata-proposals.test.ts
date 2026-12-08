@@ -6,7 +6,7 @@
 
 import type { Selection } from "@timetoalign/tilie-arranger";
 import { liveStore, resolveSelection, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, Command, CommandEntry, Store, View } from "@timetoalign/tilie-core";
+import type { Address, CommandEntry, ParsedCommand, Store, View } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, TILIE_AGENT } from "@timetoalign/tilie-core";
 import { defaultCatalogue, fontMetrics, isJsonObject } from "@timetoalign/timetoshare";
 import { flushSync, mount, tick, unmount } from "svelte";
@@ -57,7 +57,7 @@ const plain = (): Store => storeOf(fixture("statements/layerit_recording"));
 /** The LayerIt store with `cpt_2` stating `statements`, the `set` accepted. */
 function layerit(statements: object = N): Store {
   const store = storeOf(fixture("statements/layerit_recording"));
-  const refusal = store.dispatch({
+  const refusal = store.dispatchUnknown({
     type: "set",
     changes: [{ target: { block: A, id: "cpt_2" }, values: { statements } }],
   });
@@ -231,7 +231,7 @@ describe("asking and proposing", () => {
     const prefixes = framePrefixes(at, CATALOGUE);
     const again = layerit();
     const first = proposed(frame(again.view, "cpt_2"), found, answers, prefixes, "2026-11-20");
-    expect(again.dispatch(commandOf(frame(again.view, "cpt_2"), first.skeleton))).toBeNull();
+    expect(again.dispatchUnknown(commandOf(frame(again.view, "cpt_2"), first.skeleton))).toBeNull();
     const now = frame(again.view, "cpt_2");
     const twice = proposed(
       now,
@@ -245,7 +245,7 @@ describe("asking and proposing", () => {
     const [row] = candidatesOf(now, CATALOGUE, DEFAULT_USER).offered;
     if (row === undefined) throw new Error("no candidate");
     expect(
-      again.dispatch(
+      again.dispatchUnknown(
         commandOf(now, believed(now, row.subject, row.pair, G, "false", "2026-11-20")),
       ),
     ).toBeNull();
@@ -333,7 +333,7 @@ describe("stating a candidate found for a name", () => {
     const found = unreconciledOf(at, CATALOGUE, recorded());
     const { answers } = await answersTo(recorded(), questionsOf(found));
     const { skeleton } = proposed(at, found, answers, framePrefixes(at, CATALOGUE), "2026-11-20");
-    expect(store.dispatch(commandOf(at, skeleton))).toBeNull();
+    expect(store.dispatchUnknown(commandOf(at, skeleton))).toBeNull();
     return store;
   }
 
@@ -382,7 +382,7 @@ describe("stating a candidate found for a name", () => {
     expect(statedForName(cpt1, own, G, "2026-11-20")).toBeNull();
     const two = await withProposals();
     expect(
-      two.dispatch({
+      two.dispatchUnknown({
         type: "set",
         changes: [
           {
@@ -404,7 +404,9 @@ describe("stating a candidate found for a name", () => {
     const now = frameIn(store.view, old);
     expect(now?.skeleton).toBe(frame(store.view, "cpt_2").skeleton);
     expect(now?.path).toEqual(CPT_2);
-    expect(store.dispatch({ type: "remove", targets: [{ block: A, id: "cpt_2" }] })).toBeNull();
+    expect(
+      store.dispatchUnknown({ type: "remove", targets: [{ block: A, id: "cpt_2" }] }),
+    ).toBeNull();
     expect(frameIn(store.view, old)).toBeNull();
   });
 });
@@ -526,7 +528,7 @@ describe("the tab", () => {
   const text = (selector: string) =>
     document.querySelector(selector)?.textContent?.replace(/\s+/gu, " ").trim() ?? null;
 
-  const commandsAfter = (store: Store, from: number): Command[] =>
+  const commandsAfter = (store: Store, from: number): ParsedCommand[] =>
     store.journal.slice(from).map((entry) => (entry as CommandEntry).command);
 
   it("proposes matches, and believing one true states the thing for the name", async () => {

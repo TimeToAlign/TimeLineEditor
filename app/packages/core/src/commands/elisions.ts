@@ -27,9 +27,7 @@ import {
   unknownMember,
 } from "../values.ts";
 import { readDisplay } from "./timestamps.ts";
-
-/** The width of an elision as stored: exactly one of its three forms. */
-export type ElisionWidth = NonNullable<Elision["width"]>;
+import type { ElisionWidth } from "./types.ts";
 
 /** The forms of an elision's `width`, of which it states exactly one. */
 const WIDTH_FORMS = ["ratio", "span", "canvas"] as const;

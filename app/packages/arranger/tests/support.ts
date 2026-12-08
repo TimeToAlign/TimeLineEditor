@@ -131,7 +131,7 @@ export function storeOf(view: View): Store {
     commands.push({ type: "add", into: WORKSPACE, block });
   }
   for (const command of commands) {
-    const refused = store.dispatch(command);
+    const refused = store.dispatchUnknown(command);
     if (refused !== null) throw new Error(`${refused.code} at ${JSON.stringify(refused.path)}`);
   }
   return store;

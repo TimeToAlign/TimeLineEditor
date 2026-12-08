@@ -574,7 +574,7 @@ describe("with the store's own editors", () => {
       off("Matchstamp"),
       off("Elisions"),
     ]);
-    store.dispatch({
+    store.dispatchUnknown({
       type: "set",
       changes: [{ target: { block: A, id: "score" }, values: { name: "S" } }],
     });
@@ -736,7 +736,8 @@ describe("the block fields in an editor", () => {
     const store = mixedStore();
     expect(store.open({ block: A, id: "group_1" })).toBe(null);
     expect(
-      store.dispatch({ type: "set", changes: [{ target: BLOCK, values: { scale: 2 } }] })?.code,
+      store.dispatchUnknown({ type: "set", changes: [{ target: BLOCK, values: { scale: 2 } }] })
+        ?.code,
     ).toBe("side_effect");
   });
 
@@ -841,11 +842,11 @@ describe("the Journal panel", () => {
     show(store);
     click("Journal");
     expect(panelOf("Journal")?.querySelector("ol")?.getAttribute("aria-label")).toBe("Journal");
-    store.dispatch({ type: "set", changes: [{ target: BLOCK, values: { x: 25 } }] });
+    store.dispatchUnknown({ type: "set", changes: [{ target: BLOCK, values: { x: 25 } }] });
     store.undo();
     flushSync();
     expect(items()).toEqual([[T, G, "Set x of bundle 'Mixed'", true, false, "undone"], ...ADDS]);
-    store.dispatch({ type: "set", changes: [{ target: BLOCK, values: { y: 7 } }] });
+    store.dispatchUnknown({ type: "set", changes: [{ target: BLOCK, values: { y: 7 } }] });
     flushSync();
     expect(items()).toEqual([[T, G, "Set y of bundle 'Mixed'", false, false, null], ...ADDS]);
   });
@@ -856,7 +857,7 @@ describe("the Journal panel", () => {
       const store = mixedStore({ clock: () => new Date("2026-10-17T08:05:09.123Z") });
       show(store);
       click("Journal");
-      store.dispatch({ type: "set", changes: [{ target: BLOCK, values: { x: 25 } }] });
+      store.dispatchUnknown({ type: "set", changes: [{ target: BLOCK, values: { x: 25 } }] });
       store.undo();
       flushSync();
       /** Each part of the first item's row as [color, text-decoration, fadings applying]. */
@@ -876,7 +877,7 @@ describe("the Journal panel", () => {
         [MUTED, "", []],
         [MUTED, "line-through", []],
       ]);
-      store.dispatch({ type: "set", changes: [{ target: BLOCK, values: { y: 7 } }] });
+      store.dispatchUnknown({ type: "set", changes: [{ target: BLOCK, values: { y: 7 } }] });
       flushSync();
       expect(looks()).toEqual([
         [MUTED, "", []],
@@ -961,10 +962,10 @@ describe("the Journal panel", () => {
     });
     expect(store.open(BLOCK)).toBe(null);
     expect(store.open({ block: A, id: "group_1" })).toBe(null);
-    expect(store.dispatch(rename("performance", "P"))).toBe(null);
+    expect(store.dispatchUnknown(rename("performance", "P"))).toBe(null);
     expect(store.open({ block: A, id: "score" })).toBe(null);
-    expect(store.dispatch(rename("score", "S"))).toBe(null);
-    expect(store.dispatch(rename("score", "T"))).toBe(null);
+    expect(store.dispatchUnknown(rename("score", "S"))).toBe(null);
+    expect(store.dispatchUnknown(rename("score", "T"))).toBe(null);
     store.done();
     store.done();
     store.done();

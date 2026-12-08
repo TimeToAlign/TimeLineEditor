@@ -156,7 +156,7 @@ describe("naming a potential MatchStamp", () => {
     const store = storeOf(view);
     const before = store.view;
     const entries = store.journal.length;
-    expect(store.dispatch(name(BAR_4))).toBeNull();
+    expect(store.dispatchUnknown(name(BAR_4))).toBeNull();
     expect(store.journal).toHaveLength(entries + 1);
     const after = store.view;
     expect(timestampsOf(after)).toEqual([
@@ -383,7 +383,7 @@ describe("updating a named MatchStamp", () => {
     ];
     const claims = ["claim_1", "claim_2", "claim_4"];
     const command = set(at("matchstamp_1"), { anchors, match_claims: claims }, ["new-anchor"]);
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     expect(store.journal).toHaveLength(entries + 1);
     expect(stamp(store.view, "matchstamp_1")).toEqual({
       ...M1,
@@ -492,7 +492,7 @@ describe("updating a named MatchStamp", () => {
     const store = storeOf(view);
     const before = store.view;
     const entries = store.journal.length;
-    expect(store.dispatch(set(at("timestamp_3"), { name: null }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("timestamp_3"), { name: null }))).toBeNull();
     expect(store.journal).toHaveLength(entries + 1);
     const graphical = fixture.graphical;
     expect(block(store.view).manifest).toStrictEqual({
@@ -543,7 +543,7 @@ describe("removing named MatchStamps", () => {
     });
     const store = storeOf(styled);
     const before = store.view;
-    expect(store.dispatch(remove(at("matchstamp_1")))).toBeNull();
+    expect(store.dispatchUnknown(remove(at("matchstamp_1")))).toBeNull();
     expect(matchstampsOf(store.view)).toEqual([M2]);
     expect(timestampsOf(store.view)).toEqual(without("timestamp_2"));
     expect(block(store.view).manifest.graphical?.rules).toEqual([]);

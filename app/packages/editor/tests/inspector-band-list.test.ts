@@ -68,7 +68,7 @@ function press(store: Store, timeline: string, facet: string, reach: "own" | "tr
   const block = store.view.blocks[A];
   if (control === null || block === undefined) throw new Error(`no ${reach} box of ${facet}`);
   const commands = bandCommands(store.view, block, control);
-  for (const command of commands) expect(store.dispatch(command)).toBeNull();
+  for (const command of commands) expect(store.dispatchUnknown(command)).toBeNull();
   return commands;
 }
 
@@ -86,7 +86,7 @@ const ATOMIC = "https://timetoalign.github.io/timetoshare/ns#AtomicSection";
 /** `unknown_length_child` with `movement`'s region `region_1` made an atomic section, as Op. 106's movements hold theirs. */
 function atomicMovement(): Store {
   const store = storeOf("unknown_length_child");
-  const made = store.dispatch({
+  const made = store.dispatchUnknown({
     type: "set",
     changes: [{ target: { block: A, id: "region_1" }, values: { statements: { type: [ATOMIC] } } }],
   });
@@ -222,7 +222,7 @@ describe("a change", () => {
       set: { display: "none" },
       blocks: [A],
     } as const;
-    expect(store.dispatch(hidden)).toBeNull();
+    expect(store.dispatchUnknown(hidden)).toBeNull();
     expect(rowsOf(store, card("score"))?.at(-1)).toEqual(["Regions", false]);
     expect(change(store, "regions")).toEqual(bandStyle("regions", "inline"));
     expect(rowsOf(store, card("score"))?.at(-1)).toEqual(["Regions", true]);
@@ -242,8 +242,8 @@ describe("a change", () => {
     it("keeps it where without it the band would lack", () => {
       const store = storeOf(SONATA);
       const hidden = style({ facet: "regions" }, "none");
-      expect(store.dispatch(hidden)).toBeNull();
-      expect(store.dispatch(bandStyle("regions", "inline"))).toBeNull();
+      expect(store.dispatchUnknown(hidden)).toBeNull();
+      expect(store.dispatchUnknown(bandStyle("regions", "inline"))).toBeNull();
       expect(regions(store)).toEqual(unshown);
       expect(press(store, "score", "regions")).toEqual([shown]);
       expect(regions(store)).toEqual([true, false, null]);
@@ -254,7 +254,7 @@ describe("a change", () => {
 
     it("removes it where the band lacks nothing either way", () => {
       const store = storeOf(SONATA);
-      expect(store.dispatch(bandStyle("regions", "inline"))).toBeNull();
+      expect(store.dispatchUnknown(bandStyle("regions", "inline"))).toBeNull();
       expect(regions(store)).toEqual(unshown);
       expect(press(store, "score", "regions")).toEqual([bandStyle("regions", null), shown]);
       expect(regions(store)).toEqual([true, false, null]);
@@ -371,7 +371,7 @@ describe("the tree's box", () => {
   it("removes a deeper rule within a descendant before stating its own", () => {
     const store = storeOf("unknown_length_child");
     const deeper = { element: "band", facet: "regions", within: "movement" };
-    expect(store.dispatch(style(deeper, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(deeper, "none"))).toBeNull();
     expect(boxesOf(store, "score", "regions")).toEqual({
       own: [false, false],
       tree: [false, false],
@@ -457,7 +457,7 @@ function windowed(): Store {
       region: { id: "motto", name: "Motto", start: [100, 1], end: [200, 1] },
     },
   ]) {
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
   }
   return store;
 }
@@ -519,7 +519,7 @@ describe("a band holding inherited maps", () => {
 
   it("read the map's own rule, which hides it on the ancestor and every descendant", () => {
     const store = storeOf(FIXTURE);
-    expect(store.dispatch(style({ addresses: [{ id: "ticks" }] }, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style({ addresses: [{ id: "ticks" }] }, "none"))).toBeNull();
     const none = "None of the conversion maps it holds is displayed.";
     expect(
       ["score", "b"].map((id) => [boxesOf(store, id, "conversion_maps").own, hintOf(store, id)]),
@@ -532,7 +532,7 @@ describe("a band holding inherited maps", () => {
 
   it("are no map of the descendant's own: the ancestor's content rule is its tree's", () => {
     const store = storeOf(FIXTURE);
-    expect(store.dispatch(style({ element: "map" }, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style({ element: "map" }, "none"))).toBeNull();
     expect(boxesOf(store, "score", "conversion_maps").own).toEqual([false, false]);
     expect(press(store, "score", "conversion_maps")).toEqual([
       style({ element: "map", within: "score" }, "inline"),
@@ -554,7 +554,7 @@ describe("the switch From the sources", () => {
     const block = store.view.blocks[A];
     if (control === null || block === undefined) throw new Error(`no switch of ${facet}`);
     const command = controlCommand(store.view, block, control);
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     return command;
   }
   const switches = (store: Store, timeline: string) =>
@@ -654,7 +654,7 @@ describe("the bundle's reach", () => {
     const block = store.view.blocks[A];
     if (row === undefined || block === undefined) throw new Error(`no bundle row ${facet}`);
     const commands = bandCommands(store.view, block, row.control);
-    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    for (const command of commands) expect(store.dispatchUnknown(command)).toBeNull();
     return commands;
   }
 
@@ -729,7 +729,7 @@ describe("the bundle's reach", () => {
   it("is mixed while a timeline's own rule outranks it, a press removing that rule", () => {
     const store = storeOf(FREE);
     const rules = rulesOf(store);
-    expect(store.dispatch(style(ownOf(TAKE, "regions"), "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(ownOf(TAKE, "regions"), "none"))).toBeNull();
     expect(bundleBox(store, "regions")).toEqual([false, true]);
     expect(pressBundle(store, "regions")).toEqual([style(ownOf(TAKE, "regions"), null)]);
     expect(bundleBox(store, "regions")).toEqual([true, false]);
@@ -739,7 +739,7 @@ describe("the bundle's reach", () => {
   it("is mixed while a tree's rule outranks it, a press removing that rule", () => {
     const store = storeOf(FREE);
     const tree = { element: "band", facet: "regions", within: TAKE };
-    expect(store.dispatch(style(tree, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(tree, "none"))).toBeNull();
     expect(bundleBox(store, "regions")).toEqual([false, true]);
     expect(pressBundle(store, "regions")).toEqual([style(tree, null)]);
     expect(bundleBox(store, "regions")).toEqual([true, false]);
@@ -770,7 +770,7 @@ describe("the bundle's reach", () => {
       const store = storeOf(MIXED);
       expect(bundleBox(store, "regions")).toEqual([true, false]);
       const empty = style(ownOf("score", "regions"), "none");
-      expect(store.dispatch(empty)).toBeNull();
+      expect(store.dispatchUnknown(empty)).toBeNull();
       const rules = rulesOf(store);
       expect(bundleBox(store, "regions")).toEqual([true, false]);
       expect(pressBundle(store, "regions")).toEqual([style(bundleOf("regions"), "none")]);
@@ -792,7 +792,7 @@ describe("the bundle's reach", () => {
         style(bundleOf("conversion_maps"), null),
       ]);
       expect(bundleBox(store, "conversion_maps")).toEqual([true, false]);
-      expect(store.dispatch(style(ownOf("score", "conversion_maps"), "none"))).toBeNull();
+      expect(store.dispatchUnknown(style(ownOf("score", "conversion_maps"), "none"))).toBeNull();
       expect(bundleBox(store, "conversion_maps")).toEqual([false, true]);
       expect(pressBundle(store, "conversion_maps")).toEqual([
         style(ownOf("score", "conversion_maps"), null),
@@ -817,8 +817,8 @@ describe("the bundle's reach", () => {
     const store = storeOf("nested");
     const rules = rulesOf(store);
     expect(bundleBox(store, "children")).toEqual([true, false]);
-    expect(store.dispatch(style(ownOf("clt_1", "children"), "none"))).toBeNull();
-    expect(store.dispatch(style(ownOf("clt_3", "children"), "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(ownOf("clt_1", "children"), "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(ownOf("clt_3", "children"), "none"))).toBeNull();
     expect(bundleBox(store, "children")).toEqual([false, false]);
     expect(pressBundle(store, "children")).toEqual([
       style(ownOf("clt_1", "children"), null),
@@ -877,7 +877,7 @@ describe("the group's reach", () => {
     const block = store.view.blocks[A];
     if (block === undefined) throw new Error("no block");
     const commands = bandCommands(store.view, block, control);
-    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    for (const command of commands) expect(store.dispatchUnknown(command)).toBeNull();
     return commands;
   }
 
@@ -893,7 +893,7 @@ describe("the group's reach", () => {
       into: { block: A, id: "score" },
       region: { id: "theme", name: "Theme", start: [0, 1], end: [4, 1] },
     };
-    expect(store.dispatch(theme)).toBeNull();
+    expect(store.dispatchUnknown(theme)).toBeNull();
     return store;
   }
 
@@ -967,12 +967,12 @@ describe("the group's reach", () => {
     const store = storeOf(MIXED);
     const rules = rulesOf(store);
     const own = ownOf("score", "conversion_maps");
-    expect(store.dispatch(style(own, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(own, "none"))).toBeNull();
     expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([false, true]);
     expect(pressBox(store, PERFORMANCE, "conversion_maps")).toEqual([style(own, null)]);
     expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([true, false]);
     const tree = { element: "band", facet: "conversion_maps", within: "performance" };
-    expect(store.dispatch(style(tree, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(tree, "none"))).toBeNull();
     expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([false, true]);
     expect(pressBox(store, PERFORMANCE, "conversion_maps")).toEqual([style(tree, null)]);
     expect(boxOf(store, PERFORMANCE, "conversion_maps")).toEqual([true, false]);
@@ -982,7 +982,7 @@ describe("the group's reach", () => {
   it("outranks the bundle's rule", () => {
     const store = withTheme();
     const bundle = { element: "band", facet: "regions" };
-    expect(store.dispatch(style(bundle, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(bundle, "none"))).toBeNull();
     expect(boxOf(store, PERFORMANCE, "regions")).toEqual([false, false]);
     expect(pressBox(store, PERFORMANCE, "regions")).toEqual([
       style(groupOf(PERFORMANCE, "regions"), "inline"),
@@ -995,7 +995,7 @@ describe("the group's reach", () => {
   it("is removed by the bundle's press where it states otherwise", () => {
     const store = withTheme();
     const rules = rulesOf(store);
-    expect(store.dispatch(style(groupOf(PERFORMANCE, "regions"), "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(groupOf(PERFORMANCE, "regions"), "none"))).toBeNull();
     expect(boxOf(store, null, "regions")).toEqual([false, true]);
     expect(pressBox(store, null, "regions")).toEqual([
       style(groupOf(PERFORMANCE, "regions"), null),
@@ -1008,7 +1008,7 @@ describe("the group's reach", () => {
   it("shows the hidden regions its frame holds with the regions' rule within the group", () => {
     const store = withTheme();
     const hidden = { element: "region" };
-    expect(store.dispatch(style(hidden, "none"))).toBeNull();
+    expect(store.dispatchUnknown(style(hidden, "none"))).toBeNull();
     const content = { element: "region", within: PERFORMANCE };
     expect(boxOf(store, PERFORMANCE, "regions")).toEqual([false, false]);
     expect(pressBox(store, PERFORMANCE, "regions")).toEqual([style(content, "inline")]);
@@ -1049,7 +1049,7 @@ describe("the group's reach", () => {
   /** A store of `fixture` the commands `commands` changed, each of which it must accept. */
   function edited(fixture: string, ...commands: object[]): Store {
     const store = storeOf(fixture);
-    for (const command of commands) expect(store.dispatch(command)).toBeNull();
+    for (const command of commands) expect(store.dispatchUnknown(command)).toBeNull();
     return store;
   }
   const bundle = { element: "band", facet: "regions" };
@@ -1087,7 +1087,7 @@ describe("the group's reach", () => {
       const own = ownOf("piece", "regions");
       const store = crossing(regionOf("second-half", "inner", "Inner", 0, 2));
       const rules = rulesOf(store);
-      expect(store.dispatch(style(own, "none"))).toBeNull();
+      expect(store.dispatchUnknown(style(own, "none"))).toBeNull();
       expect([boxOf(store, G, "regions"), boxOf(store, null, "regions")]).toEqual([
         [false, true],
         [false, true],
@@ -1103,7 +1103,7 @@ describe("the group's reach", () => {
     it("removes a rule within the ancestor's tree hiding that band", () => {
       const tree = { element: "band", facet: "regions", within: "piece" };
       const store = crossing(regionOf("second-half", "inner", "Inner", 0, 2));
-      expect(store.dispatch(style(tree, "none"))).toBeNull();
+      expect(store.dispatchUnknown(style(tree, "none"))).toBeNull();
       expect(boxOf(store, null, "regions")).toEqual([false, false]);
       expect(pressBox(store, null, "regions")).toEqual([style(tree, null)]);
       expect(boxOf(store, null, "regions")).toEqual([true, false]);
@@ -1178,13 +1178,13 @@ describe("the group's reach", () => {
     it("reads the member's band in each frame apart, a press removing the other frame's rule", () => {
       const store = edited(SHARED, regionOf("t", "motif", "Motif", 0, 2));
       const rules = rulesOf(store);
-      expect(store.dispatch(style(groupOf(PAGE, "regions"), "none"))).toBeNull();
+      expect(store.dispatchUnknown(style(groupOf(PAGE, "regions"), "none"))).toBeNull();
       expect([null, P, PAGE].map((group) => boxOf(store, group, "regions"))).toEqual([
         [false, true],
         [true, false],
         [false, false],
       ]);
-      expect(store.dispatch(style(bundle, "none"))).toBeNull();
+      expect(store.dispatchUnknown(style(bundle, "none"))).toBeNull();
       expect(boxOf(store, null, "regions")).toEqual([false, false]);
       expect(pressBox(store, null, "regions")).toEqual([
         style(groupOf(PAGE, "regions"), null),

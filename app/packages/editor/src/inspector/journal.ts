@@ -7,12 +7,11 @@
  */
 
 import type {
-  AddCommand,
   AddKind,
-  Command,
   EditorKind,
   Entry,
   ListedEntry,
+  ParsedCommand,
   Session,
   Store,
   StyleCommand,
@@ -111,7 +110,7 @@ function carriedBundleWords(value: unknown): string | null {
  * while it holds the block, else from the manifest the command carries;
  * anything else by its kind and its name or id.
  */
-function addedWords(command: AddCommand, view: View): string {
+function addedWords(command: Extract<ParsedCommand, { type: "add" }>, view: View): string {
   const kind = ADD_KINDS.find((item) => command[item] !== undefined);
   if (kind === undefined) return "nothing";
   const value = command[kind];
@@ -141,7 +140,7 @@ function styledWords(command: StyleCommand, view: View): string {
 }
 
 /** One command as a sentence, every address worded (`addressWords`). */
-function commandText(command: Command, view: View): string {
+function commandText(command: ParsedCommand, view: View): string {
   switch (command.type) {
     case "add":
       return `Added ${addedWords(command, view)}`;

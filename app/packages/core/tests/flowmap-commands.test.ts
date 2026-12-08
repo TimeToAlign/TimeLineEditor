@@ -199,7 +199,7 @@ describe("FlowMaps", () => {
     );
     expect(lengthOf(twice, "twice_card")).toEqual([72, 1]);
     const store = storeOf(twice);
-    expect(store.dispatch(set(at(PLAYED), { computed }))).toBeNull();
+    expect(store.dispatchUnknown(set(at(PLAYED), { computed }))).toBeNull();
     valid(store.view);
     expect(lengthOf(store.view, "virtual_1")).toEqual([24, 1]);
     expect(lengthOf(store.view, "twice_card")).toEqual([48, 1]);
@@ -245,7 +245,7 @@ describe("FlowMaps", () => {
     const store = storeOf(sonata());
     expect(store.open(at("score"), "flow")).toBeNull();
     const computed = { chunks: [SECTION_A, SECTION_C], provenance: [{ method: "inferred" }] };
-    expect(store.dispatch(set(at(PLAYED), { computed }))).toBeNull();
+    expect(store.dispatchUnknown(set(at(PLAYED), { computed }))).toBeNull();
     expect(
       store.view.blocks[A]?.manifest.virtual_timelines?.find((item) => item.id === "virtual_1")
         ?.length,
@@ -492,10 +492,10 @@ describe("Groups admit virtual timelines", () => {
   it("lies inside the editor of its group, outside a timeline's", () => {
     const store = storeOf(grouped());
     expect(store.open(at("both"))).toBeNull();
-    expect(store.dispatch(set(at("virtual_1"), { name: "In the frame" }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("virtual_1"), { name: "In the frame" }))).toBeNull();
     store.done();
     expect(store.open(at("score"))).toBeNull();
-    expect(refusal(store.dispatch(set(at("virtual_1"), { name: "Out" })))).toEqual({
+    expect(refusal(store.dispatchUnknown(set(at("virtual_1"), { name: "Out" })))).toEqual({
       code: "side_effect",
       path: [key(at("virtual_1"))],
     });
@@ -549,22 +549,25 @@ describe("The flow-control editor", () => {
     const store = storeOf(sonata(), { minter: createIdMinter({ seed: 5n }) });
     expect(store.open(SCORE, "flow")).toBeNull();
     expect(
-      store.dispatch(addFlowMap("score", { chunks: [SECTION_C, SECTION_A] }, ["back"])),
+      store.dispatchUnknown(addFlowMap("score", { chunks: [SECTION_C, SECTION_A] }, ["back"])),
     ).toBeNull();
     const region = { id: "coda", start: [20, 1], end: [24, 1] };
-    expect(store.dispatch({ type: "add", into: SCORE, region })).toBeNull();
+    expect(store.dispatchUnknown({ type: "add", into: SCORE, region })).toBeNull();
     expect(
-      store.dispatch(addVirtual({ map: "back", timeline: "score" }, ["back_card"])),
+      store.dispatchUnknown(addVirtual({ map: "back", timeline: "score" }, ["back_card"])),
     ).toBeNull();
-    expect(store.dispatch(set(at("back_card"), { place: { x: 40, y: 300 } }))).toBeNull();
-    expect(refused(store.dispatch(set(SCORE, { name: "Renamed" })))).toEqual({
+    expect(store.dispatchUnknown(set(at("back_card"), { place: { x: 40, y: 300 } }))).toBeNull();
+    expect(refused(store.dispatchUnknown(set(SCORE, { name: "Renamed" })))).toEqual({
       code: "side_effect",
       path: [key(SCORE), "name"],
       message:
         "the name of timeline 'Score' lies outside the flow-control editor of timeline 'Score': an editor changes only what it edits",
     });
     const style = { type: "style", select: { element: "card" }, set: { stroke: "#000000" } };
-    expect(refusal(store.dispatch(style))).toEqual({ code: "side_effect", path: [key(SCORE)] });
+    expect(refusal(store.dispatchUnknown(style))).toEqual({
+      code: "side_effect",
+      path: [key(SCORE)],
+    });
     expect(refusal(store.open(at(SECTION_A))).code).toBe("no_editor");
     expect(refusal(store.open({ block: A })).code).toBe("not_inside");
     store.done();
@@ -587,7 +590,7 @@ describe("The flow-control editor", () => {
   it("reopens its own sessions only", () => {
     const store = storeOf(sonata());
     store.open(SCORE, "flow");
-    store.dispatch(addFlowMap("score", { chunks: [SECTION_C] }, ["last"]));
+    store.dispatchUnknown(addFlowMap("score", { chunks: [SECTION_C] }, ["last"]));
     store.done();
     const journal = store.journal.length;
     expect(store.open(SCORE)).toBeNull();
@@ -622,12 +625,18 @@ describe("The flow-control editor", () => {
       belief: "false",
       date: "2026-11-26",
     };
-    expect(store.dispatch(set(jump, { name: "Volta" }))).toBeNull();
-    expect(store.dispatch(set(jump, { belief }))).toBeNull();
+    expect(store.dispatchUnknown(set(jump, { name: "Volta" }))).toBeNull();
+    expect(store.dispatchUnknown(set(jump, { belief }))).toBeNull();
     const sectionBreak = { id: "section_break_9", role: "section_break", coordinate: [8, 1] };
-    expect(store.dispatch({ type: "add", into: SCORE, flow_control: sectionBreak })).toBeNull();
-    expect(refused(store.dispatch(set(jump, { coordinate: [4, 1] })))).toEqual(COORDINATE_REFUSAL);
-    expect(refused(store.dispatch({ type: "remove", targets: [jump] }))).toEqual(REMOVE_REFUSAL);
+    expect(
+      store.dispatchUnknown({ type: "add", into: SCORE, flow_control: sectionBreak }),
+    ).toBeNull();
+    expect(refused(store.dispatchUnknown(set(jump, { coordinate: [4, 1] })))).toEqual(
+      COORDINATE_REFUSAL,
+    );
+    expect(refused(store.dispatchUnknown({ type: "remove", targets: [jump] }))).toEqual(
+      REMOVE_REFUSAL,
+    );
     const score = valid(store.view).timelines[0];
     expect(score?.flow_control.map((item) => item.id)).toEqual(FLOW_CONTROL_IDS);
     const stored = score?.flow_control.find((item) => item.id === "jump_1");
@@ -642,16 +651,22 @@ describe("The flow-control editor", () => {
   it("keeps core's refusals of a flow-control element outside any editor", () => {
     const store = storeOf(sonata());
     const jump = at("jump_1");
-    expect(refused(store.dispatch(set(jump, { coordinate: [4, 1] })))).toEqual(COORDINATE_REFUSAL);
-    expect(refused(store.dispatch({ type: "remove", targets: [jump] }))).toEqual(REMOVE_REFUSAL);
+    expect(refused(store.dispatchUnknown(set(jump, { coordinate: [4, 1] })))).toEqual(
+      COORDINATE_REFUSAL,
+    );
+    expect(refused(store.dispatchUnknown({ type: "remove", targets: [jump] }))).toEqual(
+      REMOVE_REFUSAL,
+    );
   });
 
   it("edits the flow-control elements of a child of its root", () => {
     const store = storeOf(viewOf([A, "child_flow_control.yaml"]));
     expect(store.open(at("piece"), "flow")).toBeNull();
-    expect(store.dispatch(set(at("fine"), { name: "Fine" }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("fine"), { name: "Fine" }))).toBeNull();
     const jump = { id: "jump_x", role: "jump", coordinate: [6, 1], targets: [{}] };
-    expect(store.dispatch({ type: "add", into: at("verse"), flow_control: jump })).toBeNull();
+    expect(
+      store.dispatchUnknown({ type: "add", into: at("verse"), flow_control: jump }),
+    ).toBeNull();
     const verse = valid(store.view).timelines[0]?.children[0];
     expect(verse?.flow_control.map((item) => [item.id, item.name])).toEqual(CHILD_FLOW_CONTROL);
   });
@@ -660,7 +675,7 @@ describe("The flow-control editor", () => {
     const store = storeOf(viewOf([A, "groups/switched_frame.yaml"]));
     expect(store.open(at("recording"), "flow")).toBeNull();
     const jump = at("volta_jump");
-    expect(refused(store.dispatch(set(jump, { name: "Volta" })))).toEqual({
+    expect(refused(store.dispatchUnknown(set(jump, { name: "Volta" })))).toEqual({
       code: "side_effect",
       path: [key(jump), "name"],
       message:
@@ -668,7 +683,9 @@ describe("The flow-control editor", () => {
     });
     const sectionBreak = { id: "section_break_9", role: "section_break", coordinate: [8, 1] };
     expect(
-      refusal(store.dispatch({ type: "add", into: at("allegro"), flow_control: sectionBreak })),
+      refusal(
+        store.dispatchUnknown({ type: "add", into: at("allegro"), flow_control: sectionBreak }),
+      ),
     ).toEqual({ code: "side_effect", path: [key(at("allegro"))] });
   });
 });
@@ -690,15 +707,15 @@ describe("The display controls in the flow-control editor", () => {
   it("styles a flow-control element of its root's tree and its parts", () => {
     const store = storeOf(sonata());
     expect(store.open(SCORE, "flow")).toBeNull();
-    expect(store.dispatch(style(SYMBOL, { display: "none" }))).toBeNull();
-    expect(store.dispatch(style(FORK, { display: "none" }))).toBeNull();
-    expect(store.dispatch(style(JUMP, { "label-display": "name" }))).toBeNull();
+    expect(store.dispatchUnknown(style(SYMBOL, { display: "none" }))).toBeNull();
+    expect(store.dispatchUnknown(style(FORK, { display: "none" }))).toBeNull();
+    expect(store.dispatchUnknown(style(JUMP, { "label-display": "name" }))).toBeNull();
     expect(valid(store.view).graphical?.rules).toEqual([
       { select: SYMBOL, set: { display: "none" } },
       { select: FORK, set: { display: "none" } },
       { select: JUMP, set: { "label-display": "name" } },
     ]);
-    expect(store.dispatch(style(SYMBOL, { display: null }))).toBeNull();
+    expect(store.dispatchUnknown(style(SYMBOL, { display: null }))).toBeNull();
     expect(valid(store.view).graphical?.rules).toEqual([
       { select: FORK, set: { display: "none" } },
       { select: JUMP, set: { "label-display": "name" } },
@@ -710,17 +727,17 @@ describe("The display controls in the flow-control editor", () => {
     expect(store.open(SCORE, "flow")).toBeNull();
     const card = at("score", ["card"]);
     const both = { ...JUMP, addresses: [{ id: "jump_1" }, { id: "score", part: ["card"] }] };
-    expect(refused(store.dispatch(style(both, { display: "none" })))).toEqual({
+    expect(refused(store.dispatchUnknown(style(both, { display: "none" })))).toEqual({
       code: "side_effect",
       path: [key(card)],
       message: OUTSIDE("the card of timeline 'Score'", "Score"),
     });
     const atRoot = { code: "side_effect", path: [key(SCORE)] };
-    expect(refusal(store.dispatch(style(JUMP, { display: "none" }, {})))).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(JUMP, { display: "none" }, {})))).toEqual(atRoot);
     const named = { blocks: [A], name: "quiet" };
-    expect(refusal(store.dispatch(style(JUMP, { display: "none" }, named)))).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(JUMP, { display: "none" }, named)))).toEqual(atRoot);
     const band = { element: "jump", within: "score" };
-    expect(refusal(store.dispatch(style(band, { display: "none" })))).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(band, { display: "none" })))).toEqual(atRoot);
     expect(manifestOf(store.view).graphical?.rules ?? []).toEqual([]);
   });
 
@@ -728,7 +745,7 @@ describe("The display controls in the flow-control editor", () => {
     const store = storeOf(viewOf([A, "child_flow_control.yaml"]));
     expect(store.open(at("piece"), "flow")).toBeNull();
     const symbol = { element: "symbol", addresses: [{ id: "fine", part: ["symbol"] }] };
-    expect(store.dispatch(style(symbol, { display: "none" }))).toBeNull();
+    expect(store.dispatchUnknown(style(symbol, { display: "none" }))).toBeNull();
     expect(valid(store.view).graphical?.rules).toEqual([
       { select: symbol, set: { display: "none" } },
     ]);
@@ -741,17 +758,17 @@ describe("The display controls in the flow-control editor", () => {
     const own = { element: "band", addresses: [{ id: "verse", facet: "regions" }] };
     const regions = { element: "region", within: "piece" };
     const maps = { element: "map", within: "piece" };
-    expect(store.dispatch(style(tree, { display: "inline" }))).toBeNull();
-    expect(store.dispatch(style(own, { display: "none" }))).toBeNull();
-    expect(store.dispatch(style(regions, { display: "inline" }))).toBeNull();
-    expect(store.dispatch(style(maps, { display: "inline" }))).toBeNull();
+    expect(store.dispatchUnknown(style(tree, { display: "inline" }))).toBeNull();
+    expect(store.dispatchUnknown(style(own, { display: "none" }))).toBeNull();
+    expect(store.dispatchUnknown(style(regions, { display: "inline" }))).toBeNull();
+    expect(store.dispatchUnknown(style(maps, { display: "inline" }))).toBeNull();
     expect(valid(store.view).graphical?.rules).toEqual([
       { select: tree, set: { display: "inline" } },
       { select: own, set: { display: "none" } },
       { select: regions, set: { display: "inline" } },
       { select: maps, set: { display: "inline" } },
     ]);
-    expect(store.dispatch(style(own, { display: null }))).toBeNull();
+    expect(store.dispatchUnknown(style(own, { display: null }))).toBeNull();
     expect(valid(store.view).graphical?.rules?.map((rule) => rule.select)).toEqual([
       tree,
       regions,
@@ -765,19 +782,19 @@ describe("The display controls in the flow-control editor", () => {
     expect(store.open(at("recording"), "flow")).toBeNull();
     const atRoot = { code: "side_effect", path: [key(at("recording"))] };
     const band = { element: "band", facet: "regions", within: "recording" };
-    expect(refusal(store.dispatch(style(band, { display: "inline", opacity: 0.5 })))).toEqual(
-      atRoot,
-    );
-    expect(refusal(store.dispatch(style(band, { opacity: 0.5 })))).toEqual(atRoot);
+    expect(
+      refusal(store.dispatchUnknown(style(band, { display: "inline", opacity: 0.5 }))),
+    ).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(band, { opacity: 0.5 })))).toEqual(atRoot);
     const other = { element: "region", within: "allegro" };
-    expect(refusal(store.dispatch(style(other, { display: "inline" })))).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(other, { display: "inline" })))).toEqual(atRoot);
     const own = { element: "band", addresses: [{ id: "allegro", facet: "regions" }] };
-    expect(refusal(store.dispatch(style(own, { display: "inline" })))).toEqual({
+    expect(refusal(store.dispatchUnknown(style(own, { display: "inline" })))).toEqual({
       code: "side_effect",
       path: [key({ block: A, id: "allegro", facet: "regions" })],
     });
     const anywhere = { element: "band", facet: "regions" };
-    expect(refusal(store.dispatch(style(anywhere, { display: "inline" })))).toEqual(atRoot);
+    expect(refusal(store.dispatchUnknown(style(anywhere, { display: "inline" })))).toEqual(atRoot);
     expect(manifestOf(store.view).graphical?.rules).toBe(rules);
   });
 
@@ -786,7 +803,7 @@ describe("The display controls in the flow-control editor", () => {
     expect(store.open(at("recording"), "flow")).toBeNull();
     const jump = at("volta_jump");
     const select = { element: "jump", addresses: [{ id: "volta_jump" }] };
-    expect(refused(store.dispatch(style(select, { display: "none" })))).toEqual({
+    expect(refused(store.dispatchUnknown(style(select, { display: "none" })))).toEqual({
       code: "side_effect",
       path: [key(jump)],
       message: OUTSIDE("jump 'volta_jump'", "Recording"),
@@ -925,9 +942,9 @@ describe("The virtual card's editor", () => {
     expect(store.editing.map(({ target, kind }) => ({ target, kind }))).toEqual([
       { target: at(DEFAULT), kind: "timeline" },
     ]);
-    expect(store.dispatch(set(at("motto"), { end: [300, 1] }))).toBeNull();
-    expect(store.dispatch(set(at("tempo"), { name: "Tempo I" }))).toBeNull();
-    expect(store.dispatch(set(at("entry"), { coordinate: [6, 1] }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("motto"), { end: [300, 1] }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("tempo"), { name: "Tempo I" }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("entry"), { coordinate: [6, 1] }))).toBeNull();
     const manifest = valid(store.view);
     const allegro = manifest.timelines[0];
     expect(allegro?.regions.find((item) => item.id === "motto")?.end).toEqual([300, 1]);
@@ -950,11 +967,15 @@ describe("The virtual card's editor", () => {
       message:
         "timeline 'Allegro' lies outside virtual timeline 'Allegro, default': an editor changes only what it edits",
     };
-    expect(refused(store.dispatch(set(at("allegro"), { name: "Renamed" })))).toEqual(refusal);
-    expect(refused(store.dispatch({ type: "remove", targets: [at("motto")] }))).toEqual(refusal);
+    expect(refused(store.dispatchUnknown(set(at("allegro"), { name: "Renamed" })))).toEqual(
+      refusal,
+    );
+    expect(refused(store.dispatchUnknown({ type: "remove", targets: [at("motto")] }))).toEqual(
+      refusal,
+    );
     expect(
       refused(
-        store.dispatch({
+        store.dispatchUnknown({
           type: "add",
           into: at("allegro"),
           region: { name: "Coda", start: [1600, 1], end: [1644, 1] },

@@ -2,7 +2,7 @@
 
 import type { Selection } from "@timetoalign/tilie-arranger";
 import { liveStore, selectionOf } from "@timetoalign/tilie-arranger";
-import type { Address, Command, CommandEntry, Store } from "@timetoalign/tilie-core";
+import type { Address, CommandEntry, ParsedCommand, Store } from "@timetoalign/tilie-core";
 import { TILIE_AGENT } from "@timetoalign/tilie-core";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -242,7 +242,7 @@ function paste(input: HTMLInputElement, text: string): void {
 }
 
 /** The commands journalled after the first `from` entries. */
-const commandsAfter = (store: Store, from: number): Command[] =>
+const commandsAfter = (store: Store, from: number): ParsedCommand[] =>
   store.journal.slice(from).map((entry) => (entry as CommandEntry).command);
 
 describe("tiles and candidates", () => {
@@ -800,7 +800,7 @@ describe("refusals", () => {
     const remove = button("Remove", provenance("schema:sameAs youtube:Ch2mrPm1JnM"));
     const [same] = store.view.blocks[A]?.manifest.timelines[1]?.statements?.["schema:sameAs"] ?? [];
     // The store loses the pair while the rectangle still shows it.
-    store.dispatch({
+    store.dispatchUnknown({
       type: "set",
       changes: [
         {

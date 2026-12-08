@@ -1004,7 +1004,7 @@ describe("stacks from MatchClaims", () => {
   it("records stacks by a set, journaled and undone", () => {
     const store = storeOf(viewWith(TRACK));
     const before = store.journal.length;
-    expect(store.dispatch(setBlock({ stacks: [["A", "B", "C"]] }))).toBeNull();
+    expect(store.dispatchUnknown(setBlock({ stacks: [["A", "B", "C"]] }))).toBeNull();
     expect(block(store.view).manifest.graphical?.stacks).toEqual([["A", "B", "C"]]);
     expect(store.journal.length).toBe(before + 1);
     store.undo();
@@ -1137,7 +1137,7 @@ describe("a block's arrangement", () => {
     const command = setBlock({
       arrangement: { direction: "horizontal", order: ["G3", "G1", "G2"] },
     });
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     expect(block(store.view).arrangement).toEqual(HORIZONTAL);
     expect(store.journal.length).toBe(before + 1);
     expect(store.journal.at(-1)).toMatchObject({ command });
@@ -1288,9 +1288,13 @@ function arranged(...commands: object[]): Workspace {
     { clock: testClock() },
   );
   expect(
-    store.dispatch({ type: "add", into: {}, block: { id: A, manifest: SPREAD, x: 0, y: 0 } }),
+    store.dispatchUnknown({
+      type: "add",
+      into: {},
+      block: { id: A, manifest: SPREAD, x: 0, y: 0 },
+    }),
   ).toBeNull();
-  for (const command of commands) expect(store.dispatch(command)).toBeNull();
+  for (const command of commands) expect(store.dispatchUnknown(command)).toBeNull();
   return store.snapshot();
 }
 
@@ -1378,14 +1382,14 @@ describe("arrangements and editors", () => {
   it("refuses both arrangements in an element's editor", () => {
     const store = storeOf(viewWith(SPREAD));
     expect(store.open(group)).toBeNull();
-    expect(refused(store.dispatch(setBlock({ arrangement: HORIZONTAL })))).toEqual({
+    expect(refused(store.dispatchUnknown(setBlock({ arrangement: HORIZONTAL })))).toEqual({
       code: "side_effect",
       path: [BLOCK_KEY, "arrangement"],
       message:
         "the arrangement of bundle 'Arranged' lies outside group 'G1': an editor changes only what it edits",
     });
     expect(
-      refused(store.dispatch(setWorkspace({ arrangement: { direction: "vertical" } }))),
+      refused(store.dispatchUnknown(setWorkspace({ arrangement: { direction: "vertical" } }))),
     ).toEqual({
       code: "side_effect",
       path: [key({}), "arrangement"],
@@ -1397,7 +1401,7 @@ describe("arrangements and editors", () => {
   it("arranges in the bundle's editor", () => {
     const store = storeOf(viewWith(SPREAD));
     expect(store.open({ block: A })).toBeNull();
-    expect(store.dispatch(setBlock({ arrangement: HORIZONTAL }))).toBeNull();
+    expect(store.dispatchUnknown(setBlock({ arrangement: HORIZONTAL }))).toBeNull();
     expect(block(store.view).arrangement).toEqual(HORIZONTAL);
   });
 });

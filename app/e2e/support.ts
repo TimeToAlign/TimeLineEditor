@@ -548,7 +548,7 @@ export function newestCommand(page: Page): Promise<unknown> {
 
 /** Dispatch `command` through the hook's store; its refusal or `null`. */
 export function dispatch(page: Page, command: unknown): Promise<CommandError | null> {
-  return page.evaluate((sent) => window.__tilie.store().dispatch(sent), command);
+  return page.evaluate((sent) => window.__tilie.store().dispatchUnknown(sent), command);
 }
 
 /**

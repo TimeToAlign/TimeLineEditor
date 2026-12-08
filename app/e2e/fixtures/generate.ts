@@ -13,7 +13,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AddKind, Address, Command, Manifest } from "../../packages/core/src/index.ts";
+import type { AddKind, Address, Manifest } from "../../packages/core/src/index.ts";
 import {
   createIdMinter,
   createStore,
@@ -146,11 +146,11 @@ function linear(id: string, name: string, source: string, target: string, scalar
  * `origin` and `length` are `<root>_origin` and `<root>_length`, a named
  * timestamp's ID is its name in lower case.
  */
-export function timestampsCommands(): Command[] {
+export function timestampsCommands(): unknown[] {
   const block = { block: TIMESTAMPS_BLOCK };
   const at = (id: string) => ({ ...block, id });
   const manifest = { timetoshare: SCHEMA_VERSION, name: "Timestamps", timelines: [] };
-  const add = (into: Address, kind: AddKind, value: object, ids?: string[]): Command => ({
+  const add = (into: Address, kind: AddKind, value: object, ids?: string[]): unknown => ({
     type: "add",
     into,
     [kind]: value,
@@ -215,9 +215,10 @@ export function timestampsCommands(): Command[] {
 /**
  * The workspace text of `commands`, journalled by `EXAMPLE_AUTHOR`, the
  * first at `FIXTURE_TIME` and each next one second later, every ID a
- * command creates minted by a minter of `FIXTURE_SEED`.
+ * command creates minted by a minter of `FIXTURE_SEED`; the commands are
+ * JSON, read as the store reads an agent's.
  */
-export function exampleWorkspace(commands: readonly Command[]): string {
+export function exampleWorkspace(commands: readonly unknown[]): string {
   let calls = 0;
   const store = createStore(emptyWorkspace(), {
     author: EXAMPLE_AUTHOR,
@@ -225,7 +226,7 @@ export function exampleWorkspace(commands: readonly Command[]): string {
     minter: createIdMinter({ seed: FIXTURE_SEED }),
   });
   for (const [index, command] of commands.entries()) {
-    const refusal = store.dispatch(command);
+    const refusal = store.dispatchUnknown(command);
     if (refusal !== null) {
       throw new Error(`command ${index} is refused: ${refusal.code} ${refusal.message}`);
     }

@@ -31,7 +31,7 @@ const ARCS_SHOWN = {
 /** A store of `fixture` in block `A`, its manifest given `ARCS_SHOWN`. */
 function shownStore(fixture: string): Store {
   const store = storeOf(fixture);
-  if (store.dispatch(ARCS_SHOWN) !== null) throw new Error("the arcs are not shown");
+  if (store.dispatchUnknown(ARCS_SHOWN) !== null) throw new Error("the arcs are not shown");
   return store;
 }
 
@@ -88,7 +88,7 @@ function press(store: Store, groups: readonly ControlGroup[] | null, word: strin
   const block = store.view.blocks[A];
   if (block === undefined) throw new Error("no block");
   const command = controlCommand(store.view, block, controlOf(groups, word));
-  expect(store.dispatch(command)).toBeNull();
+  expect(store.dispatchUnknown(command)).toBeNull();
   return command;
 }
 
@@ -308,13 +308,13 @@ describe("an inert control", () => {
     const hidden = (facet: string) =>
       style({ element: "band", addresses: [{ id: "score", facet }] }, "none");
     expect(inertOf(bandOf(sonata, "flow_control"), "atomic_sections")).toBeNull();
-    expect(sonata.dispatch(hidden("regions"))).toBeNull();
+    expect(sonata.dispatchUnknown(hidden("regions"))).toBeNull();
     const regions = "The regions band of timeline 'Score' is hidden.";
     expect(inertOf(bandOf(sonata, "flow_control"), "atomic_sections")).toBe(regions);
     expect(inertOf(bandOf(sonata, "regions"), "atomic_sections")).toBe(regions);
 
     const sections = shownStore("flow/sections");
-    expect(sections.dispatch(hidden("flow_control"))).toBeNull();
+    expect(sections.dispatchUnknown(hidden("flow_control"))).toBeNull();
     const flow = "The flow control band of timeline 'Score' is hidden.";
     const band = bandOf(sections, "flow_control");
     const jump = elementOf(sections, "jump_2");

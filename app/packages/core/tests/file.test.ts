@@ -39,7 +39,7 @@ function built(): Workspace {
     { type: "set", changes: [{ target: {}, values: { graphical: STYLED } }] },
     { type: "set", changes: [{ target: { block: B }, values: { x: 0.5 } }] },
   ]) {
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
   }
   store.undo();
   expect(store.configure({ grid: { size: 16, snap: false } })).toBeNull();
@@ -458,7 +458,7 @@ describe("the workspace file", () => {
         ],
       },
     ]) {
-      expect(store.dispatch(command)).toBeNull();
+      expect(store.dispatchUnknown(command)).toBeNull();
     }
     const placed = writeWorkspace(store.snapshot());
     const again = read(placed);
@@ -512,12 +512,12 @@ describe("the workspace file", () => {
         { view: createView(), journal: [], sessions: {} },
         { clock: testClock() },
       );
-      expect(store.dispatch(addBlock(A, "bundles/bundle_mixed.yaml"))).toBeNull();
+      expect(store.dispatchUnknown(addBlock(A, "bundles/bundle_mixed.yaml"))).toBeNull();
       const set = {
         type: "set",
         changes: [{ target: { block: A, id: "score" }, values: { name: "S" } }],
       };
-      expect(store.dispatch(set)).toBeNull();
+      expect(store.dispatchUnknown(set)).toBeNull();
       const value = parseJson(writeWorkspace(store.snapshot())) as Value;
       const [added, command] = value.journal as Value[];
       value.journal = [added, { session: S, author: "Gerhardt", time: (command as Value).time }];

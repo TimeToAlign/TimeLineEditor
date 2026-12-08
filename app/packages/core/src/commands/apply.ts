@@ -23,7 +23,7 @@ import { applyRemove } from "./remove.ts";
 import { changeProblem, setProperty } from "./set.ts";
 import { settle } from "./settle.ts";
 import { applyStyle } from "./style.ts";
-import type { Command, SetCommand } from "./types.ts";
+import type { ParsedCommand, ParsedSet } from "./types.ts";
 
 export { embedRule } from "./style.ts";
 
@@ -37,7 +37,7 @@ export interface Applied {
  * Set each change's values in order, then check the target the change
  * leaves (`changeProblem`).
  */
-function applySet(view: View, command: SetCommand, changes: ChangeSet): View | CommandError {
+function applySet(view: View, command: ParsedSet, changes: ChangeSet): View | CommandError {
   let current = view;
   for (const change of command.changes) {
     for (const [property, value] of Object.entries(change.values)) {
@@ -73,7 +73,7 @@ function undone(before: View, after: View, changes: ChangeSet): boolean {
  * count the entry as a change. A `set` of which only some values change
  * nothing changes something, and is accepted.
  */
-function changesNothing(command: SetCommand): CommandError {
+function changesNothing(command: ParsedSet): CommandError {
   const [change] = command.changes;
   const [property = ""] = Object.keys(change?.values ?? {});
   return problem(ErrorCode.invalidValue, "the command changes nothing", [
@@ -94,7 +94,7 @@ function changesNothing(command: SetCommand): CommandError {
  */
 export function applyChanges(
   view: View,
-  command: Command,
+  command: ParsedCommand,
   checked = true,
   minter: IdMinter | null = null,
 ): Applied | CommandError {
@@ -125,7 +125,7 @@ export function applyChanges(
 /** `command` applied and settled, the IDs it creates taken from `changes.ids`. */
 function reduced(
   view: View,
-  command: Command,
+  command: ParsedCommand,
   checked: boolean,
   changes: ChangeSet,
 ): View | CommandError {
@@ -160,7 +160,7 @@ function reduced(
  */
 export function applyParsed(
   view: View,
-  command: Command,
+  command: ParsedCommand,
   minter: IdMinter | null = null,
 ): View | CommandError {
   const applied = applyChanges(view, command, true, minter);

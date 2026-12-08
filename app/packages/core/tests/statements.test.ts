@@ -156,7 +156,7 @@ describe("setting statements", () => {
     const store = storeOf(view);
     const journal = store.journal.length;
     const statements = { "wdt:P31": [{ id: "wd:Q98069877" }] };
-    expect(store.dispatch(set(at("cpt_2"), { statements }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("cpt_2"), { statements }))).toBeNull();
     expect(timelineOf(store.view, "cpt_2").statements).toEqual(statements);
     expect("@context" in manifestOf(store.view)).toBe(false);
     expect(fileContext(store.view)).toEqual(L_CONTEXT);
@@ -268,7 +268,7 @@ describe("removal", () => {
     const store = storeOf(viewOfL());
     expect(store.open(at("group_1"))).toBeNull();
     const before = store.view;
-    const refused = store.dispatch(remove(at("dpt_1")));
+    const refused = store.dispatchUnknown(remove(at("dpt_1")));
     expect(refused).toEqual({
       code: "side_effect",
       message:
@@ -279,7 +279,9 @@ describe("removal", () => {
     store.cancel();
     expect(store.open(at("cpt_2"))).toBeNull();
     const opened = store.view;
-    const bundle = store.dispatch(set(BLOCK, { statements: { "wdt:P31": [{ id: "wd:Q1" }] } }));
+    const bundle = store.dispatchUnknown(
+      set(BLOCK, { statements: { "wdt:P31": [{ id: "wd:Q1" }] } }),
+    );
     expect(bundle === null ? null : { code: bundle.code, path: bundle.path }).toEqual({
       code: "side_effect",
       path: [...P, "statements"],

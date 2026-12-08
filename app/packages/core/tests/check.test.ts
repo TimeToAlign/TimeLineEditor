@@ -108,7 +108,7 @@ function started(manifest: Manifest): Store {
   );
   const add = { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 } };
   for (const command of [add, addBlock(B, "bare.yaml")]) {
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
   }
   return store;
 }
@@ -118,7 +118,7 @@ function runSequences(manifest: Manifest, runs: number): void {
   fc.assert(
     fc.property(sequenceArbitrary, (seeds) => {
       const store = started(manifest);
-      for (const seed of seeds) store.dispatch(commandFor(store.view, BLOCKS, seed));
+      for (const seed of seeds) store.dispatchUnknown(commandFor(store.view, BLOCKS, seed));
     }),
     { numRuns: runs, seed: 20261129 },
   );
@@ -300,7 +300,7 @@ describe("a rejected manifest put in a block", () => {
       const store = started(load("bare.yaml"));
       const manifest = bareWherePossible(rejectedValue(rejection));
       const command = { type: "set", changes: [{ target: { block: A }, values: { manifest } }] };
-      store.dispatch(command);
+      store.dispatchUnknown(command);
       expect(differences).toEqual([]);
       expect(completions).toEqual([]);
     },
@@ -334,7 +334,7 @@ describe("parts read once", () => {
       type: "set",
       changes: [{ target: { block: A, id: page }, values: { name: "Renamed" } }],
     };
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     const after = store.view.blocks[A]?.manifest;
     if (after === undefined) throw new Error("block A holds the skeleton");
     const [rootBefore] = before.timelines;

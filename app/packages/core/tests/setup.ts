@@ -1,5 +1,5 @@
 /**
- * Every test file's setup: a store's `dispatch` and `edit` deep-freeze each
+ * Every test file's setup: a store's `dispatch`, `dispatchUnknown` and `edit` deep-freeze each
  * command they are given before the store reads it. The store keeps the
  * values of an accepted command as they were given, so a value given to it
  * must never be changed afterwards; a test that does so throws in strict
@@ -24,8 +24,9 @@ vi.mock("../src/workspace/store.ts", async (original) => {
     ...actual,
     createStore: (...args: Parameters<typeof actual.createStore>) => {
       const store = actual.createStore(...args);
-      const { dispatch, edit } = store;
+      const { dispatch, dispatchUnknown, edit } = store;
       store.dispatch = (command) => dispatch(frozen(command));
+      store.dispatchUnknown = (input) => dispatchUnknown(frozen(input));
       store.edit = (target, commands, kind) =>
         edit(
           target,

@@ -79,7 +79,7 @@ import {
   withDefaultTimestamps,
 } from "./timestamps.ts";
 import { placeChild } from "./topology.ts";
-import type { AddCommand, AddKind, Command } from "./types.ts";
+import type { AddKind, ParsedAdd, ParsedCommand } from "./types.ts";
 import { ADD_KINDS } from "./types.ts";
 
 const INTO_TIMELINE: readonly AddKind[] = ["child", ...ENTRY_KINDS, "timestamp", "elision"];
@@ -187,7 +187,7 @@ function addBlock(view: View, value: unknown, changes: ChangeSet): View | Comman
  * block defaults, so that replaying the journal reads no setting; any other
  * command unchanged.
  */
-export function withStatedPlacement(view: View, command: Command): Command {
+export function withStatedPlacement(view: View, command: ParsedCommand): ParsedCommand {
   if (command.type !== "add" || !sameAddress(command.into, WORKSPACE)) return command;
   const { block } = command;
   if (!isJsonObject(block)) return command;
@@ -759,7 +759,7 @@ function isEntryKind(kind: AddKind): kind is EntryKind {
  * recording the change in `changes`; a kind the target does not take is
  * `wrong_target_kind`.
  */
-export function applyAdd(view: View, command: AddCommand, changes: ChangeSet): View | CommandError {
+export function applyAdd(view: View, command: ParsedAdd, changes: ChangeSet): View | CommandError {
   const kind = ADD_KINDS.find((item) => Object.hasOwn(command, item));
   if (kind === undefined) throw new Error("a parsed add names its kind");
   const target = targetOf(view, command.into);

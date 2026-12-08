@@ -97,7 +97,7 @@ describe("a segment line without segments", () => {
 
   it("gains it from the setter, locked by its place, and the journal reproduces it", () => {
     const store = storeOf(viewOf([A, MIXED]));
-    expect(store.dispatch(set(at("page"), { is_segment_line: true }, [FIRST]))).toBe(null);
+    expect(store.dispatchUnknown(set(at("page"), { is_segment_line: true }, [FIRST]))).toBe(null);
     expect(block(store.view).manifest).toEqual(read(pageCovered(true)));
     const workspace = { view: store.view, journal: store.journal, sessions: store.sessions };
     expect(createStore(workspace).view).toBe(store.view);

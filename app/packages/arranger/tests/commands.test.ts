@@ -161,7 +161,8 @@ describe("zOrderCommand", () => {
       touched.map((block) => ({ block })),
     );
     for (const change of command?.changes ?? []) {
-      expect(isIndex(change.values.index as string)).toBe(true);
+      const { values } = change;
+      expect("index" in values && values.index !== undefined && isIndex(values.index)).toBe(true);
     }
     expect(order(changed(view, command))).toEqual(expected);
   });

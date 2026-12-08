@@ -130,7 +130,7 @@ async function openFromHandle(page: Page, permission: PermissionState): Promise<
     (graphical) =>
       window.__tilie
         .store()
-        .dispatch({ type: "set", changes: [{ target: {}, values: { graphical } }] }),
+        .dispatchUnknown({ type: "set", changes: [{ target: {}, values: { graphical } }] }),
     STYLED,
   );
   expect(refusal).toBe(null);

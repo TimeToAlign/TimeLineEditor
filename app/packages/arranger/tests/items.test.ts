@@ -602,7 +602,7 @@ describe("itemResizeValues, stretch", () => {
         const timeline = inBlock(A, idAddress(resized.member ?? resized.item));
         const editor = { arranger: null, bundle: { block: A }, timeline }[level];
         if (editor !== null) expect(store.open(editor)).toBeNull();
-        expect(store.dispatch(command)).toBeNull();
+        expect(store.dispatchUnknown(command)).toBeNull();
       }
     },
   );
@@ -679,7 +679,9 @@ describe("itemResizeValues, stretch", () => {
   it("applies a member's stretch in its timeline editor, its group's length alone", () => {
     const store = storeOf(view);
     expect(store.open(at("score"))).toBeNull();
-    expect(store.dispatch(resizeOf(view, "timeline", SCORE, "stretch", "right", 20, 0))).toBeNull();
+    expect(
+      store.dispatchUnknown(resizeOf(view, "timeline", SCORE, "stretch", "right", 20, 0)),
+    ).toBeNull();
     expect(blockIn(store.view, A).places).toStrictEqual({ group_1: { length: 420 } });
   });
 });

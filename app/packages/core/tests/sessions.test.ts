@@ -34,7 +34,7 @@ function mixedStore(): Store {
     { view: createView(), journal: [], sessions: {} },
     { clock: testClock() },
   );
-  expect(store.dispatch(addBlock(BUNDLE, "bundles/bundle_mixed.yaml"))).toBeNull();
+  expect(store.dispatchUnknown(addBlock(BUNDLE, "bundles/bundle_mixed.yaml"))).toBeNull();
   return store;
 }
 
@@ -44,9 +44,9 @@ function doneStore() {
   const afterAdd = store.view;
   expect(store.open(G1)).toBeNull();
   const session = store.editing[0]?.session as string;
-  expect(store.dispatch(rename("score", "S"))).toBeNull();
+  expect(store.dispatchUnknown(rename("score", "S"))).toBeNull();
   const afterFirst = store.view;
-  expect(store.dispatch(rename("performance", "P"))).toBeNull();
+  expect(store.dispatchUnknown(rename("performance", "P"))).toBeNull();
   const entries = [...store.entries];
   store.done();
   return { store, afterAdd, afterFirst, session, entries, after: store.view };
@@ -125,9 +125,9 @@ describe("editor sessions", () => {
     const session = store.editing[0]?.session as string;
     expect([store.entries, store.canUndo, store.view]).toEqual([[], false, opening]);
     expect(store.view).toBe(opening);
-    expect(store.dispatch(rename("score", "S"))).toBeNull();
+    expect(store.dispatchUnknown(rename("score", "S"))).toBeNull();
     const afterFirst = store.view;
-    expect(store.dispatch(rename("performance", "P"))).toBeNull();
+    expect(store.dispatchUnknown(rename("performance", "P"))).toBeNull();
     expect(store.entries.length).toBe(2);
     expect(store.journal.length).toBe(1);
     const entries = [...store.entries];
@@ -168,7 +168,7 @@ describe("editor sessions", () => {
     const store = mixedStore();
     const opening = store.view;
     store.open(G1);
-    store.dispatch(rename("score", "S"));
+    store.dispatchUnknown(rename("score", "S"));
     const [entry] = store.entries;
     store.undo();
     store.undo();
@@ -180,15 +180,15 @@ describe("editor sessions", () => {
 
   it("counts Cancel's changes and restores the opening exactly", () => {
     const store = mixedStore();
-    store.dispatch(set(BLOCK, { x: 40 }));
+    store.dispatchUnknown(set(BLOCK, { x: 40 }));
     store.undo();
     const opening = store.view;
     const journal = [...store.journal];
     const listed = store.listed;
     expect(store.changes).toBe(0);
     store.open(G1);
-    store.dispatch(rename("score", "S"));
-    store.dispatch(rename("performance", "P"));
+    store.dispatchUnknown(rename("score", "S"));
+    store.dispatchUnknown(rename("performance", "P"));
     store.undo();
     expect(store.changes).toBe(1);
     store.cancel();
@@ -240,13 +240,13 @@ describe("editor sessions", () => {
     const { store } = doneStore();
     store.open(G1);
     store.undo();
-    store.dispatch(rename("score", "T"));
+    store.dispatchUnknown(rename("score", "T"));
     expect(store.changes).toBe(2);
   });
 
   it("opens a fresh session when a later entry follows the earlier one", () => {
     const { store, session } = doneStore();
-    store.dispatch(set(BLOCK, { x: 40 }));
+    store.dispatchUnknown(set(BLOCK, { x: 40 }));
     expect(store.open(G1)).toBeNull();
     const [editor] = store.editing;
     expect(editor?.session).not.toBe(session);
@@ -262,11 +262,11 @@ describe("editor sessions", () => {
     const afterAdd = store.view;
     expect(store.open(BLOCK)).toBeNull();
     expect(store.editing[0]?.kind).toBe("bundle");
-    store.dispatch(rename("annotations", "A"));
+    store.dispatchUnknown(rename("annotations", "A"));
     const renamed = store.view;
     expect(store.open(G1)).toBeNull();
     const inner = store.editing[1]?.session as string;
-    store.dispatch(rename("score", "S"));
+    store.dispatchUnknown(rename("score", "S"));
     store.done();
     expect(store.entries.length).toBe(2);
     expect(store.entries[1]).toEqual({
@@ -295,10 +295,10 @@ describe("editor sessions", () => {
   it("cancels only the innermost editor", () => {
     const store = mixedStore();
     store.open(BLOCK);
-    store.dispatch(rename("annotations", "A"));
+    store.dispatchUnknown(rename("annotations", "A"));
     const renamed = store.view;
     store.open(G1);
-    store.dispatch(rename("score", "S"));
+    store.dispatchUnknown(rename("score", "S"));
     store.cancel();
     expect(store.editing.map((editor) => editor.target)).toEqual([BLOCK]);
     expect(store.entries.length).toBe(1);
@@ -340,7 +340,7 @@ describe("editor sessions", () => {
   it("snapshots open editors folded as Done folds them", () => {
     const store = mixedStore();
     store.open(G1);
-    store.dispatch(rename("score", "S"));
+    store.dispatchUnknown(rename("score", "S"));
     const snapshot = store.snapshot();
     expect(snapshot.view).toBe(store.view);
     expect(snapshot.journal.length).toBe(2);
@@ -359,9 +359,9 @@ describe("editor sessions", () => {
   it("snapshots nested editors innermost first", () => {
     const store = mixedStore();
     store.open(BLOCK);
-    store.dispatch(rename("annotations", "A"));
+    store.dispatchUnknown(rename("annotations", "A"));
     store.open(G1);
-    store.dispatch(rename("score", "S"));
+    store.dispatchUnknown(rename("score", "S"));
     const snapshot = store.snapshot();
     expect(snapshot.journal.length).toBe(2);
     expect(Object.keys(snapshot.sessions).length).toBe(2);
@@ -387,9 +387,9 @@ describe("editor sessions", () => {
     const store = mixedStore();
     const afterAdd = store.view;
     store.open(G1);
-    expect(store.dispatch(rename("score", "S"))).toBeNull();
+    expect(store.dispatchUnknown(rename("score", "S"))).toBeNull();
     store.done();
-    expect(store.dispatch(set(BLOCK, { x: 40 }))).toBeNull();
+    expect(store.dispatchUnknown(set(BLOCK, { x: 40 }))).toBeNull();
     store.undo();
     expect(store.canRedo).toBe(true);
     expect(store.open(G1)).toBeNull();
@@ -414,7 +414,7 @@ describe("editor sessions", () => {
       counts.push(seen.length - before);
     };
     step(() => store.open(G1));
-    step(() => store.dispatch(rename("score", "S")));
+    step(() => store.dispatchUnknown(rename("score", "S")));
     step(() => store.undo());
     step(() => store.redo());
     step(() => store.done());
@@ -442,19 +442,19 @@ function nestedStore(withA = true) {
   expect(store.open(BLOCK)).toBeNull();
   expect(store.open(G1)).toBeNull();
   expect(store.open(SCORE)).toBeNull();
-  expect(store.dispatch(rename("score", "c-name"))).toBeNull();
+  expect(store.dispatchUnknown(rename("score", "c-name"))).toBeNull();
   const vc = store.view;
   const c = store.entries[0] as Entry;
   store.done();
   const sc = store.entries[0] as SessionEntry;
-  expect(store.dispatch(rename("performance", "b-name"))).toBeNull();
+  expect(store.dispatchUnknown(rename("performance", "b-name"))).toBeNull();
   const vb = store.view;
   const b = store.entries[1] as Entry;
   store.done();
   const sb = store.entries[0] as SessionEntry;
   let a: Entry | undefined;
   if (withA) {
-    expect(store.dispatch(rename("annotations", "a-name"))).toBeNull();
+    expect(store.dispatchUnknown(rename("annotations", "a-name"))).toBeNull();
     a = store.entries[1];
   }
   const va = store.view;
@@ -524,7 +524,7 @@ describe("undo by runs through three nested sessions", () => {
   it("keeps the applied changes, at every depth, under the same ids when a command follows", () => {
     const { store, add, sa, sb, sc, b, c } = nestedStore();
     store.undo();
-    expect(store.dispatch(MOVE)).toBeNull();
+    expect(store.dispatchUnknown(MOVE)).toBeNull();
     expect(store.journal.length).toBe(3);
     expect(store.journal.slice(0, 2)).toEqual([add, sa]);
     expect(store.journal[1]).toBe(sa);
@@ -548,7 +548,7 @@ describe("undo by runs through three nested sessions", () => {
     const { store, sa, sb, sc, c } = nestedStore();
     store.undo();
     store.undo();
-    expect(store.dispatch(MOVE)).toBeNull();
+    expect(store.dispatchUnknown(MOVE)).toBeNull();
     expect(store.sessions[sa.session]?.entries).toEqual([sb]);
     expect(store.sessions[sb.session]?.entries).toEqual([sc]);
     expect(store.sessions[sc.session]?.entries).toEqual([c]);
@@ -559,7 +559,7 @@ describe("undo by runs through three nested sessions", () => {
   it("drops a session left with no applied change", () => {
     const { store, add } = nestedStore();
     for (let step = 0; step < 3; step += 1) store.undo();
-    expect(store.dispatch(MOVE)).toBeNull();
+    expect(store.dispatchUnknown(MOVE)).toBeNull();
     expect(store.journal.length).toBe(2);
     expect(store.journal[0]).toBe(add);
     expect(commandOf(store.journal[1] as Entry)).toEqual(MOVE);
@@ -601,8 +601,8 @@ describe("undo by runs through three nested sessions", () => {
     expect(store.open(BLOCK)).toBeNull();
     const opening = store.view;
     expect(store.open(G1)).toBeNull();
-    store.dispatch(rename("score", "S"));
-    store.dispatch(rename("performance", "P"));
+    store.dispatchUnknown(rename("score", "S"));
+    store.dispatchUnknown(rename("performance", "P"));
     const both = store.view;
     store.done();
     const [inner] = store.entries as [SessionEntry];
@@ -633,7 +633,7 @@ describe("undo by runs through three nested sessions", () => {
     expect(store.changes).toBe(1);
     expect(nameOf(store.view, "performance")).toBe("Performance");
     const before = store.sessions[sb.session];
-    expect(store.dispatch(rename("annotations", "z"))).toBeNull();
+    expect(store.dispatchUnknown(rename("annotations", "z"))).toBeNull();
     expect(store.sessions[sb.session]).not.toBe(before);
     expect(store.sessions[sb.session]?.entries).toEqual([sc]);
     expect(store.sessions[sc.session]?.entries[0]).toBe(c);
@@ -666,7 +666,7 @@ function interleavedStore(close = true) {
   const [add] = store.journal as [Entry];
   const beforeA = { journal: store.journal, sessions: store.sessions, listed: store.listed };
   const change = (id: string, name: string) => {
-    expect(store.dispatch(rename(id, name))).toBeNull();
+    expect(store.dispatchUnknown(rename(id, name))).toBeNull();
     return { entry: store.entries.at(-1) as Entry, view: store.view };
   };
   expect(store.open(BLOCK)).toBeNull();
@@ -755,7 +755,7 @@ describe("undo by runs through an interleaved session", () => {
     });
     expect(replay(partly.journal, partly.sessions).at(-1)).toEqual(store.view);
     expect(Object.keys(store.sessions).sort()).toEqual([sa.session, sb.session, sc.session].sort());
-    expect(store.dispatch(MOVE)).toBeNull();
+    expect(store.dispatchUnknown(MOVE)).toBeNull();
     expect(store.journal.length).toBe(3);
     expect(store.journal[0]).toBe(add);
     expect(store.journal[1]).toBe(sa);
@@ -787,7 +787,7 @@ describe("undo by runs through an interleaved session", () => {
 
   it("undoes the open editor's own changes one at a time and a closed sub-session by its runs", () => {
     const { store, v0, add, beforeA, a1, b1, c2, b2, a2, sb } = interleavedStore(false);
-    expect(store.dispatch(rename("annotations", "name-a3"))).toBeNull();
+    expect(store.dispatchUnknown(rename("annotations", "name-a3"))).toBeNull();
     const a3 = { entry: store.entries.at(-1) as Entry, view: store.view };
     expect(store.entries).toEqual([a1.entry, sb, a2.entry, a3.entry]);
     for (const view of [a2.view, b2.view, c2.view, b1.view, a1.view, v0]) {
@@ -877,30 +877,30 @@ describe("the side-effect guard through the store", () => {
   it("refuses in group_1's editor exactly what lies outside it", () => {
     const store = mixedStore();
     store.open(G1);
-    expect(store.dispatch(set(G1, { place: { length: 300 } }))).toBeNull();
-    expect(refusal(store.dispatch(set(G2, { place: { x: 10 } })))).toEqual({
+    expect(store.dispatchUnknown(set(G1, { place: { length: 300 } }))).toBeNull();
+    expect(refusal(store.dispatchUnknown(set(G2, { place: { x: 10 } })))).toEqual({
       code: "side_effect",
       path: [key(G2)],
     });
-    expect(store.dispatch(rename("score", "S"))).toBeNull();
-    expect(refusal(store.dispatch(rename("annotations", "A")))).toEqual({
+    expect(store.dispatchUnknown(rename("score", "S"))).toBeNull();
+    expect(refusal(store.dispatchUnknown(rename("annotations", "A")))).toEqual({
       code: "side_effect",
       path: [key(at("annotations"))],
     });
-    expect(refusal(store.dispatch(set(BLOCK, { length: 500 })))).toEqual({
+    expect(refusal(store.dispatchUnknown(set(BLOCK, { length: 500 })))).toEqual({
       code: "side_effect",
       path: [key(BLOCK), "length"],
     });
-    expect(refusal(store.dispatch(set(BLOCK, { margin: 12 })))).toEqual({
+    expect(refusal(store.dispatchUnknown(set(BLOCK, { margin: 12 })))).toEqual({
       code: "side_effect",
       path: [key(BLOCK), "margin"],
     });
-    expect(store.dispatch(set(BLOCK, { width: 900 }))).toBeNull();
-    expect(refusal(store.dispatch(style({ element: "timeline" })))).toEqual({
+    expect(store.dispatchUnknown(set(BLOCK, { width: 900 }))).toBeNull();
+    expect(refusal(store.dispatchUnknown(style({ element: "timeline" })))).toEqual({
       code: "side_effect",
       path: [BUNDLE, "manifest", "graphical", "rules"],
     });
-    expect(store.dispatch(style({ addresses: [{ id: "score" }] }))).toBeNull();
+    expect(store.dispatchUnknown(style({ addresses: [{ id: "score" }] }))).toBeNull();
     expect(refusal(store.open(G2))).toEqual({ code: "not_inside", path: [key(G2)] });
     expect(store.entries.length).toBe(4);
   });
@@ -908,7 +908,7 @@ describe("the side-effect guard through the store", () => {
   it("names a removed member's parent in its group's editor", () => {
     const store = mixedStore();
     store.open(G2);
-    expect(store.dispatch({ type: "remove", targets: [at("excerpt")] })).toEqual({
+    expect(store.dispatchUnknown({ type: "remove", targets: [at("excerpt")] })).toEqual({
       code: "side_effect",
       message:
         "timeline 'Recording' lies outside group 'Facsimile': an editor changes only what it edits",
@@ -921,7 +921,7 @@ describe("the side-effect guard through the store", () => {
     const store = mixedStore();
     store.open(G2);
     const command = { type: "remove", targets: [at("page")] };
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     expect(store.entries.map((entry) => (entry as { command: unknown }).command)).toEqual([
       command,
     ]);
@@ -935,7 +935,7 @@ describe("the side-effect guard through the store", () => {
     const store = mixedStore();
     store.open(BLOCK);
     const editing = store.editing;
-    expect(store.dispatch({ type: "remove", targets: [BLOCK] })).toEqual({
+    expect(store.dispatchUnknown({ type: "remove", targets: [BLOCK] })).toEqual({
       code: "side_effect",
       message:
         "the removal of bundle 'Mixed' lies outside bundle 'Mixed': an editor changes only what it edits",
@@ -970,10 +970,11 @@ describe("the children editor", () => {
   it("changes what its timeline's editor changes and opens its children's editors", () => {
     const store = NESTED();
     expect(store.open(root, "children")).toBeNull();
-    expect(store.dispatch(set(child, { name: "Inner" }))).toBeNull();
+    expect(store.dispatchUnknown(set(child, { name: "Inner" }))).toBeNull();
     expect(
-      refusal(store.dispatch({ type: "set", changes: [{ target: {}, values: { name: "x" } }] }))
-        .code,
+      refusal(
+        store.dispatchUnknown({ type: "set", changes: [{ target: {}, values: { name: "x" } }] }),
+      ).code,
     ).toBe("side_effect");
     expect(store.open(child)).toBeNull();
     expect(kinds(store)).toEqual(["children", "timeline"]);
@@ -991,7 +992,7 @@ describe("the children editor", () => {
   it("states its kind in its session, written, read and replayed, and reopens its own", () => {
     const store = NESTED();
     expect(store.open(root, "children")).toBeNull();
-    expect(store.dispatch(set(child, { name: "Inner" }))).toBeNull();
+    expect(store.dispatchUnknown(set(child, { name: "Inner" }))).toBeNull();
     store.done();
     const [entry] = store.journal.slice(-1);
     const session =
@@ -1010,7 +1011,7 @@ describe("the children editor", () => {
   it("is the one kind but flow a session states", () => {
     const store = NESTED();
     expect(store.open(root, "children")).toBeNull();
-    expect(store.dispatch(set(child, { name: "Inner" }))).toBeNull();
+    expect(store.dispatchUnknown(set(child, { name: "Inner" }))).toBeNull();
     store.done();
     const workspace = store.snapshot();
     const [id] = Object.keys(workspace.sessions);

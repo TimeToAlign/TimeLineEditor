@@ -8,7 +8,7 @@
  */
 
 import type { LiveStore } from "@timetoalign/tilie-arranger";
-import type { Address, Command, Problem } from "@timetoalign/tilie-core";
+import type { Address, Command, DisplayWord, Problem } from "@timetoalign/tilie-core";
 
 /**
  * The words `shown` with `word` toggled: taken out where shown, else put in
@@ -29,7 +29,7 @@ export function toggledDisplay<Word extends string>(
  * `word` toggled (`toggledDisplay`): the one display toggle of a named
  * timestamp, an alignment anchor and a stored elision.
  */
-export function displayCommand<Word extends string>(
+export function displayCommand<Word extends DisplayWord>(
   target: Address,
   order: readonly Word[],
   shown: readonly Word[],

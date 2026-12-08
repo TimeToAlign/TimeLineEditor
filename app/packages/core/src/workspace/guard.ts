@@ -2,7 +2,7 @@
 
 import type { ElementType, Rule } from "@timetoalign/timetoshare";
 import type { ChangeSet } from "../commands/mutations.ts";
-import type { Command, StyleCommand } from "../commands/types.ts";
+import type { ParsedCommand, StyleCommand } from "../commands/types.ts";
 import type { CommandError } from "../errors.ts";
 import { assertNever, ErrorCode, isCommandError, problem } from "../errors.ts";
 import type { PathSegment } from "../json.ts";
@@ -634,7 +634,7 @@ function bandDisplayInside(manifest: Manifest, root: string, command: StyleComma
 function flowRefused(
   view: View,
   target: Address,
-  command: Command,
+  command: ParsedCommand,
 ): { readonly address: Address; readonly property: string | null } | null {
   const { block, id: root } = target;
   const manifest = block === undefined ? undefined : view.blocks[block]?.manifest;
@@ -757,7 +757,7 @@ export function editorSideEffect(
   before: View,
   after: View,
   editor: OpenEditor,
-  command: Command,
+  command: ParsedCommand,
   changes?: ChangeSet,
 ): CommandError | null {
   if (editor.kind !== "flow") return sideEffect(before, after, editor.target, changes);

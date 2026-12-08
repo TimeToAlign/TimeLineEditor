@@ -18,10 +18,17 @@ except the budgets, stated as the requirement they test; no network;
 nothing written outside temporary state. Block ids in examples are `A =
 "0000000000"`, `B = "0000000001"`, `C = "0000000002"`, or `bundle0001`
 where a section says so. A view given to a command is deep-frozen, so a
-mutation throws; so is every command given to a store's `dispatch`, in
-every test file (`tests/setup.ts`), since the store keeps the values a
-command carries, not copies: a test changing a value after dispatching it
-fails ("The store and the journal", item 9).
+mutation throws; so is every command given to a store's `dispatch` or
+`dispatchUnknown`, in every test file (`tests/setup.ts`), since the store
+keeps the values a command carries, not copies: a test changing a value
+after dispatching it fails ("The store and the journal", item 9).
+
+`dispatch` takes a typed `Command`; `dispatchUnknown` takes any value, as
+an agent's JSON arrives. Both read the command through `parseCommand` and
+apply it the same way, so the tests send their commands, malformed ones
+included, through `dispatchUnknown` and expect exactly the refusals
+(code, message, path) `dispatch` gave before the commands were typed: the
+types change what compiles, never what the store accepts.
 
 **Addresses in this file.** An address is an object (TimeToShare's
 drawing specification, section 2.2): `{}` the workspace, `{block: A}` a

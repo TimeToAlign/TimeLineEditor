@@ -741,8 +741,10 @@ export function defaultsStored(
       display: [...exposure.display],
     };
   });
-  if (elision.includes(undefined)) return { refused: "The automatic elisions cannot be stored." };
-  return { type: "add", into: { block }, elision };
+  const stored = elision.filter((item) => item !== undefined);
+  if (stored.length < elision.length)
+    return { refused: "The automatic elisions cannot be stored." };
+  return { type: "add", into: { block }, elision: stored };
 }
 
 /**

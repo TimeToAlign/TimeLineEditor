@@ -648,7 +648,7 @@ describe("the surroundings of an editor", () => {
     const command = removeCommand(before, selectionOf([id("annotations")]), null);
     const twin = storeOf(twoBlocks());
     twin.open(id("group_1"));
-    const refusal = twin.dispatch(command);
+    const refusal = twin.dispatchUnknown(command);
     expect(refusal?.code).toBe("side_effect");
     await press("Delete");
     expect(refused).toEqual([refusal?.message]);

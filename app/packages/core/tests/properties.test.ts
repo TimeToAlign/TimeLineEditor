@@ -35,7 +35,7 @@ function started(text: string): Store {
     { clock: testClock(), minter: createIdMinter({ seed: 20261011n }) },
   );
   for (const command of [addText(text), addBlock(B, "bare.yaml")]) {
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
   }
   return store;
 }
@@ -50,7 +50,7 @@ describe("generated command sequences", () => {
         const views: View[] = [store.view];
         for (const seed of seeds) {
           const before = store.view;
-          const refused = store.dispatch(commandFor(before, BLOCKS, seed));
+          const refused = store.dispatchUnknown(commandFor(before, BLOCKS, seed));
           if (refused !== null) {
             expect(store.view).toBe(before);
             continue;
@@ -110,7 +110,7 @@ function open(store: Store, reopen: boolean, seed: Seed): boolean {
 const command = (store: Store, seed: Seed): boolean => {
   const editor = store.editing.at(-1);
   const generated = commandIn(store.view, BLOCKS, editor?.target ?? null, seed, editor?.kind);
-  return store.dispatch(generated) === null;
+  return store.dispatchUnknown(generated) === null;
 };
 
 /** What the store holds at an opening, which Cancel gives back. */

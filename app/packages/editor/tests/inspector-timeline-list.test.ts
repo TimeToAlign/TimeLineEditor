@@ -69,19 +69,19 @@ describe("a virtual timeline's Visible", () => {
     expect(row.visible?.checked).toBe(false);
     expect(row.visible?.command).toEqual(placeSet("allegro_single", { scale: 1 }));
     if (row.visible === null) throw new Error("no Visible");
-    expect(store.dispatch(row.visible.command)).toBeNull();
+    expect(store.dispatchUnknown(row.visible.command)).toBeNull();
     expect(store.view.blocks[A]?.places.allegro_single).toEqual({ scale: 1 });
     expect(rowOf(store, "allegro_single").visible?.checked).toBe(true);
   });
 
   it("unstates every member of its place to hide its card, as Delete does", () => {
     const store = storeOf("flow/virtual_cards");
-    expect(store.dispatch(placeSet("allegro_by_hand", { x: 40, y: 300 }))).toBeNull();
+    expect(store.dispatchUnknown(placeSet("allegro_by_hand", { x: 40, y: 300 }))).toBeNull();
     const row = rowOf(store, "allegro_by_hand");
     expect(row.visible?.checked).toBe(true);
     expect(row.visible?.command).toEqual(placeSet("allegro_by_hand", { x: null, y: null }));
     if (row.visible === null) throw new Error("no Visible");
-    expect(store.dispatch(row.visible.command)).toBeNull();
+    expect(store.dispatchUnknown(row.visible.command)).toBeNull();
     expect(Object.hasOwn(store.view.blocks[A]?.places ?? {}, "allegro_by_hand")).toBe(false);
     expect(rowOf(store, "allegro_by_hand").visible?.checked).toBe(false);
   });
@@ -106,7 +106,7 @@ describe("a root's Visible", () => {
     const shown = rowOf(store, "allegro");
     expect([shown.visible?.checked, shown.visible?.command]).toEqual([true, hiding("none")]);
     if (shown.visible === null) throw new Error("no Visible");
-    expect(store.dispatch(shown.visible.command)).toBeNull();
+    expect(store.dispatchUnknown(shown.visible.command)).toBeNull();
     expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual([
       ...rules,
       { select: hiding("none").select, set: { display: "none" } },
@@ -114,7 +114,7 @@ describe("a root's Visible", () => {
     const hidden = rowOf(store, "allegro");
     expect([hidden.visible?.checked, hidden.visible?.command]).toEqual([false, hiding(null)]);
     if (hidden.visible === null) throw new Error("no Visible");
-    expect(store.dispatch(hidden.visible.command)).toBeNull();
+    expect(store.dispatchUnknown(hidden.visible.command)).toBeNull();
     expect(store.view.blocks[A]?.manifest.graphical?.rules).toEqual(rules);
     expect(rowOf(store, "allegro").visible?.checked).toBe(true);
   });

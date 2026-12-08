@@ -6,7 +6,7 @@ import type { IdMinter } from "../workspace/ids.ts";
 import { createIdMinter } from "../workspace/ids.ts";
 import type { View } from "../workspace/view.ts";
 import { applyChanges } from "./apply.ts";
-import type { Command } from "./types.ts";
+import type { ParsedCommand } from "./types.ts";
 
 /**
  * The reducer without the schema check and the invariants: what a gesture
@@ -21,7 +21,7 @@ import type { Command } from "./types.ts";
  */
 export function preview(
   view: View,
-  command: Command,
+  command: ParsedCommand,
   minter: IdMinter = createIdMinter(),
 ): View | CommandError {
   const applied = applyChanges(view, command, false, minter);

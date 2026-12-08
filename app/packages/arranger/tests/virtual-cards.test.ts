@@ -71,7 +71,8 @@ describe("a virtual card", () => {
         values: values === null ? root : { place: values },
       });
       if (values !== null) expect(root).toEqual({ place: values });
-      const place = command?.changes[0]?.values.place;
+      const given = command?.changes[0]?.values;
+      const place = given !== undefined && "place" in given ? given.place : undefined;
       expect(blockIn(changed(VIEW, command), A).places[DEFAULT]).toEqual({
         x: 0,
         y: 200,

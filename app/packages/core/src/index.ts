@@ -29,9 +29,12 @@ export {
 export type {
   AddCommand,
   AddKind,
+  AddValues,
   CarriedIds,
   Change,
   Command,
+  DisplayWord,
+  ParsedCommand,
   RemoveCommand,
   SetCommand,
   StyleCommand,
@@ -46,7 +49,7 @@ export {
   isLoadError,
   JournalMismatchError,
 } from "./errors.ts";
-export type { Json, PathSegment } from "./json.ts";
+export type { Json, JsonObject, PathSegment } from "./json.ts";
 export { canonicalText, compareCodePoints } from "./json.ts";
 export type {
   ChunkIndex,

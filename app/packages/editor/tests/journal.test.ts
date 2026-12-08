@@ -1,6 +1,6 @@
 /** The Journal tab's rows and the editors' names; the expected values are derived in `README.md` ("Words"). */
 
-import type { Address, Command, Entry, OpenEditor, Session } from "@timetoalign/tilie-core";
+import type { Address, Entry, OpenEditor, ParsedCommand, Session } from "@timetoalign/tilie-core";
 import { listEntries, WORKSPACE } from "@timetoalign/tilie-core";
 import { describe, expect, it } from "vitest";
 import type { JournalRow, JournalSource } from "../src/inspector/journal.ts";
@@ -20,7 +20,7 @@ const view = mixedView();
 
 const TIME = "2026-10-17T08:05:09.123Z";
 
-function entry(command: Command, time = TIME, author = "Gerhardt"): Entry {
+function entry(command: ParsedCommand, time = TIME, author = "Gerhardt"): Entry {
   return { command, author, time };
 }
 
@@ -272,7 +272,7 @@ describe("journalRows", () => {
     const store = mixedStore();
     expect(store.open(address(A, "group_1"))).toBeNull();
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "set",
         changes: [{ target: address(A, "score"), values: { name: "S" } }],
       }),
@@ -280,7 +280,7 @@ describe("journalRows", () => {
     store.done();
     const texts = () => journalRows(store, store.view).map((row) => row.text);
     expect(texts()[0]).toBe("Edited group Performance (1 change)");
-    expect(store.dispatch({ type: "remove", targets: [address(A, "group_1")] })).toBeNull();
+    expect(store.dispatchUnknown({ type: "remove", targets: [address(A, "group_1")] })).toBeNull();
     expect(texts().slice(0, 2)).toEqual([
       `Removed 'group_1' in bundle 'Mixed'`,
       `Edited 'group_1' in bundle 'Mixed' (1 change)`,
@@ -291,7 +291,7 @@ describe("journalRows", () => {
     const store = mixedStore();
     expect(store.open(address(A, "score"), "children")).toBeNull();
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "set",
         changes: [{ target: address(A, "score"), values: { name: "Partitur" } }],
       }),
@@ -305,7 +305,7 @@ describe("journalRows", () => {
     const store = mixedStore();
     expect(store.open(address(A, "score"), "flow")).toBeNull();
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "set",
         changes: [{ target: address(A, "jump_1"), values: { name: "Volta" } }],
       }),

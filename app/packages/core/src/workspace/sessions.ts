@@ -9,7 +9,7 @@
  * alone does not tell it (a children editor's and a flow-control editor's).
  */
 
-import type { Command } from "../commands/types.ts";
+import type { ParsedCommand } from "../commands/types.ts";
 import type { CommandError } from "../errors.ts";
 import { assertNever, ErrorCode, isCommandError, problem } from "../errors.ts";
 import { addressKey, sameAddress } from "../manifest/address.ts";
@@ -46,7 +46,7 @@ export type StatedEditorKind = Extract<EditorKind, "children" | "flow">;
 
 /** One command as it was applied: by whom and when (ISO 8601 UTC with milliseconds). */
 export interface CommandEntry {
-  readonly command: Command;
+  readonly command: ParsedCommand;
   readonly author: string;
   readonly time: string;
 }

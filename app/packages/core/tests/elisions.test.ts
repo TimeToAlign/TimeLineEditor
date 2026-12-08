@@ -465,7 +465,7 @@ describe("many elisions in one journal entry", () => {
   it("stores a card's default elisions and resets them, one entry each", () => {
     const store = storeOf(view);
     const entries = store.journal.length;
-    expect(store.dispatch(addAll(defaults, ["e1", "e2", "e3"]))).toBeNull();
+    expect(store.dispatchUnknown(addAll(defaults, ["e1", "e2", "e3"]))).toBeNull();
     expect(store.journal.length).toBe(entries + 1);
     const stored = [
       complete(elision("e1", "movement", [0, 1], [8, 1])),
@@ -479,7 +479,12 @@ describe("many elisions in one journal entry", () => {
       ["theme", [1, 1], [2, 1], "e5"],
     ] as const) {
       expect(
-        store.dispatch({ type: "add", into: at(timeline), elision: { start, end }, ids: [id] }),
+        store.dispatchUnknown({
+          type: "add",
+          into: at(timeline),
+          elision: { start, end },
+          ids: [id],
+        }),
       ).toBeNull();
     }
     const manifest = block(store.view).manifest;
@@ -487,7 +492,7 @@ describe("many elisions in one journal entry", () => {
     expect(under.map((item) => item.id)).toEqual(["e1", "e2", "e3"]);
     const before = store.journal.length;
     expect(
-      store.dispatch({ type: "remove", targets: under.map((item) => at(item.id)) }),
+      store.dispatchUnknown({ type: "remove", targets: under.map((item) => at(item.id)) }),
     ).toBeNull();
     expect(store.journal.length).toBe(before + 1);
     expect(elisionsOf(store.view)?.map((item) => item.id)).toEqual(["e4", "e5"]);

@@ -240,7 +240,7 @@ describe("gesture commands", () => {
           const command = commandOf(store.view, item);
           if (command === null) continue;
           before.push(store.view);
-          expect(store.dispatch(command)).toBeNull();
+          expect(store.dispatchUnknown(command)).toBeNull();
         }
         for (const expected of before.reverse()) {
           store.undo();
@@ -321,7 +321,7 @@ describe("a member's Stretch", () => {
           }[level];
           if (editor !== null) expect(store.open(editor)).toBeNull();
           const command = itemResizeCommand(framed, A, values, level, metrics);
-          if (command !== null) expect(store.dispatch(command)).toBeNull();
+          if (command !== null) expect(store.dispatchUnknown(command)).toBeNull();
         },
       ),
       { numRuns: 60 },

@@ -187,7 +187,7 @@ function others(store: Store): Pin {
     },
     ...maps.map((map) => ({ type: "add", into, map })),
   ] as const) {
-    const error = store.dispatch(command);
+    const error = store.dispatchUnknown(command);
     if (error !== null) throw new Error(error.message);
   }
   const block = store.view.blocks[A];
@@ -460,16 +460,19 @@ describe("pinning, as a rule", () => {
     expect([
       after(() => {}),
       after((store) =>
-        store.dispatch({ type: "set", changes: [{ target: { block: B }, values: { x: 40 } }] }),
+        store.dispatchUnknown({
+          type: "set",
+          changes: [{ target: { block: B }, values: { x: 40 } }],
+        }),
       ),
       after((store) =>
-        store.dispatch({
+        store.dispatchUnknown({
           type: "set",
           changes: [{ target: { block: A, id: "score" }, values: { name: "Changed" } }],
         }),
       ),
       after((store) => store.configure({ granularity: { denominator: 5 } })),
-      after((store) => store.dispatch({ type: "remove", targets: [{ block: A }] })),
+      after((store) => store.dispatchUnknown({ type: "remove", targets: [{ block: A }] })),
     ]).toEqual([false, false, true, true, true]);
   });
 
@@ -483,9 +486,12 @@ describe("pinning, as a rule", () => {
     expect([
       after(() => null),
       after((store) =>
-        store.dispatch({ type: "set", changes: [{ target: ORIGIN, values: { name: "Zero" } }] }),
+        store.dispatchUnknown({
+          type: "set",
+          changes: [{ target: ORIGIN, values: { name: "Zero" } }],
+        }),
       ),
-      after((store) => store.dispatch({ type: "remove", targets: [ORIGIN] })),
+      after((store) => store.dispatchUnknown({ type: "remove", targets: [ORIGIN] })),
     ]).toEqual([false, false, true]);
   });
 
@@ -551,7 +557,7 @@ describe("pinning, in the drawer", () => {
     [
       "its manifest changes",
       (store: Store) =>
-        store.dispatch({
+        store.dispatchUnknown({
           type: "set",
           changes: [{ target: { block: A, id: "score" }, values: { name: "Changed" } }],
         }),
@@ -562,14 +568,14 @@ describe("pinning, in the drawer", () => {
     ],
     [
       "its block is deleted",
-      (store: Store) => store.dispatch({ type: "remove", targets: [{ block: A }] }),
+      (store: Store) => store.dispatchUnknown({ type: "remove", targets: [{ block: A }] }),
     ],
   ])("drops an unnamed pin, keeping Timestamp, when %s", (_, change) => {
     const store = mixed(true);
     const inspector = drawer(store, true);
     click("Journal");
     inspector.pinTimestamp(unnamed(store));
-    store.dispatch({ type: "set", changes: [{ target: { block: B }, values: { x: 40 } }] });
+    store.dispatchUnknown({ type: "set", changes: [{ target: { block: B }, values: { x: 40 } }] });
     flushSync();
     expect([selected(), groups().length]).toEqual(["Timestamp", 2]);
     expect(change(store)).toBeNull();
@@ -701,7 +707,7 @@ describe("a named timestamp on the root of an ancestor card", () => {
   it("is read on the card's line while the card is raised, on the ancestor line otherwise", () => {
     const store = storeOf("groups/group_parent_both");
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "add",
         into: { block: A, id: "piece" },
         timestamp: { name: "At 8", coordinate: [8, 1] },
@@ -1067,10 +1073,10 @@ describe("coordinates of a skeleton", () => {
   function skeleton(meta?: object): Store {
     const store = storeOf("bare");
     const dispatched = [
-      store.dispatch({ type: "add", into: { block: A }, timeline: BOOK }),
+      store.dispatchUnknown({ type: "add", into: { block: A }, timeline: BOOK }),
       meta === undefined
         ? null
-        : store.dispatch({
+        : store.dispatchUnknown({
             type: "set",
             changes: [{ target: { block: A, id: "book" }, values: { meta } }],
           }),
@@ -1125,7 +1131,7 @@ describe("coordinates of a skeleton", () => {
   /** `bare` in block A with `book` beside its root. */
   function skeletonOf(book: object): Store {
     const store = storeOf("bare");
-    expect(store.dispatch({ type: "add", into: { block: A }, timeline: book })).toBe(null);
+    expect(store.dispatchUnknown({ type: "add", into: { block: A }, timeline: book })).toBe(null);
     return store;
   }
 
@@ -1761,7 +1767,7 @@ describe("GroupStamp", () => {
         timestamp: { name: "Bar 4", coordinate: [2, 1] },
       },
     ] as const;
-    for (const command of added) expect(store.dispatch(command)).toBe(null);
+    for (const command of added) expect(store.dispatchUnknown(command)).toBe(null);
     const barFour = store.view.blocks[A]?.manifest.graphical?.timestamps?.find(
       (item) => item.name === "Bar 4",
     );
@@ -2083,7 +2089,7 @@ describe("the wedge's rotation", () => {
     const store = example();
     drawer(store, true, T).selected([THEME]);
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "style",
         select: { element: "wedge", within: "score" },
         set: { rotation: 90 },
@@ -2297,7 +2303,7 @@ describe("a named timestamp's MeasureMaps", () => {
   /** `group_measure_map` with the timestamp "Bar two" at 6 on `score`, and its address. */
   function measureStore(): { store: Store; barTwo: Address } {
     const store = storeOf("groups/group_measure_map");
-    const added = store.dispatch({
+    const added = store.dispatchUnknown({
       type: "add",
       into: { block: A, id: "score" },
       timestamp: { name: "Bar two", coordinate: [6, 1] },
@@ -2358,7 +2364,7 @@ describe("a named timestamp's MeasureMaps", () => {
   it("are given to the Matchstamp tab, whose conversion-map rows read them", () => {
     const { store } = measureStore();
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "add",
         into: { block: A },
         matchstamp: {

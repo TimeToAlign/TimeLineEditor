@@ -3,9 +3,41 @@
  * the target, resolved from the address, decides what it does.
  */
 
-import type { Declaration, Selector } from "@timetoalign/timetoshare";
+import type {
+  Declaration,
+  Graphical,
+  Lossless,
+  ConversionMap as SchemaConversionMap,
+  FlowControlElement as SchemaFlowControlElement,
+  Group as SchemaGroup,
+  MeasureMap as SchemaMeasureMap,
+  Region as SchemaRegion,
+  Selector,
+  Timeline,
+} from "@timetoalign/timetoshare";
+import type { Json, JsonObject } from "../json.ts";
+import type { ItemPlace, Places } from "../manifest/containers.ts";
+import type { ElementBelief } from "../manifest/flow.ts";
+import type {
+  AnchorDisplay,
+  AxisValue,
+  Elision,
+  FlowMap,
+  Manifest,
+  MeasureMap,
+  ProvenanceEntry,
+  ReadonlyView,
+  Statements,
+  TimestampDisplay,
+} from "../manifest/types.ts";
 import type { Address } from "../workspace/address.ts";
-import type { BlockId } from "../workspace/blocks.ts";
+import type { BlockId, BlockPlacement, ItemArrangement } from "../workspace/blocks.ts";
+import type { CanvasArrangement } from "../workspace/view.ts";
+
+/** The width of an elision, in one of its three forms. */
+export type ElisionWidth = NonNullable<Elision["width"]>;
+/** A word of what an elision draws. */
+export type ElisionDisplay = Elision["display"][number];
 
 /**
  * The IDs of the elements a command creates, in the order it creates them:
@@ -73,6 +105,112 @@ export const ADD_KINDS = [
 export type AddKind = (typeof ADD_KINDS)[number];
 
 /**
+ * A value given in its JSON form where the reader of its member takes it in
+ * more than one form (a FlowMap's chunks, a measure map's rows, a whole
+ * manifest): the command checks it when it applies.
+ */
+export type GivenJson = Json;
+
+/** A value on its timeline's own axis, as a command gives it. */
+export type GivenAxisValue = AxisValue;
+
+/** A coordinate of a pair a command gives: the timeline it lies on and its value there. */
+export interface GivenCoordinate {
+  readonly timeline: string;
+  readonly coordinate: GivenAxisValue;
+}
+
+/** An alignment anchor as a command gives it: its two coordinates, in screen order. */
+export type GivenAnchorPair = readonly [GivenCoordinate, GivenCoordinate];
+
+/** An element as the schema reads it, read only, its numbers as the reader returns them. */
+type Given<T> = ReadonlyView<Lossless<T>>;
+
+/** An element `add` gives its own ID or lets the command give it one (each member of a union). */
+type IdOptional<T> = T extends unknown ? Omit<T, "id"> & { readonly id?: string } : never;
+
+/** A block as `add {into: workspace}` gives it: its ID, manifest and position, its places and visibility where stated. */
+export type NewBlock = {
+  readonly id: BlockId;
+  readonly manifest: Manifest | GivenJson;
+  readonly x: number;
+  readonly y: number;
+  readonly places?: Places;
+  readonly hidden?: boolean;
+} & { readonly [M in keyof BlockPlacement]?: BlockPlacement[M] };
+
+/**
+ * A word of what a timestamp, an alignment anchor or an elision draws. A
+ * `set` of `display` takes the words of any of the three: an address names
+ * its target's kind only once it resolves, and the target's reader refuses
+ * a word of another kind.
+ */
+export type DisplayWord = TimestampDisplay | AnchorDisplay | ElisionDisplay;
+
+/** A named timestamp `add` puts into a timeline: it is given its ID. */
+export interface NewTimestamp {
+  readonly name: string;
+  readonly coordinate: GivenAxisValue;
+  readonly display?: readonly TimestampDisplay[];
+  readonly groupstamp?: boolean;
+}
+
+/** A FlowMap `add` puts into a root timeline; an ID left out (or `undefined`) is given. */
+export interface NewFlowMap {
+  readonly id?: string | undefined;
+  readonly timeline?: string;
+  readonly chunks: FlowMap["chunks"];
+  readonly name?: FlowMap["name"] | undefined;
+  readonly canonical?: FlowMap["canonical"] | undefined;
+  readonly convention?: FlowMap["convention"] | undefined;
+  readonly provenance?: FlowMap["provenance"] | undefined;
+}
+
+/** An elision `add` puts into a timeline: it is given its ID. */
+export interface NewElision {
+  readonly name?: string;
+  readonly start: GivenAxisValue;
+  readonly end: GivenAxisValue;
+  readonly width?: ElisionWidth;
+  readonly display?: readonly ElisionDisplay[];
+}
+
+/** An elision of a list `add` puts into a block, naming the timeline it lies on. */
+export interface NewBlockElision extends NewElision {
+  readonly timeline: string;
+}
+
+/** A potential MatchStamp `add` names in a block. */
+export interface NewMatchStamp {
+  readonly name: string;
+  readonly anchors: readonly GivenAnchorPair[];
+  readonly match_claims: readonly string[];
+}
+
+/** What `add` puts into a target, by the member naming it (`ADD_KINDS`). */
+export interface AddValues {
+  readonly block: NewBlock;
+  readonly timeline: Given<Timeline>;
+  readonly group: IdOptional<Given<SchemaGroup>>;
+  readonly measure_map: Given<SchemaMeasureMap>;
+  readonly child: Given<Timeline>;
+  readonly map: IdOptional<Given<SchemaConversionMap>>;
+  readonly region: IdOptional<Given<SchemaRegion>>;
+  /** An element as the schema reads it, or built member by member as a JSON object (the flow editor's steps). */
+  readonly flow_control: IdOptional<Given<SchemaFlowControlElement>> | JsonObject;
+  readonly timestamp: NewTimestamp;
+  readonly elision: NewElision | readonly NewBlockElision[];
+  readonly matchstamp: NewMatchStamp;
+  readonly flow_map: NewFlowMap;
+  readonly virtual_timeline: GivenJson;
+}
+
+/** One `add` of the thing `K`: that member, and no other of `ADD_KINDS`. */
+type AddOne<K extends AddKind> = { readonly [kind in K]: AddValues[kind] } & {
+  readonly [kind in Exclude<AddKind, K>]?: never;
+};
+
+/**
  * Add one thing `into` a target: a `block` into `workspace`; a root
  * `timeline`, a `group` or a `measure_map` into a block; a `child`, a
  * `map`, a `region` or a `flow_control` element into a timeline. The value
@@ -97,9 +235,162 @@ export type AddKind = (typeof ADD_KINDS)[number];
  * the order `CarriedIds` states for each kind.
  */
 export type AddCommand = {
-  readonly type: "add";
-  readonly into: Address;
-} & { readonly [kind in AddKind]?: unknown } & CarriedIds;
+  [K in AddKind]: { readonly type: "add"; readonly into: Address } & AddOne<K> & CarriedIds;
+}[AddKind];
+
+/** The place of a frame or card a `set` merges: each member given, `null` deleting it. */
+export type GivenPlace = { readonly [M in keyof ItemPlace]?: number | null };
+
+/** What a `set` may give the workspace. */
+export type WorkspaceValues = {
+  readonly name?: string;
+  readonly graphical?: ReadonlyView<Graphical>;
+  readonly arrangement?: CanvasArrangement | null;
+};
+
+/** What describes an element as a whole: its statements and their provenance, `null` deleting them. */
+type DescribedValues = {
+  readonly statements?: Statements | null;
+  readonly provenance?: readonly ProvenanceEntry[] | null;
+};
+
+/** What a `set` may give a block: its placement, and its manifest's name, descriptions and stacks. */
+export type BlockValues = DescribedValues & {
+  readonly name?: string | null;
+  readonly x?: number;
+  readonly y?: number;
+  readonly index?: string;
+  readonly arrangement?: ItemArrangement | null;
+  /** Lists of item IDs, top to bottom; the reader refuses a list of fewer than two. */
+  readonly stacks?: readonly (readonly string[])[] | null;
+  readonly hidden?: boolean;
+  readonly manifest?: Manifest | GivenJson;
+} & { readonly [M in keyof BlockPlacement]?: BlockPlacement[M] };
+
+/** What a `set` may give a group. */
+export type GroupValues = {
+  readonly name?: string | null;
+  readonly order?: readonly string[] | null;
+  readonly place?: GivenPlace;
+  readonly cards?: { readonly [member: string]: GivenPlace };
+};
+
+/** What a `set` may give a measure map. */
+export type MeasureMapValues = {
+  readonly name?: MeasureMap["name"];
+  readonly meta?: MeasureMap["meta"];
+  readonly rows?: MeasureMap["rows"] | GivenJson;
+};
+
+/** What a `set` may give a root timeline. */
+export type TimelineValues = DescribedValues & {
+  readonly order?: readonly string[] | null;
+  readonly name?: string | null;
+  readonly meta?: JsonObject;
+  readonly locked?: boolean;
+  readonly is_segment_line?: boolean;
+  readonly length?: GivenAxisValue | null;
+  readonly parent?: string;
+  readonly groups?: readonly string[];
+  readonly place?: GivenPlace;
+};
+
+/** What a `set` may give a child timeline: a root's properties and its offset. */
+export type ChildValues = TimelineValues & { readonly offset?: GivenAxisValue };
+
+/** What a `set` may give a conversion map. */
+export type MapValues = {
+  readonly name?: string | null;
+  readonly map?: IdOptional<Given<SchemaConversionMap>>;
+};
+
+/** What a `set` may give a region. */
+export type RegionValues = DescribedValues & {
+  readonly name?: string | null;
+  readonly start?: GivenAxisValue;
+  readonly end?: GivenAxisValue;
+  readonly meta?: JsonObject;
+};
+
+/** What a `set` may give a flow-control element: its name and label, and a belief in it. */
+export type FlowControlValues = {
+  readonly name?: string | null;
+  readonly label?: string | null;
+  readonly belief?: ElementBelief;
+};
+
+/** What a `set` may give a named timestamp. */
+export type TimestampValues = {
+  readonly name?: string | null;
+  readonly coordinate?: GivenAxisValue;
+  readonly display?: readonly DisplayWord[];
+  readonly groupstamp?: boolean;
+};
+
+/** What a `set` may give an elision. */
+export type ElisionValues = {
+  readonly name?: string | null;
+  readonly start?: GivenAxisValue;
+  readonly end?: GivenAxisValue;
+  readonly width?: ElisionWidth;
+  readonly display?: readonly DisplayWord[];
+};
+
+/** What a `set` may give a named MatchStamp. */
+export type MatchStampValues = {
+  readonly name?: string;
+  readonly anchors?: readonly GivenAnchorPair[];
+  readonly match_claims?: readonly string[];
+};
+
+/** What a `set` may give an alignment anchor. */
+export type AnchorValues = {
+  readonly display?: readonly DisplayWord[];
+};
+
+/** What a `set` may give a FlowMap. */
+export type FlowMapValues = {
+  readonly chunks?: FlowMap["chunks"];
+  readonly name?: string | null;
+  readonly computed?: {
+    readonly chunks: FlowMap["chunks"];
+    readonly provenance?: FlowMap["provenance"] | undefined;
+  };
+};
+
+/** What a `set` may give a virtual timeline. */
+export type VirtualValues = {
+  readonly name?: string | null;
+  readonly groups?: readonly string[];
+  readonly order?: readonly string[] | null;
+  readonly place?: GivenPlace;
+};
+
+/**
+ * What a `set` may give a target, by the target's kind. An address names
+ * its target's kind only once it resolves, so a change's values are any
+ * kind's; the kind's setters (`SETTABLE`) read them.
+ */
+export interface ValuesOfKind {
+  readonly workspace: WorkspaceValues;
+  readonly block: BlockValues;
+  readonly group: GroupValues;
+  readonly measure_map: MeasureMapValues;
+  readonly root: TimelineValues;
+  readonly child: ChildValues;
+  readonly map: MapValues;
+  readonly region: RegionValues;
+  readonly flow_control: FlowControlValues;
+  readonly timestamp: TimestampValues;
+  readonly elision: ElisionValues;
+  readonly matchstamp: MatchStampValues;
+  readonly anchor: AnchorValues;
+  readonly flow_map: FlowMapValues;
+  readonly virtual_timeline: VirtualValues;
+}
+
+/** The properties a `set` gives one target: those of one kind of target. */
+export type SetValues = ValuesOfKind[keyof ValuesOfKind];
 
 /**
  * One target and the properties a `set` gives it. The properties are their
@@ -107,7 +398,7 @@ export type AddCommand = {
  */
 export type Change = {
   readonly target: Address;
-  readonly values: { readonly [property: string]: unknown };
+  readonly values: SetValues;
 };
 
 /** Set properties of one or more targets: one gesture, one command. */
@@ -135,8 +426,41 @@ export type StyleCommand = {
   readonly blocks?: readonly BlockId[];
 } & CarriedIds;
 
-/** A command over a workspace: `add`, `set`, `remove` or `style`. */
+/**
+ * A command over a workspace: `add`, `set`, `remove` or `style`, its values
+ * typed by what each member takes. What a type cannot state (a non-empty
+ * list, an ID's characters, a value its target refuses) is checked when the
+ * command applies.
+ */
 export type Command = AddCommand | SetCommand | RemoveCommand | StyleCommand;
+
+/**
+ * An `add` as `parseCommand` reads it from JSON: its shape checked, its
+ * value not yet read; the reducer reads it when it applies.
+ */
+export type ParsedAdd = {
+  readonly type: "add";
+  readonly into: Address;
+} & { readonly [kind in AddKind]?: unknown } & CarriedIds;
+
+/** A change as `parseCommand` reads it: its target an address, its values not yet read. */
+export type ParsedChange = {
+  readonly target: Address;
+  readonly values: { readonly [property: string]: unknown };
+};
+
+/** A `set` as `parseCommand` reads it. */
+export type ParsedSet = {
+  readonly type: "set";
+  readonly changes: readonly ParsedChange[];
+} & CarriedIds;
+
+/**
+ * A command as `parseCommand` reads it from JSON (an agent's, the journal's)
+ * and as the reducer takes it: its shape checked, the values of an `add` or
+ * a `set` read when it applies. Every `Command` is one.
+ */
+export type ParsedCommand = ParsedAdd | ParsedSet | RemoveCommand | StyleCommand;
 /** The `type` naming a command. */
 export type CommandType = Command["type"];
 

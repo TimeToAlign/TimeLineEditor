@@ -320,7 +320,7 @@ describe("an import reads its text once and checks its manifest", () => {
     const store = createStore({ view: createView(), journal: [], sessions: {} });
     const command = { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 } } as const;
     expect(isCommandError(preview(store.view, command))).toBe(false);
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     expect(vi.mocked(fileForm).mock.calls).toEqual([[text, value]]);
     return {
       loads: vi.mocked(loads).mock.calls.length,
@@ -386,7 +386,7 @@ describe("a manifest is no refusal", () => {
       }
       const store = createStore({ view: createView(), journal: [], sessions: {} });
       const block = { id: A, manifest: loaded, x: 0, y: 0 };
-      expect(store.dispatch({ type: "add", into: {}, block })).toBeNull();
+      expect(store.dispatchUnknown({ type: "add", into: {}, block })).toBeNull();
       expect(exactText(Reflect.get(store.view.blocks[A]?.manifest ?? {}, "problems"))).toBe(
         exactText(problems),
       );

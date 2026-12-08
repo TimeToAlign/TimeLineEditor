@@ -12,12 +12,12 @@ import { readRule, toJson } from "../values.ts";
 import type { Address } from "../workspace/address.ts";
 import { isId, readAddress } from "../workspace/address.ts";
 import type {
-  AddCommand,
-  Change,
-  Command,
   CommandType,
+  ParsedAdd,
+  ParsedChange,
+  ParsedCommand,
+  ParsedSet,
   RemoveCommand,
-  SetCommand,
   StyleCommand,
 } from "./types.ts";
 import { ADD_KINDS, COMMAND_TYPES } from "./types.ts";
@@ -57,7 +57,7 @@ function strings(value: unknown, path: readonly PathSegment[]): string[] | Comma
   return read;
 }
 
-function parseAdd(input: Members): AddCommand | CommandError {
+function parseAdd(input: Members): ParsedAdd | CommandError {
   const into = readAddress(input.into, ["into"]);
   if (isCommandError(into)) return into;
   const [kind, ...more] = ADD_KINDS.filter((item) => Object.hasOwn(input, item));
@@ -67,11 +67,11 @@ function parseAdd(input: Members): AddCommand | CommandError {
   return { type: "add", into, [kind]: input[kind] };
 }
 
-function parseSet(input: Members): SetCommand | CommandError {
+function parseSet(input: Members): ParsedSet | CommandError {
   if (!Array.isArray(input.changes) || input.changes.length === 0) {
     return invalid("changes is a non-empty array", ["changes"]);
   }
-  const changes: Change[] = [];
+  const changes: ParsedChange[] = [];
   for (const [index, item] of input.changes.entries()) {
     const change = members(item);
     if (change === undefined) return invalid("a change is an object", ["changes", index]);
@@ -162,7 +162,7 @@ function parseIds(value: unknown): readonly string[] | undefined | CommandError 
 }
 
 /** The command of `type` read from `object`, without its `ids`. */
-function parseOf(type: CommandType, object: Members): Command | CommandError {
+function parseOf(type: CommandType, object: Members): ParsedCommand | CommandError {
   switch (type) {
     case "add":
       return parseAdd(object);
@@ -177,9 +177,12 @@ function parseOf(type: CommandType, object: Members): Command | CommandError {
 
 /**
  * A command checked for its shape; members whose value is `undefined` are
- * dropped, and so is an empty `ids` list.
+ * dropped, and so is an empty `ids` list. The one reader of a command from
+ * JSON: the store reads every command it applies through it, a typed one
+ * as well, since a type states no non-empty list and no ID's characters.
+ * The values of an `add` or a `set` are read when the command applies.
  */
-export function parseCommand(input: unknown): Command | CommandError {
+export function parseCommand(input: unknown): ParsedCommand | CommandError {
   const object = members(input);
   if (object === undefined) return invalid("a command is a JSON object", []);
   const { type } = object;

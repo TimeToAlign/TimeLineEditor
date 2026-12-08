@@ -30,11 +30,11 @@ function generated(blocks: number, entries: number): Store {
   for (let n = 0; n < blocks; n += 1) {
     const manifest = manifests[n % manifests.length];
     const block = { id: id(n), manifest, x: (n % 20) * 480, y: Math.floor(n / 20) * 160 };
-    expect(store.dispatch({ type: "add", into: {}, block })).toBeNull();
+    expect(store.dispatchUnknown({ type: "add", into: {}, block })).toBeNull();
   }
   for (let n = blocks; n < entries; n += 1) {
     const move = { target: { block: id(n % blocks) }, values: { x: n * 8, y: n * 4 } };
-    expect(store.dispatch({ type: "set", changes: [move] })).toBeNull();
+    expect(store.dispatchUnknown({ type: "set", changes: [move] })).toBeNull();
   }
   return store;
 }
@@ -68,7 +68,7 @@ function measure(blocks: number, entries: number) {
 
     dispatch: fastest(() => {
       moves += 1;
-      store.dispatch({
+      store.dispatchUnknown({
         type: "set",
         changes: [{ target: { block: "0000000000" }, values: { x: moves, y: 0 } }],
       });
@@ -189,7 +189,7 @@ describe("budgets", () => {
       const block = { id: "0000000000", manifest: importedManifest(manifest), x: 0, y: 0 };
       const command = { type: "add", into: {}, block } as const;
       if (isCommandError(preview(store.view, command))) throw new Error("the add is refused");
-      if (store.dispatch(command) !== null) throw new Error("the add is refused");
+      if (store.dispatchUnknown(command) !== null) throw new Error("the add is refused");
     });
     console.info(
       `the skeleton's file read in ${asJson.toFixed(1)} ms as JSON (${json.length} characters), ${asYaml.toFixed(1)} ms as YAML (${yaml.length}); imported in ${imported.toFixed(1)} ms`,
@@ -206,14 +206,14 @@ describe("budgets", () => {
     if (isLoadError(read)) throw new Error("the skeleton is refused");
     const store = createStore({ view: createView(), journal: [], sessions: {} });
     const block = { id: "0000000000", manifest: importedManifest(read.manifest), x: 0, y: 0 };
-    expect(store.dispatch({ type: "add", into: {}, block })).toBeNull();
+    expect(store.dispatchUnknown({ type: "add", into: {}, block })).toBeNull();
     const page = skeletonPages()[40] ?? SKELETON_ROOT;
     let names = 0;
     const settle = fastest(() => {
       names += 1;
       const target = { block: block.id, id: page };
       const command = { type: "set", changes: [{ target, values: { name: `Page ${names}` } }] };
-      if (store.dispatch(command) !== null) throw new Error("the name is refused");
+      if (store.dispatchUnknown(command) !== null) throw new Error("the name is refused");
     });
     // The check alone: the manifest the store holds with one page renamed, its other parts its own.
     const check = fastest(() => {

@@ -555,7 +555,7 @@ $effect(() => {
   });
 });
 
-function dispatch(command: unknown): boolean {
+function dispatch(command: Command): boolean {
   const error = store.dispatch(command);
   if (error !== null) onrefuse?.(error.message);
   return error === null;

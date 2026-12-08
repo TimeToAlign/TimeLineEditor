@@ -36,6 +36,7 @@
 import { withStatedPlacement } from "../commands/add.ts";
 import { applyChanges, applyParsed } from "../commands/apply.ts";
 import { parseCommand } from "../commands/parse.ts";
+import type { Command } from "../commands/types.ts";
 import type { CommandError, Problem } from "../errors.ts";
 import { ErrorCode, isCommandError, JournalMismatchError, problem } from "../errors.ts";
 import type { PathSegment } from "../json.ts";
@@ -143,7 +144,13 @@ export interface Store {
    * proxy, whose later changes would change history in place (a Svelte
    * `$state` value is given as `$state.snapshot` of it).
    */
-  dispatch(command: unknown): CommandError | null;
+  dispatch(command: Command): CommandError | null;
+  /**
+   * `dispatch` of a command not typed: one read from JSON, as an agent
+   * sends it through the test hook. Refuses what `dispatch` refuses, a
+   * command `parseCommand` refuses included.
+   */
+  dispatchUnknown(input: unknown): CommandError | null;
   /**
    * A copy of the store's minter at its count (`IdMinter.copy`): it mints the
    * IDs the next `dispatch` mints beyond those its command carries, and
@@ -208,7 +215,7 @@ export interface MadeCommand {
  * commands before it in the same `edit` (`MadeCommand`, in order), so that
  * a command names what an earlier one created by the ID the store gave it.
  */
-export type EditCommand = object | ((made: readonly MadeCommand[]) => unknown);
+export type EditCommand = Command | ((made: readonly MadeCommand[]) => Command);
 
 /** Who dispatches when `StoreOptions.author` states nobody. */
 export const DEFAULT_AUTHOR = "Gerhardt";
@@ -603,10 +610,11 @@ export function createStore(workspace: Workspace, options: StoreOptions = {}): S
   };
 
   /**
-   * `command` applied to `before` with `ids`, a copy of the store's minter,
-   * as the editor `editor` admits it (`editorSideEffect`; none for the main
-   * journal): the entry journalling it, with every ID it took, the IDs and
-   * the view it leaves.
+   * `command` read (`parseCommand`, the one reading of every command the
+   * store applies, typed or not) and applied to `before` with `ids`, a copy
+   * of the store's minter, as the editor `editor` admits it
+   * (`editorSideEffect`; none for the main journal): the entry journalling
+   * it, with every ID it took, the IDs and the view it leaves.
    */
   const accepted = (
     before: View,
@@ -640,6 +648,19 @@ export function createStore(workspace: Workspace, options: StoreOptions = {}): S
     level.changes.push({ entry, owner: level.editor?.session ?? null });
     level.applied += 1;
     level.views[level.applied] = view;
+  };
+
+  /** Apply `command` on the innermost level and journal it: `dispatch`, typed or not. */
+  const dispatched = (command: unknown): CommandError | null => {
+    const level = top();
+    const ids = minter.copy();
+    const next = accepted(current(), command, level.editor, ids);
+    if (isCommandError(next)) return next;
+    minter = ids;
+    discard(level);
+    push(level, next.entry, next.made.view);
+    notify();
+    return null;
   };
 
   const close = () => {
@@ -690,17 +711,8 @@ export function createStore(workspace: Workspace, options: StoreOptions = {}): S
       const level = top();
       return level.applied < level.changes.length;
     },
-    dispatch(command) {
-      const level = top();
-      const ids = minter.copy();
-      const next = accepted(current(), command, level.editor, ids);
-      if (isCommandError(next)) return next;
-      minter = ids;
-      discard(level);
-      push(level, next.entry, next.made.view);
-      notify();
-      return null;
-    },
+    dispatch: dispatched,
+    dispatchUnknown: dispatched,
     minter: () => minter.copy(),
     configure(change) {
       const merged = {

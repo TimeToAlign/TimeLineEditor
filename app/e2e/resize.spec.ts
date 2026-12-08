@@ -98,11 +98,11 @@ test.describe("the blocks of small", () => {
       ([bare, nested]) => {
         const store = window.__tilie.store();
         return [
-          store.dispatch({
+          store.dispatchUnknown({
             type: "set",
             changes: [{ target: { block: bare }, values: { x: 40, y: 80 } }],
           }),
-          store.dispatch({
+          store.dispatchUnknown({
             type: "set",
             changes: [{ target: { block: nested }, values: { x: 40, y: 224 } }],
           }),

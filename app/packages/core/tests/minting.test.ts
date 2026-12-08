@@ -219,7 +219,7 @@ describe("the store", () => {
 
   it("journals every ID it took, given first, so a replay mints nothing", () => {
     const store = storeOf(view, { minter: createIdMinter({ seed: 7n }) });
-    expect(store.dispatch(coda())).toBeNull();
+    expect(store.dispatchUnknown(coda())).toBeNull();
     expect(last(store.journal)).toEqual({ ...coda(), ids: [`timestamp_${SEVEN[0]}`] });
     expect(timestampIds(store.view)[2]).toBe(`timestamp_${SEVEN[0]}`);
     const named = {
@@ -237,7 +237,7 @@ describe("the store", () => {
       },
       ids: ["arrival"],
     };
-    expect(store.dispatch(named)).toBeNull();
+    expect(store.dispatchUnknown(named)).toBeNull();
     // The MatchStamp's ID given; its two match timestamps' and its anchor's minted, in that order.
     expect(last(store.journal).ids).toEqual([
       "arrival",
@@ -246,7 +246,10 @@ describe("the store", () => {
       `anchor_${SEVEN[3]}`,
     ]);
     expect(
-      store.dispatch({ type: "set", changes: [{ target: at("clt_1"), values: { name: "C" } }] }),
+      store.dispatchUnknown({
+        type: "set",
+        changes: [{ target: at("clt_1"), values: { name: "C" } }],
+      }),
     ).toBeNull();
     expect(last(store.journal)).not.toHaveProperty("ids");
     const workspace = store.snapshot();
@@ -262,7 +265,7 @@ describe("the store", () => {
     expect(timestampIds(shown)[2]).toBe(`timestamp_${SEVEN[0]}`);
     const again = preview(store.view, coda() as Command, store.minter());
     expect(isCommandError(again) ? again : timestampIds(again)[2]).toBe(`timestamp_${SEVEN[0]}`);
-    expect(store.dispatch(coda())).toBeNull();
+    expect(store.dispatchUnknown(coda())).toBeNull();
     expect(store.view).toEqual(shown);
     const named = {
       type: "add",
@@ -286,7 +289,7 @@ describe("the store", () => {
     expect(matchstamp?.alignment_anchors.map((anchor) => [anchor.id, anchor.timestamps])).toEqual([
       [`anchor_${SEVEN[4]}`, [`timestamp_${SEVEN[2]}`, `timestamp_${SEVEN[3]}`]],
     ]);
-    expect(store.dispatch(named)).toBeNull();
+    expect(store.dispatchUnknown(named)).toBeNull();
     expect(last(store.journal).ids).toEqual([
       `matchstamp_${SEVEN[1]}`,
       `timestamp_${SEVEN[2]}`,
@@ -298,9 +301,9 @@ describe("the store", () => {
 
   it("keeps the IDs a command gives, minting none", () => {
     const store = storeOf(view, { minter: createIdMinter({ seed: 7n }) });
-    expect(store.dispatch(coda(["coda"]))).toBeNull();
+    expect(store.dispatchUnknown(coda(["coda"]))).toBeNull();
     expect(last(store.journal)).toEqual({ ...coda(), ids: ["coda"] });
-    expect(store.dispatch(coda(["coda-2", "extra"]))).toEqual({
+    expect(store.dispatchUnknown(coda(["coda-2", "extra"]))).toEqual({
       code: "invalid_command",
       message: "the command takes 1 of the 2 IDs it lists",
       path: ["ids", 1],
@@ -318,12 +321,12 @@ describe("a removed timeline the MatchClaim table names", () => {
       [{ id: "claim_1", timelines: [0, 1], start: [Rational.of(1n), Rational.of(2n)] }],
     );
     const store = storeOf(viewOf([A, "nested.yaml"]), { minter: createIdMinter({ seed: 7n }) });
-    expect(store.dispatch({ type: "remove", targets: [at("clt_3")] })).toBeNull();
+    expect(store.dispatchUnknown({ type: "remove", targets: [at("clt_3")] })).toBeNull();
     const line = {
       type: "set",
       changes: [{ target: at("clt_1"), values: { is_segment_line: true } }],
     };
-    expect(store.dispatch(line)).toBeNull();
+    expect(store.dispatchUnknown(line)).toBeNull();
     const { manifest } = block(store.view);
     expect(manifest.timelines[0]?.children.map((child) => child.id)).toEqual([`clt_${SEVEN[0]}`]);
     const ids = manifestIds(manifest);

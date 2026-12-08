@@ -73,7 +73,8 @@ test("a frame height at or below its minimum states none, and the message bar sa
   await expect.poll(() => journalLength(page)).toBe(OPENED_JOURNAL.bundles + 2);
   const [, command] = await commandsFrom(page, OPENED_JOURNAL.bundles);
   const changes = command?.type === "set" ? command.changes : [];
-  const place = changes.find((change) => sameAddress(change.target, GROUP))?.values.place;
+  const values = changes.find((change) => sameAddress(change.target, GROUP))?.values;
+  const place = values !== undefined && "place" in values ? values.place : undefined;
   expect(place).toEqual({ height: null });
   const notice = page.getByTestId("message").filter({ hasText: "To decrease" });
   await expect(notice).toHaveAttribute("data-level", "info");

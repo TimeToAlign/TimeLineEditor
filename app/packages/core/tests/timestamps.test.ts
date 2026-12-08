@@ -475,7 +475,7 @@ describe("the default timestamps", () => {
     const store = storeOf(view);
     const before = store.view;
     const entries = store.journal.length;
-    expect(store.dispatch(addRoot(late))).toBeNull();
+    expect(store.dispatchUnknown(addRoot(late))).toBeNull();
     expect(store.journal.length).toBe(entries + 1);
     expect(timestampsOf(store.view)?.map((item) => item.name)).toEqual([
       "Downbeat",
@@ -515,7 +515,7 @@ describe("the default timestamps", () => {
     const store = storeOf(viewOf());
     const manifest = importedManifest(withoutGraphical("bare.yaml"));
     const command = { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 } };
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     expect(store.journal).toHaveLength(1);
     expect(timestampsOf(store.view)).toEqual(manifest.graphical?.timestamps);
   });
@@ -592,7 +592,7 @@ describe("a new length and the named timestamps", () => {
     const store = storeOf(ended);
     const before = store.view;
     const entries = store.journal.length;
-    expect(store.dispatch(set(at("clt_1"), { length: [10, 1] }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("clt_1"), { length: [10, 1] }))).toBeNull();
     expect(store.journal.length).toBe(entries + 1);
     expect(timestampsOf(store.view)?.[2]?.coordinate).toEqual([10, 1]);
     store.undo();
@@ -723,7 +723,7 @@ describe("groupstamps", () => {
   it("become ordinary timestamps when their timeline leaves every group", () => {
     const store = storeOf(grouped);
     const before = block(store.view).manifest.graphical?.timestamps ?? [];
-    expect(store.dispatch(remove(at("group_1")))).toBeNull();
+    expect(store.dispatchUnknown(remove(at("group_1")))).toBeNull();
     expect(block(store.view).manifest.groups).toEqual([]);
     expect(block(store.view).manifest.graphical?.timestamps).toEqual(
       before.map((item) => (item.id === "timestamp_1" ? { ...item, groupstamp: false } : item)),
@@ -794,12 +794,14 @@ describe("groupstamps", () => {
     const store = storeOf(viewOf([A, "nested.yaml"]));
     const stamps = () => block(store.view).manifest.graphical?.timestamps ?? [];
     expect(
-      store.dispatch(add("clt_2", { name: "origin", coordinate: [0, 1], display: ["wedge"] })),
+      store.dispatchUnknown(
+        add("clt_2", { name: "origin", coordinate: [0, 1], display: ["wedge"] }),
+      ),
     ).toBeNull();
     const before = store.view;
     const own = stamps();
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "add",
         into: { block: A },
         group: { id: "group_1", members: ["clt_3"] },
@@ -824,11 +826,18 @@ describe("groupstamps", () => {
     expect(store.view).toBe(before);
     store.redo();
     expect(
-      store.dispatch({ type: "add", into: { block: A }, group: { id: "group_2", members: [] } }),
+      store.dispatchUnknown({
+        type: "add",
+        into: { block: A },
+        group: { id: "group_2", members: [] },
+      }),
     ).toBeNull();
     const joined = stamps();
     expect(
-      store.dispatch({ ...set(at("clt_2"), { groups: ["group_2"] }), ids: ["clt_2-length"] }),
+      store.dispatchUnknown({
+        ...set(at("clt_2"), { groups: ["group_2"] }),
+        ids: ["clt_2-length"],
+      }),
     ).toBeNull();
     // In canonical order: by timeline, then coordinate.
     const [first, second, origin, ...onClt3] = joined;
@@ -840,9 +849,9 @@ describe("groupstamps", () => {
       ...onClt3,
     ]);
     expect(origin?.id).toBe("origin");
-    expect(store.dispatch(remove(at("clt_3-origin")))).toBeNull();
+    expect(store.dispatchUnknown(remove(at("clt_3-origin")))).toBeNull();
     const removed = stamps();
-    expect(store.dispatch(set(at("clt_3"), { name: "Inner" }))).toBeNull();
+    expect(store.dispatchUnknown(set(at("clt_3"), { name: "Inner" }))).toBeNull();
     expect(stamps()).toEqual(removed);
   });
 

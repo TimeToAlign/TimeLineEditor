@@ -114,11 +114,11 @@ describe("generated command sequences", () => {
             into: {},
             block: { id: A, manifest: loadText(source), x: 0, y: 0 },
           };
-          expect(store.dispatch(first)).toBeNull();
-          expect(store.dispatch(addBlock(B, "bare.yaml"))).toBeNull();
+          expect(store.dispatchUnknown(first)).toBeNull();
+          expect(store.dispatchUnknown(addBlock(B, "bare.yaml"))).toBeNull();
           let applied = 0;
           for (const seed of seeds) {
-            if (store.dispatch(commandFor(store.view, [A, B], seed)) !== null) continue;
+            if (store.dispatchUnknown(commandFor(store.view, [A, B], seed)) !== null) continue;
             applied += 1;
             writesAsTheOracle(store.snapshot());
           }
@@ -373,7 +373,7 @@ function skeletonStore() {
     { view: createView(), journal: [], sessions: {} },
     { clock: testClock(), minter: createIdMinter({ seed: 20261129n }) },
   );
-  const added = store.dispatch({
+  const added = store.dispatchUnknown({
     type: "add",
     into: {},
     block: { id: A, manifest: { ...read }, x: 0, y: 0 },
@@ -399,9 +399,9 @@ describe("a workspace holding a skeleton of 4,959 timelines", () => {
   }, () => {
     const { store, move, rename } = skeletonStore();
     writesAsTheOracle(store.snapshot());
-    expect(store.dispatch(move)).toBeNull();
+    expect(store.dispatchUnknown(move)).toBeNull();
     writesAsTheOracle(store.snapshot());
-    expect(store.dispatch(rename)).toBeNull();
+    expect(store.dispatchUnknown(rename)).toBeNull();
     writesAsTheOracle(store.snapshot());
   });
 
@@ -415,9 +415,9 @@ describe("a workspace holding a skeleton of 4,959 timelines", () => {
       return dumps.mock.calls.length;
     };
     expect(calls(store.snapshot())).toBe(3);
-    expect(store.dispatch(move)).toBeNull();
+    expect(store.dispatchUnknown(move)).toBeNull();
     expect(calls(store.snapshot())).toBe(2);
-    expect(store.dispatch(rename)).toBeNull();
+    expect(store.dispatchUnknown(rename)).toBeNull();
     const renamed = store.snapshot();
     expect(calls(renamed)).toBe(3);
     expect(calls(renamed)).toBe(1);

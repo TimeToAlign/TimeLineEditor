@@ -38,7 +38,7 @@ function viewOf(name: string): View {
 function withManifestId(name: string, block: string, id: string): View {
   const store = storeOf(name);
   const manifest = { ...(store.view.blocks[block]?.manifest ?? {}), id };
-  const error = store.dispatch({
+  const error = store.dispatchUnknown({
     type: "set",
     changes: [{ target: { block }, values: { manifest } }],
   });
@@ -162,7 +162,7 @@ describe("inspectedSubject", () => {
 
   it("names a stored elision by its kind and its id, as it has no name", () => {
     const store = storeOf("bundles");
-    const error = store.dispatch({
+    const error = store.dispatchUnknown({
       type: "add",
       into: at("bmixed0000", { id: "score" }),
       elision: { start: [1, 1], end: [2, 1] },
@@ -176,7 +176,7 @@ describe("inspectedSubject", () => {
 
   it("names a measure map by its kind and its name or id", () => {
     const store = storeOf("small");
-    const error = store.dispatch({
+    const error = store.dispatchUnknown({
       type: "add",
       into: at("map0000000"),
       measure_map: { id: "bars", rows: [{ count: 1, qstamp: [0, 1] }] },

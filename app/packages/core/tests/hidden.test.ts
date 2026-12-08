@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "../src/commands/types.ts";
 import { isLoadError } from "../src/errors.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import type { Store } from "../src/workspace/store.ts";
@@ -7,7 +6,7 @@ import { createStore } from "../src/workspace/store.ts";
 import { createView } from "../src/workspace/view.ts";
 import { A, addBlock, block, key, load, testClock } from "./support.ts";
 
-const hide = (hidden: unknown): Command => ({
+const hide = (hidden: unknown): unknown => ({
   type: "set",
   changes: [{ target: { block: A }, values: { hidden } }],
 });
@@ -18,7 +17,7 @@ function bareStore(): Store {
     { view: createView(), journal: [], sessions: {} },
     { clock: testClock() },
   );
-  expect(store.dispatch(addBlock(A, "bare.yaml"))).toBeNull();
+  expect(store.dispatchUnknown(addBlock(A, "bare.yaml"))).toBeNull();
   return store;
 }
 
@@ -36,10 +35,10 @@ describe("a hidden block", () => {
     const store = bareStore();
     const shown = block(store.view);
     expect(Object.hasOwn(shown, "hidden")).toBe(false);
-    expect(store.dispatch(hide(true))).toBeNull();
+    expect(store.dispatchUnknown(hide(true))).toBeNull();
     expect(block(store.view)).toEqual({ ...shown, hidden: true });
     expect(store.journal).toHaveLength(2);
-    expect(store.dispatch(hide(false))).toBeNull();
+    expect(store.dispatchUnknown(hide(false))).toBeNull();
     expect(block(store.view)).toEqual(shown);
     expect(Object.hasOwn(block(store.view), "hidden")).toBe(false);
     expect(store.journal).toHaveLength(3);
@@ -50,7 +49,7 @@ describe("a hidden block", () => {
     const nothing = (value: boolean) => {
       const before = store.view;
       const entries = store.journal.length;
-      const refused = store.dispatch(hide(value));
+      const refused = store.dispatchUnknown(hide(value));
       expect(
         refused && { code: refused.code, path: refused.path, message: refused.message },
       ).toEqual({
@@ -62,15 +61,15 @@ describe("a hidden block", () => {
       expect(store.journal).toHaveLength(entries);
     };
     nothing(false);
-    expect(store.dispatch(hide(true))).toBeNull();
+    expect(store.dispatchUnknown(hide(true))).toBeNull();
     nothing(true);
   });
 
   it("is undone and redone", () => {
     const store = bareStore();
     const shown = block(store.view);
-    store.dispatch(hide(true));
-    store.dispatch(hide(false));
+    store.dispatchUnknown(hide(true));
+    store.dispatchUnknown(hide(false));
     store.undo();
     expect(block(store.view)).toEqual({ ...shown, hidden: true });
     store.undo();
@@ -86,7 +85,7 @@ describe("a hidden block", () => {
         { view: createView(), journal: [], sessions: {} },
         { clock: testClock() },
       );
-      const refused = store.dispatch({
+      const refused = store.dispatchUnknown({
         type: "add",
         into: {},
         block: { id: A, manifest: load("bare.yaml"), x: 0, y: 0, hidden },
@@ -104,7 +103,7 @@ describe("a hidden block", () => {
     ["null", null],
   ])("refuses %s", (_, value) => {
     const store = bareStore();
-    const refused = store.dispatch(hide(value));
+    const refused = store.dispatchUnknown(hide(value));
     expect(refused && { code: refused.code, path: refused.path, message: refused.message }).toEqual(
       {
         code: "invalid_value",
@@ -117,7 +116,7 @@ describe("a hidden block", () => {
   it("is never set by an element's editor, and is by the bundle's", () => {
     const store = bareStore();
     expect(store.open({ block: A, id: "bare" })).toBeNull();
-    const refused = store.dispatch(hide(true));
+    const refused = store.dispatchUnknown(hide(true));
     expect(refused && { code: refused.code, path: refused.path, message: refused.message }).toEqual(
       {
         code: "side_effect",
@@ -128,7 +127,7 @@ describe("a hidden block", () => {
     );
     store.cancel();
     expect(store.open({ block: A })).toBeNull();
-    expect(store.dispatch(hide(true))).toBeNull();
+    expect(store.dispatchUnknown(hide(true))).toBeNull();
     expect(block(store.view).hidden).toBe(true);
   });
 });
@@ -136,7 +135,7 @@ describe("a hidden block", () => {
 describe("hidden blocks in the workspace file", () => {
   it("round-trips a hidden block byte for byte", () => {
     const store = bareStore();
-    store.dispatch(hide(true));
+    store.dispatchUnknown(hide(true));
     const workspace = store.snapshot();
     const text = writeWorkspace(workspace);
     const read = readWorkspace(text);

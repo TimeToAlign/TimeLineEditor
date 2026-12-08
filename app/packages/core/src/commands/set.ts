@@ -112,7 +112,21 @@ import type {
 import { targetOf } from "./targets.ts";
 import { readDisplay, readGroupstamp, readTimestampCoordinate } from "./timestamps.ts";
 import { lengthProblem, moveTimeline, placeChild, setGroups } from "./topology.ts";
-import type { Change } from "./types.ts";
+import type {
+  AnchorValues,
+  BlockValues,
+  ChildValues,
+  ElisionValues,
+  GroupValues,
+  MatchStampValues,
+  MeasureMapValues,
+  ParsedChange,
+  TimelineValues,
+  TimestampValues,
+  ValuesOfKind,
+  VirtualValues,
+  WorkspaceValues,
+} from "./types.ts";
 
 /**
  * Set one property of `target` to `value`: the new view, or the refusal at
@@ -127,7 +141,12 @@ export type Setter<T extends Target> = (
   changes: ChangeSet,
 ) => View | CommandError;
 
-type Setters<T extends Target> = { readonly [property: string]: Setter<T> };
+/**
+ * The setters of a kind of target, one for each property its values `V`
+ * name (`ValuesOfKind`), so a property without a setter, or a setter of no
+ * property, does not compile.
+ */
+type Setters<T extends Target, V> = { readonly [P in keyof V]-?: Setter<T> };
 type Reader<T> = (value: unknown, path: readonly PathSegment[]) => T | Problem;
 /** A reader of each member of a `T`. */
 type Readers<T> = { readonly [M in keyof T]-?: Reader<T[M]> };
@@ -159,7 +178,7 @@ function readMembers<T>(
 
 // ---------------------------------------------------------------- workspace
 
-const WORKSPACE_SET: Setters<WorkspaceTarget> = {
+const WORKSPACE_SET: Setters<WorkspaceTarget, WorkspaceValues> = {
   /** The workspace's name, the default name of its file: a non-empty string. */
   name: (view, _, value, path, changes) => {
     const name = readName(value, path);
@@ -349,7 +368,7 @@ function regionDescribed(member: DescribingMember): Setter<EntryTarget> {
   };
 }
 
-const BLOCK_SET: Setters<BlockTarget> = {
+const BLOCK_SET: Setters<BlockTarget, BlockValues> = {
   /** The name of the block's manifest, its title; null for none. */
   name: (view, target, value, path, changes) => {
     const name = readNullableString(value, path);
@@ -668,7 +687,7 @@ function isStrings(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-const GROUP_SET: Setters<GroupTarget> = {
+const GROUP_SET: Setters<GroupTarget, GroupValues> = {
   /** The group's name; null for none. */
   name: (view, target, value, path, changes) => {
     const name = readNullableString(value, path);
@@ -723,7 +742,7 @@ function measureMapMember(member: string): Setter<MeasureMapTarget> {
   };
 }
 
-const MEASURE_MAP_SET: Setters<MeasureMapTarget> = {
+const MEASURE_MAP_SET: Setters<MeasureMapTarget, MeasureMapValues> = {
   name: measureMapMember("name"),
   meta: measureMapMember("meta"),
   rows: measureMapMember("rows"),
@@ -772,7 +791,7 @@ const setBandOrder: Setter<TimelineTarget | VirtualTarget> = (
     : problem(ErrorCode.invalidOrder, refused ?? "a band order is an array of strings", path);
 };
 
-const TIMELINE_SET: Setters<TimelineTarget> = {
+const TIMELINE_SET: Setters<TimelineTarget, TimelineValues> = {
   order: setBandOrder,
   name: (view, target, value, path, changes) => {
     const name = readNullableString(value, path);
@@ -850,9 +869,9 @@ const TIMELINE_SET: Setters<TimelineTarget> = {
   place: setPlace,
 };
 
-const ROOT_SET: Setters<TimelineTarget> = TIMELINE_SET;
+const ROOT_SET: Setters<TimelineTarget, TimelineValues> = TIMELINE_SET;
 
-const CHILD_SET: Setters<TimelineTarget> = {
+const CHILD_SET: Setters<TimelineTarget, ChildValues> = {
   ...TIMELINE_SET,
   offset: (view, target, value, path, changes) => {
     const { parent, timeline } = target.at;
@@ -995,7 +1014,9 @@ function entryWhole(kind: EntryKind, what: string): Setter<EntryTarget> {
   };
 }
 
-const ENTRY_SET: { readonly [kind in EntryTarget["kind"]]: Setters<EntryTarget> } = {
+const ENTRY_SET: {
+  readonly [kind in EntryTarget["kind"]]: Setters<EntryTarget, ValuesOfKind[kind]>;
+} = {
   map: {
     name: entryValue("map", "name", readNullableString),
     map: entryWhole("map", "a conversion map"),
@@ -1043,7 +1064,7 @@ function timestampChange(
   return withBlock(view, { ...block, manifest: withTimestamps(manifest, timestamps) });
 }
 
-const TIMESTAMP_SET: Setters<TimestampTarget> = {
+const TIMESTAMP_SET: Setters<TimestampTarget, TimestampValues> = {
   /**
    * The timestamp's name, which its label shows: a non-empty string; `null`
    * deletes the name of a match timestamp, the one kind a name is optional
@@ -1117,7 +1138,7 @@ function elisionChange(
   return withBlock(view, { ...block, manifest: withElisions(manifest, elisions) });
 }
 
-const ELISION_SET: Setters<ElisionTarget> = {
+const ELISION_SET: Setters<ElisionTarget, ElisionValues> = {
   /**
    * The elision's name, which its name label shows: a non-empty string;
    * `null` deletes it, so that the label shows the name of the timeline it
@@ -1186,7 +1207,7 @@ const ELISION_SET: Setters<ElisionTarget> = {
  * `start`. Checked once per change, so that one change may move both ends
  * of an elision past the other's old value.
  */
-export function changeProblem(view: View, change: Change): CommandError | undefined {
+export function changeProblem(view: View, change: ParsedChange): CommandError | undefined {
   const { target: address, values } = change;
   const end = Object.hasOwn(values, "end");
   if (!end && !Object.hasOwn(values, "start")) return undefined;
@@ -1224,7 +1245,7 @@ function withMatchStampAt(
 const anchorsById = (anchors: readonly AlignmentAnchor[]): AlignmentAnchor[] =>
   [...anchors].sort((left, right) => compareCodePoints(left.id, right.id));
 
-const MATCHSTAMP_SET: Setters<MatchStampTarget> = {
+const MATCHSTAMP_SET: Setters<MatchStampTarget, MatchStampValues> = {
   /** The MatchStamp's name, which its anchors showing `name` draw: a non-empty string. */
   name: (view, target, value, path, changes) => {
     const name = readName(value, path);
@@ -1263,7 +1284,7 @@ const MATCHSTAMP_SET: Setters<MatchStampTarget> = {
   },
 };
 
-const ANCHOR_SET: Setters<AnchorTarget> = {
+const ANCHOR_SET: Setters<AnchorTarget, AnchorValues> = {
   /** What of the anchor is drawn (`readDisplay` over `ANCHOR_DISPLAY`): stored in canonical order. */
   display: (view, target, value, path, changes) => {
     const display = readDisplay(value, ANCHOR_DISPLAY, path);
@@ -1285,7 +1306,7 @@ const ANCHOR_SET: Setters<AnchorTarget> = {
 
 // ---------------------------------------------------------------- virtual timelines
 
-const VIRTUAL_SET: Setters<VirtualTarget> = {
+const VIRTUAL_SET: Setters<VirtualTarget, VirtualValues> = {
   /** The virtual timeline's name; null for none. */
   name: (view, target, value, path, changes) =>
     setVirtualName(view, target.block, target.index, value, path, changes),
@@ -1302,7 +1323,9 @@ const VIRTUAL_SET: Setters<VirtualTarget> = {
 // ---------------------------------------------------------------- the table
 
 /** What a `set` may give each kind of target, by property. */
-export const SETTABLE: { readonly [kind in TargetKind]: Setters<TargetOfKind[kind]> } = {
+export const SETTABLE: {
+  readonly [kind in TargetKind]: Setters<TargetOfKind[kind], ValuesOfKind[kind]>;
+} = {
   workspace: WORKSPACE_SET,
   block: BLOCK_SET,
   group: GROUP_SET,
@@ -1317,6 +1340,14 @@ export const SETTABLE: { readonly [kind in TargetKind]: Setters<TargetOfKind[kin
   flow_map: FLOW_MAP_SET,
   virtual_timeline: VIRTUAL_SET,
 };
+
+/** The setter of `property` among `setters`, if it is one of their own properties. */
+function setterIn<T extends Target, V>(
+  setters: Setters<T, V>,
+  property: string,
+): Setter<T> | undefined {
+  return isMemberOf(setters, property) ? setters[property] : undefined;
+}
 
 /** The setter of `property` for `target`, bound to it. */
 function setterOf(
@@ -1337,32 +1368,34 @@ function setterOf(
           setter(view, bound, value, path, changes);
   switch (target.kind) {
     case "workspace":
-      return bind(SETTABLE.workspace[property], target);
+      return bind(setterIn(SETTABLE.workspace, property), target);
     case "block":
-      return bind(SETTABLE.block[property], target);
+      return bind(setterIn(SETTABLE.block, property), target);
     case "group":
-      return bind(SETTABLE.group[property], target);
+      return bind(setterIn(SETTABLE.group, property), target);
     case "measure_map":
-      return bind(SETTABLE.measure_map[property], target);
+      return bind(setterIn(SETTABLE.measure_map, property), target);
     case "root":
     case "child":
-      return bind(SETTABLE[target.kind][property], target);
+      return bind(setterIn(SETTABLE[target.kind], property), target);
     case "timestamp":
-      return bind(SETTABLE.timestamp[property], target);
+      return bind(setterIn(SETTABLE.timestamp, property), target);
     case "elision":
-      return bind(SETTABLE.elision[property], target);
+      return bind(setterIn(SETTABLE.elision, property), target);
     case "matchstamp":
-      return bind(SETTABLE.matchstamp[property], target);
+      return bind(setterIn(SETTABLE.matchstamp, property), target);
     case "anchor":
-      return bind(SETTABLE.anchor[property], target);
+      return bind(setterIn(SETTABLE.anchor, property), target);
     case "flow_map":
-      return bind(SETTABLE.flow_map[property], target);
+      return bind(setterIn(SETTABLE.flow_map, property), target);
     case "virtual_timeline":
-      return bind(SETTABLE.virtual_timeline[property], target);
+      return bind(setterIn(SETTABLE.virtual_timeline, property), target);
     case "map":
+      return bind(setterIn(SETTABLE.map, property), target);
     case "region":
+      return bind(setterIn(SETTABLE.region, property), target);
     case "flow_control":
-      return bind(SETTABLE[target.kind][property], target);
+      return bind(setterIn(SETTABLE.flow_control, property), target);
     default:
       return assertNever(target);
   }

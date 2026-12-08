@@ -98,7 +98,7 @@ describe("blocks hold any manifest", () => {
       { clock: testClock() },
     );
     for (const command of [addBlock(A, "bare.yaml"), addBlock(B, GROUP), addBlock(C, BUNDLE)]) {
-      expect(store.dispatch(command)).toBeNull();
+      expect(store.dispatchUnknown(command)).toBeNull();
     }
     const workspace = store.snapshot();
     const text = writeWorkspace(workspace);

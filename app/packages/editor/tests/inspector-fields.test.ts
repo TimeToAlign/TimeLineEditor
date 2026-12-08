@@ -113,7 +113,7 @@ describe("the name field", () => {
   it("names a measure map by its own address", () => {
     const store = storeOf();
     const bars = { id: "bars", rows: [{ count: 1, qstamp: [0, 1] }] };
-    const error = store.dispatch({ type: "add", into: { block: M }, measure_map: bars });
+    const error = store.dispatchUnknown({ type: "add", into: { block: M }, measure_map: bars });
     if (error !== null) throw new Error(error.message);
     expect(fieldOf(store, [{ id: "bars" }])).toEqual({
       target: { block: M, id: "bars" },
@@ -195,7 +195,7 @@ describe("the name field among named MatchStamps", () => {
     });
     if (command === null) throw new Error("no command");
     const entries = store.journal.length;
-    expect(store.dispatch(command)).toBe(null);
+    expect(store.dispatchUnknown(command)).toBe(null);
     expect(store.journal).toHaveLength(entries + 1);
     const stored = manifestOf(store)?.graphical?.timestamps?.find(
       (item) => item.id === "timestamp_3",
@@ -421,7 +421,7 @@ describe("the Properties panel", () => {
           { target: { block: M, id: "group_1" }, values: { place: { [property]: minimum + 10 } } },
         ],
       };
-      expect(store.dispatch(stated)).toBe(null);
+      expect(store.dispatchUnknown(stated)).toBe(null);
       const expected = placeEdit(
         store.view,
         addresses({ id: "group_1" }),

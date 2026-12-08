@@ -324,7 +324,7 @@ describe("the inspector component", () => {
     expect(switchHint()).toBe(null);
 
     type(textarea(), textarea().value.replace("  length: [8, 1]\n", "  length: [9, 1]\n"));
-    store.dispatch({
+    store.dispatchUnknown({
       type: "set",
       changes: [{ target: { block: A, id: "bare" }, values: { name: "Bye" } }],
     });
@@ -381,7 +381,10 @@ describe("the inspector component", () => {
 
   it("steps from the stored value, one set per step", () => {
     const store = storeOf();
-    store.dispatch({ type: "set", changes: [{ target: { block: A }, values: { x: 10.123 } }] });
+    store.dispatchUnknown({
+      type: "set",
+      changes: [{ target: { block: A }, values: { x: 10.123 } }],
+    });
     show(store, [{ block: A }]);
     const x = document.querySelector('input[name="x"]') as HTMLInputElement;
     expect(x.value).toBe("10.12");
@@ -586,7 +589,7 @@ describe("the inspector's tabs", () => {
     flushSync();
     type(textarea(), `${textarea().value}# edited\n`);
     const root = store.view.blocks[A]?.manifest.timelines[0]?.id;
-    store.dispatch({
+    store.dispatchUnknown({
       type: "set",
       changes: [{ target: { block: A, id: root }, values: { name: "Bye" } }],
     });
@@ -808,7 +811,7 @@ describe("a clean text", () => {
     const shown = textarea().value;
     const edited = shown.replace('"Bare"', '"Bared"');
     type(textarea(), edited);
-    store.dispatch({
+    store.dispatchUnknown({
       type: "set",
       changes: [{ target: { block: A, id: "bare" }, values: { name: "Bye" } }],
     });

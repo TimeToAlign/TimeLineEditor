@@ -626,7 +626,11 @@ describe("the table a manifest names", () => {
     for (const [id, name, x, y, index] of placed) {
       const manifest = { ...tableManifest(), name };
       expect(
-        opened.store.dispatch({ type: "add", into: {}, block: { id, manifest, x, y, index } }),
+        opened.store.dispatchUnknown({
+          type: "add",
+          into: {},
+          block: { id, manifest, x, y, index },
+        }),
       ).toBeNull();
     }
     await opened.loadNamedTables();
@@ -693,7 +697,7 @@ describe("no server reading a table", () => {
     ] as const) {
       const manifest = { ...tableManifest(), name };
       expect(
-        opened.store.dispatch({
+        opened.store.dispatchUnknown({
           type: "add",
           into: {},
           block: { id, manifest, x: 0, y: 0, index },
@@ -717,7 +721,7 @@ describe("no server reading a table", () => {
     const bare = loadManifest(fixtureText("bare"));
     if (isLoadError(bare)) throw new Error("bare is refused");
     expect(
-      opened.store.dispatch({
+      opened.store.dispatchUnknown({
         type: "add",
         into: {},
         block: { id: "000000000c", manifest: bare, x: 0, y: 0, index: "a2" },
@@ -1456,7 +1460,11 @@ describe("reads under way", () => {
   function addBlock(opened: WorkspaceSession, id: string, name: string, index: string): void {
     const manifest = { ...tableManifest(), name };
     expect(
-      opened.store.dispatch({ type: "add", into: {}, block: { id, manifest, x: 0, y: 0, index } }),
+      opened.store.dispatchUnknown({
+        type: "add",
+        into: {},
+        block: { id, manifest, x: 0, y: 0, index },
+      }),
     ).toBeNull();
   }
 
@@ -1633,7 +1641,7 @@ describe("a load that throws", () => {
     });
     const manifest = { ...tableManifest(), name: "A" };
     expect(
-      opened.store.dispatch({
+      opened.store.dispatchUnknown({
         type: "add",
         into: {},
         block: { id: "000000000a", manifest, x: 0, y: 0, index: "a0" },

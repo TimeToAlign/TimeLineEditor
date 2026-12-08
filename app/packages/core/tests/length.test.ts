@@ -153,7 +153,7 @@ describe("setting a length to and from null", () => {
   it("is undone like any other command", () => {
     const store = storeOf(viewOf([16, 1]));
     const before = store.view;
-    expect(store.dispatch(setLength(null))).toBeNull();
+    expect(store.dispatchUnknown(setLength(null))).toBeNull();
     expect(root(store.view).length).toBe(null);
     store.undo();
     expect(store.view).toBe(before);

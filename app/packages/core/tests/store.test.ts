@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SetCommand } from "../src/commands/types.ts";
+import type { Command, SetCommand } from "../src/commands/types.ts";
 import { JournalMismatchError } from "../src/errors.ts";
 import type { PathSegment } from "../src/json.ts";
 import { addressKey } from "../src/manifest/address.ts";
@@ -21,10 +21,10 @@ const move = (block: string, x: number): SetCommand => ({
 describe("the store", () => {
   it("stamps every accepted command with its author and time", () => {
     const store = createStore(empty(), { clock: testClock() });
-    expect(store.dispatch(addBlock(A, "bare.yaml"))).toBeNull();
-    expect(store.dispatch(move(A, 8))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(A, "bare.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(move(A, 8))).toBeNull();
     store.setAuthor("Ada");
-    expect(store.dispatch(move(A, 16))).toBeNull();
+    expect(store.dispatchUnknown(move(A, 16))).toBeNull();
     expect(store.journal.map(({ author, time }) => [author, time])).toEqual([
       ["Gerhardt", "2026-10-11T14:03:12.418Z"],
       ["Gerhardt", "2026-10-11T14:03:13.418Z"],
@@ -38,13 +38,13 @@ describe("the store", () => {
 
   it("journals nothing for a refused command and tells no listener", () => {
     const store = createStore(empty(), { clock: testClock() });
-    store.dispatch(addBlock(A, "bare.yaml"));
+    store.dispatchUnknown(addBlock(A, "bare.yaml"));
     const view = store.view;
     let calls = 0;
     store.subscribe(() => {
       calls += 1;
     });
-    expect(store.dispatch(move(B, 1))).toEqual({
+    expect(store.dispatchUnknown(move(B, 1))).toEqual({
       code: "unknown_target",
       message: `block '${B}' names nothing`,
       path: [`{"block":"${B}"}`],
@@ -52,7 +52,7 @@ describe("the store", () => {
     expect(store.view).toBe(view);
     expect(store.journal.length).toBe(1);
     expect(calls).toBe(0);
-    store.dispatch(move(A, 1));
+    store.dispatchUnknown(move(A, 1));
     expect(store.journal[1]?.time).toBe("2026-10-11T14:03:13.418Z");
   });
 
@@ -60,7 +60,7 @@ describe("the store", () => {
     const store = createStore(empty(), { clock: testClock() });
     const views: View[] = [store.view];
     for (const command of [addBlock(A, "bare.yaml"), move(A, 8), move(A, 16)]) {
-      store.dispatch(command);
+      store.dispatchUnknown(command);
       views.push(store.view);
     }
     const entries = [...store.journal];
@@ -82,7 +82,7 @@ describe("the store", () => {
     store.redo();
     expect(store.view).toBe(views[3]);
     store.undo();
-    store.dispatch(move(A, 4));
+    store.dispatchUnknown(move(A, 4));
     expect(store.canRedo).toBe(false);
   });
 
@@ -90,10 +90,10 @@ describe("the store", () => {
     expect([RECENT_VIEWS, VIEW_CHECKPOINT]).toEqual([64, 16]);
     const store = createStore(empty(), { clock: testClock() });
     const views: View[] = [store.view];
-    store.dispatch(addBlock(A, "bare.yaml"));
+    store.dispatchUnknown(addBlock(A, "bare.yaml"));
     views.push(store.view);
     for (let n = 1; n <= 200; n += 1) {
-      expect(store.dispatch(move(A, 8 * n))).toBeNull();
+      expect(store.dispatchUnknown(move(A, 8 * n))).toBeNull();
       views.push(store.view);
     }
     const kept = (k: number) => k === 0 || k >= 137 || (k <= 128 && k % 16 === 0);
@@ -119,7 +119,7 @@ describe("the store", () => {
     }
     expect(store.view.blocks[A]?.x).toBe(1600);
     expect(sameView(views[200] as View, views[201] as View)).toBe(false);
-    expect(store.dispatch(move(A, 4))).toBeNull();
+    expect(store.dispatchUnknown(move(A, 4))).toBeNull();
     expect(store.journal.length).toBe(202);
   });
 
@@ -127,7 +127,7 @@ describe("the store", () => {
     const first = createStore(empty(), { clock: testClock() });
     const views: View[] = [first.view];
     for (const command of [addBlock(A, "bare.yaml"), move(A, 8), move(A, 16)]) {
-      first.dispatch(command);
+      first.dispatchUnknown(command);
       views.push(first.view);
     }
     const second = createStore(first.snapshot());
@@ -144,20 +144,20 @@ describe("the store", () => {
     const store = createStore(empty(), { clock: testClock() });
     const seen: View[] = [];
     const unsubscribe = store.subscribe((view) => seen.push(view));
-    store.dispatch(addBlock(A, "bare.yaml"));
+    store.dispatchUnknown(addBlock(A, "bare.yaml"));
     store.undo();
     store.redo();
     expect(seen.length).toBe(3);
     expect(seen[0]).toBe(seen[2]);
     expect(seen[1]).toEqual(createView());
     unsubscribe();
-    store.dispatch(move(A, 2));
+    store.dispatchUnknown(move(A, 2));
     expect(seen.length).toBe(3);
   });
 
   it("counts the editors it opens", () => {
     const store = createStore(empty(), { clock: testClock() });
-    store.dispatch(addBlock(A, "bare.yaml"));
+    store.dispatchUnknown(addBlock(A, "bare.yaml"));
     expect(store.openings).toBe(0);
     expect(store.open({ block: A })).toBeNull();
     expect(store.open({ block: A, id: "bare" })).toBeNull();
@@ -176,7 +176,7 @@ describe("the values a command carries", () => {
     const store = createStore(empty(), { clock: testClock() });
     const manifest = load("bare.yaml");
     const add = { type: "add", into: {}, block: { id: A, manifest, x: 0, y: 0 } };
-    expect(store.dispatch(add)).toBeNull();
+    expect(store.dispatchUnknown(add)).toBeNull();
     expect(store.view.blocks[A]?.manifest).toBe(manifest);
     const [entry] = store.journal;
     if (entry === undefined || isSessionEntry(entry)) throw new Error("the add is a command entry");
@@ -185,7 +185,7 @@ describe("the values a command carries", () => {
     if (root === undefined) throw new Error("bare.yaml holds a root");
     const meta: Record<string, string> = { note: "kept" };
     const set = { type: "set", changes: [{ target: { block: A, id: root.id }, values: { meta } }] };
-    expect(store.dispatch(set)).toBeNull();
+    expect(store.dispatchUnknown(set)).toBeNull();
     expect(store.view.blocks[A]?.manifest.timelines[0]?.meta).toBe(meta);
     expect([manifest, root, meta].map(Object.isFrozen)).toEqual([true, true, true]);
     expect(() => {
@@ -199,7 +199,7 @@ describe("opening a workspace", () => {
   function written(): Workspace {
     const store = createStore(empty(), { clock: testClock() });
     for (const command of [addBlock(A, "bare.yaml"), move(A, 8), move(A, 16)]) {
-      store.dispatch(command);
+      store.dispatchUnknown(command);
     }
     return store.snapshot();
   }
@@ -262,7 +262,7 @@ describe("several commands as one step", () => {
   const at = (id: string): Address => ({ block: BUNDLE, id });
   const G1 = at("group_1");
   const G2 = at("group_2");
-  const rename = (id: string, name: string) => ({
+  const rename = (id: string, name: string): Command => ({
     type: "set",
     changes: [{ target: at(id), values: { name } }],
   });
@@ -272,7 +272,7 @@ describe("several commands as one step", () => {
   /** A store whose journal holds the `add` of block `bundle0001` holding `bundle_mixed.yaml`. */
   function mixed(): Store {
     const store = createStore(empty(), { clock: testClock() });
-    expect(store.dispatch(addBlock(BUNDLE, "bundles/bundle_mixed.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(BUNDLE, "bundles/bundle_mixed.yaml"))).toBeNull();
     return store;
   }
 
@@ -404,7 +404,7 @@ describe("several commands as one step", () => {
   it("is one step inside the flow-control editor of its own timeline", () => {
     const store = mixed();
     const score = at("score");
-    const barline = (quarter: number) => ({
+    const barline = (quarter: number): Command => ({
       type: "add",
       into: score,
       flow_control: { role: "barline", coordinate: [quarter, 1] },
@@ -420,7 +420,11 @@ describe("several commands as one step", () => {
   });
 
   /** The `add` of a region of quarters 0 to 4 into `score`. */
-  const region = { type: "add", into: at("score"), region: { start: [0, 1], end: [4, 1] } };
+  const region: Command = {
+    type: "add",
+    into: at("score"),
+    region: { start: [0, 1], end: [4, 1] },
+  };
 
   it("makes a later command from what the earlier ones made", () => {
     const store = mixed();
@@ -455,10 +459,10 @@ describe("several commands as one step", () => {
       path: [addressKey(at("nowhere"))],
     });
     expect(store.open(G2)).toBeNull();
-    expect(refusal(store.dispatch(region)).code).toBe("side_effect");
+    expect(refusal(store.dispatchUnknown(region)).code).toBe("side_effect");
     store.cancel();
     expect(store.minter().mint("region")).toBe(next);
-    expect(store.dispatch(region)).toBeNull();
+    expect(store.dispatchUnknown(region)).toBeNull();
     expect((store.journal.at(-1) as CommandEntry).command).toEqual({ ...region, ids: [next] });
   });
 });

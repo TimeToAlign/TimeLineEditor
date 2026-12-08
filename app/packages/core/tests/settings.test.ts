@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { parseJson } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import { apply } from "../src/commands/apply.ts";
-import type { Command, SetCommand } from "../src/commands/types.ts";
+import type { ParsedCommand, SetCommand } from "../src/commands/types.ts";
 import { isCommandError, isLoadError } from "../src/errors.ts";
 import { NEW_MANIFEST_FILE } from "../src/manifest/io.ts";
 import { outsideLocations, readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
@@ -36,7 +36,7 @@ function threeEntries(): { store: Store; reads: () => number } {
     },
   });
   for (const command of [addBlock(A, "bare.yaml"), move(A, 8), move(A, 16)]) {
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
   }
   return { store, reads: () => count };
 }
@@ -45,7 +45,7 @@ function threeEntries(): { store: Store; reads: () => number } {
 function addedBlock(store: Store, index: number): unknown {
   const entry = store.journal[index];
   if (entry === undefined || isSessionEntry(entry)) throw new Error("a command entry");
-  const command: Command = entry.command;
+  const command: ParsedCommand = entry.command;
   if (command.type !== "add") throw new Error("an add");
   return command.block;
 }
@@ -101,7 +101,7 @@ describe("workspace settings", () => {
     const { store } = threeEntries();
     const settings = store.view.settings;
     expect(
-      store.dispatch({
+      store.dispatchUnknown({
         type: "set",
         changes: [{ target: {}, values: { graphical: { rules: [RULE] } } }],
       }),
@@ -117,9 +117,9 @@ describe("workspace settings", () => {
 
   it("states every placement member in a journalled add, so a replay reads no setting", () => {
     const store = createStore(empty(), { clock: testClock() });
-    expect(store.dispatch(addBlock(A, "bare.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(A, "bare.yaml"))).toBeNull();
     expect(store.configure({ blockDefaults: { length: 600 } })).toBeNull();
-    expect(store.dispatch(addBlock(B, "bare.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(B, "bare.yaml"))).toBeNull();
     const placement = { scale: 1, spacing: 8, margin: 0, width: null, height: null };
     expect(addedBlock(store, 0)).toMatchObject({ ...placement, length: 400 });
     expect(addedBlock(store, 1)).toMatchObject({ ...placement, length: 600 });
@@ -132,7 +132,7 @@ describe("workspace settings", () => {
 
   it("applies a journalled add under any block defaults to the same block", () => {
     const store = createStore(empty(), { clock: testClock() });
-    expect(store.dispatch(addBlock(A, "bare.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(A, "bare.yaml"))).toBeNull();
     const entry = store.journal[0];
     if (entry === undefined || isSessionEntry(entry)) throw new Error("a command entry");
     const other = createView({
@@ -166,7 +166,7 @@ describe("workspace settings", () => {
     const add = addBlock(A, "bare.yaml");
     if (add.type !== "add") throw new Error("an add");
     const block = { ...(add.block as object), scale: 2 };
-    expect(store.dispatch({ ...add, block })).toBeNull();
+    expect(store.dispatchUnknown({ ...add, block })).toBeNull();
     expect(addedBlock(store, 0)).toMatchObject({ scale: 2, length: 400 });
     expect(store.view.blocks[A]?.scale).toBe(2);
   });
@@ -221,7 +221,7 @@ describe("workspace settings", () => {
   it("is accepted inside an editor, and leaves its session's entries", () => {
     const { store } = threeEntries();
     expect(store.open({ block: A })).toBeNull();
-    expect(store.dispatch(move(A, 24))).toBeNull();
+    expect(store.dispatchUnknown(move(A, 24))).toBeNull();
     const entries = store.entries;
     expect(store.configure({ granularity: { denominator: 5, decimals: 0 } })).toBeNull();
     expect(store.entries).toEqual(entries);
@@ -257,7 +257,7 @@ describe("how each block's manifest is written", () => {
 
   it("outlives its block, which undo takes away and redo brings back", () => {
     const store = createStore(empty(), { clock: testClock() });
-    expect(store.dispatch(addBlock(A, "bare.yaml"))).toBeNull();
+    expect(store.dispatchUnknown(addBlock(A, "bare.yaml"))).toBeNull();
     expect(store.configure({ manifests: { [A]: JSON_FILE } })).toBeNull();
     store.undo();
     expect(store.view.blocks[A]).toBeUndefined();

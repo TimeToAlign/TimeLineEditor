@@ -49,7 +49,7 @@ function refusedWith(view: View, command: object) {
 /** A store holding `bare.yaml` in block `A`, then renamed. */
 function renamed() {
   const store = storeOf(viewOf([A, "bare.yaml"]), { clock: testClock() });
-  expect(store.dispatch(rename("Eroica sketches"))).toBe(null);
+  expect(store.dispatchUnknown(rename("Eroica sketches"))).toBe(null);
   return store;
 }
 
@@ -99,7 +99,7 @@ describe("the workspace's name", () => {
 
   it("is reproduced after a rename back to untitled, saved and reopened", () => {
     const store = renamed();
-    expect(store.dispatch(rename("untitled"))).toBe(null);
+    expect(store.dispatchUnknown(rename("untitled"))).toBe(null);
     const text = writeWorkspace(store.snapshot());
     expect(text).toContain('\n  "name": "untitled",\n');
     const again = readWorkspace(text);
@@ -169,7 +169,7 @@ describe("the workspace's name", () => {
   it("is not changed by an editor", () => {
     const store = storeOf(viewOf([A, "bare.yaml"]));
     expect(store.open(BLOCK)).toBe(null);
-    const refused = store.dispatch(rename("Eroica sketches"));
+    const refused = store.dispatchUnknown(rename("Eroica sketches"));
     expect(refused === null ? null : { ...refused }).toEqual({
       code: "side_effect",
       message:

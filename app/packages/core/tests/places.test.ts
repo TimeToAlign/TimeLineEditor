@@ -270,10 +270,10 @@ describe("places, display orders and band orders, accepted", () => {
       into: {},
       block: { id: ID, manifest: load(BUNDLE), x: 0, y: 0 },
     };
-    expect(store.dispatch(add)).toBeNull();
+    expect(store.dispatchUnknown(add)).toBeNull();
     const before = store.view;
     const command = set("excerpt", { order: E });
-    expect(store.dispatch(command)).toBeNull();
+    expect(store.dispatchUnknown(command)).toBeNull();
     const done = store.view;
     expect(store.journal.slice(1)).toEqual([
       { command, author: "Gerhardt", time: "2026-10-11T14:03:13.418Z" },
@@ -514,9 +514,9 @@ describe("places, display orders and band orders, refused", () => {
       into: {},
       block: { id: ID, manifest: load("map.yaml"), x: 0, y: 0 },
     };
-    expect(store.dispatch(add)).toBeNull();
+    expect(store.dispatchUnknown(add)).toBeNull();
     const before = store.view;
-    expect(store.dispatch(set("phrase", { order: null }))).toEqual({
+    expect(store.dispatchUnknown(set("phrase", { order: null }))).toEqual({
       code: "invalid_value",
       message: "the command changes nothing",
       path: [where("phrase"), "order"],

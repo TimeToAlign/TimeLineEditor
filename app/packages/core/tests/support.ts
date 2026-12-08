@@ -359,7 +359,7 @@ export function storeOf(view: View, options: StoreOptions = {}): Store {
     height,
   } of blocks) {
     const block = { id, manifest, places, x, y, scale, length, spacing, margin, width, height };
-    const refused = store.dispatch({ type: "add", into: {}, block });
+    const refused = store.dispatchUnknown({ type: "add", into: {}, block });
     if (refused !== null) throw new Error(`${refused.code} at ${JSON.stringify(refused.path)}`);
   }
   return store;

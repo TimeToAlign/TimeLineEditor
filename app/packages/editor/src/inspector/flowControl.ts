@@ -29,6 +29,7 @@ import type {
   Block,
   ElementAddress,
   FlowControlElement,
+  JsonObject,
   Manifest,
   OpenEditor,
   ResolvedElement,
@@ -554,7 +555,7 @@ export interface FlowInput {
 }
 
 /** A flow-control element as an `add` carries it, without its ID. */
-type ElementValue = { readonly [key: string]: unknown };
+type ElementValue = JsonObject;
 
 /** The IDs core gave the elements of the earlier steps, by the steps' names. */
 type GivenIds = ReadonlyMap<string, string>;
