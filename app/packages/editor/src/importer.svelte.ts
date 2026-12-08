@@ -232,18 +232,19 @@ function statedName(value: unknown): string | null {
   return isJsonObject(value) && typeof value.name === "string" ? value.name : null;
 }
 
-/** What an import reads and changes of its session: the open store, the selection, the folders granted and the loads of tables. */
+/** What an import reads and changes of its session: the open store, the folders granted and the loads of tables. */
 export interface ImportHost {
   readonly store: Store;
-  selection: Selection;
   readonly folders: FolderGrants;
   readonly tableLoader: Pick<TableLoader, "readTables">;
 }
 
-/** What an `Importer` is made with: where it posts messages, and the canvas's pane. */
+/** What an `Importer` is made with: where it posts messages, how it selects, and the canvas's pane. */
 export interface ImporterOptions {
   /** Show a message at its level (`Messages.post`). */
   readonly post: Post;
+  /** Select `selection` in the session: the blocks an import added, or those holding what it left out. */
+  readonly select: (selection: Selection) => void;
   /** The canvas's pane, which a new block is placed by as the canvas draws it; without it, layout's default view. */
   readonly pane?: Pane | undefined;
 }
@@ -631,7 +632,7 @@ export class Importer {
     let holders = NOTHING_SELECTED;
     if (blocks.length > 0) {
       const shown = blocks.filter((block) => view.blocks[block]?.hidden !== true);
-      this.#host.selection = selectionOf(shown.map((block) => ({ block })));
+      this.#options.select(selectionOf(shown.map((block) => ({ block }))));
     } else if (left.held.length > 0) {
       const shown = left.held.filter(({ block }) => view.blocks[block]?.hidden !== true);
       holders = existing(
@@ -639,7 +640,7 @@ export class Importer {
         selectionOf(shown.map(({ block }) => ({ block }))),
         this.#host.store.editing.at(-1) ?? null,
       );
-      if (holders.size > 0) this.#host.selection = holders;
+      if (holders.size > 0) this.#options.select(holders);
     }
     if (blocks.length > 0 || left.held.length > 0) placing.canvas.focus();
     this.#sayLeft(left, holders);

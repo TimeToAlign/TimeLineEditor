@@ -226,7 +226,13 @@ export class WorkspaceSession {
       manifestOf: (block) => this.store.view.blocks[block]?.manifest,
       held: (block, loaded) => this.tableLoader.recordStacks(block, loaded),
     });
-    this.importer = new Importer(this, { post: options.post, pane: options.pane });
+    this.importer = new Importer(this, {
+      post: options.post,
+      select: (selection) => {
+        this.selection = selection;
+      },
+      pane: options.pane,
+    });
     this.exporter = new PackageExporter(this, {
       post: options.post,
       server: () => options.packages?.() ?? null,
