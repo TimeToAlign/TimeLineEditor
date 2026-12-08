@@ -2600,6 +2600,15 @@ or the exact code, path and message of the refusal, the view unchanged.
    timeline that is no segment line keeps the lock it states (the accept
    paths above add `bare`'s root, locked, as a child).
 
+## The typed command entry (`typed-commands.test.ts`)
+
+- A property named on `Object.prototype` is no property of any target: a
+  `set` of `{block: A}` (two blocks of `bare.yaml`) with `constructor`,
+  `toString`, `hasOwnProperty` or `__proto__` (an own member, as JSON gives
+  it), value `1`, is `unknown_property` at `[{block: A}, <property>]`,
+  message `block has no property <property>`; never `invalid_value`, never
+  thrown.
+
 ## Several roots and groups (`files.test.ts`)
 
 A manifest holds several root timelines and groups, so what core does for
