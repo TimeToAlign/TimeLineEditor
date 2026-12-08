@@ -205,6 +205,26 @@ workspace package does; the editor shell lists the names it links.
    same object), a float as its exact binary value (0.1 →
    3602879701896397/36028797018963968, −2.5 → −5/2).
 
+## Numbers on the canvas (`numbers.test.ts`)
+
+Every stored position and size is a multiple of a step: the grid's size
+when it snaps, else 1/2048, the metrics table's units per em, so text-derived
+edges at integer sizes and scales are stored bit-exact. Rounding is to
+the nearest multiple, halves towards +∞, never −0:
+
+| value | step | stored |
+|---|---|---|
+| 19 | 8 | 16 |
+| 20 | 8 | 24 (2.5 rounds up) |
+| −20 | 8 | −16 (−2.5 rounds up) |
+| −0.001 | 8 | 0, not −0 |
+| 19.999999999999943 | 1/2048 | 20 (the noise Svelte Flow writes) |
+| 478.5771484375 | 1/64 | 478.578125 |
+| 478.5771484375 | 1/2048 | 478.5771484375 (a multiple already) |
+| 101.3 | 1/2048 | 101.2998046875 |
+
+The floors of a resize are scale 1/8, length 8 and spacing 0, a gap.
+
 ## Manifest load and save (`manifest.test.ts`)
 
 Reading, writing, the canonical order and the defaults are
