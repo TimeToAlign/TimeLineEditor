@@ -142,15 +142,31 @@ function onkeydown(event: KeyboardEvent & { currentTarget: HTMLButtonElement }):
     background: var(--tilie-tint, #ececec);
   }
 
-  /* The chosen segment is filled with the accent's darker shade, white on it 6.5:1. */
+  /* The chosen segment is filled with the accent's darker shade, white on it 6.4:1. */
   .segment[aria-checked="true"] {
     background: var(--tilie-accent-text, #0b57d0);
     color: var(--tilie-surface, #fff);
   }
 
+  /*
+   * The keyboard focus is shown twice. The group is ringed outside its edge (it clips its
+   * segments, so a segment's own ring could not leave it), the ring's blue on the surface
+   * around it 3.6:1; and the focused segment is ringed inside, in the ring's blue on an
+   * unfilled segment, in white on the chosen one's fill (6.4:1), on which the blue would be
+   * 1.75:1. The roving tab stop puts the focus on the chosen segment.
+   */
+  .tilie-segments:has(.segment:focus-visible) {
+    outline: var(--tilie-focus-ring, 2px solid #0a84ff);
+    outline-offset: var(--tilie-focus-offset, 2px);
+  }
+
   .segment:focus-visible {
     outline: var(--tilie-focus-ring, 2px solid #0a84ff);
     outline-offset: calc(-1 * var(--tilie-focus-offset, 2px));
+  }
+
+  .segment[aria-checked="true"]:focus-visible {
+    outline-color: var(--tilie-surface, #fff);
   }
 
   /* Only a disabled control is faded; the chosen segment stays filled. */
