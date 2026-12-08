@@ -19,13 +19,12 @@ route then answers 501.
 from __future__ import annotations
 
 from fractions import Fraction
-from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter, Response
 
 from tilie_server.answers import JSON_ANSWER, answered, json_answer
-from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.manifests import PostedBody, Refusal, lacking, read_manifest
 from tilie_server.settings import API_PREFIX
 
 router = APIRouter()
@@ -62,11 +61,7 @@ def measure_map_class() -> Any:
     try:
         from timetoalign.timelines.structure import MeasureMap
     except ImportError as error:
-        message = (
-            f"the installed timetoalign {version('timetoalign')} cannot expand "
-            "measure maps"
-        )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoalign", "expand measure maps") from error
     return MeasureMap
 
 

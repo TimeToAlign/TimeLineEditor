@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import threading
 import warnings
 from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -16,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_match_claims import decoded
 
+import tilie_server.manifests
 import tilie_server.routers.claim_events
 import tilie_server.routers.claim_provenance
 import tilie_server.routers.flows
@@ -24,7 +27,7 @@ import tilie_server.routers.measure_maps
 import tilie_server.routers.packages
 from tilie_server.answers import WARNINGS_HEADER, Recorder, recording
 from tilie_server.app import create_app
-from tilie_server.manifests import Refusal
+from tilie_server.manifests import Refusal, lacking
 from tilie_server.settings import ServerSettings
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "record_answers.py"
@@ -232,3 +235,61 @@ def test_the_openapi_description_names_the_warnings(tmp_path: Path) -> None:
     for route in FILE_ROUTES:
         headers = paths[route]["post"]["responses"]["200"]["headers"]
         assert list(headers) == [WARNINGS_HEADER], route
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (KeyError("x"), "the server failed: KeyError: 'x'"),
+        (RuntimeError(), "the server failed: RuntimeError"),
+    ],
+    ids=["with text", "without text"],
+)
+def test_an_unexpected_failure_answers_its_class_and_text(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    message: str,
+) -> None:
+    def failing(_manifest: Any, _measure_map: Any) -> list[Any]:
+        raise error
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", failing
+    )
+    with caplog.at_level(logging.ERROR, logger="tilie_server"):
+        response = client(tmp_path).post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 500
+    assert response.json() == {"detail": {"path": [], "message": message}}
+    assert response.headers.get_list("referrer-policy") == ["no-referrer"]
+    (record,) = caplog.records
+    assert (record.name, record.levelno) == ("tilie_server", logging.ERROR)
+    assert record.exc_info is not None and record.exc_info[1] is error
+
+
+def test_a_missing_timetoalign_is_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def missing(name: str) -> str:
+        raise PackageNotFoundError(name)
+
+    monkeypatch.setattr(tilie_server.manifests, "version", missing)
+    health = client(tmp_path).get("/api/health", headers=AUTH)
+    assert health.status_code == 200
+    assert health.json()["timetoalign"] is None
+    refusal = lacking("timetoalign", "expand measure maps")
+    assert (refusal.status_code, refusal.message) == (
+        501,
+        "timetoalign is not installed, so the server cannot expand measure maps",
+    )
+
+
+def test_the_openapi_description_names_the_failure(tmp_path: Path) -> None:
+    paths = create_app(ServerSettings(HOST, PORT, TOKEN, tmp_path)).openapi()["paths"]
+    api = {route: methods for route, methods in paths.items() if "/api/" in route}
+    for route, methods in api.items():
+        for method, operation in methods.items():
+            failure = operation["responses"]["500"]["content"]["application/json"]
+            detail = failure["schema"]["properties"]["detail"]
+            assert detail["required"] == ["path", "message"], (method, route)

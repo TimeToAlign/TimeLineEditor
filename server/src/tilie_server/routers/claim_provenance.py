@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter
@@ -35,7 +34,7 @@ from tilie_server.answers import (
     file_answer_description,
     json_answer,
 )
-from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.manifests import PostedBody, Refusal, lacking, read_manifest
 from tilie_server.routers.match_claims import (
     PREFIX,
     ManifestRows,
@@ -70,11 +69,7 @@ def provenance_model() -> tuple[Any, Callable[[str, Any], str], Callable[[Any], 
         from timetoalign.alignment.filters import belief_context
         from timetoalign.core.provenance import Provenance, actor_iri
     except ImportError as error:
-        message = (
-            f"the installed timetoalign {version('timetoalign')} cannot record "
-            "provenance"
-        )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoalign", "record provenance") from error
     return Provenance, actor_iri, belief_context
 
 

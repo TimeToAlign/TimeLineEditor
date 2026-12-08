@@ -91,16 +91,16 @@ def create_app(
         docs_url=None,
         redoc_url=None,
     )
-    app.include_router(health_router)
-    app.include_router(measure_maps_router)
-    app.include_router(flows_router)
-    app.include_router(match_claims_router)
-    app.include_router(claim_provenance_router)
-    app.include_router(claim_events_router)
-    app.include_router(lookup_router)
-    app.include_router(packages_router)
+    app.include_router(health_router, responses=answers.FAILURE)
+    app.include_router(measure_maps_router, responses=answers.FAILURE)
+    app.include_router(flows_router, responses=answers.FAILURE)
+    app.include_router(match_claims_router, responses=answers.FAILURE)
+    app.include_router(claim_provenance_router, responses=answers.FAILURE)
+    app.include_router(claim_events_router, responses=answers.FAILURE)
+    app.include_router(lookup_router, responses=answers.FAILURE)
+    app.include_router(packages_router, responses=answers.FAILURE)
     if settings.files:
-        app.include_router(files_router)
+        app.include_router(files_router, responses=answers.FAILURE)
     else:
         # Without it a PUT to a file route would reach the editor's mount at
         # "/", which answers 405 to every method but GET and HEAD.
@@ -120,6 +120,8 @@ def create_app(
     # Resolved once, so a root given through a symbolic link holds its files.
     app.state.root = settings.root.resolve()
     mount_static(app, static_dir)
+    # Added first, so it is the innermost layer: the other layers see its 500.
+    app.add_middleware(answers.Failures)
     if settings.body_limit is not None:
         # Added before the guard, so it runs inside it: a foreign request is
         # refused for its origin before its body is looked at.

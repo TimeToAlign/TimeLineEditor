@@ -28,7 +28,6 @@ then answer 501.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter
@@ -41,7 +40,7 @@ from tilie_server.answers import (
     file_answer_description,
     json_answer,
 )
-from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.manifests import PostedBody, Refusal, lacking, read_manifest
 from tilie_server.routers.claim_provenance import (
     checked_actor,
     checked_date,
@@ -73,11 +72,7 @@ def flow_engine() -> tuple[Callable[..., Any], Callable[..., Any]]:
     try:
         from timetoalign.timelines.flow.engine import atomic_sections, play
     except ImportError as error:
-        message = (
-            f"the installed timetoalign {version('timetoalign')} cannot play "
-            "flow control"
-        )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoalign", "play flow control") from error
     return play, atomic_sections
 
 

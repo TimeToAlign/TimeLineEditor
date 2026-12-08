@@ -12,6 +12,11 @@ Parquet table, a zip) in the response header :data:`WARNINGS_HEADER`, the
 same list as JSON, so the file stays exactly what it is. A refusal carries
 no warnings.
 
+An exception no route expects is answered by :class:`Failures` as 500 with
+the body of a refusal, ``{"detail": {"path": [], "message"}}``, the message
+naming the exception's class and its text, so the editor shows what failed
+instead of a bare status; the traceback goes to the server's log.
+
 The routes compute on the framework's thread pool, several at once, and
 ``warnings.catch_warnings`` would replace the filters and the display of
 warnings for every thread while one request computes: two requests would
@@ -40,6 +45,7 @@ interpreter's own, which ignore ``DeprecationWarning`` outside
 from __future__ import annotations
 
 import json
+import logging
 import warnings
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -48,6 +54,7 @@ from typing import Any, TextIO, TypedDict, TypeVar
 
 from fastapi import Response
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tilie_server.manifests import Refusal
 
@@ -209,3 +216,75 @@ def file_answer_description(media_type: str) -> dict[int | str, dict[str, Any]]:
             },
         }
     }
+
+
+LOGGER = logging.getLogger("tilie_server")
+"""The server's own log; an unexpected failure's traceback is written to it."""
+
+FAILURE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["detail"],
+    "properties": {
+        "detail": {
+            "type": "object",
+            "required": ["path", "message"],
+            "properties": {
+                "path": {"type": "array", "maxItems": 0},
+                "message": {
+                    "type": "string",
+                    "description": "``the server failed: <class>: <text>``",
+                },
+            },
+        }
+    },
+}
+"""The JSON Schema of the answer to an unexpected failure."""
+
+FAILURE: dict[int | str, dict[str, Any]] = {
+    500: {
+        "description": "An unexpected failure, named by its class and text.",
+        "content": {"application/json": {"schema": FAILURE_SCHEMA}},
+    }
+}
+"""The OpenAPI description of the answer to an unexpected failure."""
+
+
+def failure_message(error: BaseException) -> str:
+    """The message answering an unexpected failure: its class and its text."""
+    text = str(error)
+    named = type(error).__name__ if not text else f"{type(error).__name__}: {text}"
+    return f"the server failed: {named}"
+
+
+class Failures:
+    """Answer an exception no route expects as a 500 the editor can read.
+
+    Runs inside the server's other layers, so the answer still passes the
+    referrer policy. An exception raised after the answer began is left to
+    the server, which can only end the connection then.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def sending(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, sending)
+        except Exception as error:
+            if started:
+                raise
+            LOGGER.exception("%s %s failed", scope["method"], scope["path"])
+            detail = {"path": [], "message": failure_message(error)}
+            answer = JSONResponse({"detail": detail}, status_code=500)
+            await answer(scope, receive, send)

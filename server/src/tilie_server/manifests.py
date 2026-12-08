@@ -77,6 +77,29 @@ takes it. The turn ends when the route function returns, before the answer
 is sent, so a client that reads slowly holds no computation's place."""
 
 
+def installed_version(package: str) -> str | None:
+    """The installed version of ``package``, ``None`` when it is not installed."""
+    try:
+        return version(package)
+    except PackageNotFoundError:
+        return None
+
+
+def lacking(package: str, ability: str) -> Refusal:
+    """The 501 refusal of a route whose ``package`` cannot do what it needs.
+
+    Args:
+        package: The distribution that lacks the module, e.g. ``"timetoalign"``.
+        ability: What the route cannot do without it, after "cannot".
+    """
+    installed = installed_version(package)
+    if installed is None:
+        message = f"{package} is not installed, so the server cannot {ability}"
+    else:
+        message = f"the installed {package} {installed} cannot {ability}"
+    return Refusal([], message, status_code=501)
+
+
 def manifest_reader() -> tuple[Callable[[str], Any], Callable[[Any], Any]]:
     """Return timetoshare's ``loads`` and ``with_bare_ids``.
 
@@ -86,15 +109,7 @@ def manifest_reader() -> tuple[Callable[[str], Any], Callable[[Any], Any]]:
     try:
         from timetoshare import loads, with_bare_ids
     except ImportError as error:
-        try:
-            installed = version("timetoshare")
-        except PackageNotFoundError:
-            message = "timetoshare is not installed, so manifest files cannot be read"
-        else:
-            message = (
-                f"the installed timetoshare {installed} cannot read manifest files"
-            )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoshare", "read manifest files") from error
     return loads, with_bare_ids
 
 

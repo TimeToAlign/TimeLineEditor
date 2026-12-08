@@ -38,7 +38,6 @@ import struct
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -46,7 +45,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
 from tilie_server.answers import RaisedWarning, answered
-from tilie_server.manifests import PostedBody, Refusal, read_manifest
+from tilie_server.manifests import PostedBody, Refusal, lacking, read_manifest
 from tilie_server.paths import write_placed
 from tilie_server.settings import API_PREFIX, size_named
 
@@ -219,21 +218,13 @@ def table_reader(
         import pyarrow.parquet as parquet
         import timetoshare.tables as tables
     except ImportError as error:
-        message = (
-            f"the installed timetoshare {version('timetoshare')} cannot check "
-            "MatchClaim tables"
-        )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoshare", "check MatchClaim tables") from error
     try:
         from timetoalign.alignment.claims import MatchClaimField
 
         from tilie_server.claim_columns import columns_of
     except ImportError as error:
-        message = (
-            f"the installed timetoalign {version('timetoalign')} cannot read "
-            "MatchClaim tables"
-        )
-        raise Refusal([], message, status_code=501) from error
+        raise lacking("timetoalign", "read MatchClaim tables") from error
 
     bounded = bounds.rows is not None or bounds.size is not None
 

@@ -446,6 +446,7 @@ def test_without_any_timetoshare_the_route_says_so(
     assert response.json() == {
         "detail": {
             "path": [],
-            "message": "timetoshare is not installed, so manifest files cannot be read",
+            "message": "timetoshare is not installed, so the server cannot read "
+            "manifest files",
         }
     }

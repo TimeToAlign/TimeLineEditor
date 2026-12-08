@@ -113,6 +113,26 @@ holds `"warnings": []` unless it names a warning.
   requires `warnings` with the schema above, and for every file route the
   `Tilie-Warnings` header.
 
+## Unexpected failures and missing packages
+
+- **No bare 500.** A route whose computation raises an exception it does
+  not expect (the measure-map expansion replaced by one raising
+  `KeyError("x")`, then one raising `RuntimeError()`) answers 500 with
+  exactly `{"detail": {"path": [], "message": "the server failed: KeyError:
+  'x'"}}`, and `... RuntimeError"` for the exception without text: the
+  refusal's form, which the client reads. No traceback is in the body; it
+  is logged once at level ERROR on the logger `tilie_server`, with the
+  exception attached. The answer carries `Referrer-Policy: no-referrer`
+  like every other.
+- **A missing package is named, never a second failure.** With the
+  installed metadata reporting no `timetoalign`, `GET /api/health` answers
+  200 with `"timetoalign": null`, and the 501 of a route lacking
+  timetoalign reads `timetoalign is not installed, so the server cannot
+  expand measure maps` (the installed version where there is one, as each
+  route section says).
+- **The description.** Every `/api/` route of the generated OpenAPI description
+  names the `500` answer with that body's schema.
+
 ## Public mode
 
 `tilie --public-host <host>` (the option repeatable) serves the editor to
@@ -476,8 +496,8 @@ anew answers `GET /api/health` 200, its `timetoshare` `null`, and every authoriz
 /api/measure-maps`, whatever its body, 501 `{"detail": {"path": [],
 "message": "the installed timetoshare <version> cannot read manifest
 files"}}`, the version being the installed package's; when no timetoshare
-is installed at all, the message is `timetoshare is not installed, so
-manifest files cannot be read`.
+is installed at all, the message is `timetoshare is not installed, so the
+server cannot read manifest files`.
 
 ## Flows
 
