@@ -1,12 +1,14 @@
 <script lang="ts">
 /**
  * The editing bar, shown while an editor is open: Done and Cancel for the
- * innermost editor, and the editing path, the open editors' names in
+ * innermost editor (`EditPair`, saying how many changes are not applied),
+ * and the editing path, the open editors' names in
  * opening order, a flow-control editor's as the flow control of its
  * timeline (`editorTitle`). Cancel asks first, just below itself, when the
  * editor holds a change.
  */
 import type { LiveStore } from "@timetoalign/tilie-arranger";
+import { EditPair } from "@timetoalign/tilie-arranger";
 import ConfirmDialog from "../ConfirmDialog.svelte";
 import { editorTitle } from "./words.ts";
 
@@ -36,8 +38,14 @@ async function cancel(): Promise<void> {
 
 {#if editing.length > 0}
   <div class="editing" role="group" aria-label="Editing">
-    <button type="button" class="done" onclick={() => live.store.done()}>Done</button>
-    <button type="button" class="cancel" bind:this={cancelButton} onclick={cancel}>Cancel</button>
+    <EditPair
+      keep="Done"
+      drop="Cancel"
+      onkeep={() => live.store.done()}
+      ondrop={cancel}
+      {changes}
+      bind:dropButton={cancelButton}
+    />
     <span class="label">Editing:</span>
     <ol aria-label="Editing path">
       {#each editing as editor (editor.session)}
@@ -57,32 +65,6 @@ async function cancel(): Promise<void> {
     padding: 0.35rem var(--tilie-space-3);
     border-bottom: 1px solid var(--tilie-border);
     font-size: var(--tilie-font-body);
-  }
-
-  button {
-    padding: var(--tilie-space-1) var(--tilie-space-2);
-    border: 1px solid transparent;
-    border-radius: var(--tilie-radius);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .done {
-    background: var(--tilie-success);
-    color: var(--tilie-surface);
-  }
-
-  .done:hover {
-    background: color-mix(in srgb, var(--tilie-success) 85%, black);
-  }
-
-  .cancel {
-    background: var(--tilie-danger);
-    color: var(--tilie-surface);
-  }
-
-  .cancel:hover {
-    background: color-mix(in srgb, var(--tilie-danger) 85%, black);
   }
 
   .label {

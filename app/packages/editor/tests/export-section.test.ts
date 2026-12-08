@@ -82,8 +82,15 @@ function button(name: string): HTMLButtonElement {
   return found;
 }
 
+/** The format segment `label` (SVG, PNG, TikZ); `undefined` where none is. */
+function segment(label: string): HTMLButtonElement | undefined {
+  return [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+    (radio) => radio.textContent === label,
+  );
+}
+
 function choose(label: string): void {
-  labelled(label).click();
+  (segment(label) ?? labelled(label)).click();
   flushSync();
 }
 
@@ -110,13 +117,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 describe("the export section", () => {
   it("switches between the formats' options", () => {
     show(storeOf("bare"));
-    const radios = [...document.querySelectorAll<HTMLInputElement>('[role="radiogroup"] input')];
-    expect(
-      radios.map((radio) => [radio.parentElement?.textContent?.trim(), radio.checked]),
-    ).toEqual([
-      ["SVG", true],
-      ["PNG", false],
-      ["TikZ", false],
+    const radios = [...document.querySelectorAll('[role="radiogroup"] [role="radio"]')];
+    expect(radios.map((radio) => [radio.textContent, radio.getAttribute("aria-checked")])).toEqual([
+      ["SVG", "true"],
+      ["PNG", "false"],
+      ["TikZ", "false"],
     ]);
     expect(labelled("Embed fonts").checked).toBe(false);
     expect(document.body.textContent).toContain("about 1 MB; looks the same in every viewer");
@@ -355,6 +360,9 @@ describe("the export section", () => {
     app = undefined;
     document.body.innerHTML = "";
     show(store, settings);
-    expect([labelled("PNG").checked, labelled("Scale (×)").value]).toEqual([true, "4"]);
+    expect([segment("PNG")?.getAttribute("aria-checked"), labelled("Scale (×)").value]).toEqual([
+      "true",
+      "4",
+    ]);
   });
 });

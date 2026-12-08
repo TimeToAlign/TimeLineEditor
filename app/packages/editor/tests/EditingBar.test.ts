@@ -75,6 +75,11 @@ function button(text: string, within: ParentNode = document): HTMLButtonElement 
   return found;
 }
 
+/** The line of the changes not applied, beside Done and Cancel; `null` where none shows. */
+function notApplied(): string | null {
+  return group()?.querySelector('[data-testid="not-applied"]')?.textContent ?? null;
+}
+
 function dialog(): HTMLDialogElement {
   const found = document.querySelector("dialog");
   if (found === null) throw new Error("no dialog");
@@ -114,17 +119,13 @@ describe("the editing bar", () => {
     const bars = document.querySelectorAll('[role="group"][aria-label="Editing"]');
     expect(bars.length).toBe(1);
     const shown = group() as HTMLElement;
-    const buttons = [...shown.querySelectorAll(":scope > button")];
-    expect(buttons.map((item) => item.textContent)).toEqual(["Done", "Cancel"]);
-    expect(buttons.map((item) => item.className.split(" ").includes("done"))).toEqual([
-      true,
-      false,
+    const buttons = [...shown.querySelectorAll("button")];
+    expect(buttons.map((item) => [item.textContent, item.dataset.variant])).toEqual([
+      ["Done", "primary"],
+      ["Cancel", "plain"],
     ]);
-    expect(buttons.map((item) => item.className.split(" ").includes("cancel"))).toEqual([
-      false,
-      true,
-    ]);
-    const label = buttons[1]?.nextElementSibling;
+    expect(notApplied()).toBeNull();
+    const label = buttons[1]?.parentElement?.nextElementSibling;
     expect(label?.textContent).toBe("Editing:");
     expect(label?.nextElementSibling?.tagName).toBe("OL");
     expect(label?.nextElementSibling?.getAttribute("aria-label")).toBe("Editing path");
@@ -264,7 +265,9 @@ describe("the editing bar", () => {
     show(store);
     open(store, address(A, "score"));
     rename(store, address(A, "score"), "S");
+    expect(notApplied()).toBe("1 change not applied");
     rename(store, address(A, "score"), "T");
+    expect(notApplied()).toBe("2 changes not applied");
 
     const question = await ask();
     expect(question.querySelector("p")?.textContent).toBe(

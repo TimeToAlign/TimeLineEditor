@@ -25,6 +25,11 @@ export {
 } from "./commands.ts";
 export type { Level, PlaceField, PlaceProperty, Subject } from "./containers.ts";
 export { fieldsOf, levelOf, resolveSelection } from "./containers.ts";
+export { default as Button } from "./controls/Button.svelte";
+export type { ButtonSize, ButtonVariant, Segment } from "./controls/buttons.ts";
+export { notAppliedText } from "./controls/buttons.ts";
+export { default as EditPair } from "./controls/EditPair.svelte";
+export { default as SegmentedControl } from "./controls/SegmentedControl.svelte";
 export type { KnotsOf, MeasureMapsAnswer } from "./coordinates.ts";
 export { namedPin, readsGroup, rereadPin, timelinePin } from "./coordinates.ts";
 export { drawingOf, nodePosition, styleLayers } from "./drawing.ts";

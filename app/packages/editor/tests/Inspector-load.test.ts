@@ -23,7 +23,7 @@ it("shows a failed codec import as an alert and keeps JSON working", async () =>
   const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
   tabs.find((tab) => tab.textContent === "Manifest")?.click();
   flushSync();
-  (document.querySelector('input[value="toml"]') as HTMLInputElement).click();
+  (document.querySelector('[role="radio"][value="toml"]') as HTMLButtonElement).click();
   flushSync();
   const failure = await loadCodec("toml").then(
     () => null,
@@ -36,7 +36,7 @@ it("shows a failed codec import as an alert and keeps JSON working", async () =>
     `TOML could not be loaded (${failure}).`,
   );
   expect(document.querySelector("textarea")).toBe(null);
-  (document.querySelector('input[value="json"]') as HTMLInputElement).click();
+  (document.querySelector('[role="radio"][value="json"]') as HTMLButtonElement).click();
   flushSync();
   expect(document.querySelector('[role="alert"]')).toBe(null);
   expect(document.querySelector("textarea")?.value.startsWith("{\n")).toBe(true);

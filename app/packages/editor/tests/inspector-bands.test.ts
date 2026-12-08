@@ -496,7 +496,7 @@ describe("the Properties panel of a band", () => {
 
   /** Choose JSON on the Manifest tab, the format these tests read (YAML is shown first). */
   function chooseJson(): void {
-    document.querySelector<HTMLInputElement>('input[value="json"]')?.click();
+    document.querySelector<HTMLButtonElement>('[role="radio"][value="json"]')?.click();
     flushSync();
   }
 

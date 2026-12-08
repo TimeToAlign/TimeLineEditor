@@ -1379,15 +1379,17 @@ describe("the format switch", () => {
   function group(label: string): unknown[] {
     const found = document.querySelector(`[role="radiogroup"][aria-label="${label}"]`);
     if (found === null) throw new Error(`no ${label}`);
-    const segments = [...found.querySelectorAll("label.segment")];
+    const segments = [...found.querySelectorAll('[role="radio"]')];
     return [
-      segments.map((segment) => segment.textContent?.trim()),
-      segments.find((segment) => segment.querySelector("input")?.checked)?.textContent?.trim(),
+      segments.map((segment) => segment.textContent),
+      segments.find((segment) => segment.getAttribute("aria-checked") === "true")?.textContent,
     ];
   }
 
   function choose(value: string): void {
-    find<HTMLInputElement>(`[aria-label="Timestamp format"] input[value="${value}"]`).click();
+    find<HTMLButtonElement>(
+      `[aria-label="Timestamp format"] [role="radio"][value="${value}"]`,
+    ).click();
     flushSync();
   }
 

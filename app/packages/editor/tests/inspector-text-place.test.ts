@@ -270,7 +270,7 @@ describe("the Manifest tab", () => {
     expect(marks()).toEqual([[62, 69]]);
     expect(area().scrollTop).toBe(1200);
 
-    (document.querySelector('input[value="json"]') as HTMLInputElement).click();
+    (document.querySelector('[role="radio"][value="json"]') as HTMLButtonElement).click();
     flushSync();
     expect(marks()).toEqual([[75, 85]]);
     expect(area().scrollTop).toBe(1460);

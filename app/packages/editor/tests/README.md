@@ -87,7 +87,11 @@ The store holds `bundle_mixed` in block `A`, `nested` in block `B` (no id,
 no name) and in block `C` `bundle_mixed` known only by its id `mixed` (its
 own and its group `group_2`'s names deleted). The bar renders nothing while
 no editor is open. With editors open it is one group "Editing" holding Done
-and Cancel, in that order, then "Editing:" and an ordered list "Editing
+and Cancel, in that order (the shared pair, "One look for confirming an
+edit": Done the `primary` button, Cancel a `plain` one, neither `danger`),
+beside them the line of the changes not applied as the store counts them
+("1 change not applied" after one renaming, "2 changes not applied" after
+two, no line without a change), then "Editing:" and an ordered list "Editing
 path" whose items are the open editors' names alone, outermost first, as
 "Words" defines them: `["Mixed", "Performance", "Score"]` for block `A`'s
 three editors, `["Anonymous bundle", "clt_1", "clt_3"]` for block `B`'s,
@@ -3956,7 +3960,8 @@ closing and reopening, nothing journalled.
    list. The chosen tab is kept while the selection changes, and an
    unapplied text survives a visit to Properties.
 7. **Apply and Revert are enabled exactly while the text differs from the
-   shown text,** in each of the four modes: disabled when shown, enabled by
+   shown text,** the shared pair (Apply `primary`, Revert `plain`), and
+   "Changes not applied" stands beside them exactly while they are enabled, in each of the four modes: disabled when shown, enabled by
    one typed character, disabled when it is deleted again or after Revert;
    a syntax error keeps both enabled; an accepted Apply disables both. The
    text state's rules hold through the component, a problem of writing
@@ -4637,8 +4642,10 @@ quotient shown (`7…/1…` or `≈`), the pin at 7/10 times 0.1's binary value
    one, whose text would be the value's again, only the value's button,
    writing `6.0` and `5760`; their cells stay, empty. A missing value has
    none.
-6. **The format switch** is one component in both tabs: a radio group of
-   segments, "Manifest format" with YAML, JSON, TOML, YAML chosen first, and "Timestamp
+6. **The format switch** is one component in both tabs, the shared
+   segmented control: a radio group of buttons of role `radio` (the
+   chosen one `aria-checked` "true", each button's `value` its format;
+   a press or the arrows choose), "Manifest format" with YAML, JSON, TOML, YAML chosen first, and "Timestamp
    format" with Editor, YAML, JSON, TOML, Editor chosen first. JSON, YAML and TOML show core's
    `timestampJson` of the pin through the Manifest tab's codecs: the JSON
    text is TimeToShare's pretty JSON (`dumps`) of that value (for Theme its
@@ -7327,8 +7334,9 @@ card cut above, whose derived stem is `Bare`:
 **The section** (`export-section.test.ts`), mounted alone in jsdom with a
 recording `post` in its context and the rasteriser and the bundled fonts
 replaced by stubs (jsdom decodes no image and has no canvas, so the
-rasterisation itself is left to the browser). The format switch is a
-radio group with SVG, PNG and TikZ, SVG checked; choosing PNG shows Scale,
+rasterisation itself is left to the browser). The format switch is the
+shared segmented control, a radio group of role `radio` buttons SVG, PNG
+and TikZ, SVG `aria-checked`; choosing PNG shows Scale,
 Width, Height and Resolution (dpi), all four linked inputs, prefilled for
 scale 2 from the page `page(placed, cut)` gives (`bare` alone, nothing
 selected, layout's default view: `1017 × 199`, 192 dpi), with the quick

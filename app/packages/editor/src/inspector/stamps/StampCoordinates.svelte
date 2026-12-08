@@ -15,8 +15,8 @@
  * (`claimed`) are set apart: the row bold and its group marked by a bar on
  * the left.
  */
+import { SegmentedControl } from "@timetoalign/tilie-arranger";
 import { postOf } from "../../messages.svelte.ts";
-import FormatSwitch from "../FormatSwitch.svelte";
 import type { Format, Text } from "../formats.svelte.ts";
 import { FORMAT_LABELS, FORMATS, isLoaded, loadCodec } from "../formats.svelte.ts";
 import type { StampGroup, Through } from "../matchstampLines.ts";
@@ -162,7 +162,7 @@ async function copy(copied: string, what: string): Promise<void> {
   {#if groups === null}
     <p class="hint" data-testid="{kind}-hint">{hint}</p>
   {:else}
-    <FormatSwitch options={SHOWN} bind:value={() => shown, choose} label={words.format} />
+    <SegmentedControl options={SHOWN} bind:value={() => shown, choose} label={words.format} />
     <p class={["status", status.refused ? "problem text-problem" : "hint"]} role="status"
       >{status.text}</p
     >

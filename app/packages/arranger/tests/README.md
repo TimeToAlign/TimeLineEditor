@@ -6376,6 +6376,48 @@ timeline list share; tests import everything else from its modules.
 `src` and `tests` strictly, and the workspace's dependency rules keep it
 on `writers`, `layout`, `core`, `svelte` and `@xyflow/svelte`.
 
+## The shared controls (`controls.svelte.test.ts`)
+
+The buttons, the pair that keeps or drops an edit and the segmented control
+are the arranger's, so that the canvas and the editor show one look. They
+are mounted in jsdom; what a test reads is what a user or assistive
+technology meets: the role, the accessible name, `aria-checked`, the
+variant a button declares (`data-variant`), the words shown, the value a
+press or a key hands over. A colour is not read: every colour is a token
+of the editor.
+
+1. **Button.** `variant` `primary`, `plain` and `danger` each render one
+   `<button type="button">` whose `data-variant` is that word and whose
+   class list holds it; without `variant` it is `plain`, without `size`
+   `regular`, `size: "small"` adds the class `small`, `wide` the class
+   `wide`. Attributes given pass through unchanged (`aria-label`
+   "Close the panel", `disabled`, `title`), the label is the children's
+   text alone ("New group"), and a press calls `onclick` once; a
+   disabled button calls nothing.
+2. **The words of an edit not applied** (`notAppliedText`): `1` reads
+   "1 change not applied", `2` "2 changes not applied", `"uncounted"`
+   "Changes not applied", `0` and `null` nothing (`null`).
+3. **The pair.** `keep` "Done" and `drop` "Cancel" render two buttons, in
+   that order, "Done" `primary` and "Cancel" `plain`, neither `danger`;
+   with `changes` 1 the line beside them reads "1 change not applied",
+   with 2 "2 changes not applied", with `"uncounted"` "Changes not
+   applied", with 0 or none no line. A press on Done calls `onkeep` once
+   and nothing else, on Cancel `ondrop` once; `keepDisabled` and
+   `dropDisabled` disable each alone. `dropButton` is bound to the Cancel
+   button, so its owner can ask beside it.
+4. **The segmented control** follows the WAI-ARIA radio group: one
+   `radiogroup` named by `label`, holding one button of role `radio` per
+   option, in order, its text the option's label, `aria-checked` "true" on
+   the chosen value's alone, `tabindex` 0 on the chosen one and -1 on every
+   other. With the options Editor, YAML, JSON, TOML and YAML chosen: a
+   press on JSON chooses `json` (the bound value and `onchoose`, once);
+   ArrowRight on the chosen YAML chooses JSON and moves focus to it,
+   ArrowDown likewise; ArrowLeft on Editor wraps to TOML, ArrowUp from
+   YAML chooses Editor; Home chooses Editor, End TOML. A refused option
+   (`refused` "needs a server") is disabled, titled "JSON: needs a server",
+   and skipped by the arrows (ArrowRight on YAML chooses TOML). `disabled`
+   disables every radio and no key chooses; the chosen one stays checked.
+
 ## The canvas components
 
 The components are mounted in jsdom with Svelte's `mount`, with the

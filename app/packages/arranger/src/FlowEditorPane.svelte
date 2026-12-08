@@ -30,6 +30,7 @@ import type { Drawing } from "@timetoalign/tilie-layout";
 import type { Viewport } from "@xyflow/svelte";
 import { ViewportPortal } from "@xyflow/svelte";
 import { isAffordance } from "./boxes.ts";
+import EditPair from "./controls/EditPair.svelte";
 import type { Draft, FlowEditorSession, FlowTarget } from "./flowEditor.svelte.ts";
 import type { Dragged, FlowEntry } from "./flowEditor.ts";
 import {
@@ -625,6 +626,10 @@ function focusInput(element: HTMLInputElement): void {
 }
 </script>
 
+{#snippet editPair()}
+  <EditPair keep="Done" drop="Cancel" size="small" onkeep={() => finish(true)} ondrop={() => finish(false)} />
+{/snippet}
+
 {#snippet gapControl()}
   <button type="button" onclick={addGap}>+ Gap</button>
   {#if gap !== null}
@@ -676,8 +681,7 @@ function focusInput(element: HTMLInputElement): void {
     <div class="head" style:height="{ROW_HEAD * s}px" style:padding-left="{pane.lineStart * s}px">
       {@render chips(row)}
       {#if own}
-        <button type="button" class="done" onclick={() => finish(true)}>Done</button>
-        <button type="button" class="cancel" onclick={() => finish(false)}>Cancel</button>
+        {@render editPair()}
         {@render gapControl()}
       {:else}
         {#if draft !== null}
@@ -794,8 +798,7 @@ function focusInput(element: HTMLInputElement): void {
           data-testid="flow-draft"
         >
           <div class="head" style:height="{ROW_HEAD * s}px" style:padding-left="{pane.lineStart * s}px">
-            <button type="button" class="done" onclick={() => finish(true)}>Done</button>
-            <button type="button" class="cancel" onclick={() => finish(false)}>Cancel</button>
+            {@render editPair()}
             {@render gapControl()}
           </div>
           <p class="hint" style:height="{EMPTY_DRAFT * s}px" style:padding-left="{pane.lineStart * s}px">
@@ -864,6 +867,8 @@ function focusInput(element: HTMLInputElement): void {
     border-radius: 4px;
     /* biome-ignore lint/a11y/useGenericFontNames: the pane's drawing is laid out with these faces' advances alone. */
     font-family: "TiLiE DejaVu Sans", "TiLiE Noto Music";
+    /* The shared small buttons take the pane's own size, which follows the canvas's zoom. */
+    --tilie-font-small: 1em;
   }
 
   ul {
@@ -1010,20 +1015,6 @@ function focusInput(element: HTMLInputElement): void {
   input:focus-visible {
     outline: 2px solid #0a84ff;
     outline-offset: 1px;
-  }
-
-  .done,
-  .done:hover {
-    border-color: transparent;
-    background: #1e7e34;
-    color: #fff;
-  }
-
-  .cancel,
-  .cancel:hover {
-    border-color: transparent;
-    background: #c62828;
-    color: #fff;
   }
 
   .chip {

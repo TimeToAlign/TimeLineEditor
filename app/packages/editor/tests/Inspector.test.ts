@@ -240,13 +240,13 @@ function button(name: string): HTMLButtonElement {
 /** Open the Manifest tab and choose JSON, the format the tests that edit the text type in (YAML is shown first). */
 function openJson(): void {
   openTab("Manifest");
-  (document.querySelector('input[value="json"]') as HTMLInputElement).click();
+  (document.querySelector('[role="radio"][value="json"]') as HTMLButtonElement).click();
   flushSync();
 }
 
 /** Choose YAML and wait until its codec is loaded and the text shown. */
 async function chooseYaml(): Promise<void> {
-  (document.querySelector('input[value="yaml"]') as HTMLInputElement).click();
+  (document.querySelector('[role="radio"][value="yaml"]') as HTMLButtonElement).click();
   flushSync();
   await loadCodec("yaml");
   flushSync();
@@ -272,7 +272,9 @@ describe("the inspector component", () => {
     const store = storeOf();
     show(store, [{ block: A }]);
     openTab("Manifest");
-    expect(document.querySelector<HTMLInputElement>('input[value="yaml"]')?.checked).toBe(true);
+    expect(
+      document.querySelector('[role="radio"][value="yaml"]')?.getAttribute("aria-checked"),
+    ).toBe("true");
     expect(document.querySelector(".loading")?.textContent).toBe("Loading YAML…");
     expect(document.querySelector("textarea")).toBe(null);
     await loadCodec("yaml");
@@ -304,8 +306,8 @@ describe("the inspector component", () => {
     ]);
     expect(
       [
-        ...document.querySelectorAll<HTMLInputElement>(
-          '.options input[type="radio"], .options input[type="checkbox"]',
+        ...document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+          '.options [role="radio"], .options input[type="checkbox"]',
         ),
       ].map((item) => item.disabled),
     ).toEqual([true, true, true, true, true]);
@@ -597,9 +599,9 @@ describe("the inspector's tabs", () => {
         ),
       ].map((item) => [item.tagName, item.labels?.[0]?.textContent?.trim() ?? item.textContent]),
     ).toEqual([
-      ["INPUT", "YAML"],
-      ["INPUT", "JSON"],
-      ["INPUT", "TOML"],
+      ["BUTTON", "YAML"],
+      ["BUTTON", "JSON"],
+      ["BUTTON", "TOML"],
       ["INPUT", "Include styling"],
       ["INPUT", "Minimal"],
       ["TEXTAREA", "Manifest (YAML)"],
@@ -716,8 +718,12 @@ describe("Apply and Revert", () => {
     ["minimal, styling included", { includeStyling: true, minimal: true }],
   ];
 
-  /** Apply's and Revert's `disabled`. */
-  const disabled = () => [button("Apply").disabled, button("Revert").disabled];
+  /** Apply's and Revert's `disabled`, and the line beside them while the text is not applied. */
+  const disabled = () => [
+    button("Apply").disabled,
+    button("Revert").disabled,
+    document.querySelector('[data-testid="not-applied"]')?.textContent ?? null,
+  ];
 
   /** The text of block B's stored manifest in JSON and `options`. */
   function storedText(store: Store, options: TextOptions): string {
@@ -738,31 +744,35 @@ describe("Apply and Revert", () => {
       if (!options.minimal) minimal.click();
       flushSync();
 
-      // 1. shown
+      // 1. shown, Apply as Done looks and Revert as Cancel does
+      expect([button("Apply").dataset.variant, button("Revert").dataset.variant]).toEqual([
+        "primary",
+        "plain",
+      ]);
       const shown = storedText(store, options);
       expect(textarea().value).toBe(shown);
       expect([shown.includes('"graphical"'), shown.includes('"is_segment_line"')]).toEqual([
         options.includeStyling,
         !options.minimal,
       ]);
-      expect(disabled()).toEqual([true, true]);
+      expect(disabled()).toEqual([true, true, null]);
 
       // 2. one character typed
       const edited = shown.replace('"name": "Score"', '"name": "Scores"');
       expect(edited.length).toBe(shown.length + 1);
       type(textarea(), edited);
-      expect(disabled()).toEqual([false, false]);
+      expect(disabled()).toEqual([false, false, "Changes not applied"]);
 
       // 3. deleted again
       type(textarea(), shown);
-      expect(disabled()).toEqual([true, true]);
+      expect(disabled()).toEqual([true, true, null]);
 
       // 4. typed again, then Revert
       type(textarea(), edited);
       button("Revert").click();
       flushSync();
       expect(textarea().value).toBe(shown);
-      expect(disabled()).toEqual([true, true]);
+      expect(disabled()).toEqual([true, true, null]);
       expect(store.journal).toHaveLength(2);
 
       // 5. a refused Apply
@@ -774,7 +784,7 @@ describe("Apply and Revert", () => {
         "syntax_error",
       ]);
       expect(textarea().value).toBe(broken);
-      expect(disabled()).toEqual([false, false]);
+      expect(disabled()).toEqual([false, false, "Changes not applied"]);
       expect(store.journal).toHaveLength(2);
 
       // 6. an accepted Apply
@@ -785,7 +795,7 @@ describe("Apply and Revert", () => {
       expect(store.view.blocks[B]?.manifest.timelines[0]?.name).toBe("Scores");
       expect(textarea().value).toBe(storedText(store, options));
       expect(problemItems()).toHaveLength(0);
-      expect(disabled()).toEqual([true, true]);
+      expect(disabled()).toEqual([true, true, null]);
     });
   }
 });
@@ -859,7 +869,7 @@ describe("a clean text", () => {
     const store = storeOfFixtures(manifest);
     show(store, [{ block: A }]);
     openTab("Manifest");
-    (document.querySelector('input[value="toml"]') as HTMLInputElement).click();
+    (document.querySelector('[role="radio"][value="toml"]') as HTMLButtonElement).click();
     flushSync();
     await loadCodec("toml");
     flushSync();

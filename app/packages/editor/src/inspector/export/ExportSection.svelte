@@ -8,12 +8,12 @@
  * until Export or Copy is pressed; the PNG size shown needs only the page's.
  */
 import type { LiveStore, Subject } from "@timetoalign/tilie-arranger";
+import { SegmentedControl } from "@timetoalign/tilie-arranger";
 import { assertNever } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { download } from "../../files.ts";
 import { messageOf, postOf } from "../../messages.svelte.ts";
 import { paneOf } from "../../pane.ts";
-import FormatSwitch from "../FormatSwitch.svelte";
 import { BUNDLED_FONTS } from "./fonts.ts";
 import { copyExport, type ExportFormat, exportFile, extensionOf, pageOf } from "./output.ts";
 import { type ExportScope, exportScope } from "./scope.ts";
@@ -193,7 +193,7 @@ function copied(): Promise<void> {
 
 <section class="area" aria-labelledby="{uid}-heading" aria-busy={busy} data-testid="export">
   <h3 id="{uid}-heading">Export</h3>
-  <FormatSwitch options={FORMATS} bind:value={settings.format} label="Format" />
+  <SegmentedControl options={FORMATS} bind:value={settings.format} label="Format" />
   <div class="line">
     <label for="{uid}-stem">File name</label>
     <span class="name">

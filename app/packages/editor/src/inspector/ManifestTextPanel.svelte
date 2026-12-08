@@ -13,6 +13,7 @@
  * line above it left in view (`scrollTopFor`).
  */
 import type { Subject } from "@timetoalign/tilie-arranger";
+import { EditPair, SegmentedControl } from "@timetoalign/tilie-arranger";
 import type { Block, Store, View } from "@timetoalign/tilie-core";
 import {
   manifestFileOf,
@@ -23,7 +24,6 @@ import {
 import type { FileForm } from "@timetoalign/timetoshare";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
-import FormatSwitch from "./FormatSwitch.svelte";
 import { FORMAT_LABELS, FORMATS, locateText } from "./formats.svelte.ts";
 import ManifestFileSwitches from "./ManifestFileSwitches.svelte";
 import type { ManifestText } from "./manifestText.svelte.ts";
@@ -107,7 +107,7 @@ function onTextKey(event: KeyboardEvent): void {
 </script>
 
 <div class="options">
-  <FormatSwitch
+  <SegmentedControl
     options={FORMATS.map((value) => ({ value, label: FORMAT_LABELS[value] }))}
     bind:value={manifest.format}
     label="Manifest format"
@@ -166,10 +166,15 @@ function onTextKey(event: KeyboardEvent): void {
   </div>
 
   <div class="actions">
-    <button type="button" onclick={() => manifest.apply(store)} disabled={!manifest.dirty}>Apply</button>
-    <button type="button" onclick={() => manifest.revert(block, options)} disabled={!manifest.dirty}
-      >Revert</button
-    >
+    <EditPair
+      keep="Apply"
+      drop="Revert"
+      onkeep={() => manifest.apply(store)}
+      ondrop={() => manifest.revert(block, options)}
+      keepDisabled={!manifest.dirty}
+      dropDisabled={!manifest.dirty}
+      changes={manifest.dirty ? "uncounted" : null}
+    />
   </div>
 
   <ProblemList
@@ -279,11 +284,6 @@ function onTextKey(event: KeyboardEvent): void {
   .actions {
     display: flex;
     gap: var(--tilie-space-2);
-  }
-
-  .actions button {
-    font: inherit;
-    padding: 0.15rem var(--tilie-space-3);
   }
 
   .warnings {
