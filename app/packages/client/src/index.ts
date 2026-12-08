@@ -529,11 +529,15 @@ export function connect({ url, token }: ConnectOptions): Server {
       );
     },
     async measureMaps(manifest) {
-      const response = await request("measure-maps", {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: manifest,
-      });
+      const response = await request(
+        "measure-maps",
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: manifest,
+        },
+        true,
+      );
       return answer(response, measureMapsOf, MALFORMED_MEASURE_MAPS);
     },
     async flows(manifest, timeline, options = {}) {

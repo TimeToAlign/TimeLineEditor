@@ -216,7 +216,24 @@ describe("measureMaps", () => {
     expect([error.code, error.status, error.message]).toEqual([
       "status",
       501,
-      "501 Not Implemented",
+      "the installed timetoalign 1.2.0 cannot expand measure maps",
+    ]);
+  });
+
+  it("rejects a refused manifest with the server's message and refusal", async () => {
+    const detail = {
+      path: ["measure_maps", 0],
+      message: "the MeasureMap 'measuremap_1' counts measure 3 twice",
+    };
+    stubFetch(async () =>
+      Response.json({ detail }, { status: 422, statusText: "Unprocessable Content" }),
+    );
+    const error = await rejection(connect({ url: "api/", token: "" }).measureMaps(manifestText));
+    expect([error.code, error.status, error.message, error.refusal]).toEqual([
+      "status",
+      422,
+      "the MeasureMap 'measuremap_1' counts measure 3 twice",
+      { ...detail, problems: [] },
     ]);
   });
 

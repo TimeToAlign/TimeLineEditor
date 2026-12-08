@@ -48,9 +48,19 @@ call or the exact result.
    TimeToShare fixture `group_measure_map`, four rows, is the case, and
    the server's recorded answer to that fixture resolves to the same
    list); an
-   answer outside 2xx rejects as for `health()`, so a server whose
-   timetoalign cannot expand measure maps (501) rejects with code `status`
-   and status 501, which the editor tells apart from an unreachable server;
+   answer outside 2xx rejects with code `status` and its status, so a
+   server whose timetoalign cannot expand measure maps (501) rejects with
+   status 501, which the editor tells apart from an unreachable server.
+   The route states why it refuses (`{"detail": {"path", "message"}}`),
+   and its message is the rejection's, as for the flow routes: the 501
+   with "the installed timetoalign 1.2.0 cannot expand measure maps"
+   rejects with that message, a 422 whose detail is `{path:
+   ["measure_maps", 0], message: "the MeasureMap 'measuremap_1' counts
+   measure 3 twice"}` rejects with that message and the refusal `{path:
+   ["measure_maps", 0], message: …, problems: []}`; an answer outside
+   2xx without such a body (no body) rejects with `<status> <status
+   text>`, "422 Unprocessable Content" (no recorded answer of the server
+   is a refusal, so these bodies are written in the test);
    a 2xx body not of that
    form (no `measure_maps` list, an entry without a string `id` or a `rows`
    list, a row whose `qstamp` is not a pair of safe integers or `null`, a
