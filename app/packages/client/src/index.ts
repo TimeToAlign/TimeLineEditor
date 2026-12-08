@@ -95,7 +95,8 @@ export interface ConnectOptions {
 export interface Health {
   readonly name: string;
   readonly version: string;
-  readonly timetoalign: string;
+  /** The version of timetoalign the server imports, `null` when it has none installed. */
+  readonly timetoalign: string | null;
   /**
    * The version of the timetoshare package the server imports, `null` when it
    * imports none; absent from the answer of a server that does not name it.
@@ -287,8 +288,8 @@ export interface Server extends FileServer {
 }
 
 /**
- * The message of a health answer that is not `{name, version, timetoalign}`, each a
- * string, with a `timetoshare` string or `null` and a `files` boolean if any.
+ * The message of a health answer that is not `{name, version, timetoalign}`, the
+ * first two strings and `timetoalign` a string or `null`, with a `timetoshare` string or `null` and a `files` boolean if any.
  */
 const MALFORMED_HEALTH = "the health answer is not a name, a version and a timetoalign version";
 
@@ -299,8 +300,8 @@ const HEALTH_TIMEOUT_MS = 10_000;
 const SILENT_HEALTH = "the server did not answer within 10 seconds";
 
 /**
- * Whether `value` is a health answer: an object whose three members are
- * strings, whose `timetoshare`, where it has one, is a string or `null`,
+ * Whether `value` is a health answer: an object whose `name` and `version`
+ * are strings, whose `timetoalign` is a string or `null`, whose `timetoshare`, where it has one, is a string or `null`,
  * and whose `files`, where it has one, is a boolean.
  */
 function isHealth(value: unknown): value is Health {
@@ -312,7 +313,7 @@ function isHealth(value: unknown): value is Health {
     "version" in value &&
     typeof value.version === "string" &&
     "timetoalign" in value &&
-    typeof value.timetoalign === "string" &&
+    (value.timetoalign === null || typeof value.timetoalign === "string") &&
     (!("timetoshare" in value) ||
       value.timetoshare === null ||
       typeof value.timetoshare === "string") &&

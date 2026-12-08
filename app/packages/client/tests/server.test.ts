@@ -66,6 +66,7 @@ describe("health", () => {
     ["a member no string", JSON.stringify({ ...health, version: 1 })],
     ["a list", JSON.stringify([health])],
     ["a timetoshare no string", JSON.stringify({ ...health, timetoshare: 2 })],
+    ["a timetoalign no string", JSON.stringify({ ...health, timetoalign: 1 })],
     ["a files string", JSON.stringify({ ...health, files: "false" })],
     ["a files null", JSON.stringify({ ...health, files: null })],
     ["null", "null"],
@@ -83,6 +84,14 @@ describe("health", () => {
   it("answers the three members alone", async () => {
     stubFetch(async () => Response.json({ ...health, extra: true }));
     expect(await connect({ url: "api/", token: "" }).health()).toStrictEqual(health);
+  });
+
+  it("answers a timetoalign of null as it is, the server importing none", async () => {
+    stubFetch(async () => Response.json({ ...health, timetoalign: null }));
+    expect(await connect({ url: "api/", token: "" }).health()).toStrictEqual({
+      ...health,
+      timetoalign: null,
+    });
   });
 
   it.each([

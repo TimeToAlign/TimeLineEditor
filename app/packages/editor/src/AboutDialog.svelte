@@ -28,11 +28,18 @@ const PACKAGES = [core, layout, writers, arranger, client];
 let dialog: HTMLDialogElement | undefined = $state();
 let closeButton: HTMLButtonElement | undefined = $state();
 
+/** The server's library, as its health names it: a version, or none installed. */
+const library = $derived(
+  health === null || health.timetoalign === null
+    ? "timetoalign not installed"
+    : `timetoalign ${health.timetoalign}`,
+);
+
 const server = $derived(
   !connected
     ? "no server"
     : health !== null
-      ? `${health.name} ${health.version} (timetoalign ${health.timetoalign})`
+      ? `${health.name} ${health.version} (${library})`
       : offline !== ""
         ? `offline: ${offline}`
         : "waiting for the server",

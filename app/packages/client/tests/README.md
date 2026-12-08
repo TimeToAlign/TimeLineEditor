@@ -32,7 +32,8 @@ call or the exact result.
    and the cause itself; an answer outside 2xx rejects with code `status`,
    the HTTP status and the message `<status> <status text>` (`502 Bad
    Gateway`, or `401` when the text is empty). A 2xx body that is not those
-   three strings (a member missing or no string, a list, `null`, text that
+   three members (a member missing, a `name` or `version` no string, a
+   `timetoalign` neither a string nor `null`, a list, `null`, text that
    is no JSON), whose `timetoshare` is neither a string nor `null`, or
    whose `files` is not a boolean (the string `"false"`, `null`) (2),
    rejects with code `status`, its status and the message "the health

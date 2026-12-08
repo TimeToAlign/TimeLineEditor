@@ -306,7 +306,8 @@ download writes exactly the given text; with File System Access a file is
 saved back into its handle, a save without one picks one, a cancelled
 picker gives nothing and any other failure is thrown. About shows
 "TimeLineEditor `<version>`" from the app's `package.json`, "tilie-server
-0.1.0 (timetoalign 1.2.0)" from the health, the installed TimeToShare's
+0.1.0 (timetoalign 1.2.0)" from the health ("tilie-server 0.1.0
+(timetoalign not installed)" when the health's `timetoalign` is `null`), the installed TimeToShare's
 version and schema version, the workspace packages and the link to
 `THIRD_PARTY_NOTICES.txt`; offline, "offline: " and the reason.
 

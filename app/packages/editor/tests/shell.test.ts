@@ -1283,6 +1283,14 @@ describe("the About pane", () => {
     expect(dialog.open).toBe(false);
   });
 
+  it("shows a server without timetoalign as such", async () => {
+    start(() => Response.json({ ...health, timetoalign: null }));
+    await vi.waitFor(() => expect(hook().health()).toEqual({ ...health, timetoalign: null }));
+    flushSync();
+    openAbout();
+    expect(shown("about-server")).toBe("tilie-server 0.1.0 (timetoalign not installed)");
+  });
+
   it("shows the server offline with the reason", async () => {
     start(() => new Response(null, { status: 502, statusText: "Bad Gateway" }));
     await vi.waitFor(() => expect(document.querySelectorAll("header .offline").length).toBe(1));
