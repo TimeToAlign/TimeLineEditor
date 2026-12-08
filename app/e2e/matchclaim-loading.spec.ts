@@ -261,7 +261,7 @@ test("the information on starting a server shows beside a warning in its own sty
       const style = getComputedStyle(element);
       return [style.borderTopColor, style.backgroundColor];
     });
-  expect(await colours(info)).toEqual(["rgb(122, 167, 217)", "rgb(238, 245, 253)"]);
+  expect(await colours(info)).toEqual(["rgb(10, 132, 255)", "rgb(232, 242, 255)"]);
   expect(await colours(warning)).toEqual(["rgb(201, 162, 39)", "rgb(255, 248, 225)"]);
   const [above, below] = [await warning.boundingBox(), await info.boundingBox()];
   if (above === null || below === null) throw new Error("a message is not shown");

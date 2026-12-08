@@ -789,7 +789,10 @@ exactly "Info: " and the how-to, and its alert announcer (`messages-alert`)
 exactly "Warning: Some addresses could not be selected."; both cards are
 visible, the information's card's top at or below the warning card's
 bottom (no overlap), the information's border and background
-`rgb(122, 167, 217)` and `rgb(238, 245, 253)`, the warning's
+`rgb(10, 132, 255)` and `rgb(232, 242, 255)` (the editor's tokens
+`--tilie-selection` #0a84ff and `--tilie-accent-tint` #e8f2ff, which the
+card has drawn since the editor's controls took their colours from its
+tokens), the warning's
 `rgb(201, 162, 39)` and `rgb(255, 248, 225)`. The clock run 1 ms less
 than the how-to's reading time on (the editor's `infoDurationOf`, read
 by the spec, never a number of its own), the information is still shown;
