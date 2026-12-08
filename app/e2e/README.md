@@ -2808,6 +2808,32 @@ its whole name in `data-whole`, `default`'s none; its `::after` content is
 `none` until the pointer is on the name, then the whole name on an opaque
 white face.
 
+**`name-flag.spec.ts`** (Chromium, Firefox, WebKit) proves that a cut
+name's flag is hoverable, dismissible and shown on focus (WCAG 1.4.13;
+Specs `card/editor`, "A cut name is shown whole on hover and focus"), on
+the start of `names.spec.ts`: `allegro_default`'s
+name cut, its whole text `Allegro, default · unfolded from Allegro con
+brio, the first movement of the sonata in full`. **Hover**: the canvas
+focused and nothing selected, the pointer 20 px into the name shows one
+flag; moved onto the flag's box 10 px left of its right edge, over the
+card's line and past the cut name, the flag stays, its text the whole
+name. Escape hides it; the pointer moved on the same name leaves it
+hidden; moved off the block and back onto the name, the flag shows again.
+**Focus**: the pointer off the block and `allegro_default` selected
+through the hook, no flag shows while the focus is outside the canvas;
+the canvas focused, one flag shows its whole name; the name part
+`{id: "allegro_default", part: ["name"]}` selected shows it too, and
+`allegro` selected shows `allegro`'s own cut name whole. Escape then hides
+the flag and clears the selection (the selection reads `[]`); selecting
+`allegro_default` again shows the flag, and blurring the canvas hides it.
+**The flow editor's rows**: the FlowMap `by_hand` also named "Practice: the
+opening four times, a breath, then the coda" and the editor of `allegro`
+opened as in `names.spec.ts`, the pointer off the pane: `by_hand`'s row
+carries the whole name as its accessible name (`aria-label`); its cut
+name's `::after` content is `none`, the whole name while the focus is on
+the row's "Place as card" button (the row itself takes no focus), and
+`none` again with the focus back on the canvas.
+
 **`embed.spec.ts`** (Chromium, Firefox, WebKit) proves the embed build in a
 host page it does not own. A route serves the host page at
 `http://host.test/` (its own margin, font and title "Host page", an input,
