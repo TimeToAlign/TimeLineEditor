@@ -5098,16 +5098,22 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    {block}, matchstamp: {name: "Climax", anchors: [[{timeline:
    "second-half", coordinate: [2, 1]}, {timeline: "performance",
    coordinate: 3.0}]], match_claims: ["claim_1"]}}` shows, without a
-   table, the groups "Second half" [`cmap_2` `3.0` s, `cmap_1` `2880`
+   table, the groups "Second half" [seconds `3.0` s, ticks `2880`
    ticks, coordinate `2` ♩: `score`'s two maps, which `second-half`
    inherits over its whole span (drawing.md section 6.4, Conversion maps),
    read at 2 + its offset 4, in the slots they take on `score`'s line],
-   "Score" [`cmap_2` `3.0` s, `cmap_1` `2880` ticks, coordinate `6` ♩: 2 + the
+   "Score" [seconds `3.0` s, ticks `2880` ticks, coordinate `6` ♩: 2 + the
    offset 4, its maps drawn above its line in the card the coordinate's
    line crosses (6 quarters at 120 to a minute, 6 × 480 ticks), as in the
-   Timestamp tab], "Performance" [`cmap_3` `132300` smp,
+   Timestamp tab], "Performance" [samples `132300` smp,
    3.0 × 44100, drawn above its line; coordinate `3.0` s], every field
-   disabled; and the
+   disabled. The maps are unnamed, so each map row is labelled by the unit
+   it converts to, as in the Timestamp tab, and its ID is the label's
+   title: the row labels' titles read `cmap_2`, `cmap_1`, none (the
+   coordinate), `cmap_2`, `cmap_1`, none, `cmap_3`, none. Every map row
+   in this section is labelled so (seconds `cmap_2`, ticks `cmap_1`,
+   samples `cmap_3`); before unnamed maps were labelled by their unit
+   these rows read the IDs. And the
    groups of its match timestamp on `second-half` (the first two) equal,
    heading for heading and row for row ([label, text, unit]), what the
    Timestamp tab shows for that match timestamp's own pin
@@ -5119,12 +5125,12 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
    {addresses: [{id: score, facet: conversion_maps}]}`, `set {display:
    none}`, block A), the MatchStamp "Turn" named by one `add` with the
    anchor [`score` `[6, 1]`, `performance` `3.0`] shows the groups "Second
-   half" [`cmap_2` `3.0` s, `cmap_1` `2880` ticks, coordinate `2` ♩: 6 −
+   half" [seconds `3.0` s, ticks `2880` ticks, coordinate `2` ♩: 6 −
    the offset 4, the child its line crosses, drawn above `score`'s line,
    so listed first; the maps it inherits drawn in its own band, which the
    rule hiding `score`'s band leaves], "Score" [coordinate `6` ♩;
    no `cmap_1`, `cmap_2` row: their band is not drawn], "Performance"
-   [`cmap_3` `132300` smp; coordinate `3.0` s];
+   [samples `132300` smp; coordinate `3.0` s];
    the groups of its match timestamp on `score` (the first two) equal what
    the Timestamp tab shows for that match timestamp's own pin. A builder
    anchoring on the timeline with all its maps and its ancestors alone
@@ -5199,21 +5205,21 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      bottom as core's `timestampRows` lists them, as [heading, through,
      caption, rows (label, text, disabled, unit)]. The coordinate on
      `score`, read from `turn_score`'s pin: "Second half" crossed
-     [`cmap_2` 3.0 s, `cmap_1` 2880 ticks, the maps it inherits, at 6;
+     [seconds 3.0 s, ticks 2880 ticks, the maps it inherits, at 6;
      2 ♩, 6 − its offset 4; drawn above `score`'s line]; "Score" claimed
      [6 ♩; no map row, its band is hidden]; "Performance" group "through group
-     'Performance'" [`cmap_3` 275625 smp = 6.25 × 44100, drawn above its
+     'Performance'" [samples 275625 smp = 6.25 × 44100, drawn above its
      line; 6.25 s = 6 × 12.5/12, the members' drawn ends]. The coordinate on `performance`, read
      from `turn_performance`'s pin: "Score" group "through group 'Performance'"
      [72/25 ♩ = 3.0 × 12/12.5; "Second half" is not listed, since 72/25
      lies before its offset 4, outside its span]; "Performance" claimed
-     [`cmap_3` 132300 smp; 3.0 s]. Bold: exactly the "coordinate" rows of
+     [samples 132300 smp; 3.0 s]. Bold: exactly the "coordinate" rows of
      "Score" in the first and of "Performance" in the second coordinate.
    - *The toggle.* Pressing `turn_performance`'s GroupStamp journals exactly
      `{type: "set", changes: [{target: {block, id: "turn_performance"},
      values: {groupstamp: false}}]}`; its toggle then shows not pressed,
      and the coordinate on `performance` lists "Performance" claimed alone
-     [`cmap_3` 132300 smp; 3.0 s], the first coordinate's groups unchanged.
+     [samples 132300 smp; 3.0 s], the first coordinate's groups unchanged.
    - *Both tabs alike.* The Timestamp tab showing `turn_score` lists, heading for
      heading and row for row ([label, text, unit]), the first coordinate's
      three groups.
@@ -5252,12 +5258,12 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      pressed (naming takes `turn_performance` as it is), the line "Score 5 ♩"
      pressed (naming adds a GroupStamp on `score` at 5), both disabled;
      the coordinate on `performance`, read without its group, lists
-     "Performance" claimed alone [`cmap_3` 132300 smp; 3.0 s], the last
+     "Performance" claimed alone [samples 132300 smp; 3.0 s], the last
      group of the Coordinates, after the coordinate on `score`, read
-     through the group: "Second half" crossed [`cmap_2` 2.5 s, `cmap_1`
+     through the group: "Second half" crossed [seconds 2.5 s, `cmap_1`
      2400 ticks, inherited, at 5; 1 ♩, 5 − its offset 4],
      "Score" claimed [5 ♩], "Performance" through group 'Performance'
-     [`cmap_3` 229688 smp: the float below times 44100 is 229687.5 in
+     [samples 229688 smp: the float below times 44100 is 229687.5 in
      binary64, a tie, which an int axis rounds to the even integer; 125/24
      s = 5 × 12.5/12, written as the float nearest it,
      5.208333333333333]. Naming it then stores

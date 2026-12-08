@@ -434,27 +434,32 @@ describe("Coordinates", () => {
       [
         "Second half",
         [
-          ["cmap_2", "3.0", true, "s"],
-          ["cmap_1", "2880", true, "ticks"],
+          ["seconds", "3.0", true, "s"],
+          ["ticks", "2880", true, "ticks"],
           ["coordinate", "2", true, "♩"],
         ],
       ],
       [
         "Score",
         [
-          ["cmap_2", "3.0", true, "s"],
-          ["cmap_1", "2880", true, "ticks"],
+          ["seconds", "3.0", true, "s"],
+          ["ticks", "2880", true, "ticks"],
           ["coordinate", "6", true, "♩"],
         ],
       ],
       [
         "Performance",
         [
-          ["cmap_3", "132300", true, "smp"],
+          ["samples", "132300", true, "smp"],
           ["coordinate", "3.0", true, "s"],
         ],
       ],
     ]);
+    // An unnamed map is labelled by the unit it converts to; its ID is the label's title.
+    const titles = [
+      ...(document.querySelector("section.coordinates")?.querySelectorAll('th[scope="row"]') ?? []),
+    ].map((th) => th.getAttribute("title"));
+    expect(titles).toEqual(["cmap_2", "cmap_1", null, "cmap_2", "cmap_1", null, "cmap_3", null]);
     unmountTab();
 
     expect(timestampTabGroups(store, "second-half")).toEqual(
@@ -499,8 +504,8 @@ describe("Coordinates", () => {
       [
         "Second half",
         [
-          ["cmap_2", "3.0", true, "s"],
-          ["cmap_1", "2880", true, "ticks"],
+          ["seconds", "3.0", true, "s"],
+          ["ticks", "2880", true, "ticks"],
           ["coordinate", "2", true, "♩"],
         ],
       ],
@@ -508,7 +513,7 @@ describe("Coordinates", () => {
       [
         "Performance",
         [
-          ["cmap_3", "132300", true, "smp"],
+          ["samples", "132300", true, "smp"],
           ["coordinate", "3.0", true, "s"],
         ],
       ],
@@ -886,8 +891,8 @@ describe("GroupStamps", () => {
       "crossed",
       "crossed by its line",
       [
-        ["cmap_2", "3.0", true, "s"],
-        ["cmap_1", "2880", true, "ticks"],
+        ["seconds", "3.0", true, "s"],
+        ["ticks", "2880", true, "ticks"],
         ["coordinate", "2", true, "♩"],
       ],
     ],
@@ -897,7 +902,7 @@ describe("GroupStamps", () => {
       "group",
       "through group 'Performance'",
       [
-        ["cmap_3", "275625", true, "smp"],
+        ["samples", "275625", true, "smp"],
         ["coordinate", "6.25", true, "s"],
       ],
     ],
@@ -907,7 +912,7 @@ describe("GroupStamps", () => {
     "claimed",
     "stated by MatchClaims",
     [
-      ["cmap_3", "132300", true, "smp"],
+      ["samples", "132300", true, "smp"],
       ["coordinate", "3.0", true, "s"],
     ],
   ];
@@ -1080,8 +1085,8 @@ describe("GroupStamps", () => {
         "crossed",
         "crossed by its line",
         [
-          ["cmap_2", "2.5", true, "s"],
-          ["cmap_1", "2400", true, "ticks"],
+          ["seconds", "2.5", true, "s"],
+          ["ticks", "2400", true, "ticks"],
           ["coordinate", "1", true, "♩"],
         ],
       ],
@@ -1091,7 +1096,7 @@ describe("GroupStamps", () => {
         "group",
         "through group 'Performance'",
         [
-          ["cmap_3", "229688", true, "smp"],
+          ["samples", "229688", true, "smp"],
           ["coordinate", "5.208333333333333", true, "s"],
         ],
       ],
