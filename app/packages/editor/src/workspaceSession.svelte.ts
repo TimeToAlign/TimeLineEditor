@@ -553,7 +553,10 @@ export class WorkspaceSession {
     }
     this.#unsubscribe();
     this.selection = NOTHING_SELECTED;
+    // A load under way stops at its next step (`#loadTables`); what was asked
+    // for the old workspace meanwhile is dropped, what is asked from now on runs.
     this.tables.clear();
+    this.#askedMeanwhile = null;
     // A workspace's folders are its own: the next one names its own, granted anew.
     this.#granted.clear();
     if (this.#runFolder !== null) this.#granted.set(this.#runFolder.name, this.#runFolder);
@@ -1192,9 +1195,12 @@ export class WorkspaceSession {
    * matches asks, `#loadShown`), else of the blocks `ids` (shown again).
    * While a load is under way it is kept for when that one settles
    * (`#askedMeanwhile`) and this resolves at once; the load under way then
-   * runs it, while Show matches is still on. What a load throws is posted
-   * once as an error ("The MatchClaim tables were not loaded: …"), so this
-   * never rejects.
+   * runs it, while Show matches is still on. Each round belongs to the
+   * workspace open when it began (the tables' `generation`): another
+   * workspace opened meanwhile stops it at its next step, saying nothing
+   * (`replace` drops what was asked for the old one meanwhile). What a load
+   * throws is posted once as an error ("The MatchClaim tables were not
+   * loaded: …"), so this never rejects.
    */
   async #loadTables(all: boolean, ids: readonly BlockId[]): Promise<void> {
     if (this.#loadingTables) {
@@ -1208,11 +1214,16 @@ export class WorkspaceSession {
     try {
       let next: { readonly all: boolean; readonly ids: readonly BlockId[] } | null = { all, ids };
       while (next !== null) {
+        const generation = this.tables.generation;
         try {
-          if (next.all) await this.#loadShown();
-          else await this.#loadTablesOf(next.ids);
+          if (next.all) await this.#loadShown(generation);
+          else await this.#loadTablesOf(next.ids, generation);
         } catch (error) {
-          this.#options.post("error", `The MatchClaim tables were not loaded: ${messageOf(error)}`);
+          if (this.tables.generation === generation)
+            this.#options.post(
+              "error",
+              `The MatchClaim tables were not loaded: ${messageOf(error)}`,
+            );
         }
         next = this.#askedMeanwhile;
         this.#askedMeanwhile = null;
@@ -1224,29 +1235,41 @@ export class WorkspaceSession {
     }
   }
 
-  /** What `loadNamedTables` does once no other load is under way. */
-  async #loadShown(): Promise<void> {
+  /**
+   * What `loadNamedTables` does once no other load is under way, as a round
+   * of the tables' `generation` `generation` (`#loadTablesOf`).
+   */
+  async #loadShown(generation: number): Promise<void> {
     if (this.tables.unavailable !== null) {
       if (!this.tables.waiting && (!this.#holdsTable() || this.#namesUnheldTable()))
         this.#options.post("info", HOW_TO_START_A_SERVER);
       return;
     }
-    await this.#loadTablesOf(shownBlocksInOrder(this.store.view).map(({ id }) => id));
-    if (!this.#holdsTable()) this.#options.post("info", NO_MATCHES);
+    await this.#loadTablesOf(
+      shownBlocksInOrder(this.store.view).map(({ id }) => id),
+      generation,
+    );
+    if (this.tables.generation === generation && !this.#holdsTable())
+      this.#options.post("info", NO_MATCHES);
   }
 
   /**
    * Load the tables the manifests of the blocks `ids` name, block after
    * block (`MatchClaimTables.loadNamed`), one question per folder not
-   * granted; what each load says is posted.
+   * granted; what each load says is posted. The blocks are those of the
+   * workspace open under the tables' `generation` `generation`: once
+   * another is opened the round stops, saying nothing more.
    */
-  async #loadTablesOf(ids: readonly BlockId[]): Promise<void> {
+  async #loadTablesOf(ids: readonly BlockId[], generation: number): Promise<void> {
     // One question per folder not granted: the blocks after the first in it wait for it.
     const asked = new Set<string>();
     for (const id of ids) {
+      if (this.tables.generation !== generation) return;
       const manifest = this.store.view.blocks[id]?.manifest;
       if (manifest === undefined) continue;
-      this.report(await this.tables.loadNamed(id, manifest, asked));
+      const messages = await this.tables.loadNamed(id, manifest, asked);
+      if (this.tables.generation !== generation) return;
+      this.report(messages);
     }
   }
 

@@ -5766,6 +5766,39 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      "Loaded the MatchClaims of mine.parquet."]]`. With Show matches turned
      off before A's read settles (`matchesShown` false), what was asked
      meanwhile is dropped: one question, one request, B holds nothing.
+   - **Another workspace opened during a load stops it.** Every load of
+     named tables runs as one round of the workspace open when it began:
+     the tables count every `clear` (`generation`), and a round, a
+     `loadNamed` and a question check that count before every step after
+     an await. A session opened on the workspace of blocks A and B (each
+     the table fixture's manifest under its name, in no folder, each
+     question answered `{file}` `mine.parquet`): Show matches waits on A's
+     read (one question, "A"; one request); the same workspace text is
+     opened again (`open`, so the new workspace has the same block IDs).
+     Once the old read is answered, the round stops: exactly one question
+     and one request in all, no block holds a table, nothing is pending,
+     and the session posted exactly `[]` (no "No MatchClaim table loaded."
+     about the new workspace, no "Loaded …" about the old one). Without the
+     check the round went on to block B of the new workspace (a second
+     question and request) and posted "No MatchClaim table loaded.". Show
+     matches turned on again after the reopening, while the old read
+     waits, returns at once and runs, once that read settles, for the new
+     workspace: questions exactly `["A", "A", "B"]`, three requests, A
+     and B both hold `mine.parquet`, and the session posted exactly two
+     `["info", "Loaded the MatchClaims of mine.parquet."]`. A question
+     open while another workspace is opened (`clear`) and answered
+     afterwards takes nothing: for the LayerIt manifest whose folder
+     `LayerIt` is not granted (9d), the folder question answered with a
+     folder holding the table grants nothing (the `grant` callback is
+     never called), reads nothing in it, sends no request, holds nothing,
+     and `loadNamed` says exactly `{informed: [], failed: []}`; the block
+     does not wait for the folder either (`loadWaiting("LayerIt")` after a
+     grant asks nothing and sends nothing). The table question answered
+     with a file (`mine.parquet`) after the `clear` likewise sends no
+     request and holds nothing, saying exactly `{informed: [], failed:
+     []}`; before, the read that followed the question counted the
+     workspaces only after it, so that file was held for the new
+     workspace's block of the same ID.
    - **The filter** (the Matchstamp tab mounted on a block holding no
      table): while the block's table is read, the status still says "No
      MatchClaim table loaded." (the block holds none), Load MatchClaims… is

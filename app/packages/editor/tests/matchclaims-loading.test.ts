@@ -1502,6 +1502,118 @@ describe("reads under way", () => {
       null,
     ]);
   });
+
+  /** The workspace of blocks A and B, each the table fixture's manifest under its name, in no folder. */
+  const A_AND_B = workspaceOf({ ...tableManifest(), name: "A" }, { ...tableManifest(), name: "B" });
+
+  it("stop a load once another workspace is opened, saying nothing about either", async () => {
+    const { server, requests, answer } = held();
+    const { opened, posted, questions } = showing(server);
+    expect(opened.open(A_AND_B)).toBe(null);
+    const blocks = Object.keys(opened.store.view.blocks);
+    const first = opened.loadNamedTables();
+    await requested(requests, 1);
+    expect(opened.open(A_AND_B)).toBe(null);
+    expect(Object.keys(opened.store.view.blocks)).toEqual(blocks);
+    answer(0);
+    await first;
+    expect(questions.map(({ manifest }) => manifest)).toEqual(["A"]);
+    expect(requests.length).toBe(1);
+    expect(opened.tables.blocks).toEqual([]);
+    expect(blocks.map((block) => opened.tables.pending(block))).toEqual([null, null]);
+    expect(posted).toEqual([]);
+  });
+
+  it("run Show matches turned on after another workspace was opened for that workspace", async () => {
+    const { server, requests, answer } = held();
+    const { opened, posted, questions } = showing(server);
+    expect(opened.open(A_AND_B)).toBe(null);
+    const first = opened.loadNamedTables();
+    await requested(requests, 1);
+    expect(opened.open(A_AND_B)).toBe(null);
+    await opened.loadNamedTables();
+    answer(0);
+    await requested(requests, 2);
+    answer(1);
+    await requested(requests, 3);
+    answer(2);
+    await first;
+    expect(questions.map(({ manifest }) => manifest)).toEqual(["A", "A", "B"]);
+    expect(
+      Object.keys(opened.store.view.blocks).map((block) => opened.tables.of(block)?.name),
+    ).toEqual(["mine.parquet", "mine.parquet"]);
+    expect(posted).toEqual([
+      ["info", "Loaded the MatchClaims of mine.parquet."],
+      ["info", "Loaded the MatchClaims of mine.parquet."],
+    ]);
+  });
+
+  /** A question the test answers by hand (`answer`), each asked recorded in `questions`. */
+  function askedOpen() {
+    const questions: TableRequest[] = [];
+    let settle: ((choice: TableChoice | null) => void) | null = null;
+    const ask: AskTables = (request) => {
+      questions.push(request);
+      return new Promise((resolve) => {
+        settle = resolve;
+      });
+    };
+    const answer = (choice: TableChoice | null) => {
+      if (settle === null) throw new Error("no question is open");
+      settle(choice);
+    };
+    return { ask, questions, answer };
+  }
+
+  it("take nothing from a question answered once another workspace is opened", async () => {
+    const TABLE_PATH = "story/step1.match_claims.parquet";
+    const LAYERIT = {
+      ...tableManifest(),
+      name: "LayerIt",
+      resources: (tableManifest().resources ?? []).map((resource) =>
+        resource.type === "MatchClaim"
+          ? { ...resource, url: "step1.match_claims.parquet" }
+          : resource,
+      ),
+    };
+    const none = { informed: [], failed: [] };
+
+    const { server, requests } = serving();
+    const read: string[] = [];
+    const chosen = heldFolder("LayerIt", { [TABLE_PATH]: MATCH_CLAIMS }, read);
+    const folderAsked = askedOpen();
+    const grants: [FolderSource, string][] = [];
+    const tables = new MatchClaimTables(server, {
+      ask: folderAsked.ask,
+      computes: () => true,
+      place: () => ({ missing: "LayerIt", path: "story/step1.yaml" }),
+      grant: (source, name) => void grants.push([source, name]),
+    });
+    const loading = tables.loadNamed("b", LAYERIT);
+    await vi.waitFor(() => expect(folderAsked.questions.length).toBe(1));
+    expect(folderAsked.questions[0]?.question.kind).toBe("folder");
+    tables.clear();
+    folderAsked.answer({ folder: chosen });
+    expect(await loading).toEqual(none);
+    expect([grants, read, requests.length, tables.of("b"), tables.pending("b")]).toEqual([
+      [],
+      [],
+      0,
+      null,
+      null,
+    ]);
+    expect(await tables.loadWaiting("LayerIt", () => LAYERIT)).toEqual(none);
+    expect([folderAsked.questions.length, requests.length]).toEqual([1, 0]);
+
+    const fileAsked = askedOpen();
+    const picked = answered(server, fileAsked.ask, inFolder({}));
+    const pickedLoading = picked.loadNamed("b", NAMED);
+    await vi.waitFor(() => expect(fileAsked.questions.length).toBe(1));
+    picked.clear();
+    fileAsked.answer({ file: new File([PARQUET], "mine.parquet") });
+    expect(await pickedLoading).toEqual(none);
+    expect([requests.length, picked.of("b"), picked.blocks]).toEqual([0, null, []]);
+  });
 });
 
 describe("a load that throws", () => {
