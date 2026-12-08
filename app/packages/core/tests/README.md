@@ -2602,6 +2602,33 @@ or the exact code, path and message of the refusal, the view unchanged.
 
 ## The typed command entry (`typed-commands.test.ts`)
 
+`Store.dispatch` takes a typed `Command`; what a type cannot state is
+refused when the command applies. The `@ts-expect-error` lines are checked
+by `pnpm typecheck`, which reads this directory (`tests/tsconfig.json`): a
+line that stops being a type error fails it.
+
+- A valid command of each type compiles as a `Command` and is accepted
+  through `dispatch` on a store of block `A` (`bare.yaml`): `addBlock(B,
+  "bare.yaml")`; `add` of the timestamp `{name: "Entry", coordinate: [4,
+  1]}` into `{block: A, id: "bare"}` with `ids: ["entry"]`; `set` of `{x:
+  40, hidden: false}` on `{block: A}`; `set` of `{name: "Start"}` on
+  `{block: A, id: "entry"}`; `style` of `{"stroke-width": 2}` on `{element:
+  "timeline"}` in `blocks: [A]`; `remove` of `{block: B}`. Every dispatch
+  gives `null`; then block `A` has `x` 40 and is the only block, its
+  timestamp `entry` is named `Start`, and its rules are exactly that one
+  rule.
+- Four commands are type errors and are refused at run time exactly:
+  a misspelled property (`{hiden: true}` on a block) `unknown_property` at
+  `[{block: A}, "hiden"]`; a value of the wrong type (`{x: "1"}` on a block)
+  `invalid_value` at `[{block: A}, "x"]`; an unknown command type (`move`)
+  `invalid_command` at `["type"]`; an `add` of an unknown kind (`colour`)
+  `invalid_command` at `["colour"]`.
+- A change mixing two kinds' values compiles: an address names its
+  target's kind only once it resolves, so `SetValues` is every kind's
+  values. `{x: 1, chunks: ["bare"]}` on `{block: A}` is refused whole when
+  it applies: `wrong_target_kind` at `[{block: A}, "chunks"]`, message
+  `chunks is a property of flow_map, not of block`, and the block's `x`
+  stays 0.
 - A property named on `Object.prototype` is no property of any target: a
   `set` of `{block: A}` (two blocks of `bare.yaml`) with `constructor`,
   `toString`, `hasOwnProperty` or `__proto__` (an own member, as JSON gives

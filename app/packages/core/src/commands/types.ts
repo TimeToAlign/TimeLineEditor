@@ -389,7 +389,13 @@ export interface ValuesOfKind {
   readonly virtual_timeline: VirtualValues;
 }
 
-/** The properties a `set` gives one target: those of one kind of target. */
+/**
+ * The properties a `set` gives one target: those of one kind of target.
+ * Since an address does not name its target's kind until it resolves, the
+ * type is the union of every kind's values, so a change mixing two kinds'
+ * properties compiles; it is refused when it applies (`unknown_property`
+ * or `wrong_target_kind` at the property's path).
+ */
 export type SetValues = ValuesOfKind[keyof ValuesOfKind];
 
 /**
