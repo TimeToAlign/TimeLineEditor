@@ -8,7 +8,6 @@
 import type { BlockId, View } from "@timetoalign/tilie-core";
 import { compareCodePoints } from "@timetoalign/tilie-core";
 import { SvelteMap } from "svelte/reactivity";
-import { openFolder, openZip } from "./files.ts";
 import type { BlockPlace } from "./matchClaims.svelte.ts";
 import type { FolderSource } from "./sources.ts";
 
@@ -53,16 +52,6 @@ export class FolderGrants {
   /** The source granted under the name `name`; `undefined` where none is. */
   get(name: string): FolderSource | undefined {
     return this.#granted.get(name);
-  }
-
-  /** Let the user choose a folder in the system's folder dialog (`openFolder`); `null` when they cancel. */
-  chooseFolder(): Promise<FolderSource | null> {
-    return openFolder();
-  }
-
-  /** Let the user choose a zip file packing a folder (`openZip`); `null` when they cancel. */
-  chooseZip(): Promise<FolderSource | null> {
-    return openZip();
   }
 
   /**

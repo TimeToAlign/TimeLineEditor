@@ -12,7 +12,15 @@ import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "./ConfirmDialog.svelte";
 import type { Example } from "./examples.ts";
 import type { Opened } from "./files.ts";
-import { isMatchClaimTable, isWorkspaceFile, OPENABLE_FILE, openFiles, UNTITLED } from "./files.ts";
+import {
+  isMatchClaimTable,
+  isWorkspaceFile,
+  OPENABLE_FILE,
+  openFiles,
+  openFolder,
+  openZip,
+  UNTITLED,
+} from "./files.ts";
 import type { Candidate, ImportChoice, ImportTarget } from "./importer.svelte.ts";
 import { withoutOpen } from "./importer.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
@@ -195,7 +203,7 @@ export class WorkspaceOpener {
   /** Let the viewer choose a folder in the system's folder dialog and import from it (`importFrom`). */
   async openFolder(): Promise<void> {
     try {
-      const source = await this.#session.folders.chooseFolder();
+      const source = await openFolder();
       if (source !== null)
         await this.#importFrom(await this.#session.importer.scan([source], []), source.name);
     } catch (error) {
@@ -253,10 +261,7 @@ export class WorkspaceOpener {
       );
       if (answer !== "Choose folder…" && answer !== "Choose zip file…") return;
       try {
-        const source =
-          answer === "Choose folder…"
-            ? await this.#session.folders.chooseFolder()
-            : await this.#session.folders.chooseZip();
+        const source = answer === "Choose folder…" ? await openFolder() : await openZip();
         if (source === null) return;
         this.#session.folders.grant(source, name);
       } catch (error) {
