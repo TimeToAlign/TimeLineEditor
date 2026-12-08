@@ -126,50 +126,39 @@ let shortcutsDialog: ReturnType<typeof ShortcutsDialog> | undefined = $state();
 
 /**
  * The dialogs a user opens rarely, each loaded with its module when first
- * wanted (`opened`), so that none weighs on the editor's first load.
+ * wanted (`OnDemand.opened`), so that none weighs on the editor's first
+ * load; a failed load posts its error once.
  */
+const dialogFailed = (text: string) => post("error", text);
 const dialogs = {
-  tables: new OnDemand<typeof TablesDialog>(() => import("./TablesDialog.svelte")),
-  import: new OnDemand<typeof ImportDialog>(() => import("./ImportDialog.svelte")),
-  export: new OnDemand<typeof ExportDialog>(() => import("./ExportDialog.svelte")),
-  user: new OnDemand<typeof UserDialog>(() => import("./UserDialog.svelte")),
-  profiles: new OnDemand<typeof ProfilesDialog>(() => import("./profiles/ProfilesDialog.svelte")),
-  shortcuts: new OnDemand<typeof ShortcutsDialog>(() => import("./ShortcutsDialog.svelte")),
-  about: new OnDemand<typeof AboutDialog>(() => import("./AboutDialog.svelte")),
+  tables: new OnDemand<typeof TablesDialog>(() => import("./TablesDialog.svelte"), dialogFailed),
+  import: new OnDemand<typeof ImportDialog>(() => import("./ImportDialog.svelte"), dialogFailed),
+  export: new OnDemand<typeof ExportDialog>(() => import("./ExportDialog.svelte"), dialogFailed),
+  user: new OnDemand<typeof UserDialog>(() => import("./UserDialog.svelte"), dialogFailed),
+  profiles: new OnDemand<typeof ProfilesDialog>(
+    () => import("./profiles/ProfilesDialog.svelte"),
+    dialogFailed,
+  ),
+  shortcuts: new OnDemand<typeof ShortcutsDialog>(
+    () => import("./ShortcutsDialog.svelte"),
+    dialogFailed,
+  ),
+  about: new OnDemand<typeof AboutDialog>(() => import("./AboutDialog.svelte"), dialogFailed),
 };
-
-/**
- * The mounted dialog `handle` reads (its `bind:this`), once `dialog`'s module
- * is loaded and the dialog mounted; `undefined`, with an error posted, when
- * the module cannot be loaded.
- */
-async function opened<C, H>(
-  dialog: OnDemand<C>,
-  handle: () => H | undefined,
-): Promise<H | undefined> {
-  try {
-    await dialog.ready();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    post("error", `The dialog could not be loaded: ${reason}`);
-    return undefined;
-  }
-  return handle();
-}
 
 /** Type profiles…: the profiles dialog. */
 async function showProfiles(): Promise<void> {
-  (await opened(dialogs.profiles, () => profilesDialog))?.open();
+  (await dialogs.profiles.opened(() => profilesDialog))?.open();
 }
 
 /** Keyboard shortcuts…: the list of shortcuts. */
 async function showShortcuts(): Promise<void> {
-  await (await opened(dialogs.shortcuts, () => shortcutsDialog))?.open();
+  await (await dialogs.shortcuts.opened(() => shortcutsDialog))?.open();
 }
 
 /** The header's About button: the About pane. */
 async function showAbout(): Promise<void> {
-  (await opened(dialogs.about, () => about))?.open();
+  (await dialogs.about.opened(() => about))?.open();
 }
 
 // --- Messages ---------------------------------------------------------------
@@ -212,7 +201,7 @@ const user = new UserState(
 
 /** Ask for the user's name and iD; a saved answer becomes the user and the open store's author. */
 async function askUser(): Promise<void> {
-  const answer = (await (await opened(dialogs.user, () => userDialog))?.ask(user.user)) ?? null;
+  const answer = (await (await dialogs.user.opened(() => userDialog))?.ask(user.user)) ?? null;
   if (answer === null) return;
   user.set(answer);
   session.store.setAuthor(answer.name);
@@ -294,7 +283,7 @@ const session = new WorkspaceSession({
   post,
   matchClaims: client,
   askTables: async (request) =>
-    (await (await opened(dialogs.tables, () => tablesDialog))?.ask(request)) ?? null,
+    (await (await dialogs.tables.opened(() => tablesDialog))?.ask(request)) ?? null,
   // Read when matches are asked for, after the health check below was started:
   // the tables read through the server once it answered.
   computes: () => health !== null,
@@ -375,7 +364,7 @@ const opener = new WorkspaceOpener(session, {
   post,
   ask,
   chooseImports: async (choice) =>
-    (await (await opened(dialogs.import, () => importDialog))?.ask(choice)) ?? null,
+    (await (await dialogs.import.opened(() => importDialog))?.ask(choice)) ?? null,
   canvas: () => canvas,
   metrics: fontMetrics,
 });
@@ -547,7 +536,7 @@ const editItems: readonly MenuItem[] = $derived.by(() => {
  */
 async function exportPackage(): Promise<void> {
   const { view } = session.live;
-  const dialog = await opened(dialogs.export, () => exportDialog);
+  const dialog = await dialogs.export.opened(() => exportDialog);
   const scope = await dialog?.ask({
     workspace: session.exporter.wantedFileNames(session.exporter.exportedBlocks("workspace")),
     hidden: Object.values(view.blocks).filter((block) => block.hidden === true).length,

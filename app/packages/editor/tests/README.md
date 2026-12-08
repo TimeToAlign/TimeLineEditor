@@ -59,6 +59,31 @@ with Discard named destructive, the buttons read `plain`, `danger`; the
 answer pressed resolves the question with its word ("Discard"), and the
 dialog closed as Escape closes it (its `close`) resolves it with `null`.
 
+## Dialogs loaded on demand (`on-demand.test.ts`)
+
+A rarely opened dialog's module is loaded the first time the dialog is
+wanted (`OnDemand`), and an asking action reaches the dialog through
+`opened`, as the editor's seven dialogs do. The test drives an `OnDemand`
+whose loader is a counted function returning a promise the test settles
+itself, so every count below is exact:
+
+- Before any `ready()`, `component` is `null` and the loader was called 0
+  times. Two `ready()` calls made before the load settles call the loader
+  once; once it resolves with a component, both answer `true` and
+  `component` is that component. A third `ready()` afterwards answers `true`
+  without calling the loader again (count stays 1).
+- A rejected load (`Error("offline")`) answers `false` to its caller,
+  leaves `component` `null`, and reports one failure. A later `ready()`
+  calls the loader a second time; that load resolving, it answers `true` and
+  sets `component`.
+- Through `opened(handle)`: with the load rejecting `Error("offline")` and
+  two asking actions waiting on it (`(await opened(handle))?.ask() ?? null`,
+  started before the load settles), the failure is reported exactly once,
+  as the error message "The dialog could not be loaded: offline", both
+  actions resolve `null` (cancelled), and `handle` is never read. With the
+  load resolving, `opened` answers what `handle` returns and reports
+  nothing.
+
 ## The page (`App.test.ts`)
 
 The page is one caller of the editor: the page's one level-1 heading
