@@ -50,9 +50,11 @@ const loaded = $derived(blockId === null ? null : tables.of(blockId));
 const unavailable = $derived(tables.unavailable);
 /** The file of the block's table being read now, `null` while none is: Load MatchClaims… is disabled, saying so. */
 const pending = $derived(blockId === null ? null : tables.pending(blockId));
-/** Why Load MatchClaims… is disabled, `null` while it is not (or only while its own load runs). */
+/** What the status paragraph says of the read under way, `null` while none is (or no server can read). */
+const reading = $derived(unavailable === null && pending !== null ? `Reading ${pending}…` : null);
+/** The paragraph saying why Load MatchClaims… is disabled, `null` while it is not (or only while its own load runs). */
 const disabledBy = $derived(
-  unavailable !== null ? unavailable : pending === null ? null : `Reading ${pending}…`,
+  unavailable !== null ? `${uid}-why` : reading !== null ? `${uid}-reading` : null,
 );
 const filter = $derived(blockId === null ? null : matchClaimFilterOf(live.view.settings, blockId));
 
@@ -183,15 +185,17 @@ async function loadTable(): Promise<void> {
         class="action"
         bind:this={loadButton}
         disabled={disabledBy !== null || loading}
-        aria-describedby={disabledBy === null ? undefined : `${uid}-why`}
+        aria-describedby={disabledBy ?? undefined}
         onclick={loadTable}>Load MatchClaims…</button
       >
     </div>
     {#if unavailable !== null}
       <p class="hint" id="{uid}-why">{unavailable}</p>
-    {:else if disabledBy !== null}
-      <p class="hint" id="{uid}-why" role="status">{disabledBy}</p>
     {/if}
+  {/if}
+  <!-- Mounted for the filter's whole life, only its text changing: a live region inserted with its text is not announced by every screen reader. -->
+  <p class="hint" id="{uid}-reading" role="status">{reading ?? ""}</p>
+  {#if blockId !== null && filter !== null}
     <fieldset>
       <legend>Timelines</legend>
       {#each timelines as timeline (timeline.id)}

@@ -744,7 +744,7 @@ describe("an unsaved table", () => {
 });
 
 describe("a table being read", () => {
-  it("disables Load MatchClaims…, saying which file is read, until the read settles", async () => {
+  it("disables Load MatchClaims…, saying which file is read in a status kept mounted, until the read settles", async () => {
     stubEditor();
     let answer: (table: MatchClaimTable) => void = () => undefined;
     const server: MatchClaimServer = {
@@ -767,6 +767,14 @@ describe("a table being read", () => {
       const id = load()?.getAttribute("aria-describedby");
       return id == null ? null : document.getElementById(id);
     };
+    const region = () => document.querySelectorAll(".filter p[role=status]");
+    const before = region();
+    expect([before.length, before[0]?.textContent, load()?.disabled, why()]).toEqual([
+      1,
+      "",
+      false,
+      null,
+    ]);
     const manifest = store.view.blocks[A]?.manifest;
     if (manifest === undefined) throw new Error("block A is gone");
     const loading = tables.loadNamed(A, manifest);
@@ -778,15 +786,19 @@ describe("a table being read", () => {
       "Reading m.parquet…",
       "status",
     ]);
+    expect(why()).toBe(before[0]);
     answer(matchTable());
     await loading;
     flushSync();
-    expect([
-      status(),
-      load()?.disabled,
-      why(),
-      document.querySelector(".filter p[role=status]"),
-    ]).toEqual(["m.parquet: 5 MatchClaims", false, null, null]);
+    const after = region();
+    expect([status(), load()?.disabled, why(), after.length, after[0]?.textContent]).toEqual([
+      "m.parquet: 5 MatchClaims",
+      false,
+      null,
+      1,
+      "",
+    ]);
+    expect(after[0]).toBe(before[0]);
   });
 });
 

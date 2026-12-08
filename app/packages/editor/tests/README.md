@@ -5800,12 +5800,19 @@ The user is the default user (`statedBy(DEFAULT_USER)`), the other actor
      workspaces only after it, so that file was held for the new
      workspace's block of the same ID.
    - **The filter** (the Matchstamp tab mounted on a block holding no
-     table): while the block's table is read, the status still says "No
-     MatchClaim table loaded." (the block holds none), Load MatchClaims… is
-     disabled, and its description is exactly "Reading m.parquet…" (a
-     `role="status"` paragraph). Once the read settles the status reads
-     "m.parquet: 5 MatchClaims", the button is enabled, and the paragraph
-     is gone. End to end, the table fixture opened from the Fixture menu
+     table): the filter keeps one `role="status"` paragraph mounted for
+     its whole life and changes only its text, since some screen readers
+     announce no live region inserted together with its text. Before the
+     read it is there and empty, and Load MatchClaims… is enabled and
+     described by nothing. While the block's table is read, the status
+     still says "No MatchClaim table loaded." (the block holds none, as the
+     Spec's "No table loaded is said" requires), Load MatchClaims… is
+     disabled, and its description is exactly "Reading m.parquet…", that
+     same paragraph (the very element seen before, `toBe`). Once the read
+     settles the status reads "m.parquet: 5 MatchClaims", the button is
+     enabled and described by nothing, and the paragraph is still the same
+     element, its text exactly `""`. Before, the paragraph was inserted
+     with its text and removed after the read. End to end, the table fixture opened from the Fixture menu
      with the server's table route held until the spec answers it: after
      M, the status reads "No MatchClaim table loaded." and Load
      MatchClaims… is disabled, described "Reading match_claims.parquet…";
