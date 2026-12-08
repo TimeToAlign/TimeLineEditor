@@ -56,16 +56,7 @@ describe("App", () => {
 
     expect(text("header h1")).toEqual(["TimeLineEditor"]);
     expect(text("h1")).toEqual(["TimeLineEditor"]);
-    expect(text("h2")).toEqual([
-      "Inspector",
-      "Load the MatchClaim table of ",
-      "Import manifests",
-      "Export package",
-      "Your name",
-      "Type profiles",
-      "Keyboard shortcuts",
-      "About TimeLineEditor",
-    ]);
+    expect(text("h2")).toEqual(["Inspector"]);
     expect(document.querySelectorAll("footer").length).toBe(0);
     const arranger = document.querySelector('[role="application"][aria-label="Arranger"]');
     expect(arranger?.getAttribute("tabindex")).toBe("0");

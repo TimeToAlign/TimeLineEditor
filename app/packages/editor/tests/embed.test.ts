@@ -79,7 +79,7 @@ afterEach(async () => {
 });
 
 describe("mount", () => {
-  it("leaves the host page untouched", () => {
+  it("leaves the host page untouched", async () => {
     window.history.replaceState({}, "", "/host?page=1#part");
     document.title = "Host";
     document.body.style.margin = "7px";
@@ -107,7 +107,14 @@ describe("mount", () => {
         (button) => button.textContent,
       ),
     ).toEqual(["File", "Edit"]);
-    expect(element.querySelector('[data-testid="about-server"]')?.textContent).toBe("no server");
+    const about = [...element.querySelectorAll<HTMLButtonElement>("header button")].find(
+      (button) => button.textContent === "About",
+    );
+    if (about === undefined) throw new Error("no About button");
+    about.click();
+    await vi.waitFor(() =>
+      expect(element.querySelector('[data-testid="about-server"]')?.textContent).toBe("no server"),
+    );
   });
 
   it("shows the workspace it is given and gives its text back byte for byte", () => {
@@ -232,7 +239,7 @@ describe("mount", () => {
 
 describe("type profiles", () => {
   /** Choose "Type profiles…" in the File menu of the editor in `element`. */
-  function openProfiles(element: HTMLElement): HTMLDialogElement {
+  function openProfiles(element: HTMLElement): Promise<HTMLDialogElement> {
     element.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.click();
     flushSync();
     const item = [...element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
@@ -241,11 +248,13 @@ describe("type profiles", () => {
     if (item === undefined) throw new Error("no Type profiles… item");
     item.click();
     flushSync();
-    const dialog = [...element.querySelectorAll("dialog")].find(
-      (candidate) => candidate.querySelector("h2")?.textContent === "Type profiles",
-    );
-    if (dialog === undefined) throw new Error("no Type profiles dialog");
-    return dialog;
+    return vi.waitFor(() => {
+      const dialog = [...element.querySelectorAll("dialog")].find(
+        (candidate) => candidate.querySelector("h2")?.textContent === "Type profiles",
+      );
+      if (dialog === undefined) throw new Error("no Type profiles dialog");
+      return dialog;
+    });
   }
 
   function press(dialog: HTMLDialogElement, name: string): void {
@@ -257,12 +266,12 @@ describe("type profiles", () => {
     flushSync();
   }
 
-  it("never touches localStorage without storage", () => {
+  it("never touches localStorage without storage", async () => {
     const read = vi.spyOn(Storage.prototype, "getItem");
     const written = vi.spyOn(Storage.prototype, "setItem");
     const element = host();
     embed(element, { storage: null });
-    const dialog = openProfiles(element);
+    const dialog = await openProfiles(element);
     expect(dialog.open).toBe(true);
     press(dialog, "Add profile");
     press(dialog, "Save");

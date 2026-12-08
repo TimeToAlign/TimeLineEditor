@@ -185,6 +185,21 @@ export interface ImportChoice {
   readonly problems: readonly string[];
 }
 
+/**
+ * `choice` without the candidates the workspace holds already: the dialog
+ * shows those as open, so an import passes them over without a word.
+ */
+export function withoutOpen(choice: ImportChoice): ImportChoice {
+  return {
+    packages: choice.packages.map((found) => ({
+      ...found,
+      manifests: found.manifests.filter(({ openAs }) => openAs === null),
+    })),
+    loose: choice.loose.filter(({ openAs }) => openAs === null),
+    problems: choice.problems,
+  };
+}
+
 /** The file a package lists its manifests and tables in. */
 const PACKAGE_FILE = "package.yaml";
 

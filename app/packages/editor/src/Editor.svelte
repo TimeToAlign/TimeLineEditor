@@ -25,20 +25,20 @@ import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Snippet } from "svelte";
 import { onMount, tick, untrack } from "svelte";
 import { on } from "svelte/events";
-import AboutDialog from "./AboutDialog.svelte";
+import type AboutDialog from "./AboutDialog.svelte";
 import { NOTICES_FILE } from "./attributions.ts";
 import type { Autosaving } from "./autosaving.ts";
 import { startAutosave } from "./autosaving.ts";
 import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
 import { DrawerState, provideDrawer } from "./drawer.svelte.ts";
-import ExportDialog from "./ExportDialog.svelte";
+import type ExportDialog from "./ExportDialog.svelte";
 import { editMenuItems } from "./editMenu.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { MenuItem } from "./FileMenu.svelte";
 import FileMenu from "./FileMenu.svelte";
 import { UNTITLED } from "./files.ts";
 import { flowServerOf } from "./flowServer.ts";
-import ImportDialog from "./ImportDialog.svelte";
+import type ImportDialog from "./ImportDialog.svelte";
 import InspectorDrawer from "./InspectorDrawer.svelte";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
@@ -48,23 +48,24 @@ import MessageBar from "./MessageBar.svelte";
 import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
 import { measureMapsOf } from "./measureMaps.ts";
 import { type MessageLevel, Messages, messageOf, providePost } from "./messages.svelte.ts";
+import { OnDemand } from "./onDemand.svelte.ts";
 import { WorkspaceOpener } from "./opening.svelte.ts";
 import type { TimeLineEditorOptions } from "./options.ts";
 import type { PackageServer } from "./packageExporter.svelte.ts";
 import type { Opening } from "./page.ts";
 import { providePane } from "./pane.ts";
 import { Picking, providePicking } from "./pick.svelte.ts";
-import ProfilesDialog from "./profiles/ProfilesDialog.svelte";
+import type ProfilesDialog from "./profiles/ProfilesDialog.svelte";
 import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
-import ShortcutsDialog from "./ShortcutsDialog.svelte";
+import type ShortcutsDialog from "./ShortcutsDialog.svelte";
 import { ServerWarnings } from "./serverWarnings.ts";
 import type { ShortcutName } from "./shortcuts.ts";
 import { editorShortcuts, MAC, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
-import TablesDialog from "./TablesDialog.svelte";
+import type TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
 import { bandsOf, boxesOf, installTestHook, TEST_HOOK } from "./testHook.ts";
 import { provideTransient } from "./transient.ts";
-import UserDialog from "./UserDialog.svelte";
+import type UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
 import type { SessionFiles } from "./workspaceSession.svelte.ts";
@@ -119,6 +120,54 @@ let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
 let profilesDialog: ReturnType<typeof ProfilesDialog> | undefined = $state();
 let shortcutsDialog: ReturnType<typeof ShortcutsDialog> | undefined = $state();
 
+/**
+ * The dialogs a user opens rarely, each loaded with its module when first
+ * wanted (`opened`), so that none weighs on the editor's first load.
+ */
+const dialogs = {
+  tables: new OnDemand<typeof TablesDialog>(() => import("./TablesDialog.svelte")),
+  import: new OnDemand<typeof ImportDialog>(() => import("./ImportDialog.svelte")),
+  export: new OnDemand<typeof ExportDialog>(() => import("./ExportDialog.svelte")),
+  user: new OnDemand<typeof UserDialog>(() => import("./UserDialog.svelte")),
+  profiles: new OnDemand<typeof ProfilesDialog>(() => import("./profiles/ProfilesDialog.svelte")),
+  shortcuts: new OnDemand<typeof ShortcutsDialog>(() => import("./ShortcutsDialog.svelte")),
+  about: new OnDemand<typeof AboutDialog>(() => import("./AboutDialog.svelte")),
+};
+
+/**
+ * The mounted dialog `handle` reads (its `bind:this`), once `dialog`'s module
+ * is loaded and the dialog mounted; `undefined`, with an error posted, when
+ * the module cannot be loaded.
+ */
+async function opened<C, H>(
+  dialog: OnDemand<C>,
+  handle: () => H | undefined,
+): Promise<H | undefined> {
+  try {
+    await dialog.ready();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    post("error", `The dialog could not be loaded: ${reason}`);
+    return undefined;
+  }
+  return handle();
+}
+
+/** Type profiles…: the profiles dialog. */
+async function showProfiles(): Promise<void> {
+  (await opened(dialogs.profiles, () => profilesDialog))?.open();
+}
+
+/** Keyboard shortcuts…: the list of shortcuts. */
+async function showShortcuts(): Promise<void> {
+  await (await opened(dialogs.shortcuts, () => shortcutsDialog))?.open();
+}
+
+/** The header's About button: the About pane. */
+async function showAbout(): Promise<void> {
+  (await opened(dialogs.about, () => about))?.open();
+}
+
 // --- Messages ---------------------------------------------------------------
 
 const messages = new Messages();
@@ -159,7 +208,7 @@ const user = new UserState(
 
 /** Ask for the user's name and iD; a saved answer becomes the user and the open store's author. */
 async function askUser(): Promise<void> {
-  const answer = (await userDialog?.ask(user.user)) ?? null;
+  const answer = (await (await opened(dialogs.user, () => userDialog))?.ask(user.user)) ?? null;
   if (answer === null) return;
   user.set(answer);
   session.store.setAuthor(answer.name);
@@ -240,7 +289,8 @@ const session = new WorkspaceSession({
   author: () => user.name,
   post,
   matchClaims: client,
-  askTables: (request) => tablesDialog?.ask(request) ?? Promise.resolve(null),
+  askTables: async (request) =>
+    (await (await opened(dialogs.tables, () => tablesDialog))?.ask(request)) ?? null,
   // Read when matches are asked for, after the health check below was started:
   // the tables read through the server once it answered.
   computes: () => health !== null,
@@ -320,7 +370,8 @@ if (initial !== undefined) {
 const opener = new WorkspaceOpener(session, {
   post,
   ask,
-  chooseImports: async (choice) => (await importDialog?.ask(choice)) ?? null,
+  chooseImports: async (choice) =>
+    (await (await opened(dialogs.import, () => importDialog))?.ask(choice)) ?? null,
   canvas: () => canvas,
   metrics: fontMetrics,
 });
@@ -468,7 +519,7 @@ const fileItems: readonly MenuItem[] = $derived([
     run: () => void exportPackage(),
   },
   { label: "Your name…", run: () => void askUser() },
-  { label: "Type profiles…", run: () => profilesDialog?.open() },
+  { label: "Type profiles…", run: () => void showProfiles() },
 ]);
 
 /**
@@ -482,7 +533,7 @@ const editItems: readonly MenuItem[] = $derived.by(() => {
   const { canUndo, canRedo } = live;
   return editMenuItems({ canUndo, canRedo, editing }, SHORTCUTS.undo, SHORTCUTS.redo, {
     step: (back) => session.step(back),
-    showShortcuts: () => void shortcutsDialog?.open(),
+    showShortcuts: () => void showShortcuts(),
   });
 });
 
@@ -492,7 +543,8 @@ const editItems: readonly MenuItem[] = $derived.by(() => {
  */
 async function exportPackage(): Promise<void> {
   const { view } = session.live;
-  const scope = await exportDialog?.ask({
+  const dialog = await opened(dialogs.export, () => exportDialog);
+  const scope = await dialog?.ask({
     workspace: session.exporter.wantedFileNames(session.exporter.exportedBlocks("workspace")),
     hidden: Object.values(view.blocks).filter((block) => block.hidden === true).length,
     selection: session.exporter.wantedFileNames(session.exporter.exportedBlocks("selection")),
@@ -697,7 +749,7 @@ if (withTestHook) {
     {#if withTestHook && fixtureMenu !== null}
       {#await fixtureMenu then { default: FixtureMenu }}<FixtureMenu onopen={(example) => opener.openExample(example)} />{/await}
     {/if}
-    <button type="button" class="about-button" onclick={() => about?.open()}>About</button>
+    <button type="button" class="about-button" onclick={() => void showAbout()}>About</button>
   </header>
 
   <main>
@@ -741,13 +793,34 @@ if (withTestHook) {
   </main>
 
   <ConfirmDialog bind:this={confirm} />
-  <TablesDialog bind:this={tablesDialog} />
-  <ImportDialog bind:this={importDialog} />
-  <ExportDialog bind:this={exportDialog} />
-  <UserDialog bind:this={userDialog} />
-  <ProfilesDialog bind:this={profilesDialog} />
-  <ShortcutsDialog bind:this={shortcutsDialog} groups={SHORTCUT_GROUPS} />
-  <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
+  {#if dialogs.tables.component}
+    {@const TablesDialog = dialogs.tables.component}
+    <TablesDialog bind:this={tablesDialog} />
+  {/if}
+  {#if dialogs.import.component}
+    {@const ImportDialog = dialogs.import.component}
+    <ImportDialog bind:this={importDialog} />
+  {/if}
+  {#if dialogs.export.component}
+    {@const ExportDialog = dialogs.export.component}
+    <ExportDialog bind:this={exportDialog} />
+  {/if}
+  {#if dialogs.user.component}
+    {@const UserDialog = dialogs.user.component}
+    <UserDialog bind:this={userDialog} />
+  {/if}
+  {#if dialogs.profiles.component}
+    {@const ProfilesDialog = dialogs.profiles.component}
+    <ProfilesDialog bind:this={profilesDialog} />
+  {/if}
+  {#if dialogs.shortcuts.component}
+    {@const ShortcutsDialog = dialogs.shortcuts.component}
+    <ShortcutsDialog bind:this={shortcutsDialog} groups={SHORTCUT_GROUPS} />
+  {/if}
+  {#if dialogs.about.component}
+    {@const AboutDialog = dialogs.about.component}
+    <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
+  {/if}
 
   {#if dragging}
     <div class="drop-target" data-testid="drop-target">

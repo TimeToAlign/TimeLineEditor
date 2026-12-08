@@ -63,10 +63,10 @@ dialog closed as Escape closes it (its `close`) resolves it with `null`.
 
 The page is one caller of the editor: the page's one level-1 heading
 "TimeLineEditor", given to the editor's header as its title, the
-level-2 headings of the drawer, the tables dialog (closed, so naming no
-manifest: "Load the MatchClaim table of "), the import dialog
-("Import manifests"), the export dialog ("Export package"), the "Your name" dialog, the "Type profiles" dialog, the
-"Keyboard shortcuts" list and About, no
+level-2 heading of the drawer ("Inspector") and no other: the dialogs a
+user opens rarely (the tables dialog, the import and export dialogs,
+"Your name", "Type profiles", "Keyboard shortcuts" and About) are loaded
+with their modules when first opened, so none is in the page before, no
 footer, and the focused canvas (`application`
 "Arranger"). With `#token=abc` in the address, the one health request is
 `api/health` with `Authorization: Bearer abc`, the fragment is gone from
@@ -512,6 +512,9 @@ editor.
    one: with Redo enabled after an undo, opening `bundle_mixed` (journal
    one `add`) enables Undo and disables Redo again.
 5. "Keyboard shortcuts…" opens a modal dialog named "Keyboard shortcuts"
+   (the first time once its module is loaded, which the test awaits; the
+   second time at once, before the next task: the opening does not wait
+   for a load again)
    with the groups File, Edit and Canvas in that order (`shortcutGroups`):
    File and Edit list the editor's shortcuts with the labels above (jsdom
    is no Mac), Canvas the canvas's key table, row for row in its order,
@@ -1455,7 +1458,9 @@ fades it to 0.35.
 margin, title, address and history length are unchanged, no request is
 made and no IndexedDB opened (no `server` and no `storage` given),
 `localStorage` stays empty, there is no test hook, no fixture menu, no Examples menu (the
-header's menus are File and Edit) and no level-1 heading, and About says "no server". `text()` gives back the given `workspace` byte for
+header's menus are File and Edit) and no level-1 heading, and About,
+pressed afterwards (it is loaded when first opened, so the host's page
+holds no About pane before), says "no server". `text()` gives back the given `workspace` byte for
 byte. `onchange` reports `{fileName: "untitled.tle.json", dirty: false}`
 for it and exactly one `{…, dirty: true}` after a Delete on the canvas.
 Unsaved means a view other in content than the one opened, not another
@@ -7143,7 +7148,8 @@ write of what the user set is an error, per the message levels, as the
 autosave's failure in the same storage is; before, a warning). Without a key
 a state reads and writes no storage at all (`getItem` and `setItem` spied:
 not called), holds what is `set` and posts nothing. An embedded editor with `storage:
-null` whose "Type profiles…" dialog adds a profile and saves calls neither
+null` whose "Type profiles…" dialog (awaited: it is loaded when first
+opened) adds a profile and saves calls neither
 `getItem` nor `setItem` and leaves `localStorage` empty; the page (`App`)
 reads a profile file stored under `tilie.profiles` at mount (its dialog
 lists it) and stores the saved profiles there.

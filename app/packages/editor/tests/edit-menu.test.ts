@@ -204,7 +204,7 @@ describe("the list of keyboard shortcuts", () => {
 
   it("lists the editor's shortcuts and the canvas's keys, and gives the focus back on closing", async () => {
     await choose("Keyboard shortcuts…");
-    const dialog = shown();
+    const dialog = await vi.waitFor(shown);
     const heading = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
     expect(heading?.textContent).toBe("Keyboard shortcuts");
     expect(groups(dialog)).toEqual([
@@ -233,6 +233,8 @@ describe("the list of keyboard shortcuts", () => {
     expect(dialog.open).toBe(false);
 
     await choose("Keyboard shortcuts…");
+    // Loaded once, the dialog opens before the next task.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement?.textContent).toBe("Close");
     shown().close();
     await vi.waitFor(() => expect(document.activeElement).toBe(menuButton("Edit")));
