@@ -9,6 +9,7 @@ from collections.abc import Callable
 from fastapi import FastAPI, HTTPException
 
 from tilie_server import __version__, answers
+from tilie_server.answers import LOGGER
 from tilie_server.manifests import Refusal, manifest_reader
 from tilie_server.musicbrainz import MusicBrainz
 from tilie_server.routers.claim_events import router as claim_events_router
@@ -96,18 +97,25 @@ def load_libraries() -> None:
     of no other. Importing them all once here, before any request, sends
     those warnings to the server's standard error instead; a route then
     finds each module imported. A module that cannot be imported is left
-    for its route to refuse, through the same guard, at each request.
+    for its route to refuse, through the same guard, at each request. A
+    module that fails otherwise on import (a broken installation) does not
+    stop the server either: its failure is logged with its traceback, and
+    the module is left to its route's guard too.
     """
     for load in LIBRARIES:
         try:
             load()
         except Refusal:
             pass
+        except Exception:
+            LOGGER.exception("loading a library for %s failed", load.__qualname__)
     for module in MODULES:
         try:
             importlib.import_module(module)
         except ImportError:
             pass
+        except Exception:
+            LOGGER.exception("importing %s failed", module)
 
 
 def create_app(

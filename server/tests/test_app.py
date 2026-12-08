@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import json
+import logging
 import struct
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+import tilie_server.app
 import tilie_server.routers.claim_events
 import tilie_server.routers.claim_provenance
 import tilie_server.routers.files
@@ -72,6 +74,27 @@ def test_health_answers_without_a_timetoshare_that_fails_to_import(
     response = unbuilt.get("/api/health", headers=AUTH)
     assert response.status_code == 200
     assert response.json() == {**installed_health, "timetoshare": None}
+
+
+def test_a_library_failing_on_import_does_not_stop_the_server(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    name = "tilie_test_broken_library"
+    (tmp_path / f"{name}.py").write_text('raise RuntimeError("broken")\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setattr(tilie_server.app, "MODULES", (name,))
+    with caplog.at_level(logging.ERROR, logger="tilie_server"):
+        built = client(tmp_path)
+    (record,) = caplog.records
+    assert (record.name, record.levelno) == ("tilie_server", logging.ERROR)
+    assert record.getMessage() == f"importing {name} failed"
+    assert record.exc_info is not None
+    assert isinstance(record.exc_info[1], RuntimeError)
+    assert str(record.exc_info[1]) == "broken"
+    assert built.get("/api/health", headers=AUTH).status_code == 200
 
 
 def test_api_without_token_is_unauthorized(unbuilt: TestClient) -> None:
