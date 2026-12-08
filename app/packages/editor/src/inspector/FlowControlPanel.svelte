@@ -118,7 +118,7 @@ function add(): void {
 {/snippet}
 
 <section class="area" aria-labelledby="{uid}-add" data-testid="flow-control-add">
-  <h3 id="{uid}-add">Add flow control</h3>
+  <h3 id="{uid}-add" class="tilie-section-heading">Add flow control</h3>
   <form
     class="add"
     onsubmit={(event) => {
@@ -180,7 +180,7 @@ function add(): void {
 </section>
 
 <section class="area" aria-labelledby="{uid}-elements" data-testid="flow-control-elements">
-  <h3 id="{uid}-elements">Flow-control elements</h3>
+  <h3 id="{uid}-elements" class="tilie-section-heading">Flow-control elements</h3>
   {#if shown.rows.length === 0}
     <p class="hint">No flow control.</p>
   {:else}
@@ -217,8 +217,6 @@ function add(): void {
 
   h3 {
     margin: 0;
-    font-size: var(--tilie-font-body);
-    font-weight: 600;
   }
 
   p {

@@ -574,7 +574,7 @@ onMount(() => {
 {/snippet}
 
 <section class="composer" aria-labelledby="{uid}-title" data-testid="metadata-composer">
-  <h3 id="{uid}-title">{composer.mode === "vocabulary" ? "State it in another vocabulary" : "Add statement"}</h3>
+  <h3 id="{uid}-title" class="tilie-section-heading">{composer.mode === "vocabulary" ? "State it in another vocabulary" : "Add statement"}</h3>
   <div class="field">
     <span id="{uid}-verb">Verb</span>
     <Combobox
@@ -688,7 +688,6 @@ onMount(() => {
 
   h3 {
     margin: 0;
-    font-size: var(--tilie-font-body);
   }
 
   .field {

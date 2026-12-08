@@ -192,7 +192,7 @@ function copied(): Promise<void> {
 </script>
 
 <section class="area" aria-labelledby="{uid}-heading" aria-busy={busy} data-testid="export">
-  <h3 id="{uid}-heading">Export</h3>
+  <h3 id="{uid}-heading" class="tilie-section-heading">Export</h3>
   <SegmentedControl options={FORMATS} bind:value={settings.format} label="Format" />
   <div class="line">
     <label for="{uid}-stem">File name</label>
@@ -331,8 +331,6 @@ function copied(): Promise<void> {
 
   h3 {
     margin: 0;
-    font-size: var(--tilie-font-body);
-    font-weight: 600;
   }
 
   .hint {

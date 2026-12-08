@@ -794,3 +794,56 @@ test("a stored elision selected on the canvas shows the Elisions tab, which then
   await expect.poll(() => selection(page)).toEqual([]);
   await expect(tab(page, "Elisions")).toHaveAttribute("aria-selected", "true");
 });
+
+/** Every visible section heading of the inspector computes the one shared look. */
+async function expectSectionHeadingLook(page: Page): Promise<void> {
+  const looks = await page.evaluate(() => {
+    const editor = document.querySelector<HTMLElement>(".editor");
+    if (editor === null) return null;
+    const root = getComputedStyle(editor);
+    const probe = document.createElement("span");
+    probe.style.fontSize = root.getPropertyValue("--tilie-font-body");
+    editor.append(probe);
+    const size = getComputedStyle(probe).fontSize;
+    probe.remove();
+    const expected = {
+      fontWeight: "600",
+      textTransform: "none",
+      letterSpacing: "normal",
+      fontSize: size,
+      color: root.color,
+    };
+    const shown = [...document.querySelectorAll<HTMLElement>(".tilie-section-heading")].filter(
+      (heading) => heading.getClientRects().length > 0,
+    );
+    return {
+      expected,
+      looks: shown.map((heading) => {
+        const style = getComputedStyle(heading);
+        return {
+          text: heading.textContent?.trim(),
+          fontWeight: style.fontWeight,
+          textTransform: style.textTransform,
+          letterSpacing: style.letterSpacing,
+          fontSize: style.fontSize,
+          color: style.color,
+        };
+      }),
+    };
+  });
+  expect(looks).not.toBeNull();
+  expect(looks?.looks.length).toBeGreaterThan(0);
+  for (const look of looks?.looks ?? []) {
+    expect(look).toEqual({ text: look.text, ...looks?.expected });
+  }
+}
+
+test("every section heading of the inspector takes the one shared look", async ({ page }) => {
+  await expectSectionHeadingLook(page);
+  await select(page, [{ block: SMALL.bare, id: "timestamp_1" }]);
+  await expect(tab(page, "Timestamp")).toHaveAttribute("aria-selected", "true");
+  const shown = await panel(page, "Timestamp");
+  await expect(drawer(page).getByRole("heading", { name: "Inspector", exact: true })).toBeVisible();
+  await expect(shown.getByRole("heading", { name: "Coordinates", exact: true })).toBeVisible();
+  await expectSectionHeadingLook(page);
+});

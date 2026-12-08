@@ -80,7 +80,7 @@ async function show(next: boolean): Promise<void> {
 >
   <div class="head">
     <div class="title">
-      <h2 id="{id}-heading">Inspector</h2>
+      <h2 id="{id}-heading" class="tilie-section-heading">Inspector</h2>
       {#if subject !== null}
         <p id="{id}-subject" class="subject" data-testid="inspector-subject">
           {#if subject.name !== null}
@@ -188,11 +188,6 @@ async function show(next: boolean): Promise<void> {
   h2 {
     flex: none;
     margin: 0;
-    font-size: var(--tilie-font-body);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--tilie-text-muted);
   }
 
   .subject {

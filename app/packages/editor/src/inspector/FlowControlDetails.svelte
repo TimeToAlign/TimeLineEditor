@@ -102,7 +102,7 @@ function believe(belief: Belief): void {
 
 {#if destinations.length > 0}
   <section class="destinations" aria-labelledby="{uid}-destinations" data-testid="flow-destinations">
-    <h3 id="{uid}-destinations">Destinations</h3>
+    <h3 id="{uid}-destinations" class="tilie-section-heading">Destinations</h3>
     <ol>
       {#each destinations as row (row.index)}
         <li>
@@ -123,7 +123,7 @@ function believe(belief: Belief): void {
 {/if}
 
 <section class="provenance" aria-labelledby="{uid}-provenance" data-testid="flow-provenance">
-  <h3 id="{uid}-provenance">Provenance</h3>
+  <h3 id="{uid}-provenance" class="tilie-section-heading">Provenance</h3>
   {#each provenance.entries as line, index (index)}
     <ProvenanceDetails {line} missing="" mine={null} onbelieve={believe} beliefs={false} />
   {/each}
@@ -228,7 +228,5 @@ function believe(belief: Belief): void {
 
   h3 {
     margin: 0;
-    font-size: inherit;
-    font-weight: 600;
   }
 </style>

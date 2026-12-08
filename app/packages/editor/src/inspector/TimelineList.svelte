@@ -43,7 +43,7 @@ function change(event: Event & { currentTarget: HTMLInputElement }, row: Timelin
 
 {#if rows.length > 0}
   <table class="timelines" data-testid="timeline-list" aria-describedby={grouped ? `${uid}-members` : undefined}>
-    <caption>Timelines</caption>
+    <caption class="tilie-section-heading">Timelines</caption>
     <thead>
       <tr>
         <th scope="col">Card</th>
@@ -87,7 +87,6 @@ function change(event: Event & { currentTarget: HTMLInputElement }, row: Timelin
   }
 
   caption {
-    color: var(--tilie-text-muted);
     text-align: start;
   }
 

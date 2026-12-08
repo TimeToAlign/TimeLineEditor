@@ -158,7 +158,7 @@ async function copy(copied: string, what: string): Promise<void> {
 {/snippet}
 
 <section class="area coordinates" aria-labelledby="{uid}-coordinates">
-  <h3 id="{uid}-coordinates">Coordinates</h3>
+  <h3 id="{uid}-coordinates" class="tilie-section-heading">Coordinates</h3>
   {#if groups === null}
     <p class="hint" data-testid="{kind}-hint">{hint}</p>
   {:else}

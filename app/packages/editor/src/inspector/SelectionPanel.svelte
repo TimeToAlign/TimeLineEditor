@@ -118,7 +118,7 @@ const bundle = $derived(shownBlock(view, effective));
 
 {#if arrange !== null}
   <section class="area" aria-labelledby="{uid}-arrangement" data-testid="selection-arrangement">
-    <h3 id="{uid}-arrangement">Arrangement</h3>
+    <h3 id="{uid}-arrangement" class="tilie-section-heading">Arrangement</h3>
     <ArrangeMenu {...arrange} />
   </section>
 {/if}
@@ -127,7 +127,7 @@ const bundle = $derived(shownBlock(view, effective));
 
 {#if blocks.length > 0}
   <section class="area" aria-labelledby="{uid}-blocks" data-testid="selection-blocks">
-    <h3 id="{uid}-blocks">Blocks</h3>
+    <h3 id="{uid}-blocks" class="tilie-section-heading">Blocks</h3>
     <ul class="rows">
       {#each blocks as block (block.id)}
         <li class="block-row" data-testid="block-row">
@@ -149,7 +149,7 @@ const bundle = $derived(shownBlock(view, effective));
 
 {#if bundle !== null}
   <section class="area" aria-labelledby="{uid}-file" data-testid="selection-manifest-file">
-    <h3 id="{uid}-file">Manifest file</h3>
+    <h3 id="{uid}-file" class="tilie-section-heading">Manifest file</h3>
     <ManifestFileSwitches
       block={bundle}
       {view}
@@ -165,7 +165,7 @@ const bundle = $derived(shownBlock(view, effective));
 
 {#if children !== null}
   <section class="area" aria-labelledby="{uid}-children" data-testid="selection-children">
-    <h3 id="{uid}-children">Children</h3>
+    <h3 id="{uid}-children" class="tilie-section-heading">Children</h3>
     {#if children.rows.length === 0}
       <p class="hint">No children.</p>
     {:else}
@@ -253,8 +253,6 @@ const bundle = $derived(shownBlock(view, effective));
 
   h3 {
     margin: 0;
-    font-size: var(--tilie-font-body);
-    font-weight: 600;
   }
 
   .hint,

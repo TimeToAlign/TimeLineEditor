@@ -83,7 +83,7 @@ function named(items: readonly { readonly name: string }[]): string {
 </script>
 
 <section class={["area", "lines", { unnamed: stamp.id === null }]} aria-labelledby="{uid}-lines">
-  <h3 id="{uid}-lines">Lines</h3>
+  <h3 id="{uid}-lines" class="tilie-section-heading">Lines</h3>
   <ol aria-labelledby="{uid}-lines">
     {#each lines as line, at (line.key)}
       {@const head = `${uid}-${at}`}

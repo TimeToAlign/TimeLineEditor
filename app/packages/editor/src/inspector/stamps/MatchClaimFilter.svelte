@@ -165,7 +165,7 @@ async function loadTable(): Promise<void> {
 </script>
 
 <section class="area filter" aria-labelledby="{uid}-filter">
-  <h3 id="{uid}-filter">MatchClaim filter</h3>
+  <h3 id="{uid}-filter" class="tilie-section-heading">MatchClaim filter</h3>
   {#if blockId === null || filter === null}
     <p class="hint">Select a block to load its MatchClaims and set their filter.</p>
   {:else}

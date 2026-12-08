@@ -443,7 +443,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 
 {#if memberships !== null}
   <fieldset class="memberships">
-    <legend>{memberships.legend}</legend>
+    <legend class="tilie-section-heading">{memberships.legend}</legend>
     {#each memberships.rows as row (row.id)}
       <label
         class={{ refused: row.refusal !== null }}
@@ -584,10 +584,6 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
     padding: var(--tilie-space-1) var(--tilie-space-2) var(--tilie-space-2);
     border: 1px solid var(--tilie-border);
     border-radius: var(--tilie-radius);
-  }
-
-  .memberships legend {
-    color: var(--tilie-text-muted);
   }
 
   .memberships label {

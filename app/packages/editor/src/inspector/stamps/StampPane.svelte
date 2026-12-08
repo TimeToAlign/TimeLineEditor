@@ -35,16 +35,10 @@ let { children }: { children: Snippet } = $props();
     .area > h3,
     .area h4 {
       margin: 0;
-      color: var(--tilie-text-muted);
-      font-size: var(--tilie-font-small);
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
     }
 
     .area h4 {
       margin-top: var(--tilie-space-1);
-      font-size: var(--tilie-font-small);
     }
 
     p.hint,

@@ -60,7 +60,7 @@ function remove(): void {
 <section class="area ending">
   {#if differences.length > 0}
     <div class="differences" data-testid="matchstamp-differences">
-      <h4>Out of date</h4>
+      <h4 class="tilie-section-heading">Out of date</h4>
       <dl>
         {#each differences as difference (difference.label)}
           <dt>{difference.label}</dt>

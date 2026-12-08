@@ -124,7 +124,7 @@ function remove(): void {
   aria-labelledby="{uid}-properties"
   data-testid="timestamp-properties"
 >
-  <h3 id="{uid}-properties">Properties</h3>
+  <h3 id="{uid}-properties" class="tilie-section-heading">Properties</h3>
   <div class="grid">
     <span class="key" id="{uid}-display">Display</span>
     <div class="field" data-testid="timestamp-display">

@@ -58,7 +58,7 @@ function leave(kind: Kind): void {
 </script>
 
 <section class="area granularity" aria-labelledby="{uid}-granularity">
-  <h3 id="{uid}-granularity">Coordinate granularity</h3>
+  <h3 id="{uid}-granularity" class="tilie-section-heading">Coordinate granularity</h3>
   <div class="settings">
     {#each SETTINGS as setting (setting.kind)}
       <label class="setting" title={setting.hint}>

@@ -886,6 +886,18 @@ the Elisions tab, its form's block expanded; Properties chosen then
 stays, and stays once the selection is emptied. Selected again, the
 elision shows the Elisions tab again, which stays when the selection is
 emptied: nothing goes back to the tab shown before.
+Every section heading of the inspector takes one look, whatever its element
+(heading, table caption, fieldset legend), and that look is computed by the
+browser, so it is proven here and not in a unit test: with `origin`
+(`timestamp_1`) selected, the Timestamp tab shown, the headings
+"Inspector" and "Coordinates" are visible as written, in sentence case,
+and every visible element of the class `tilie-section-heading` computes
+`font-weight` 600, `text-transform` none, `letter-spacing` normal, the
+`font-size` of the editor's `--tilie-font-body` (read from the editor
+element, 0.85rem) and the `color` the editor root computes from
+`--tilie-text`; the visible headings of the class on the Properties tab,
+shown first, are checked the same way, so a rule a panel keeps for itself
+cannot override the shared one unseen.
 
 **`regions.spec.ts`** (Chromium, Firefox, WebKit) proves the Regions tab
 and the band list in a browser, on TimeToShare's `styled_score_flow_inner`

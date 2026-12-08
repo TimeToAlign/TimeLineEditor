@@ -143,7 +143,7 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
   {#each list.sections as section (section.timeline)}
     <section class="section" aria-labelledby={section.heading === null ? undefined : `${uid}-${section.timeline}`}>
       {#if section.heading !== null}
-        <h3 id="{uid}-{section.timeline}">{section.heading}</h3>
+        <h3 id="{uid}-{section.timeline}" class="tilie-section-heading">{section.heading}</h3>
       {/if}
       {#if section.rows.length === 0}
         <p class="hint">No regions.</p>
@@ -213,8 +213,6 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
 
   h3 {
     margin: var(--tilie-space-2) 0 0;
-    font: inherit;
-    font-weight: 600;
   }
 
   .regions {

@@ -115,7 +115,7 @@ function box(row: BandRow, control: Control, reach: Reach) {
 
 {#if rows.length > 0}
   <table class="bands" data-testid="band-list">
-    <caption>Bands</caption>
+    <caption class="tilie-section-heading">Bands</caption>
     <thead>
       <tr>
         <th scope="col">Band</th>
@@ -179,7 +179,6 @@ function box(row: BandRow, control: Control, reach: Reach) {
   }
 
   caption {
-    color: var(--tilie-text-muted);
     text-align: start;
   }
 

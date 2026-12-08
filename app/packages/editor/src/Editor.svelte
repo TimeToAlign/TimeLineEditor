@@ -1074,6 +1074,18 @@ if (withTestHook) {
     outline-offset: var(--tilie-focus-offset);
   }
 
+  /* The one look of a section's heading in the inspector, whatever its element (a heading, a
+     table's caption, a fieldset's legend): sentence case in the body's size, semibold, in the
+     text's colour. Each component keeps its own margins. */
+  .editor :global(.tilie-section-heading) {
+    color: var(--tilie-text);
+    font-family: inherit;
+    font-size: var(--tilie-font-body);
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
   /* A whole number of pixels high, so the canvas below starts on a pixel boundary. */
   header {
     box-sizing: border-box;

@@ -216,7 +216,7 @@ async function believe(claim: string, belief: Belief, mine: Belief | null): Prom
 {/snippet}
 
 <section class="area claims" aria-labelledby="{uid}-claims">
-  <h3 id="{uid}-claims">MatchClaims</h3>
+  <h3 id="{uid}-claims" class="tilie-section-heading">MatchClaims</h3>
   <p class="status" role="status"
     >{#each statusLines as line, at (line.key)}{at > 0 ? " " : ""}<span
           class={{ problem: line.problem }}>{line.text}</span
