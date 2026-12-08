@@ -33,6 +33,16 @@ What proves it:
    `@xyflow/system`, and the process exits with status 2. A package outside
    the ladder's rows is covered too: the same imports from `editor` report
    the same two violations.
+5. The editor's inspector modules (`packages/editor/src/inspector/**/*.ts`,
+   its components excepted) read the model and may not import the arranger,
+   the canvas package. A scratch module
+   `packages/editor/src/inspector/reading.ts` importing core, layout, writers,
+   client and the editor's own entry (`../index.ts`) reports **zero**
+   violations. The same module importing `@timetoalign/tilie-arranger` as
+   well reports exactly one violation,
+   `inspector-modules-never-import-the-arranger`, from that module to
+   `@timetoalign/tilie-arranger`, and the process exits with status 1; the
+   editor's entry importing the arranger reports none.
 
 The check runs the real `depcruise` executable as a subprocess with the
 scratch directory as its working directory. The JSON reporter supplies named

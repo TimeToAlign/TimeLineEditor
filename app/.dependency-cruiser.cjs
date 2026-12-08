@@ -8,7 +8,8 @@
  *   writers   -> layout, core
  *   arranger  -> writers, layout, core (may import svelte)
  *   client    -> core
- *   editor    -> any workspace package (may import svelte)
+ *   editor    -> any workspace package (may import svelte); its inspector's
+ *                modules (not its components) never the arranger
  *
  * The canvas engine, `@xyflow/svelte` with its core `@xyflow/system`, is
  * imported by the arranger alone.
@@ -72,6 +73,13 @@ module.exports = {
       severity: "error",
       from: { path: "^packages/client/" },
       to: { path: allExcept("client", "core") },
+    },
+    {
+      name: "inspector-modules-never-import-the-arranger",
+      severity: "error",
+      comment: "The inspector's modules read the model; only its components use the arranger.",
+      from: { path: "^packages/editor/src/inspector/.*\\.ts$" },
+      to: { path: allExcept("editor", "core", "layout", "writers", "client") },
     },
     {
       name: "core-no-dom-modules",

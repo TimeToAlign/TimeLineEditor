@@ -129,6 +129,43 @@ describe("the package ladder", { timeout: CRUISE_TIMEOUT }, () => {
     expect(status).toBe(2);
   });
 
+  describe("the editor's inspector modules", () => {
+    const allowed = [
+      'import "@timetoalign/tilie-core";',
+      'import "@timetoalign/tilie-layout";',
+      'import "@timetoalign/tilie-writers";',
+      'import "@timetoalign/tilie-client";',
+      'import "../index.ts";',
+    ];
+    const arranger = 'import "@timetoalign/tilie-arranger";';
+
+    function writeInspectorModule(lines: readonly string[]): void {
+      for (const name of ["writers", "arranger", "client"]) writePackage(scratch, name);
+      writePackage(scratch, "editor", `${arranger}\n`);
+      const dir = path.join(scratch, "packages/editor/src/inspector");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "reading.ts"), `${lines.join("\n")}\n`);
+    }
+
+    it("accept core, layout, writers, client and the editor's own modules", () => {
+      writeInspectorModule(allowed);
+      expect(cruise(scratch)).toEqual({ violations: [], status: 0 });
+    });
+
+    it("reject the arranger", () => {
+      writeInspectorModule([...allowed, arranger]);
+      const { violations, status } = cruise(scratch);
+      expect(violations).toEqual([
+        {
+          rule: { name: "inspector-modules-never-import-the-arranger", severity: "error" },
+          from: "packages/editor/src/inspector/reading.ts",
+          to: "@timetoalign/tilie-arranger",
+        },
+      ]);
+      expect(status).toBe(1);
+    });
+  });
+
   it.each(["index.ts", "missing.ts"])("rejects a relative workspace import to %s", (file) => {
     writePackage(scratch, "core", `import "../../layout/src/${file}";\n`);
     const { violations, status } = cruise(scratch);
