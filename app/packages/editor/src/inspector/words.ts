@@ -6,7 +6,6 @@
  * address names is core's resolver's to decide; this module only words it.
  */
 
-import type { Level, Subject } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   EditorKind,
@@ -27,6 +26,7 @@ import {
   resolveAddress,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import type { Level, Subject } from "@timetoalign/tilie-writers";
 import type { EffectiveSelection } from "./selection.ts";
 
 /** The word of each level of the canvas, on the selection tab while an editor's target stands in for the selection. */

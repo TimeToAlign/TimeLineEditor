@@ -38,10 +38,8 @@ import {
   raisedRoot,
   workedBox,
 } from "@timetoalign/tilie-layout";
-import type { CanvasSource } from "@timetoalign/tilie-writers";
-import { hitOf } from "@timetoalign/tilie-writers";
-import type { Level } from "./containers.ts";
-import { resizes } from "./containers.ts";
+import type { CanvasSource, Level } from "@timetoalign/tilie-writers";
+import { hitOf, resizes } from "@timetoalign/tilie-writers";
 import type { Point } from "./gesture.ts";
 import type { BlockNode } from "./node.ts";
 import { insideOf } from "./project.ts";

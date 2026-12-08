@@ -52,11 +52,17 @@ import {
   pressSelection,
   workedBox,
 } from "@timetoalign/tilie-layout";
-import { descriptorsOf, drawingOf, hitOf, roleOf } from "@timetoalign/tilie-writers";
+import {
+  descriptorsOf,
+  drawingOf,
+  hitOf,
+  itemMoveCommand,
+  levelOf,
+  resolveSelection,
+  roleOf,
+} from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { removeCommand } from "../src/commands.ts";
-import { levelOf, resolveSelection } from "../src/containers.ts";
-import { itemMoveCommand } from "../src/items.ts";
 import { insideOf, project } from "../src/project.ts";
 import type { Pressed } from "../src/selectionRules.ts";
 import { pressedIn, resizableOf } from "../src/selectionRules.ts";

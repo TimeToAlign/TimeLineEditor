@@ -28,6 +28,8 @@ import type {
   Opening,
 } from "@timetoalign/tilie-layout";
 import { arrangedOf, arrangeMenuOf, editorOf, isGap, openedFocus } from "@timetoalign/tilie-layout";
+import type { Level, ResizeMode } from "@timetoalign/tilie-writers";
+import { levelOf, rulesOf } from "@timetoalign/tilie-writers";
 import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import BlockNode from "./BlockNode.svelte";
@@ -36,8 +38,6 @@ import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
 import type { DeleteQuestion, Visible } from "./commands.ts";
-import type { Level } from "./containers.ts";
-import { levelOf, rulesOf } from "./containers.ts";
 import type { MeasureMapsAnswer } from "./coordinates.ts";
 import { FrameCoalescer } from "./coordinates.ts";
 import EditorMenu from "./EditorMenu.svelte";
@@ -70,7 +70,6 @@ import { Pane } from "./pane.ts";
 import { pickable } from "./picking.ts";
 import RegionHandles from "./RegionHandles.svelte";
 import ResizeToolbar from "./ResizeToolbar.svelte";
-import type { ResizeMode } from "./resize.ts";
 import SnapGuides from "./SnapGuides.svelte";
 import type { Pressed } from "./selectionRules.ts";
 import { DONE, editorsAt, hitAt, openable, RECENTRE, resizableOf } from "./selectionRules.ts";

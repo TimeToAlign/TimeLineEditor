@@ -23,8 +23,8 @@ import {
 } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
 import { blockBox, verticalStretchOf } from "@timetoalign/tilie-layout";
-import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics, Graphical } from "@timetoalign/timetoshare";
+import { drawingOf, nodePosition } from "./drawing.ts";
 
 /** How a resize handle resizes a block: scale the drawing, size the box, or stretch the content. */
 export type ResizeMode = "scale" | "box" | "stretch";

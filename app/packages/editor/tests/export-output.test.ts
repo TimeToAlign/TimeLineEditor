@@ -3,9 +3,8 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolveSelection } from "@timetoalign/tilie-arranger";
 import { selectionOf } from "@timetoalign/tilie-core";
-import { writeSvg, writeTikz } from "@timetoalign/tilie-writers";
+import { resolveSelection, writeSvg, writeTikz } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { unzipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";

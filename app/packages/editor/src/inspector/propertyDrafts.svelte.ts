@@ -17,9 +17,9 @@
  * is shown or the inspector is closed.
  */
 
-import type { PlaceProperty } from "@timetoalign/tilie-arranger";
 import type { Address, BlockId, Command, Manifest, Store } from "@timetoalign/tilie-core";
 import { sameAddress } from "@timetoalign/tilie-core";
+import type { PlaceProperty } from "@timetoalign/tilie-writers";
 import type { ElisionField } from "./elisions.ts";
 import type { Result } from "./problems.ts";
 import type { Edit, Geometry, NameField, Role } from "./properties.ts";

@@ -52,10 +52,10 @@ import {
   keyedBox,
   verticalStretchOf,
 } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Level, PlaceProperty, Resizing } from "./containers.ts";
 import { LEVELS, levelOf, RESIZED_BY, resizingOf, resolveSelection } from "./containers.ts";
+import { drawingOf } from "./drawing.ts";
 import type { Delta, Handle, ResizeMode } from "./resize.ts";
 import { ALL_HANDLES, handlesFor, kept, SIDES, solve } from "./resize.ts";
 

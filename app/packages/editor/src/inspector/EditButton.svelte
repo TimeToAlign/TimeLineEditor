@@ -12,11 +12,12 @@
  * window's element selected in the virtual card's editor in place of the
  * edited element its opening selected.
  */
-import type { Subject } from "@timetoalign/tilie-arranger";
+
 import { Button, openable } from "@timetoalign/tilie-arranger";
 import type { Address, Editing, Store, View } from "@timetoalign/tilie-core";
 import { selectionOf } from "@timetoalign/tilie-core";
 import { editorOf, openedFocus } from "@timetoalign/tilie-layout";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { postOf } from "../messages.svelte.ts";

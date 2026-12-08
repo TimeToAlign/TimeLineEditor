@@ -7,10 +7,10 @@
 
 import type { Address, Command, View } from "@timetoalign/tilie-core";
 import { createIdMinter } from "@timetoalign/tilie-core";
+import type { LevelRules } from "@timetoalign/tilie-writers";
+import { LEVELS } from "@timetoalign/tilie-writers";
 import { flushSync, tick } from "svelte";
 import { vi } from "vitest";
-import type { LevelRules } from "../src/containers.ts";
-import { LEVELS } from "../src/containers.ts";
 import { GestureSlot } from "../src/gesture.ts";
 import { NO_PAINT } from "../src/matches.ts";
 import type { Matrix } from "../src/motion.ts";

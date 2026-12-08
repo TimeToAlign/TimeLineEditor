@@ -17,11 +17,15 @@ import {
 } from "@timetoalign/tilie-core";
 import type { DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
 import { boxOf, itemHolding, itemOf, keyedBox } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
-import { describe, expect, it } from "vitest";
-import type { Level } from "../src/containers.ts";
-import type { PlaceChanges, PlaceValues } from "../src/items.ts";
+import type {
+  Handle,
+  Level,
+  PlaceChanges,
+  PlaceValues,
+  ResizeMode,
+} from "@timetoalign/tilie-writers";
 import {
+  drawingOf,
   itemHandlesFor,
   itemMoveCommand,
   itemResizeCommand,
@@ -30,9 +34,9 @@ import {
   placeChanges,
   placeEdit,
   Stretch,
-} from "../src/items.ts";
+} from "@timetoalign/tilie-writers";
+import { describe, expect, it } from "vitest";
 import { project } from "../src/project.ts";
-import type { Handle, ResizeMode } from "../src/resize.ts";
 import {
   A,
   blockIn,

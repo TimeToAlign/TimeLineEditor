@@ -40,6 +40,7 @@ import {
   steppedItems,
   steppedOrder,
 } from "@timetoalign/tilie-layout";
+import type { LevelRules, ResizeMode } from "@timetoalign/tilie-writers";
 import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
@@ -52,11 +53,9 @@ import {
   type ZOrderAction,
   zOrderCommand,
 } from "./commands.ts";
-import type { LevelRules } from "./containers.ts";
 import type { GapModes } from "./gaps.ts";
 import { gapCommand, gapStep, subjectOf } from "./gaps.ts";
 import { shownBlocksInOrder } from "./project.ts";
-import type { ResizeMode } from "./resize.ts";
 
 /**
  * Whether `address` names cards that are ancestor cards alone (`docs/drawing.md` in TimeToShare,

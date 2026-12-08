@@ -4,7 +4,7 @@
  * derived in `README.md` ("A flow-control element").
  */
 
-import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   BeliefState,
@@ -15,6 +15,7 @@ import type {
   Store,
 } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, isRejected, selectionOf, statedBy } from "@timetoalign/tilie-core";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { defaultCatalogue, fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

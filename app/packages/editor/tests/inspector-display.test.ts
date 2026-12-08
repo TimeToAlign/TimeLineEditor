@@ -5,9 +5,10 @@
  * `README.md` ("Display controls").
  */
 
-import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type { Address, ElementAddress, Store } from "@timetoalign/tilie-core";
 import { selectionOf } from "@timetoalign/tilie-core";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

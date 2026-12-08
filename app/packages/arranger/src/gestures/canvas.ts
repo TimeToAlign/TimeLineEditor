@@ -10,8 +10,8 @@
 
 import type { Address, Editing, Selection, View } from "@timetoalign/tilie-core";
 import { blockOf, click, selectionOf } from "@timetoalign/tilie-core";
+import type { LevelRules } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import type { LevelRules } from "../containers.ts";
 import type { Point } from "../gesture.ts";
 import { CLICK_DISTANCE, drawingPoint, sourceAt } from "../gesture.ts";
 import { elementsInRect } from "../marquee.ts";

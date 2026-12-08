@@ -34,7 +34,7 @@
  * card); where other virtual timelines are made from it, the editor's
  * deletion dialog asks first (`askDeletion`), as Delete on the canvas does.
  */
-import type { PlaceField, PlaceProperty, Subject } from "@timetoalign/tilie-arranger";
+
 import { Button, deleteQuestion, liveStore } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
@@ -48,6 +48,7 @@ import type {
 } from "@timetoalign/tilie-core";
 import { sameAddress } from "@timetoalign/tilie-core";
 import type { LivePlacement } from "@timetoalign/tilie-layout";
+import type { PlaceField, PlaceProperty, Subject } from "@timetoalign/tilie-writers";
 import type { Attachment } from "svelte/attachments";
 import { askOf, hasAsk } from "../ConfirmDialog.svelte";
 import { dispatchCommand } from "../dispatch.ts";

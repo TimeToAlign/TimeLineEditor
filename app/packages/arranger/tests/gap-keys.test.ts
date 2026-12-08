@@ -15,8 +15,8 @@ import {
   selectionOf,
 } from "@timetoalign/tilie-core";
 import type { GapEdge } from "@timetoalign/tilie-layout";
+import { rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { rulesOf } from "../src/containers.ts";
 import type { GapModes } from "../src/gaps.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import { handleKey, type KeyContext } from "../src/keys.ts";

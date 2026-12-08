@@ -5,9 +5,10 @@
  * `README.md` ("The bundle's timeline list").
  */
 
-import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type { Address, Store } from "@timetoalign/tilie-core";
 import { FACETS, selectionOf } from "@timetoalign/tilie-core";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

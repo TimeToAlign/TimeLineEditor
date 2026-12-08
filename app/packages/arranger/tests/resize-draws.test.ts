@@ -11,13 +11,12 @@
 import type { Store } from "@timetoalign/tilie-core";
 import { selectionOf } from "@timetoalign/tilie-core";
 import { draw } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import type { Handle, ResizeMode } from "@timetoalign/tilie-writers";
+import { drawingOf, resize } from "@timetoalign/tilie-writers";
 import type { Viewport } from "@xyflow/svelte";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REST } from "../src/gestures/resize.ts";
-import type { Handle, ResizeMode } from "../src/resize.ts";
-import { resize } from "../src/resize.ts";
 import Harness from "./CanvasHarness.svelte";
 import { pointer, settle, stubCanvasGlobals } from "./dom.ts";
 import { A, metrics, mixedView, storeOf, withoutAncestorCards } from "./support.ts";

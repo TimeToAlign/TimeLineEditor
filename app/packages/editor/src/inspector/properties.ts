@@ -14,14 +14,7 @@
  * container size the stored lock of the inspected timelines (`lockOf`).
  */
 
-import type {
-  DeleteQuestion,
-  Pane,
-  PlaceField,
-  PlaceProperty,
-  Subject,
-} from "@timetoalign/tilie-arranger";
-import { fieldsOf, levelOf, placeEdit, shownValues } from "@timetoalign/tilie-arranger";
+import type { DeleteQuestion, Pane } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -70,7 +63,8 @@ import {
   isItem,
   keyedBox,
 } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import type { PlaceField, PlaceProperty, Subject } from "@timetoalign/tilie-writers";
+import { drawingOf, fieldsOf, levelOf, placeEdit, shownValues } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Ask } from "../ConfirmDialog.svelte";
 import type { Result } from "./problems.ts";

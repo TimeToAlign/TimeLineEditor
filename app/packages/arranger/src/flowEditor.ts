@@ -42,9 +42,9 @@ import {
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { cardAxisAt } from "@timetoalign/tilie-layout";
 import type { DescriptorSource } from "@timetoalign/tilie-writers";
+import { placeChanges, placeCommand } from "@timetoalign/tilie-writers";
 import type { NumberType } from "@timetoalign/timetoshare";
 import { JsonFloat } from "@timetoalign/timetoshare";
-import { placeChanges, placeCommand } from "./items.ts";
 
 /** One entry of a FlowMap's `chunks`: the ID of a Region, a child or a virtual timeline, or a gap. */
 export type FlowEntry = FlowMap["chunks"][number];

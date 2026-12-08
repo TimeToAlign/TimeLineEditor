@@ -10,7 +10,6 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Facet, Manifest, Store } from "@timetoalign/tilie-core";
 import {
   addressKey,
@@ -21,7 +20,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { selectorMatches } from "@timetoalign/tilie-core/drawing";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import { drawingOf, resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics, SCHEMA_VERSION } from "@timetoalign/timetoshare";
 import { describe, expect, it, vi } from "vitest";
 import { SKELETON_ROOT, skeletonText } from "../../core/tests/skeleton.ts";

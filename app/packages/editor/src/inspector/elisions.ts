@@ -34,7 +34,6 @@
  * and kept open once an action has been taken in it.
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import { defaultsRemoval, defaultsStored, stretchText } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
@@ -90,6 +89,7 @@ import {
 } from "@timetoalign/tilie-core/numbers";
 import type { Drawing, DrawnBox, ElisionExposure, ExposedGap } from "@timetoalign/tilie-layout";
 import { cardAxisAt, exposureAt, piecesOf } from "@timetoalign/tilie-layout";
+import type { Subject } from "@timetoalign/tilie-writers";
 import type { Declaration, Selector } from "@timetoalign/timetoshare";
 import { ELISION_DISPLAY } from "@timetoalign/timetoshare";
 import type { Result } from "./problems.ts";

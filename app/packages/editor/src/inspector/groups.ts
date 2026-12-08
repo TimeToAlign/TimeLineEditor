@@ -15,7 +15,6 @@
  * store's (`Store.minter`), a refusal names the IDs the dispatch would.
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -39,6 +38,7 @@ import {
   indexOf,
   isCommandError,
 } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 
 /** One checkbox of a membership fieldset. */
 export interface MembershipRow {

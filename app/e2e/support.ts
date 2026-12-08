@@ -30,8 +30,8 @@ import type { HookBand, HookBox, TestHook } from "../packages/editor/src/testHoo
 import { drawingOf } from "../packages/writers/src/index.ts";
 import { FONT_METRICS, manifestFixture } from "./schema.ts";
 
-export type { Handle, ResizeMode } from "../packages/arranger/src/resize.ts";
 export type { HookBand, HookBox } from "../packages/editor/src/testHook.ts";
+export type { Handle, ResizeMode } from "../packages/writers/src/index.ts";
 export type { Viewport };
 
 declare global {

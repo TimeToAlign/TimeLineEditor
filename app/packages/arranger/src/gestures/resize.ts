@@ -2,14 +2,19 @@
 
 import type { Block, SetCommand, View } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
-import type { Level } from "../containers.ts";
+import type { Delta, Handle, Level, ResizeMode } from "@timetoalign/tilie-writers";
+import {
+  itemResizeCommand,
+  itemResizeValues,
+  ResizeMemo,
+  resize,
+  resizeCommand,
+  SIDES,
+} from "@timetoalign/tilie-writers";
 import type { Viewport } from "../focus.ts";
 import type { GestureStrategy, Point } from "../gesture.ts";
-import { itemResizeCommand, itemResizeValues } from "../items.ts";
 import type { Rect } from "../marquee.ts";
 import type { NodeActions } from "../nodeActions.ts";
-import type { Delta, Handle, ResizeMode } from "../resize.ts";
-import { ResizeMemo, resize, resizeCommand, SIDES } from "../resize.ts";
 import { previewCommand, previewMotion } from "./host.ts";
 
 /** The resize toolbar's side of a resize. */

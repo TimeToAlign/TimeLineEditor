@@ -20,15 +20,21 @@ import {
 import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import type { CardBox, Drawing, DrawnBox, ItemBox } from "@timetoalign/tilie-layout";
 import { isHeld, isItem, itemHolding, keyedBox } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import type { ResizeMode } from "@timetoalign/tilie-writers";
+import {
+  drawingOf,
+  handlesFor,
+  itemHandlesFor,
+  itemResizeCommand,
+  itemResizeValues,
+  resize,
+  resizeCommand,
+} from "@timetoalign/tilie-writers";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { ZOrderAction } from "../src/commands.ts";
 import { moveCommand, nudgeCommand, removeCommand, zOrderCommand } from "../src/commands.ts";
-import { itemHandlesFor, itemResizeCommand, itemResizeValues } from "../src/items.ts";
 import { project } from "../src/project.ts";
-import type { ResizeMode } from "../src/resize.ts";
-import { handlesFor, resize, resizeCommand } from "../src/resize.ts";
 import {
   A,
   blockIn,

@@ -24,7 +24,7 @@ globalThis.matchMedia ??= (media: string): MediaQueryList => {
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { SvelteFlowProvider } from "@xyflow/svelte";
 import BlockNode from "../src/BlockNode.svelte";
-import { LEVELS } from "../src/containers.ts";
+import { LEVELS } from "@timetoalign/tilie-writers";
 import { GestureSlot } from "../src/gesture.ts";
 import { NO_PAINT } from "../src/matches.ts";
 import type { BlockNodeData } from "../src/node.ts";

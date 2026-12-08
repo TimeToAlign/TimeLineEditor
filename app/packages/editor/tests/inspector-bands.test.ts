@@ -9,14 +9,13 @@
 import {
   deleteQuestion,
   liveStore,
-  resolveSelection,
   rootDisplayCommand,
   rootHidden,
 } from "@timetoalign/tilie-arranger";
 import type { Address, Block, ElementAddress, Facet, Store, View } from "@timetoalign/tilie-core";
 import { addressKey, selectionOf } from "@timetoalign/tilie-core";
 import type { DrawnBox, LivePlacement } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
+import { drawingOf, resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";

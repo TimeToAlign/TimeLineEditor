@@ -16,8 +16,6 @@ export {
   rootDisplayCommand,
   rootHidden,
 } from "./commands.ts";
-export type { Level, PlaceField, PlaceProperty, Subject } from "./containers.ts";
-export { fieldsOf, levelOf, resolveSelection } from "./containers.ts";
 export { default as Button } from "./controls/Button.svelte";
 export type { ButtonSize, ButtonVariant, Segment } from "./controls/buttons.ts";
 export { notAppliedText } from "./controls/buttons.ts";
@@ -37,8 +35,6 @@ export {
   subjectOf,
 } from "./gaps.ts";
 export { whenIdle } from "./idle.ts";
-export type { ShownValues } from "./items.ts";
-export { placeEdit, shownValues } from "./items.ts";
 export type { KeyRow } from "./keys.ts";
 export { isTextInput, KEYS, keyLabels, within } from "./keys.ts";
 export type { LiveStore } from "./liveStore.svelte.ts";
@@ -52,5 +48,4 @@ export type {
 export { inScreenOrder, screenOrder, screenPlace } from "./matches.ts";
 export { PANE_SETTLE, Pane } from "./pane.ts";
 export { blockPlaces, blocksInOrder, shownBlocksInOrder } from "./project.ts";
-export type { ResizeMode } from "./resize.ts";
 export { openable } from "./selectionRules.ts";

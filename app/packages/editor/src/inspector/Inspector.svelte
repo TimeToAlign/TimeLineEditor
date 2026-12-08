@@ -18,9 +18,9 @@
  * stamp tab keeps its name header at the top.
  */
 import type { LiveStore } from "@timetoalign/tilie-arranger";
-import { resolveSelection } from "@timetoalign/tilie-arranger";
 import type { Address, Pin, Selection } from "@timetoalign/tilie-core";
 import type { KnotsOf, LivePlacement } from "@timetoalign/tilie-layout";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";

@@ -4,12 +4,13 @@
  * the Arrange menu and manifest file that go with them.
  */
 
-import type { Pane, Subject } from "@timetoalign/tilie-arranger";
-import { resolveSelection } from "@timetoalign/tilie-arranger";
+import type { Pane } from "@timetoalign/tilie-arranger";
 import type { Block, Command, OpenEditor, Selection, View } from "@timetoalign/tilie-core";
 import { editedSelection, selectionOf } from "@timetoalign/tilie-core";
 import type { ArrangeMenuProps } from "@timetoalign/tilie-layout";
 import { arrangeMenuOf } from "@timetoalign/tilie-layout";
+import type { Subject } from "@timetoalign/tilie-writers";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 
 /** The block every selected subject lies in, when it is exactly one; else `null`. */

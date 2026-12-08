@@ -7,8 +7,8 @@
 import type { PlaceKey, View } from "@timetoalign/tilie-core";
 import { GRID_FREE, inBlock, quantize } from "@timetoalign/tilie-core";
 import { itemOf } from "@timetoalign/tilie-layout";
+import { itemMoveCommand, itemsMovedWith } from "@timetoalign/tilie-writers";
 import type { GestureStrategy, Point } from "../gesture.ts";
-import { itemMoveCommand, itemsMovedWith } from "../items.ts";
 import type { ArrangedPress, ArrangedValue } from "./arranged.ts";
 import { arrangedGesture } from "./arranged.ts";
 import type { NodeHost } from "./host.ts";

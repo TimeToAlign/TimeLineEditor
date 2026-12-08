@@ -12,10 +12,14 @@ import type { ElementAddress, PlaceKey, View } from "@timetoalign/tilie-core";
 import { cardAddress, idAddress, inBlock, sameAddress } from "@timetoalign/tilie-core";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { editorOf, editorTargetOf, keyedBox, openedFocus } from "@timetoalign/tilie-layout";
-import { hitOf } from "@timetoalign/tilie-writers";
+import type { Handle, ResizeMode } from "@timetoalign/tilie-writers";
+import {
+  hitOf,
+  itemMoveCommand,
+  itemResizeCommand,
+  itemResizeValues,
+} from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { itemMoveCommand, itemResizeCommand, itemResizeValues } from "../src/items.ts";
-import type { Handle, ResizeMode } from "../src/resize.ts";
 import { A, blockIn, changed, metrics, sourceOf, viewOf } from "./support.ts";
 import { DEFAULT, drawingIn, ROOT, virtualView } from "./virtualCards.ts";
 

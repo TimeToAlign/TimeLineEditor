@@ -11,7 +11,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Level } from "@timetoalign/tilie-arranger";
 import type { Editing, Manifest, Store } from "@timetoalign/tilie-core";
 import {
   createIdMinter,
@@ -22,6 +21,7 @@ import {
   readWorkspace,
   WORKSPACE,
 } from "@timetoalign/tilie-core";
+import type { Level } from "@timetoalign/tilie-writers";
 import type { DumpsOptions, Rule } from "@timetoalign/timetoshare";
 import { dumps, loads, SCHEMA_VERSION, withBareIds, withFileIds } from "@timetoalign/timetoshare";
 import { flushSync } from "svelte";

@@ -9,13 +9,13 @@ import type {
   TransientCommand,
 } from "@timetoalign/tilie-core";
 import { NOTHING_SELECTED, type Selection } from "@timetoalign/tilie-core";
+import type { ResizeMode } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { Viewport } from "@xyflow/svelte";
 import Canvas from "../src/Canvas.svelte";
 import type { FlowServer } from "../src/flowEditor.svelte.ts";
 import { liveStore } from "../src/liveStore.svelte.ts";
 import type { MatchOverlayInput, MatchStampPin } from "../src/matches.ts";
-import type { ResizeMode } from "../src/resize.ts";
 
 let {
   store,

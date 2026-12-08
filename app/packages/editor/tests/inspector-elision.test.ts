@@ -4,14 +4,7 @@
  * derived in `README.md` ("The Elisions tab").
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
-import {
-  defaultsStored,
-  liveStore,
-  Pane,
-  resolveSelection,
-  stretchText,
-} from "@timetoalign/tilie-arranger";
+import { defaultsStored, liveStore, Pane, stretchText } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -28,7 +21,8 @@ import { virtualDrawing } from "@timetoalign/tilie-core/drawing";
 import { Rational } from "@timetoalign/tilie-core/numbers";
 import type { Drawing } from "@timetoalign/tilie-layout";
 import { draw } from "@timetoalign/tilie-layout";
-import { drawingOf, styleLayers } from "@timetoalign/tilie-writers";
+import type { Subject } from "@timetoalign/tilie-writers";
+import { drawingOf, resolveSelection, styleLayers } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";

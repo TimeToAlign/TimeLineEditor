@@ -5,7 +5,7 @@
  * manifest's text").
  */
 
-import { liveStore, resolveSelection } from "@timetoalign/tilie-arranger";
+import { liveStore } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -15,6 +15,7 @@ import type {
   Selection,
 } from "@timetoalign/tilie-core";
 import { selectionOf } from "@timetoalign/tilie-core";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { dumps, fontMetrics, minimal } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

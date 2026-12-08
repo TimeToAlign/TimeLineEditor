@@ -85,7 +85,7 @@
  * Visible when the band is reached and holds a displayed element.
  */
 
-import type { Pane, Subject } from "@timetoalign/tilie-arranger";
+import type { Pane } from "@timetoalign/tilie-arranger";
 import type {
   Block,
   ElementAddress,
@@ -117,6 +117,7 @@ import type { ElementKey } from "@timetoalign/tilie-core/drawing";
 import { axisCoordinate, compareReal, realOf } from "@timetoalign/tilie-core/numbers";
 import type { AncestorBand, Drawing, PresentBands, Style } from "@timetoalign/tilie-layout";
 import { ancestorLineBands, Cascade, presentBands } from "@timetoalign/tilie-layout";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { drawingOf, styleLayers } from "@timetoalign/tilie-writers";
 import type { Address, ElementType, Selector } from "@timetoalign/timetoshare";
 import { fontMetrics } from "@timetoalign/timetoshare";

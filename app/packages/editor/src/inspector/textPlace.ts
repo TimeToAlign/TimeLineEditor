@@ -7,9 +7,9 @@
  * lines.
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import type { PathSegment } from "@timetoalign/tilie-core";
 import { addressKey, idFormPath, resolvedPath } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { destinationRows, flowOf } from "./flow.ts";
 
 /** The lines of a text holding a place, 1-based, `last` included. */

@@ -2,9 +2,9 @@
 
 import type { Address, BlockId, Command, IdMinter, View } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
+import type { LevelRules } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { createContext } from "svelte";
-import type { LevelRules } from "./containers.ts";
 import type { GestureSlot } from "./gesture.ts";
 import type { MatchPaint } from "./matches.ts";
 

@@ -17,9 +17,9 @@ import {
   type Selection,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import { rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import { deleteQuestion, rootHidden } from "../src/commands.ts";
-import { rulesOf } from "../src/containers.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
 import {
   focusOnCanvas,

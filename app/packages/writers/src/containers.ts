@@ -33,8 +33,8 @@ import {
   isItem,
   workedBox,
 } from "@timetoalign/tilie-layout";
-import { drawingOf } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
+import { drawingOf } from "./drawing.ts";
 import type { ResizeMode } from "./resize.ts";
 
 /** A level of the canvas: the arranger, or an editor of one kind. */

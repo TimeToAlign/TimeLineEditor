@@ -13,9 +13,10 @@
  * shown in the status line below the list. An atomic section's row is
  * read only. With no timeline selected, one line says what to select.
  */
-import type { Subject } from "@timetoalign/tilie-arranger";
+
 import { Button } from "@timetoalign/tilie-arranger";
 import type { Address, Block, Command, Manifest, Store } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { dispatchCommand } from "../dispatch.ts";
 import type { PropertyDrafts } from "./propertyDrafts.svelte.ts";
 import type { Listed, RegionField, RegionRow } from "./regions.ts";

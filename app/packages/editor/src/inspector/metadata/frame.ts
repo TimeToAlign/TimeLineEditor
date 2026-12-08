@@ -9,7 +9,6 @@
  * functions and its catalogue; nothing here changes a manifest.
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -32,6 +31,7 @@ import {
   statedBy,
   statementHolders,
 } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 import type { Catalogue, Pair } from "@timetoalign/timetoshare";
 import {
   candidates,

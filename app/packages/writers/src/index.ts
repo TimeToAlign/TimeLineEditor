@@ -14,6 +14,24 @@
 export const name = "@timetoalign/tilie-writers" as const;
 
 export type {
+  Level,
+  LevelRules,
+  PlaceField,
+  PlaceProperty,
+  Resizing,
+  Subject,
+} from "./containers.ts";
+export {
+  fieldsOf,
+  LEVELS,
+  levelOf,
+  resizeModes,
+  resizes,
+  resizingOf,
+  resolveSelection,
+  rulesOf,
+} from "./containers.ts";
+export type {
   Attribute,
   AttributeValue,
   CircleDescriptor,
@@ -32,8 +50,33 @@ export type { RaisedCard } from "./drawing.ts";
 export { descriptorsOf, drawingOf, nodePosition, raisedLayers, styleLayers } from "./drawing.ts";
 export type { CanvasSource } from "./hits.ts";
 export { hitOf, isAffordance, roleOf } from "./hits.ts";
+export type { PlaceChanges, PlaceValues, ShownValues } from "./items.ts";
+export {
+  itemHandlesFor,
+  itemMoveCommand,
+  itemResizeCommand,
+  itemResizeValues,
+  itemsMovedWith,
+  placeChanges,
+  placeCommand,
+  placeEdit,
+  Stretch,
+  shownValues,
+} from "./items.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
+export type { Delta, Handle, ResizeMode, Solved } from "./resize.ts";
+export {
+  blockStretchPlaces,
+  Extents,
+  handlesFor,
+  kept,
+  ResizeMemo,
+  resize,
+  resizeCommand,
+  SIDES,
+  solve,
+} from "./resize.ts";
 export type { DescriptorSource } from "./source.ts";
 export type { EmbeddedFonts, SvgOptions } from "./svg.ts";
 export { attributeText, descriptorSvg, writeSvg } from "./svg.ts";

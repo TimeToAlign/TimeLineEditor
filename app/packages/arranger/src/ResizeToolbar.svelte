@@ -13,22 +13,19 @@
 import type { Block } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "@timetoalign/tilie-layout";
 import { isHeld } from "@timetoalign/tilie-layout";
+import type { Handle, Level, ResizeMode } from "@timetoalign/tilie-writers";
+import { handlesFor, itemHandlesFor, resizeModes } from "@timetoalign/tilie-writers";
 import { useStore, ViewportPortal } from "@xyflow/svelte";
 import { calcAutoPan } from "@xyflow/system";
 import type { Attachment } from "svelte/attachments";
-import type { Level } from "./containers.ts";
-import { resizeModes } from "./containers.ts";
 import FlowSwitch from "./FlowSwitch.svelte";
 import { flowChoices } from "./flowSwitch.ts";
 import type { GestureOptions } from "./gesture.ts";
 import { pointerGesture } from "./gesture.ts";
 import type { ResizeHost } from "./gestures/resize.ts";
 import { resizeGesture } from "./gestures/resize.ts";
-import { itemHandlesFor } from "./items.ts";
 import ModeMenu from "./ModeMenu.svelte";
 import { getNodeActions } from "./nodeActions.ts";
-import type { Handle, ResizeMode } from "./resize.ts";
-import { handlesFor } from "./resize.ts";
 
 interface Props {
   /** The block resized, or holding the frame or card resized, as stored. */

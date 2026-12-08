@@ -20,9 +20,17 @@ import {
   workedBox,
 } from "@timetoalign/tilie-layout";
 import type { Descriptor } from "@timetoalign/tilie-writers";
-import { descriptorsOf, drawingOf, hitOf, raisedLayers } from "@timetoalign/tilie-writers";
+import {
+  descriptorsOf,
+  drawingOf,
+  fieldsOf,
+  hitOf,
+  type Level,
+  raisedLayers,
+  resizeModes,
+  resizes,
+} from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
-import { fieldsOf, type Level, resizeModes, resizes } from "../src/containers.ts";
 import { insideOf } from "../src/project.ts";
 import { A, blockIn, metrics, sourceOf, viewOf, withoutAncestorCards } from "./support.ts";
 

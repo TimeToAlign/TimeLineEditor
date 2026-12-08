@@ -10,9 +10,9 @@ import type { ElementAddress, StyleCommand, View } from "@timetoalign/tilie-core
 import { addressKey, cardAddress, cardFlow, idAddress } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import { boxOf, lineAxes } from "@timetoalign/tilie-layout";
+import { LEVELS } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LEVELS } from "../src/containers.ts";
 import type { FlowChoice } from "../src/flowSwitch.ts";
 import {
   AS_WRITTEN,

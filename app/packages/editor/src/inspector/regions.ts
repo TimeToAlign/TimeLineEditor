@@ -11,7 +11,6 @@
  * it lists while the selection names regions of it or of its descendants.
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -38,6 +37,7 @@ import {
 } from "@timetoalign/tilie-core";
 import { reachOf } from "@timetoalign/tilie-core/drawing";
 import { axisCoordinate, Rational, realOf } from "@timetoalign/tilie-core/numbers";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { ATOMIC_SECTION, expandIri } from "@timetoalign/timetoshare";
 import type { Result } from "./problems.ts";
 import { InspectorCode, refused } from "./problems.ts";

@@ -10,7 +10,6 @@
  * read is the user's reading (`readingOf`).
  */
 
-import type { Subject } from "@timetoalign/tilie-arranger";
 import type {
   Address,
   Block,
@@ -41,6 +40,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { Coordinate } from "@timetoalign/tilie-core/numbers";
 import { axisCoordinate } from "@timetoalign/tilie-core/numbers";
+import type { Subject } from "@timetoalign/tilie-writers";
 import type { Belief } from "@timetoalign/timetoshare";
 import type { IriNames } from "../iris.ts";
 import type { BeliefLine, EntryLine } from "./provenance.ts";

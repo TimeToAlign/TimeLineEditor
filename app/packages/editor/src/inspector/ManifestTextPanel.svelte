@@ -12,7 +12,7 @@
  * `locateText`), and selecting scrolls the text to the first of them, one
  * line above it left in view (`scrollTopFor`).
  */
-import type { Subject } from "@timetoalign/tilie-arranger";
+
 import { EditPair, SegmentedControl } from "@timetoalign/tilie-arranger";
 import type { Block, Store, View } from "@timetoalign/tilie-core";
 import {
@@ -21,6 +21,7 @@ import {
   NEW_MANIFEST_FILE,
   unknownKeys,
 } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 import type { FileForm } from "@timetoalign/timetoshare";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";

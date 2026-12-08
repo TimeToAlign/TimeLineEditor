@@ -17,9 +17,9 @@ import {
   selectionOf,
 } from "@timetoalign/tilie-core";
 import type { RegionElement } from "@timetoalign/tilie-layout";
+import { LEVELS } from "@timetoalign/tilie-writers";
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LEVELS } from "../src/containers.ts";
 import type { RegionEdge, RegionLive, RegionSubject } from "../src/gestures/region.ts";
 import {
   regionCommand,

@@ -7,9 +7,10 @@
  * so that they survive the section leaving the page. Nothing is written
  * until Export or Copy is pressed; the PNG size shown needs only the page's.
  */
-import type { LiveStore, Subject } from "@timetoalign/tilie-arranger";
+import type { LiveStore } from "@timetoalign/tilie-arranger";
 import { Button, SegmentedControl } from "@timetoalign/tilie-arranger";
 import { assertNever } from "@timetoalign/tilie-core";
+import type { Subject } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { download } from "../../files.ts";
 import { messageOf, postOf } from "../../messages.svelte.ts";

@@ -29,11 +29,10 @@ import {
   steppedItems,
   steppedOrder,
 } from "@timetoalign/tilie-layout";
-import { drawingOf, nodePosition } from "@timetoalign/tilie-writers";
+import { drawingOf, LEVELS, nodePosition, rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import type { ArrangedDrop, NodeDrag } from "../src/blockDrag.ts";
 import { arrangedDrop, BlockDrag } from "../src/blockDrag.ts";
-import { LEVELS, rulesOf } from "../src/containers.ts";
 import { elidedReach } from "../src/focus.ts";
 import { DEFAULT_GAP_MODES, subjectOf } from "../src/gaps.ts";
 import { arrangedGesture } from "../src/gestures/arranged.ts";
