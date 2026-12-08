@@ -1022,6 +1022,9 @@ if (withTestHook) {
     --tilie-tint: #ececec;
     --tilie-background: #fafafa;
     --tilie-surface: #fff;
+    /* The edge of an input or a bordered button, which identifies the control: 3.5:1 on the
+       surface and 3.3:1 on the background, above the 3:1 a control's boundary needs. */
+    --tilie-control-edge: #8a8a8a;
     /* The accent is the selection's colour; text in the accent takes its darker shade, which
        stays readable on white (6.5:1), and a chosen row or item its light tint. */
     --tilie-selection: #0a84ff;
