@@ -37,7 +37,9 @@ describe("health", () => {
     it(`asks <url>health with ${token === null ? "no token" : `the token "${token}"`}`, async () => {
       const stub = stubFetch(async () => Response.json(health));
       expect(await connect({ url: "api/", token }).health()).toEqual(health);
-      expect(stub.mock.calls).toEqual([["api/health", { headers }]]);
+      expect(stub.mock.calls).toEqual([
+        ["api/health", { headers, signal: expect.any(AbortSignal) }],
+      ]);
     });
   }
 
@@ -136,6 +138,38 @@ describe("health", () => {
       "Failed to fetch",
       cause,
     ]);
+  });
+
+  it("rejects as unreachable at 10 s when the server never answers, not before", async () => {
+    vi.useFakeTimers();
+    try {
+      const stub = vi.fn((_input: string, _init: RequestInit) => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", stub);
+      let settled: "pending" | "resolved" | ServerError = "pending";
+      const health = connect({ url: "api/", token: null }).health();
+      health.then(
+        () => {
+          settled = "resolved";
+        },
+        (error: ServerError) => {
+          settled = error;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(settled).toBe("pending");
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await rejection(health);
+      expect(settled).toBe(error);
+      expect([error.code, error.status, error.message]).toEqual([
+        "unreachable",
+        null,
+        "the server did not answer within 10 seconds",
+      ]);
+      const signal = stub.mock.calls[0]?.[1].signal;
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

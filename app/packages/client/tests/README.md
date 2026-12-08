@@ -35,6 +35,15 @@ call or the exact result.
    whose `files` is not a boolean (the string `"false"`, `null`) (2),
    rejects with code `status`, its status and the message "the health
    answer is not a name, a version and a timetoalign version".
+   A server that takes the request and never answers is a third failure,
+   the same to the editor as one it cannot reach: `health()` sends an
+   `AbortSignal` with its request (so the request's init is the headers
+   and that signal), and 10 seconds after the call, under fake timers and
+   a `fetch` that never settles, it rejects with code `unreachable`,
+   status `null` and the message "the server did not answer within 10
+   seconds", the signal aborted. At 9,999 ms it has not settled: the test
+   records the promise's state at both times, so a deadline earlier or
+   later than 10 s fails.
 
 4. **Measure maps.** `measureMaps(manifest)` takes a manifest's JSON text,
    as the schema package's writer spells it, and sends it unchanged as the

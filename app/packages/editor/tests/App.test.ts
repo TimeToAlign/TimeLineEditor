@@ -82,7 +82,7 @@ describe("App", () => {
       expect(fetchStub.mock.calls.length).toBe(1);
     });
     expect(fetchStub.mock.calls).toEqual([
-      ["api/health", { headers: { Authorization: "Bearer abc" } }],
+      ["api/health", { headers: { Authorization: "Bearer abc" }, signal: expect.any(AbortSignal) }],
     ]);
     expect(addresses).toEqual(["/?view=a"]);
     expect(location.hash).toBe("");
@@ -113,7 +113,7 @@ describe("App", () => {
 
     await vi.waitFor(() => {
       expect(fetchStub.mock.calls).toEqual([
-        ["api/health", { headers: { Authorization: "Bearer " } }],
+        ["api/health", { headers: { Authorization: "Bearer " }, signal: expect.any(AbortSignal) }],
       ]);
     });
     expect(addresses).toEqual(["/?token=abc"]);

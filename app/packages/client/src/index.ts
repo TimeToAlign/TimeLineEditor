@@ -182,7 +182,11 @@ export class ServerError extends Error {
 
 /** One server, as `connect` returns it: its routes, the user's files among them (`FileServer`). */
 export interface Server extends FileServer {
-  /** The server's health; rejects with a `ServerError` when it does not answer. */
+  /**
+   * The server's health; rejects with a `ServerError` when it does not
+   * answer, of code `unreachable` also when it takes the request and gives
+   * no whole answer within 10 seconds.
+   */
   health(): Promise<Health>;
   /**
    * The expanded rows of every measure map of a manifest, in the manifest's
@@ -276,6 +280,12 @@ export interface Server extends FileServer {
  * string, with a `timetoshare` string or `null` and a `files` boolean if any.
  */
 const MALFORMED_HEALTH = "the health answer is not a name, a version and a timetoalign version";
+
+/** How long `health()` waits for the whole answer before it reads the server as unreachable. */
+const HEALTH_TIMEOUT_MS = 10_000;
+
+/** The message of a health check the server took and never answered. */
+const SILENT_HEALTH = "the server did not answer within 10 seconds";
 
 /**
  * Whether `value` is a health answer: an object whose three members are
@@ -481,6 +491,26 @@ export function connect({ url, token }: ConnectOptions): Server {
     return value;
   }
 
+  /** The server's health, its request aborted by `signal`. */
+  async function checkHealth(signal: AbortSignal): Promise<Health> {
+    const response = await request("health", { headers, signal });
+    return answer(
+      response,
+      (body) => {
+        if (!isHealth(body)) return undefined;
+        const { name, version, timetoalign, timetoshare, files } = body;
+        return {
+          name,
+          version,
+          timetoalign,
+          ...(timetoshare === undefined ? {} : { timetoshare }),
+          ...(files === undefined ? {} : { files }),
+        };
+      },
+      MALFORMED_HEALTH,
+    );
+  }
+
   return {
     ...fileCalls({
       headers,
@@ -488,22 +518,21 @@ export function connect({ url, token }: ConnectOptions): Server {
       malformed: (status, message, cause) => new ServerError("status", status, message, cause),
     }),
     async health() {
-      const response = await request("health", { headers });
-      return answer(
-        response,
-        (body) => {
-          if (!isHealth(body)) return undefined;
-          const { name, version, timetoalign, timetoshare, files } = body;
-          return {
-            name,
-            version,
-            timetoalign,
-            ...(timetoshare === undefined ? {} : { timetoshare }),
-            ...(files === undefined ? {} : { files }),
-          };
-        },
-        MALFORMED_HEALTH,
-      );
+      // A server that takes the request and never answers leaves the editor
+      // waiting for it: after HEALTH_TIMEOUT_MS it is read as unreachable.
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const silent = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new ServerError("unreachable", null, SILENT_HEALTH));
+          controller.abort();
+        }, HEALTH_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([checkHealth(controller.signal), silent]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
     async measureMaps(manifest) {
       const response = await request(
