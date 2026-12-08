@@ -860,9 +860,9 @@ function focusInput(element: HTMLInputElement): void {
     overflow-x: auto;
     overflow-y: hidden;
     pointer-events: all;
-    background: #fff;
+    background: var(--tilie-surface, #fff);
     /* Lines that take no room, so each row lies exactly where the pane's model puts it. */
-    outline: 1px solid #c8c8c8;
+    outline: 1px solid var(--tilie-border, #c8c8c8);
     outline-offset: -1px;
     border-radius: 4px;
     /* biome-ignore lint/a11y/useGenericFontNames: the pane's drawing is laid out with these faces' advances alone. */
@@ -887,7 +887,7 @@ function focusInput(element: HTMLInputElement): void {
 
   .pane-head {
     padding: 0 0.5em;
-    box-shadow: inset 0 -1px 0 #e0e0e0;
+    box-shadow: inset 0 -1px 0 var(--tilie-tint, #ececec);
   }
 
   .row {
@@ -895,11 +895,11 @@ function focusInput(element: HTMLInputElement): void {
   }
 
   .row + .row {
-    box-shadow: inset 0 1px 0 #eeeeee;
+    box-shadow: inset 0 1px 0 var(--tilie-tint, #ececec);
   }
 
   .row.draft {
-    outline: 1px dashed #1e7e34;
+    outline: 1px dashed var(--tilie-success, #1e7e34);
     outline-offset: -1px;
   }
 
@@ -959,7 +959,7 @@ function focusInput(element: HTMLInputElement): void {
   }
 
   .entry:hover {
-    background: rgb(10 132 255 / 0.08);
+    background: color-mix(in srgb, var(--tilie-selection, #0a84ff) 8%, transparent);
   }
 
   .entry.selected {
@@ -975,7 +975,7 @@ function focusInput(element: HTMLInputElement): void {
     box-sizing: border-box;
     width: 6px;
     margin-left: -3px;
-    border-right: 2px solid #0a84ff;
+    border-right: 2px solid var(--tilie-selection, #0a84ff);
     cursor: ew-resize;
     touch-action: none;
   }
@@ -985,23 +985,23 @@ function focusInput(element: HTMLInputElement): void {
     z-index: 2;
     transform: translate(6px, -50%);
     padding: 0 0.3em;
-    border: 1px solid #0a84ff;
+    border: 1px solid var(--tilie-selection, #0a84ff);
     border-radius: 3px;
-    background: #fff;
+    background: var(--tilie-surface, #fff);
     white-space: nowrap;
     pointer-events: none;
   }
 
   .entry:focus-visible {
-    outline: 2px solid #0a84ff;
+    outline: 2px solid var(--tilie-selection, #0a84ff);
     outline-offset: -2px;
   }
 
   button {
     padding: 0 0.5em;
-    border: 1px solid #c8c8c8;
+    border: 1px solid var(--tilie-border, #c8c8c8);
     border-radius: 3px;
-    background: #f7f7f7;
+    background: var(--tilie-background, #fafafa);
     font: inherit;
     cursor: pointer;
   }
@@ -1013,25 +1013,25 @@ function focusInput(element: HTMLInputElement): void {
 
   button:focus-visible,
   input:focus-visible {
-    outline: 2px solid #0a84ff;
+    outline: 2px solid var(--tilie-selection, #0a84ff);
     outline-offset: 1px;
   }
 
   .chip {
     padding: 0 0.4em;
-    border: 1px solid #c8c8c8;
+    border: 1px solid var(--tilie-border, #c8c8c8);
     border-radius: 0.8em;
-    color: #595959;
+    color: var(--tilie-text-muted, #595959);
   }
 
   .chip[data-chip="findings"] {
-    border-color: #e07000;
+    border-color: var(--tilie-warning-edge, #c9a227);
   }
 
   .reason,
   .hint {
     margin: 0;
-    color: #595959;
+    color: var(--tilie-text-muted, #595959);
   }
 
   .hint {
@@ -1040,7 +1040,7 @@ function focusInput(element: HTMLInputElement): void {
   }
 
   .problem {
-    color: #c62828;
+    color: var(--tilie-danger, #b00020);
   }
 
   /* Below the rows, so the head stays the one line the pane's geometry counts; wraps, never cut; stays in view while the rows scroll sideways. */
@@ -1050,7 +1050,7 @@ function focusInput(element: HTMLInputElement): void {
     padding: 0.2em 0.5em;
     white-space: normal;
     overflow-wrap: anywhere;
-    box-shadow: inset 0 1px 0 #e0e0e0;
+    box-shadow: inset 0 1px 0 var(--tilie-tint, #ececec);
   }
 
   input {
@@ -1067,8 +1067,8 @@ function focusInput(element: HTMLInputElement): void {
   .tilie-flow-sweep {
     position: absolute;
     box-sizing: border-box;
-    border: 1px solid #0a84ff;
-    background: rgb(10 132 255 / 0.15);
+    border: 1px solid var(--tilie-selection, #0a84ff);
+    background: color-mix(in srgb, var(--tilie-selection, #0a84ff) 15%, transparent);
     pointer-events: none;
   }
 
@@ -1090,9 +1090,9 @@ function focusInput(element: HTMLInputElement): void {
 
   .tilie-flow-twin .label {
     padding: 0.1rem 0.4rem;
-    border: 1px solid #1ba1e2;
+    border: 1px solid var(--tilie-selection, #0a84ff);
     border-radius: 3px;
-    background: #fff;
+    background: var(--tilie-surface, #fff);
     font-size: 0.8rem;
   }
 </style>
