@@ -9,7 +9,7 @@ import type { Address, Problem } from "@timetoalign/tilie-core";
 import { DEFAULT_USER, isLoadError, readManifestFile } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import type { Candidate, ImportChoice } from "../src/importer.svelte.ts";
+import type { Candidate, ImportChoice } from "../src/importer.ts";
 import type { TableChoice, TableRequest } from "../src/matchClaims.svelte.ts";
 import type { MessageLevel } from "../src/messages.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";

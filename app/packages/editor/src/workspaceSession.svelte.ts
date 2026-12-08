@@ -48,9 +48,9 @@ import {
   WORKSPACE_FILE,
   workspaceFileName,
 } from "./files.ts";
-import { FolderGrants } from "./folderGrants.svelte.ts";
-import type { ImportChoice } from "./importer.svelte.ts";
-import { Importer } from "./importer.svelte.ts";
+import { FolderGrants } from "./folderGrants.ts";
+import type { ImportChoice } from "./importer.ts";
+import { Importer } from "./importer.ts";
 import { nameCommand } from "./inspector/properties.ts";
 import { sameSelection } from "./inspector/selection.ts";
 import { editorName } from "./inspector/words.ts";
@@ -62,11 +62,11 @@ import {
   unsavedQuestion,
 } from "./matchClaims.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
-import type { PackageServer } from "./packageExporter.svelte.ts";
-import { PackageExporter } from "./packageExporter.svelte.ts";
+import type { PackageServer } from "./packageExporter.ts";
+import { PackageExporter } from "./packageExporter.ts";
 import type { ServerFiles } from "./sources.ts";
 import { baseName, folderOf, fromServer } from "./sources.ts";
-import { TableLoader } from "./tableLoader.svelte.ts";
+import { TableLoader } from "./tableLoader.ts";
 
 /** A workspace file the reader refused, with its problems. */
 export class WorkspaceRefusedError extends Error {

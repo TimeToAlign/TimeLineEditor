@@ -26,7 +26,7 @@ import {
   packageFileNames,
   wantedFileName,
 } from "../src/packageExport.ts";
-import type { PackageServer } from "../src/packageExporter.svelte.ts";
+import type { PackageServer } from "../src/packageExporter.ts";
 import type { FolderSource } from "../src/sources.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";

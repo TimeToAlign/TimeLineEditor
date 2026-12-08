@@ -21,8 +21,8 @@ import {
   openZip,
   UNTITLED,
 } from "./files.ts";
-import type { Candidate, ImportChoice, ImportTarget } from "./importer.svelte.ts";
-import { withoutOpen } from "./importer.svelte.ts";
+import type { Candidate, ImportChoice, ImportTarget } from "./importer.ts";
+import { withoutOpen } from "./importer.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
 import type { Opening } from "./page.ts";
 import { fromDroppedEntries } from "./sources.ts";

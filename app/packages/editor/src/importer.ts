@@ -31,12 +31,12 @@ import type { FontMetrics } from "@timetoalign/timetoshare";
 import { isJsonObject, loads, validatePackage } from "@timetoalign/timetoshare";
 import type { Example } from "./examples.ts";
 import { isMatchClaimTable, MANIFEST_FILE, openFiles, withMatchClaimTable } from "./files.ts";
-import type { FolderGrants } from "./folderGrants.svelte.ts";
+import type { FolderGrants } from "./folderGrants.ts";
 import { editorName } from "./inspector/words.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
 import type { FolderSource } from "./sources.ts";
 import { baseName, resolveIn, sha256Of } from "./sources.ts";
-import type { TableLoader } from "./tableLoader.svelte.ts";
+import type { TableLoader } from "./tableLoader.ts";
 
 /** The part of the canvas an imported block is placed in: what `addCommand` takes. */
 type Visible = Parameters<typeof addCommand>[3];
