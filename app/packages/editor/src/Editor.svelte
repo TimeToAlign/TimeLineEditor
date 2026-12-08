@@ -51,6 +51,7 @@ import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
 import { measureMapsOf } from "./measureMaps.ts";
 import { type MessageLevel, Messages, messageOf, providePost } from "./messages.svelte.ts";
 import type { TimeLineEditorOptions } from "./options.ts";
+import type { PackageServer } from "./packageExporter.svelte.ts";
 import type { Opening } from "./page.ts";
 import { providePane } from "./pane.ts";
 import { Picking, providePicking } from "./pick.svelte.ts";
@@ -68,7 +69,7 @@ import { provideTransient } from "./transient.ts";
 import UserDialog from "./UserDialog.svelte";
 import { provideUser, UserState } from "./user.svelte.ts";
 import WorkspaceTitle from "./WorkspaceTitle.svelte";
-import type { ImportChoice, PackageServer, SessionFiles } from "./workspaceSession.svelte.ts";
+import type { ImportChoice, SessionFiles } from "./workspaceSession.svelte.ts";
 import { WorkspaceRefusedError, WorkspaceSession } from "./workspaceSession.svelte.ts";
 
 type Props = TimeLineEditorOptions & {
@@ -707,8 +708,8 @@ const fileItems: readonly MenuItem[] = $derived([
   },
   {
     label: "Export manifest…",
-    disabled: session.exportable === null,
-    run: () => session.exportManifest(),
+    disabled: session.exporter.exportable === null,
+    run: () => session.exporter.exportManifest(),
   },
   {
     label: "Export package…",
@@ -737,16 +738,16 @@ const editItems: readonly MenuItem[] = $derived.by(() => {
 
 /**
  * Export package…: ask whether the whole workspace or the selected blocks,
- * then export them (`WorkspaceSession.exportPackage`).
+ * then export them (`PackageExporter.exportPackage`).
  */
 async function exportPackage(): Promise<void> {
   const { view } = session.live;
   const scope = await exportDialog?.ask({
-    workspace: session.wantedFileNames(session.exportedBlocks("workspace")),
+    workspace: session.exporter.wantedFileNames(session.exporter.exportedBlocks("workspace")),
     hidden: Object.values(view.blocks).filter((block) => block.hidden === true).length,
-    selection: session.wantedFileNames(session.exportedBlocks("selection")),
+    selection: session.exporter.wantedFileNames(session.exporter.exportedBlocks("selection")),
   });
-  if (scope !== undefined && scope !== null) await session.exportPackage(scope);
+  if (scope !== undefined && scope !== null) await session.exporter.exportPackage(scope);
 }
 
 const exampleItems: readonly MenuItem[] = EXAMPLES.map((example) => ({

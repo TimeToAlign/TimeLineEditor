@@ -26,8 +26,8 @@ import {
   packageFileNames,
   wantedFileName,
 } from "../src/packageExport.ts";
+import type { PackageServer } from "../src/packageExporter.svelte.ts";
 import type { FolderSource } from "../src/sources.ts";
-import type { PackageServer } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";
 import { heldFolder, matchTable, SHARED, sharedFolder, TABLE_MANIFEST_TEXT } from "./matches.ts";
@@ -174,7 +174,7 @@ describe("a whole package", () => {
     const session = sessionOf(posted, asked);
     const blocks = await imported(session, [sharedFolder()], [], ["handel.tts.yaml"]);
     expect(blocks).toHaveLength(2);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(posted).toEqual([]);
     const [request] = asked;
     if (request === undefined) throw new Error("nothing posted");
@@ -199,7 +199,7 @@ describe("a whole package", () => {
     const session = sessionOf([], asked);
     await imported(session, [sharedFolder()]);
     expect(session.rename("My pieces")).toBeNull();
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header.name).toBe("My pieces");
     expect(saved.offered).toEqual(["My pieces.zip"]);
   });
@@ -212,7 +212,7 @@ describe("a whole package", () => {
       type: "set",
       changes: [{ target: { block: bach }, values: { name: "Bach edited" } }],
     });
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     const original = sharedText("bach.tts.yaml");
     const sent = (await textOf(asked[0]?.parts[0])) ?? "";
     expect(original.length).toBe(483);
@@ -236,7 +236,7 @@ describe("a whole package", () => {
     session.tables.hold(bach, { name, table, files: [beliefs], changed: true });
     const part = new Blob([readFileSync(path.join(SHARED, name, "part_a.parquet"))]);
     session.tables.hold(handel, { name, table, files: [part], changed: false });
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     const [request] = asked;
     if (request === undefined) throw new Error("nothing posted");
     expect(request.header.sources).toEqual([{ files: sharedFiles(3) }]);
@@ -248,7 +248,7 @@ describe("a whole package", () => {
     );
 
     session.tables.hold(handel, { name, table, files: [new Blob(["other"])], changed: true });
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toHaveLength(1);
     expect(posted).toEqual([
       [
@@ -303,7 +303,7 @@ describe("a whole package", () => {
         files: [changed === "handel" ? beliefs : unchanged],
         changed: changed === "handel",
       });
-      await session.exportPackage("workspace");
+      await session.exporter.exportPackage("workspace");
       expect(posted).toEqual([]);
       const [request] = asked;
       if (request === undefined) throw new Error("nothing posted");
@@ -381,7 +381,7 @@ describe("the files the server needs", () => {
       return new Blob([ZIP]);
     });
     await imported(session, [sharedFolder()]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(posted).toEqual([]);
     expect(asked).toHaveLength(2);
     const [first, second] = asked;
@@ -418,7 +418,7 @@ describe("the files the server needs", () => {
       read: async (file) => (file === "bach/alignment.csv" ? null : shared.read(file)),
     };
     await imported(session, [failing]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toHaveLength(1);
     expect(posted).toEqual([
       [
@@ -436,7 +436,7 @@ describe("the files the server needs", () => {
       throw neededRefusal(needed);
     });
     await imported(session, [sharedFolder()]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toHaveLength(2);
     expect(posted).toEqual([["error", "The package was not exported: m"]]);
     expect(saved.written).toEqual([]);
@@ -495,7 +495,7 @@ describe("a folder without package.yaml", () => {
     });
     const folder = nestedFolder();
     await imported(session, [folder]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(posted).toEqual([]);
     expect(asked).toHaveLength(3);
     const manifests = [
@@ -549,7 +549,7 @@ describe("a folder without package.yaml", () => {
     await imported(session, [
       nestedFolder("../take.flac", { "take.flac": new Blob(["fLaC take"]) }),
     ]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(posted).toEqual([]);
     expect(asked[0]?.header.sources).toEqual([
       {
@@ -589,7 +589,7 @@ describe("the files a manifest names", () => {
     const session = sessionOf(posted, asked);
     const folder = sharedWithRecording("take.flac", { "take.flac": take() });
     await imported(session, [folder]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(posted).toEqual([]);
     const [request] = asked;
     if (request === undefined) throw new Error("nothing posted");
@@ -612,7 +612,7 @@ describe("the files a manifest names", () => {
     const asked: Asked[] = [];
     const session = sessionOf(posted, asked);
     await imported(session, [sharedWithRecording(url, extra)]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toEqual([]);
     expect(posted).toEqual([["error", `The package was not exported: Bach names ${sentence}.`]]);
   });
@@ -630,7 +630,7 @@ describe("the files a manifest names", () => {
       "pieces/solo.tts.yaml": new Blob([solo]),
     });
     await imported(session, [loose]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toEqual([]);
     expect(posted).toEqual([
       [
@@ -644,7 +644,7 @@ describe("the files a manifest names", () => {
     const asked: Asked[] = [];
     const session = sessionOf([], asked);
     await imported(session, [sharedWithRecording("https://example.org/take.flac")]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header.sources).toEqual([{ files: sharedFiles(3) }]);
     expect(asked[0]?.parts).toHaveLength(9);
   });
@@ -685,7 +685,7 @@ describe("a JSON manifest", () => {
     const session = sessionOf([], asked);
     const { folder, text } = sharedInJson();
     await imported(session, [folder]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header.manifests[0]).toEqual({
       file: "bach.tts.json",
       text: 1,
@@ -704,7 +704,7 @@ describe("a JSON manifest", () => {
       type: "set",
       changes: [{ target: { block: bach }, values: { name: "Bach edited" } }],
     });
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header.manifests[0]?.file).toBe("bach.tts.json");
     const sent = (await textOf(asked[0]?.parts[0])) ?? "";
     expect(sent.startsWith("{")).toBe(true);
@@ -742,7 +742,7 @@ describe("a selection from two folders", () => {
     );
     const [layer = ""] = await imported(session, [story]);
     session.selection = selectionOf([{ block: bach }, { block: layer }]);
-    await session.exportPackage("selection");
+    await session.exporter.exportPackage("selection");
     const [request] = asked;
     if (request === undefined) throw new Error("nothing posted");
     expect(request.header).toEqual({
@@ -774,7 +774,7 @@ describe("a manifest of no folder", () => {
     const asked: Asked[] = [];
     const session = sessionOf([], asked);
     const [bare = ""] = await imported(session, [], [new File([fixtureText("bare")], "bare.yaml")]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header).toEqual({
       name: null,
       manifests: [{ file: "bundle.tts.yaml", text: 1, source: null, path: null }],
@@ -791,10 +791,10 @@ describe("a manifest of no folder", () => {
     const session = sessionOf(posted, asked);
     const layerIt = TABLE_MANIFEST_TEXT.replace(/^timelines:/m, "name: LayerIt\ntimelines:");
     await imported(session, [], [new File([layerIt], "layerit.yaml")]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     const other = TABLE_MANIFEST_TEXT.replace(/^timelines:/m, "name: Other\ntimelines:");
     await imported(session, [], [new File([other], "other.yaml")]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toEqual([]);
     expect(posted).toEqual([
       [
@@ -819,7 +819,7 @@ describe("a manifest of no folder", () => {
       `resources:\n${recording("take.flac", "bare")}`,
     );
     await imported(session, [], [new File([solo], "solo.yaml")]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked).toEqual([]);
     expect(posted).toEqual([
       [
@@ -843,13 +843,13 @@ describe("equal file names", () => {
     const asked: Asked[] = [];
     const session = sessionOf([], asked);
     const blocks = await imported(session, [], pieces());
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(asked[0]?.header.manifests.map(({ file }) => file)).toEqual([
       "Piece.tts.yaml",
       "Piece_2.tts.yaml",
       "Piece_3.tts.yaml",
     ]);
-    expect(numberedFileNames(session.wantedFileNames(blocks))).toEqual([
+    expect(numberedFileNames(session.exporter.wantedFileNames(blocks))).toEqual([
       "Piece_2.tts.yaml",
       "Piece_3.tts.yaml",
     ]);
@@ -967,7 +967,7 @@ describe("the server's refusal", () => {
       throw error;
     });
     await imported(session, [sharedFolder()]);
-    await session.exportPackage("workspace");
+    await session.exporter.exportPackage("workspace");
     expect(saved.offered).toEqual([]);
     return posted;
   }

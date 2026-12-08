@@ -19,7 +19,6 @@
 import type { LiveStore, Pane, Selection } from "@timetoalign/tilie-arranger";
 import {
   addCommand,
-  blockOf,
   blocksInOrder,
   editedSelection,
   existing,
@@ -30,8 +29,7 @@ import {
   shownBlocksInOrder,
   withoutHidden,
 } from "@timetoalign/tilie-arranger";
-import type { FileServer, NeededFile, Server } from "@timetoalign/tilie-client";
-import { ServerError } from "@timetoalign/tilie-client";
+import type { FileServer } from "@timetoalign/tilie-client";
 import type {
   Address,
   BlockId,
@@ -49,14 +47,11 @@ import {
   importedManifest,
   isLoadError,
   JournalMismatchError,
-  manifestFileOf,
   mintBlockId,
   outsideLocations,
   readManifestFile,
   readWorkspace,
   sameView,
-  saveManifest,
-  UNTITLED_WORKSPACE,
   WORKSPACE,
   writeWorkspace,
 } from "@timetoalign/tilie-core";
@@ -69,8 +64,6 @@ import {
   isMatchClaimTable,
   isWorkspaceFile,
   MANIFEST_FILE,
-  manifestFileKind,
-  manifestFileName,
   openFiles,
   saveFile,
   savesByDownload,
@@ -78,8 +71,6 @@ import {
   WORKSPACE_FILE,
   withMatchClaimTable,
   workspaceFileName,
-  ZIP_FILE,
-  zipFileName,
 } from "./files.ts";
 import { FolderGrants } from "./folderGrants.svelte.ts";
 import { nameCommand } from "./inspector/properties.ts";
@@ -100,34 +91,10 @@ import {
   unsavedQuestion,
 } from "./matchClaims.svelte.ts";
 import { messageOf, type Post } from "./messages.svelte.ts";
-import { exportRequest, fileStem, packageFileNames, wantedFileName } from "./packageExport.ts";
+import type { PackageServer } from "./packageExporter.svelte.ts";
+import { PackageExporter } from "./packageExporter.svelte.ts";
 import type { FolderSource, ServerFiles } from "./sources.ts";
 import { baseName, folderOf, fromServer, resolveIn, sha256Of } from "./sources.ts";
-
-/** HTTP 501: the server cannot export packages. */
-const NOT_IMPLEMENTED = 501;
-
-/**
- * What the message bar says of an export that failed with `error`: why,
- * as the server's refusal says it, and for a package its check refused
- * every problem, each led by its file (and row), as a refused table's
- * problems are said.
- */
-function exportFailure(error: unknown): string {
-  const failed = "The package was not exported";
-  if (!(error instanceof ServerError)) return `${failed}: ${messageOf(error)}`;
-  if (error.code === "unreachable")
-    return `${failed}: the server did not answer (${error.message}).`;
-  if (error.status === NOT_IMPLEMENTED) return `${failed}: this server cannot export packages.`;
-  const listed = (error.refusal?.problems ?? []).map((problem) => {
-    const where = [problem.file, problem.row === null ? undefined : `row ${problem.row}`]
-      .filter((part) => part !== undefined)
-      .join(", ");
-    return where === "" ? problem.message : `${where}: ${problem.message}`;
-  });
-  const reasons = listed.length > 0 ? listed.join("; ") : (error.refusal?.message ?? error.message);
-  return `${failed}: ${reasons}`;
-}
 
 /** A workspace file the reader refused, with its problems. */
 export class WorkspaceRefusedError extends Error {
@@ -260,12 +227,6 @@ async function scannedOf(source: FolderSource | null, path: string): Promise<Sca
 /** The local server's file routes, as the session uses them: read a folder and its files, write a workspace back. */
 export type SessionFiles = Pick<FileServer, "listFolder" | "readFile" | "writeFile">;
 
-/** What exporting a package needs of a server: its package route. */
-export type PackageServer = Pick<Server, "exportPackage">;
-
-/** What Export package… exports: every block of the workspace, or those the selection lies in. */
-export type PackageScope = "workspace" | "selection";
-
 /**
  * A manifest found in a folder, or a file given alone (`source` `null`),
  * offered for import (`scan`): its path in the folder (a file's name for a
@@ -303,6 +264,8 @@ export interface ImportChoice {
 export type ServerOpening =
   | { readonly kind: "workspace"; readonly refusal: LoadError | null }
   | { readonly kind: "folder"; readonly choice: ImportChoice };
+
+export type { PackageScope } from "./packageExporter.svelte.ts";
 
 /** The file a package lists its manifests and tables in. */
 const PACKAGE_FILE = "package.yaml";
@@ -443,6 +406,8 @@ export class WorkspaceSession {
   readonly tables: MatchClaimTables;
   /** The folders granted to the open workspace, by the name its blocks name them by. */
   readonly folders: FolderGrants;
+  /** The open workspace's exports: Export manifest… and Export package…. */
+  readonly exporter: PackageExporter;
 
   #selection: Selection = $state.raw(NOTHING_SELECTED);
   /** The view the session last followed: a block hidden there and shown now is shown again (`#changed`). */
@@ -480,6 +445,10 @@ export class WorkspaceSession {
       failure: options.healthFailure,
       manifestOf: (block) => this.store.view.blocks[block]?.manifest,
       held: (block, loaded) => this.#recordStacks(block, loaded),
+    });
+    this.exporter = new PackageExporter(this, {
+      post: options.post,
+      server: () => options.packages?.() ?? null,
     });
     this.store.setAuthor(options.author());
     this.#unsubscribe = this.store.subscribe(() => this.#changed());
@@ -1400,130 +1369,6 @@ export class WorkspaceSession {
     }
     for (const { label, problem } of left.refused)
       post("error", `${label} could not be added.`, [problem]);
-  }
-
-  /** The block the whole selection lies in, if it lies in exactly one. */
-  get exportable(): string | null {
-    const blocks = new Set([...this.selection.values()].map(blockOf));
-    const [only] = blocks;
-    return blocks.size === 1 && only !== undefined && this.live.view.blocks[only] !== undefined
-      ? only
-      : null;
-  }
-
-  /**
-   * Export the manifest of the block the selection lies in as the block's
-   * manifest file says (`manifestFileOf`): in its form, with or without its
-   * styling, in its serialization, under the file name of that
-   * serialization.
-   */
-  async exportManifest(): Promise<void> {
-    const id = this.exportable;
-    const block = id === null ? undefined : this.store.view.blocks[id];
-    if (id === null || block === undefined) return;
-    const file = manifestFileOf(this.store.view.settings, id);
-    try {
-      const text = saveManifest(block.manifest, file);
-      await saveFile(
-        text,
-        manifestFileKind(file.serialization),
-        manifestFileName(block.manifest, file.serialization),
-      );
-    } catch (error) {
-      this.#options.post("error", `The manifest could not be exported: ${messageOf(error)}`);
-    }
-  }
-
-  /** The blocks the selection lies in, in the canvas's order of blocks (the arranger's `blocksInOrder`). */
-  get selectedBlocks(): readonly BlockId[] {
-    const blocks = new Set([...this.selection.values()].map(blockOf));
-    return blocksInOrder(this.live.view)
-      .map(({ id }) => id)
-      .filter((id) => blocks.has(id));
-  }
-
-  /** The file names the blocks `ids` want in a package, in their order (`wantedFileName`). */
-  wantedFileNames(ids: readonly BlockId[]): readonly string[] {
-    const { view } = this.live;
-    return ids.flatMap((id) => {
-      const block = view.blocks[id];
-      return block === undefined
-        ? []
-        : [wantedFileName(block.manifest, manifestFileOf(view.settings, id))];
-    });
-  }
-
-  /**
-   * The blocks Export package… exports for `scope`, in the canvas's order
-   * of blocks: every block of the workspace, hidden ones included, or the
-   * blocks the selection lies in.
-   */
-  exportedBlocks(scope: PackageScope): readonly BlockId[] {
-    return scope === "workspace"
-      ? blocksInOrder(this.live.view).map(({ id }) => id)
-      : this.selectedBlocks;
-  }
-
-  /**
-   * Export the blocks of `scope` as one package through the server
-   * (`exportRequest`): each block's manifest with its manifest file's
-   * folder where it is granted, and the table it holds. The whole
-   * workspace is called by the workspace's name unless that is the default
-   * one; a selection is called nothing (a source package keeps its name).
-   * The zip the server answers is saved (`saveFile`) as `<workspace
-   * name>.zip`, or for a selection `<first manifest's file name>.zip`
-   * without `.tts.yaml` or `.tts.json`. A server naming files the request
-   * lacks (the tables a registry locates, the source files of parses: the
-   * editor cannot read them off their tables) is asked again with every
-   * file it named so far (`exportRequest` given them `needed`), as long as
-   * it names new ones; one naming only files named before is refused. A
-   * refusal, the editor's or the server's (each problem of the
-   * package check with its file, `exportFailure`), is posted as an error.
-   * Nothing without a server exporting packages.
-   */
-  async exportPackage(scope: PackageScope): Promise<void> {
-    const server = this.#options.packages?.() ?? null;
-    const { view } = this.store;
-    const ids = this.exportedBlocks(scope);
-    if (server === null || ids.length === 0) return;
-    const blocks = ids.flatMap((id) => {
-      const block = view.blocks[id];
-      if (block === undefined) return [];
-      const file = manifestFileOf(view.settings, id);
-      const source = file.path === undefined ? null : (this.folders.get(file.folder ?? "") ?? null);
-      return [{ manifest: block.manifest, file, source, table: this.tables.of(id) }];
-    });
-    const whole = scope === "workspace";
-    const [first = ""] = packageFileNames(
-      blocks.map(({ manifest, file }) => wantedFileName(manifest, file)),
-    );
-    const offered = zipFileName(whole ? view.name : fileStem(first));
-    const name = whole && view.name !== UNTITLED_WORKSPACE ? view.name : null;
-    try {
-      const needed: NeededFile[] = [];
-      let zip: Blob | null = null;
-      while (zip === null) {
-        const request = await exportRequest(blocks, name, needed);
-        if ("refused" in request) {
-          this.#options.post("error", request.refused);
-          return;
-        }
-        try {
-          zip = await server.exportPackage(request.header, request.parts);
-        } catch (error) {
-          const named = error instanceof ServerError ? (error.refusal?.needed ?? []) : [];
-          const fresh = named.filter(
-            (file) =>
-              !needed.some((sent) => sent.source === file.source && sent.path === file.path),
-          );
-          if (fresh.length === 0) throw error;
-          needed.push(...fresh);
-        }
-      }
-      await saveFile(zip, ZIP_FILE, offered);
-    } catch (error) {
-      this.#options.post("error", exportFailure(error));
-    }
   }
 
   /** Undo or redo. */
