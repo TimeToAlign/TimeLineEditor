@@ -65,7 +65,7 @@ async function showManifest(page: Page): Promise<void> {
 /** Show the Manifest tab and choose JSON, the format the tests that type JSON edit (YAML is shown first). */
 async function showJson(page: Page): Promise<void> {
   await showManifest(page);
-  await page.getByLabel("JSON", { exact: true }).check();
+  await page.getByRole("radio", { name: "JSON", exact: true }).check();
   await expect(page.getByLabel("Manifest (JSON)")).toBeVisible();
 }
 
@@ -114,7 +114,7 @@ test.beforeEach(async ({ page }) => {
 
 test("a YAML edit reaches the canvas as one command and Undo restores it", async ({ page }) => {
   await showManifest(page);
-  await expect(page.getByLabel("YAML", { exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "YAML", exact: true })).toBeChecked();
   await expect(manifestText(page)).toHaveValue(/\n {4}name: Bare\n/);
   const text = await manifestText(page).inputValue();
   await manifestText(page).fill(text.replace("\n    name: Bare\n", "\n    name: Renamed\n"));

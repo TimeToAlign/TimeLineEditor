@@ -85,9 +85,9 @@ test("the list stands right of Scale, Box and Stretch, on their row", async ({ p
   const name = await boxOf(page, 'label:has([data-testid="flow-switch"]) > .name');
   expect(panel.x).toBe(modes.x + modes.width);
   expect(panel.y).toBe(modes.y);
-  // A menu's padding 2 and border 1 (menu.css): Stretch ends 3 before the modes' right edge; the
+  // The radio group's border 1 (no padding): Stretch ends 1 before the modes' right edge; the
   // panel, its left border dropped, holds its name from 2 in and the list 2 (the gap) beyond it.
-  expect(modes.x + modes.width).toBe(stretch.x + stretch.width + 3 * GRID);
+  expect(modes.x + modes.width).toBe(stretch.x + stretch.width + GRID);
   expect(name.x).toBe(panel.x + 2 * GRID);
   expect(list.x).toBe(name.x + name.width + 2 * GRID);
   expect(list.y + list.height / 2).toBe(stretch.y + stretch.height / 2);

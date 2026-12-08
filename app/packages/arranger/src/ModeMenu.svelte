@@ -97,6 +97,7 @@ const transform = $derived(
     border-bottom-right-radius: 0;
   }
 
+  .mode-menu > :global(.tilie-segments + .tilie-menu),
   .mode-menu > :global(.tilie-menu + .tilie-menu) {
     border-left: 0;
     border-top-left-radius: 0;
