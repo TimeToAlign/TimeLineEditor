@@ -550,6 +550,18 @@ the About pane names the editor, the bundled packages and the server
 (offline in the test build, where no server answers the health check) and
 links a notices file the build serves.
 
+**`edit-menu.spec.ts`** (Chromium) proves the Edit menu and the list of
+keyboard shortcuts on `small` (journal 5): one `set` of `bare`'s `x` to 8
+(journal 6) leaves the Edit menu with Undo enabled and Redo disabled,
+described by "Nothing to redo."; Undo chosen in the menu leaves the journal
+at 5 and `bare`'s placement as `small` holds it, and Redo enabled.
+"Keyboard shortcuts…" opens the dialog "Keyboard shortcuts", whose Edit
+group lists "Undo the last change" with `Ctrl+Z` (the container's
+Chromium is no Mac) and whose Canvas group lists "Lock or unlock the
+canvas" with `L`, both read from the tables the dialog is built from;
+axe-core reports no violation with it open; Escape closes it and the
+focus is back on the Edit menu's button.
+
 **`open-save.spec.ts`** (Chromium, Firefox, WebKit) proves Open… with a
 manifest and Save in place. With the pickers deleted (the fallback path):
 `nested.yaml` opened into the new, empty workspace is imported without a
