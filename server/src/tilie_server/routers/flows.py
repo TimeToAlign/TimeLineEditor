@@ -32,8 +32,15 @@ from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
+from tilie_server.answers import (
+    JSON_ANSWER,
+    answered,
+    file_answer,
+    file_answer_description,
+    json_answer,
+)
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.routers.claim_provenance import (
     checked_actor,
@@ -359,7 +366,7 @@ def written_manifest(body: bytes) -> str:
     return dumps(bundle.to_dict(), "json")
 
 
-@router.post(f"{API_PREFIX}flows")
+@router.post(f"{API_PREFIX}flows", responses=JSON_ANSWER)
 def flows(body: PostedBody) -> Response:
     """Answer the flows of one timeline of the posted manifest.
 
@@ -375,14 +382,13 @@ def flows(body: PostedBody) -> Response:
     parameter's at its name; a timetoalign that cannot play flow control,
     501.
     """
-    try:
-        answer = flows_answer(body)
-    except Refusal as refusal:
-        return refusal.response()
-    return JSONResponse(answer)
+    return answered(lambda: flows_answer(body), json_answer)
 
 
-@router.post(f"{API_PREFIX}flows/flow-maps")
+@router.post(
+    f"{API_PREFIX}flows/flow-maps",
+    responses=file_answer_description(MANIFEST_MEDIA_TYPE),
+)
 def flow_maps(body: PostedBody) -> Response:
     """Answer the posted manifest with the flows of one timeline written.
 
@@ -396,8 +402,4 @@ def flow_maps(body: PostedBody) -> Response:
     manifest file in JSON (:func:`written_manifest`); nothing is stored.
     Refusals answer as the computing route's.
     """
-    try:
-        text = written_manifest(body)
-    except Refusal as refusal:
-        return refusal.response()
-    return Response(text, media_type=MANIFEST_MEDIA_TYPE)
+    return answered(lambda: written_manifest(body), file_answer(MANIFEST_MEDIA_TYPE))

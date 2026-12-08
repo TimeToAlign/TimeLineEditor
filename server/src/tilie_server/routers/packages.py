@@ -80,6 +80,7 @@ from urllib.parse import quote, unquote, urlsplit
 from fastapi import APIRouter
 from fastapi.responses import Response
 
+from tilie_server.answers import answered, file_answer, file_answer_description
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.paths import (
     is_relative_path,
@@ -1464,7 +1465,7 @@ def package_answer(body: bytes, bounds: TableBounds) -> bytes:
         return zipped(checked(composed, out), out)
 
 
-@router.post(f"{API_PREFIX}packages")
+@router.post(f"{API_PREFIX}packages", responses=file_answer_description(MEDIA_TYPE))
 def packages(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the package of the posted manifests and the tables they read, a zip.
 
@@ -1476,8 +1477,4 @@ def packages(body: PostedBody, bounds: PostedTableBounds) -> Response:
     column, message}``, the check's own); posted tables beyond the server's
     bounds 413 in the same form; a server that cannot compose packages 501.
     """
-    try:
-        answer = package_answer(body, bounds)
-    except Refusal as refusal:
-        return refusal.response()
-    return Response(answer, media_type=MEDIA_TYPE)
+    return answered(lambda: package_answer(body, bounds), file_answer(MEDIA_TYPE))

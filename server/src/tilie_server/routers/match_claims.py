@@ -45,6 +45,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
+from tilie_server.answers import RaisedWarning, answered
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.paths import write_placed
 from tilie_server.settings import API_PREFIX, size_named
@@ -536,8 +537,11 @@ def answer_bytes(header: dict[str, Any], arrays: list[tuple[str, bytes, int]]) -
     return bytes(out)
 
 
-def match_claims_answer(body: bytes, bounds: TableBounds) -> bytes:
-    """The answer to a request's body, its table read within ``bounds``.
+def match_claims_answer(
+    body: bytes, bounds: TableBounds
+) -> tuple[dict[str, Any], list[tuple[str, bytes, int]]]:
+    """The answer's header and arrays for a request's body, its table read
+    within ``bounds`` (:func:`answer_bytes` writes them).
 
     Raises:
         Refusal: As :func:`table_reader`, its reader, :func:`split_body`,
@@ -548,10 +552,19 @@ def match_claims_answer(body: bytes, bounds: TableBounds) -> bytes:
     manifest_data, files = split_body(body)
     manifest, bare = read_manifest(manifest_data, "the manifest")
     read_rows = checked_rows(tables, field_class, read(files), manifest)
-    return answer_bytes(*columns_of(read_rows.checked, bare))
+    return columns_of(read_rows.checked, bare)
 
 
-@router.post(f"{API_PREFIX}match-claims")
+@router.post(
+    f"{API_PREFIX}match-claims",
+    responses={
+        200: {
+            "description": "The columns; the JSON header holds the member "
+            "``warnings``, the warnings raised while they were computed.",
+            "content": {MEDIA_TYPE: {}},
+        }
+    },
+)
 def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the columns of the posted MatchClaim table, checked against the
     posted manifest.
@@ -571,8 +584,14 @@ def match_claims(body: PostedBody, bounds: PostedTableBounds) -> Response:
     bounds 413 in the same form; a server that cannot read or check
     MatchClaim tables, or read manifest files, 501.
     """
-    try:
-        answer = match_claims_answer(body, bounds)
-    except Refusal as refusal:
-        return refusal.response()
-    return Response(answer, media_type=MEDIA_TYPE)
+
+    def respond(
+        answer: tuple[dict[str, Any], list[tuple[str, bytes, int]]],
+        raised: list[RaisedWarning],
+    ) -> Response:
+        header, arrays = answer
+        return Response(
+            answer_bytes({**header, "warnings": raised}, arrays), media_type=MEDIA_TYPE
+        )
+
+    return answered(lambda: match_claims_answer(body, bounds), respond)

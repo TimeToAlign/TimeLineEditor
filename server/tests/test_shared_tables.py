@@ -191,6 +191,7 @@ def test_the_fixture_is_as_the_readme_writes_it() -> None:
 
 BACH_HEADER = {
     "format": "tilie-match-claims",
+    "warnings": [],
     "version": 1,
     "rows": 3,
     "timelines": [
@@ -234,6 +235,7 @@ def test_the_table_route_answers_bachs_rows_against_bach(server: TestClient) -> 
 
 HANDEL_HEADER = {
     "format": "tilie-match-claims",
+    "warnings": [],
     "version": 1,
     "rows": 2,
     "timelines": [
@@ -292,7 +294,10 @@ def test_the_events_route_answers_the_manifests_rows(
 ) -> None:
     response = post(server, EVENTS, body({"claims": claims}, name))
     assert response.status_code == 200
-    assert response.json() == {"claims": [events(claim) for claim in claims]}
+    assert response.json() == {
+        "claims": [events(claim) for claim in claims],
+        "warnings": [],
+    }
 
 
 def passed_over(claim: str) -> str:
@@ -334,7 +339,8 @@ def test_the_provenance_route_answers_the_manifests_rows(
     response = post(server, PROVENANCE, body({"claims": claims}, name))
     assert response.status_code == 200
     assert response.json() == {
-        "claims": [{"id": claim, "provenance": SHARED} for claim in claims]
+        "claims": [{"id": claim, "provenance": SHARED} for claim in claims],
+        "warnings": [],
     }
 
 

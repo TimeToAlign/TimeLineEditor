@@ -19,8 +19,9 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
+from tilie_server.answers import JSON_ANSWER, answered, json_answer
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.routers.claim_provenance import claim_rows, split_parameters
 from tilie_server.routers.match_claims import (
@@ -81,7 +82,7 @@ def events_answer(body: bytes, bounds: TableBounds) -> dict[str, Any]:
     return {"claims": claimed.select(list(ANSWERED_COLUMNS)).take(taken).to_pylist()}
 
 
-@router.post(f"{API_PREFIX}match-claims/events")
+@router.post(f"{API_PREFIX}match-claims/events", responses=JSON_ANSWER)
 def match_claim_events(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the events of the MatchClaims named, of the posted table.
 
@@ -91,8 +92,4 @@ def match_claim_events(body: PostedBody, bounds: PostedTableBounds) -> Response:
     JSON ``{"claims": [...]}`` (:func:`events_answer`). Refusals answer as
     that route's, the parameters' at their name.
     """
-    try:
-        answer = events_answer(body, bounds)
-    except Refusal as refusal:
-        return refusal.response()
-    return JSONResponse(answer)
+    return answered(lambda: events_answer(body, bounds), json_answer)

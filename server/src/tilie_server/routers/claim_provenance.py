@@ -26,8 +26,15 @@ from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
+from tilie_server.answers import (
+    JSON_ANSWER,
+    answered,
+    file_answer,
+    file_answer_description,
+    json_answer,
+)
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.routers.match_claims import (
     PREFIX,
@@ -369,7 +376,7 @@ def belief_answer(body: bytes, bounds: TableBounds) -> bytes:
     return sink.getvalue().to_pybytes()
 
 
-@router.post(f"{API_PREFIX}match-claims/provenance")
+@router.post(f"{API_PREFIX}match-claims/provenance", responses=JSON_ANSWER)
 def match_claim_provenance(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the provenance of the MatchClaims named, of the posted table.
 
@@ -379,14 +386,13 @@ def match_claim_provenance(body: PostedBody, bounds: PostedTableBounds) -> Respo
     ``{"claims": [{"id", "provenance"}]}``. Refusals answer as that route's,
     the parameters' at their name.
     """
-    try:
-        answer = provenance_answer(body, bounds)
-    except Refusal as refusal:
-        return refusal.response()
-    return JSONResponse(answer)
+    return answered(lambda: provenance_answer(body, bounds), json_answer)
 
 
-@router.post(f"{API_PREFIX}match-claims/belief")
+@router.post(
+    f"{API_PREFIX}match-claims/belief",
+    responses=file_answer_description(PARQUET_MEDIA_TYPE),
+)
 def match_claim_belief(body: PostedBody, bounds: PostedTableBounds) -> Response:
     """Answer the posted table with an actor's belief in one MatchClaim.
 
@@ -398,8 +404,6 @@ def match_claim_belief(body: PostedBody, bounds: PostedTableBounds) -> Response:
     manifests included; nothing is kept on the server.
     Refusals answer as that route's, the parameters' at their name.
     """
-    try:
-        answer = belief_answer(body, bounds)
-    except Refusal as refusal:
-        return refusal.response()
-    return Response(answer, media_type=PARQUET_MEDIA_TYPE)
+    return answered(
+        lambda: belief_answer(body, bounds), file_answer(PARQUET_MEDIA_TYPE)
+    )

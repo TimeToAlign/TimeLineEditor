@@ -1,0 +1,234 @@
+"""The warnings in the computing routes' answers (README, "Warnings in the
+answers")."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import threading
+import warnings
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from test_match_claims import decoded
+
+import tilie_server.routers.claim_events
+import tilie_server.routers.claim_provenance
+import tilie_server.routers.flows
+import tilie_server.routers.match_claims
+import tilie_server.routers.measure_maps
+import tilie_server.routers.packages
+from tilie_server.answers import WARNINGS_HEADER, Recorder, recording
+from tilie_server.app import create_app
+from tilie_server.manifests import Refusal
+from tilie_server.settings import ServerSettings
+
+SCRIPT = Path(__file__).parent.parent / "scripts" / "record_answers.py"
+HOST = "127.0.0.1"
+PORT = 8765
+TOKEN = "recording-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+TIMEOUT = 60.0
+"""A safety net only: how long a step may take before the test gives up."""
+
+JSON = "json"
+HEADER = "header"
+TABLE = "table"
+
+COMPUTING = {
+    "measure-maps": (tilie_server.routers.measure_maps, "read_manifest", JSON),
+    "flows": (tilie_server.routers.flows, "read_manifest", JSON),
+    "flows-findings": (tilie_server.routers.flows, "read_manifest", JSON),
+    "flows-flow-maps": (tilie_server.routers.flows, "read_manifest", HEADER),
+    "match-claims": (tilie_server.routers.match_claims, "read_manifest", TABLE),
+    "match-claims-folder": (tilie_server.routers.match_claims, "read_manifest", TABLE),
+    "match-claims-provenance": (
+        tilie_server.routers.claim_provenance,
+        "read_manifest",
+        JSON,
+    ),
+    "match-claims-belief": (
+        tilie_server.routers.claim_provenance,
+        "read_manifest",
+        HEADER,
+    ),
+    "match-claims-events": (
+        tilie_server.routers.claim_events,
+        "read_manifest",
+        JSON,
+    ),
+    "packages": (tilie_server.routers.packages, "read_header", HEADER),
+}
+"""Each recording of a computing route: the module and name of the function the
+route reads its input through, and where its answer carries the warnings."""
+
+RAISED = [
+    {"category": "UserWarning", "message": "read once"},
+    {"category": "UserWarning", "message": "read once"},
+    {"category": "RuntimeWarning", "message": "read twice"},
+]
+"""What the replaced reader raises, in order."""
+
+
+@pytest.fixture(scope="module")
+def script() -> ModuleType:
+    """The recording script, loaded as a module."""
+    spec = importlib.util.spec_from_file_location("record_answers", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def client(root: Path) -> TestClient:
+    app = create_app(ServerSettings(HOST, PORT, TOKEN, root))
+    return TestClient(app, base_url=f"http://{HOST}:{PORT}")
+
+
+def warnings_of(carrier: str, response: Any) -> tuple[list[Any], Any]:
+    """The answer's warnings, and the answer without them."""
+    if carrier == JSON:
+        answer = response.json()
+        return answer.pop("warnings"), answer
+    if carrier == TABLE:
+        header, arrays = decoded(response.content)
+        return header.pop("warnings"), (header, arrays)
+    return json.loads(response.headers[WARNINGS_HEADER]), response.content
+
+
+def warning_reader(read: Callable[..., Any]) -> Callable[..., Any]:
+    """``read``, raising :data:`RAISED` first."""
+
+    def warned(*args: Any, **kwargs: Any) -> Any:
+        for _ in range(2):
+            warnings.warn("read once", UserWarning, stacklevel=1)
+        warnings.warn("read twice", RuntimeWarning, stacklevel=1)
+        return read(*args, **kwargs)
+
+    return warned
+
+
+@pytest.mark.parametrize("name", list(COMPUTING))
+def test_every_computing_route_answers_the_warnings_raised(
+    script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    module, reader, carrier = COMPUTING[name]
+    _, _, request = script.RECORDINGS[name]
+    plain = request(client(tmp_path))
+    assert plain.status_code == 200, plain.text
+    plain_warnings, plain_answer = warnings_of(carrier, plain)
+    monkeypatch.setattr(module, reader, warning_reader(getattr(module, reader)))
+    warned = request(client(tmp_path))
+    assert warned.status_code == 200, warned.text
+    warned_warnings, warned_answer = warnings_of(carrier, warned)
+    assert warned_warnings == RAISED + plain_warnings
+    assert warned_answer == plain_answer
+
+
+def test_two_requests_at_once_keep_their_own_warnings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    both_raised = threading.Barrier(2, timeout=TIMEOUT)
+    categories = {"a": UserWarning, "b": RuntimeWarning}
+
+    def expanded(manifest: dict[str, Any], _measure_map: Any) -> list[Any]:
+        name = manifest["name"]
+        for _ in range(2):
+            warnings.warn(name, categories[name], stacklevel=1)
+            both_raised.wait()
+        return []
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", expanded
+    )
+    answers: dict[str, Any] = {}
+    with client(tmp_path) as shared:
+
+        def ask(name: str) -> None:
+            answers[name] = shared.post(
+                "/api/measure-maps", headers=AUTH, json={"name": name}
+            )
+
+        threads = [threading.Thread(target=ask, args=(name,)) for name in "ab"]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(TIMEOUT)
+    assert {name: answer.json() for name, answer in answers.items()} == {
+        "a": {
+            "measure_maps": [],
+            "warnings": [{"category": "UserWarning", "message": "a"}] * 2,
+        },
+        "b": {
+            "measure_maps": [],
+            "warnings": [{"category": "RuntimeWarning", "message": "b"}] * 2,
+        },
+    }
+
+
+def test_a_refusal_carries_no_warnings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refused(_manifest: Any, _measure_map: Any) -> list[Any]:
+        warnings.warn("before the refusal", UserWarning, stacklevel=1)
+        raise Refusal(["measure_maps"], "refused")
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", refused
+    )
+    response = client(tmp_path).post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": {"path": ["measure_maps"], "message": "refused"}
+    }
+    assert WARNINGS_HEADER.lower() not in response.headers
+
+
+def test_a_warning_outside_a_request_is_displayed_as_before() -> None:
+    displayed: list[tuple[str, type[Warning]]] = []
+
+    def display(message: Any, category: type[Warning], *_: Any) -> None:
+        displayed.append((str(message), category))
+
+    recorder = Recorder(display)
+    recorder(UserWarning("outside"), UserWarning, "file.py", 1)
+    with recording() as recorded:
+        recorder(RuntimeWarning("inside"), RuntimeWarning, "file.py", 2)
+    recorder(UserWarning("after"), UserWarning, "file.py", 3)
+    assert displayed == [("outside", UserWarning), ("after", UserWarning)]
+    assert recorded == [{"category": "RuntimeWarning", "message": "inside"}]
+
+
+JSON_ROUTES = [
+    "/api/measure-maps",
+    "/api/flows",
+    "/api/match-claims/provenance",
+    "/api/match-claims/events",
+]
+FILE_ROUTES = [
+    "/api/flows/flow-maps",
+    "/api/match-claims/belief",
+    "/api/packages",
+]
+
+
+def test_the_openapi_description_names_the_warnings(tmp_path: Path) -> None:
+    paths = create_app(ServerSettings(HOST, PORT, TOKEN, tmp_path)).openapi()["paths"]
+    for route in JSON_ROUTES:
+        (content,) = paths[route]["post"]["responses"]["200"]["content"].values()
+        schema = content["schema"]
+        assert schema["required"] == ["warnings"], route
+        assert schema["properties"]["warnings"]["items"]["required"] == [
+            "category",
+            "message",
+        ], route
+    for route in FILE_ROUTES:
+        headers = paths[route]["post"]["responses"]["200"]["headers"]
+        assert list(headers) == [WARNINGS_HEADER], route

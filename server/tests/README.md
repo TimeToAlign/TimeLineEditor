@@ -65,6 +65,54 @@ that end with it, all answer 200 and the interpreter exits with status 0.
 Without the import the interpreter dies of the signal within those
 requests.
 
+## Warnings in the answers
+
+Every answer of a computing route (measure maps, both flow routes, the four
+MatchClaim routes, the package export) carries the Python warnings raised
+while it was computed, each `{"category": <the warning class's name>,
+"message": <its text>}`, in the order raised, the list empty when none was
+and always present: a JSON answer as its member `warnings`, the MatchClaim
+table route as the member `warnings` of its JSON header, and the routes
+answering a file (the manifest of `flows/flow-maps`, the Parquet file of
+`match-claims/belief`, the zip of `packages`) in the response header
+`Tilie-Warnings`, the list as JSON, the file unchanged. A refusal carries
+none. Every expected JSON answer and header in the route sections above
+holds `"warnings": []` unless it names a warning.
+
+- **Every computing route records.** For each route the client calls, its
+  recorded request (the recording script's) is sent once as it is and once
+  with the function the route reads its input through (the manifest reader,
+  for the package export the header reader) replaced by one that raises
+  `UserWarning("read once")` twice from one line of code and
+  `RuntimeWarning("read twice")` once, then reads as before. The second
+  answer's warnings are exactly those three, in that order, followed by the
+  first answer's; the rest of the answer is the first answer's. The same
+  line warning twice proves that a warning raised before from the same
+  place is not swallowed.
+- **Two requests at once keep their own.** Two measure-map requests run at
+  the same time on one client, each through an expansion replaced by one
+  that raises a warning naming the request (`UserWarning("a")` for one,
+  `RuntimeWarning("b")` for the other), waits until the other request has
+  raised its own, and raises it again. Each answer's warnings are exactly
+  its own two, `[a, a]` and `[b, b]`: interleaved in time, recorded apart.
+  Without a per-request record one answer would hold all four or none.
+- **A refusal carries none.** A measure-map request whose expansion warns
+  and then is refused answers exactly the refusal's body, without
+  `warnings`, and without the header.
+- **Outside a request a warning is displayed as before.** The display the
+  server installs hands a warning raised outside any request to the display
+  it replaced, and a warning inside one to that request's list alone.
+- **The library's own warnings arrive.** A MatchClaim table file whose
+  schema metadata states a provenance for all its rows (an earlier format)
+  is answered with timetoalign's one `UserWarning` saying it is not read, by
+  the table route and the provenance route (MatchClaims section); its
+  words are timetoalign's, so the category and the substrings naming the
+  key and "it is not read" are asserted.
+- **The description.** The application's generated OpenAPI description
+  names, for every JSON computing route, a `200` answer whose object
+  requires `warnings` with the schema above, and for every file route the
+  `Tilie-Warnings` header.
+
 ## Public mode
 
 `tilie --public-host <host>` (the option repeatable) serves the editor to

@@ -16,7 +16,10 @@ import pyarrow.parquet as pq
 import pytest
 import timetoshare.tables as tables
 from fastapi.testclient import TestClient
-from refusals import assert_refused_in_timetoshares_words
+from refusals import (
+    assert_refused_in_timetoshares_words,
+    assert_warned_of_file_provenance,
+)
 from timetoshare import FORMAT_CONTEXT, dumps, loads
 from timetoshare.tables import fixture_path
 
@@ -231,6 +234,7 @@ def test_the_provenance_of_the_claims_asked_for_in_their_order(
     )
     assert response.status_code == 200
     assert response.json() == {
+        "warnings": [],
         "claims": [
             {
                 "id": "claim_6",
@@ -258,20 +262,22 @@ def test_the_provenance_of_the_claims_asked_for_in_their_order(
                     "beliefs": [{"actor": A, "belief": "true", "date": "2026-11-20"}],
                 },
             },
-        ]
+        ],
     }
 
 
 def test_no_claims_asked_for_answer_none(server: TestClient) -> None:
     response = post(server, PROVENANCE, body({"claims": []}))
     assert response.status_code == 200
-    assert response.json() == {"claims": []}
+    assert response.json() == {"claims": [], "warnings": []}
 
 
 def test_a_files_metadata_states_no_rows_provenance(server: TestClient) -> None:
     response = post(server, PROVENANCE, body({"claims": ["claim_4"]}, shared_table()))
     assert response.status_code == 200
-    assert response.json() == {"claims": [{"id": "claim_4", "provenance": None}]}
+    answer = response.json()
+    assert_warned_of_file_provenance(answer.pop("warnings"))
+    assert answer == {"claims": [{"id": "claim_4", "provenance": None}]}
 
 
 @pytest.mark.parametrize(
@@ -361,6 +367,7 @@ def test_a_beliefs_actor_is_answered_as_it_compares(
     response = post(server, PROVENANCE, content)
     assert response.status_code == 200
     assert response.json() == {
+        "warnings": [],
         "claims": [
             {
                 "id": "claim_13",
@@ -377,7 +384,7 @@ def test_a_beliefs_actor_is_answered_as_it_compares(
                     ],
                 },
             }
-        ]
+        ],
     }
 
 

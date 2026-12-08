@@ -197,7 +197,7 @@ def test_the_events_of_the_claims_asked_for_in_their_order(server: TestClient) -
     response = post(server, body({"claims": ASKED}))
     assert response.status_code == 200
     answer = response.json()
-    assert answer == {"claims": ANSWERED}
+    assert answer == {"claims": ANSWERED, "warnings": []}
     assert [list(item) for item in answer["claims"]] == [list(ANSWERED[0])] * 6
     assert [list(n) for c in answer["claims"] for n in c["nodes"]] == [
         list(ANSWERED[0]["nodes"][0])
@@ -207,7 +207,7 @@ def test_the_events_of_the_claims_asked_for_in_their_order(server: TestClient) -
 def test_a_claim_of_three_nodes_answers_every_node(server: TestClient) -> None:
     response = post(server, body({"claims": ["claim_19"]}))
     assert response.status_code == 200
-    assert response.json() == {"claims": [CLAIM_19]}
+    assert response.json() == {"claims": [CLAIM_19], "warnings": []}
 
 
 def test_two_nodes_on_one_timeline_answer_as_the_table_has_them(
@@ -215,14 +215,17 @@ def test_two_nodes_on_one_timeline_answer_as_the_table_has_them(
 ) -> None:
     response = post(server, body({"claims": ["claim_20"]}))
     assert response.status_code == 200
-    assert response.json() == {"claims": [CLAIM_20]}
+    assert response.json() == {"claims": [CLAIM_20], "warnings": []}
 
 
 def test_a_sentinel_side_is_answered_as_its_reserved_string(server: TestClient) -> None:
     asked = ["claim_16", "claim_11", "claim_12", "claim_18"]
     response = post(server, body({"claims": asked}))
     assert response.status_code == 200
-    assert response.json() == {"claims": [CLAIM_16, CLAIM_11, CLAIM_12, CLAIM_18]}
+    assert response.json() == {
+        "claims": [CLAIM_16, CLAIM_11, CLAIM_12, CLAIM_18],
+        "warnings": [],
+    }
 
 
 def folder_body(parameters: Any, *tables: pa.Table) -> bytes:
@@ -247,7 +250,10 @@ def test_a_folder_table_answers_as_its_one_file(server: TestClient) -> None:
     asked = {"claims": ["claim_1", "claim_11", "claim_12"]}
     response = post(server, folder_body(asked, fixture_rows(0, 9), fixture_rows(9, 18)))
     assert response.status_code == 200
-    assert response.json() == {"claims": [ANSWERED[0], CLAIM_11, CLAIM_12]}
+    assert response.json() == {
+        "claims": [ANSWERED[0], CLAIM_11, CLAIM_12],
+        "warnings": [],
+    }
 
 
 def test_a_column_a_file_lacks_reads_as_null(server: TestClient) -> None:
@@ -255,13 +261,16 @@ def test_a_column_a_file_lacks_reads_as_null(server: TestClient) -> None:
     asked = {"claims": ["claim_1", "claim_11"]}
     response = post(server, folder_body(asked, fixture_rows(0, 9), second))
     assert response.status_code == 200
-    assert response.json() == {"claims": [ANSWERED[0], {**CLAIM_11, "certainty": None}]}
+    assert response.json() == {
+        "claims": [ANSWERED[0], {**CLAIM_11, "certainty": None}],
+        "warnings": [],
+    }
 
 
 def test_no_claims_asked_for_answer_none(server: TestClient) -> None:
     response = post(server, body({"claims": []}))
     assert response.status_code == 200
-    assert response.json() == {"claims": []}
+    assert response.json() == {"claims": [], "warnings": []}
 
 
 @pytest.mark.parametrize(

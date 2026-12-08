@@ -14,7 +14,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
-from refusals import assert_refused_in_timetoshares_words
+from refusals import (
+    assert_refused_in_timetoshares_words,
+    assert_warned_of_file_provenance,
+)
 from timetoshare import FORMAT_CONTEXT, dumps, loads
 from timetoshare.tables import MATCH_CLAIM_SCHEMA, fixture_path
 
@@ -145,6 +148,7 @@ NONE = (0.0, 0, 0)
 
 FIXTURE_HEADER = {
     "format": "tilie-match-claims",
+    "warnings": [],
     "version": 1,
     "rows": 18,
     "timelines": [
@@ -311,7 +315,11 @@ def test_a_files_metadata_states_no_provenance(server: TestClient) -> None:
     table = with_provenance_key(fixture_table(), SHARED_A_FALSE_B_TRUE)
     response = post(server, body(fixture_manifest(), parquet(table)))
     assert response.status_code == 200
-    assert response.content == fixture_answer(server)
+    header, arrays = decoded(response.content)
+    assert_warned_of_file_provenance(header["warnings"])
+    fixture_header, fixture_arrays = decoded(fixture_answer(server))
+    assert header == {**fixture_header, "warnings": header["warnings"]}
+    assert arrays == fixture_arrays
 
 
 def test_rows_stating_no_provenance_hold_no_beliefs(server: TestClient) -> None:
@@ -322,7 +330,8 @@ def test_rows_stating_no_provenance_hold_no_beliefs(server: TestClient) -> None:
     assert response.status_code == 200
     header, arrays = decoded(response.content)
     _, fixture_arrays = decoded(fixture_answer(server))
-    assert header == {**FIXTURE_HEADER, "actors": []}
+    assert_warned_of_file_provenance(header["warnings"])
+    assert header == {**FIXTURE_HEADER, "actors": [], "warnings": header["warnings"]}
     beliefs = {"belief_offsets": [0] * 19, "belief_actors": [], "belief_words": []}
     assert arrays == {**fixture_arrays, **beliefs}
 

@@ -70,7 +70,10 @@ def test_the_fixture_answers_its_hand_expanded_rows(server: TestClient) -> None:
     assert read(FIXTURE)["measure_maps"][0]["id"] == "#measuremap_1"
     response = post(server, text(FIXTURE), **{"Content-Type": "application/yaml"})
     assert response.status_code == 200
-    assert response.json() == read("group_measure_map.answer.json")
+    assert response.json() == {
+        **read("group_measure_map.answer.json"),
+        "warnings": [],
+    }
     assert list(response.json()["measure_maps"][0]["rows"][0]) == list(row())
 
 
@@ -124,6 +127,7 @@ def test_floats_volta_and_unknown_keys(server: TestClient, serialization: str) -
     response = post(server, body)
     assert response.status_code == 200
     assert response.json() == {
+        "warnings": [],
         "measure_maps": [
             {
                 "id": "bars",
@@ -153,7 +157,7 @@ def test_floats_volta_and_unknown_keys(server: TestClient, serialization: str) -
                     ),
                 ],
             }
-        ]
+        ],
     }
 
 
@@ -275,6 +279,7 @@ def test_rows_with_their_own_ids_read_by_a_measure_record_map(
         )
 
     assert response.json() == {
+        "warnings": [],
         "measure_maps": [
             {
                 "id": "measuremap_1",
@@ -284,7 +289,7 @@ def test_rows_with_their_own_ids_read_by_a_measure_record_map(
                     expanded("l1lqnom3", 3, [9, 1], []),
                 ],
             }
-        ]
+        ],
     }
 
 
@@ -294,7 +299,7 @@ def test_a_manifest_without_measure_maps_answers_none(
 ) -> None:
     response = server.post(ROUTE, headers=AUTH, json=manifest)
     assert response.status_code == 200
-    assert response.json() == {"measure_maps": []}
+    assert response.json() == {"measure_maps": [], "warnings": []}
 
 
 def test_two_requests_answer_the_same(server: TestClient) -> None:

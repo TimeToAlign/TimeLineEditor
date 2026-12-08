@@ -6,7 +6,7 @@ import asyncio
 
 from fastapi import FastAPI, HTTPException
 
-from tilie_server import __version__
+from tilie_server import __version__, answers
 from tilie_server.musicbrainz import MusicBrainz
 from tilie_server.routers.claim_events import router as claim_events_router
 from tilie_server.routers.claim_provenance import router as claim_provenance_router
@@ -73,10 +73,14 @@ def create_app(
     Args:
         settings: The run's hosts, token, editor files, root folder, file
             access, body limit, table bounds and limit of computations.
+
+    Building it installs the recording of warnings for every request
+    (:func:`tilie_server.answers.install`), for the whole process.
         musicbrainz: The one client of MusicBrainz for the run's lookups; a
             new :class:`MusicBrainz` when not given.
     """
     load_arrow()
+    answers.install()
     static_dir = (
         DEFAULT_STATIC_DIR if settings.static_dir is None else settings.static_dir
     )

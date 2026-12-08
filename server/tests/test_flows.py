@@ -174,7 +174,14 @@ def test_a_fixture_answers_its_expected_flows(
     response = ask(server, fixture(case["manifest"], form), case["timeline"])
     assert response.status_code == 200
     answer = response.json()
-    assert list(answer) == ["timeline", "number_type", "atomic_sections", "conventions"]
+    assert list(answer) == [
+        "timeline",
+        "number_type",
+        "atomic_sections",
+        "conventions",
+        "warnings",
+    ]
+    assert answer["warnings"] == []
     assert answer["timeline"] == case["timeline"]
     assert answer["number_type"] == NUMBER_TYPES.get(name, "fraction")
     assert spelled(answer["atomic_sections"]) == spelled(case["atomic_sections"])
@@ -235,6 +242,7 @@ def test_an_integer_axis_is_answered_in_integers(
     assert response.status_code == 200
     assert spelled(response.json()) == spelled(
         {
+            "warnings": [],
             "timeline": "take",
             "number_type": "int",
             "atomic_sections": [
@@ -265,6 +273,7 @@ def test_a_timeline_without_flow_control_is_one_run(
     once = {"runs": [[[0, 1], length]], "sections": ["A"], "findings": []}
     assert spelled(response.json()) == spelled(
         {
+            "warnings": [],
             "timeline": timeline,
             "number_type": "fraction",
             "atomic_sections": [{"name": "A", "start": [0, 1], "end": length}],
@@ -283,6 +292,7 @@ def test_a_child_is_played_on_its_own_axis(server: TestClient) -> None:
     once = {"runs": [[[0, 1], [8, 1]]], "sections": ["A", "B", "C"], "findings": []}
     assert spelled(response.json()) == spelled(
         {
+            "warnings": [],
             "timeline": "verse",
             "number_type": "fraction",
             "atomic_sections": [
@@ -331,6 +341,7 @@ def test_the_states_read_for_a_believer_decide_what_is_played(
     assert unread.status_code == 200
     whole = {"runs": [[[0, 1], [16, 1]]], "sections": ["A"], "findings": []}
     assert unread.json() == {
+        "warnings": [],
         "timeline": "score",
         "number_type": "fraction",
         "atomic_sections": [{"name": "A", "start": [0, 1], "end": [16, 1]}],

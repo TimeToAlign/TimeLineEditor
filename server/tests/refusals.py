@@ -1,4 +1,4 @@
-"""What the route tests share to assert a refusal worded by a library."""
+"""What the route tests share to assert a refusal or a warning worded by a library."""
 
 from __future__ import annotations
 
@@ -32,3 +32,14 @@ def assert_refused_in_timetoshares_words(
     assert [problem["message"] for problem in detail["problems"]] == [
         detail["message"]
     ] * len(problems)
+
+
+def assert_warned_of_file_provenance(warnings: list[dict[str, str]]) -> None:
+    """The one warning timetoalign raises for a MatchClaim table file whose
+    schema metadata states a provenance for all its rows, as an earlier format
+    did: a ``UserWarning`` naming the key and saying that it is not read. The
+    words are timetoalign's, so only those substrings are asserted."""
+    assert [warning["category"] for warning in warnings] == ["UserWarning"]
+    (message,) = [warning["message"] for warning in warnings]
+    for text in ("'timetoshare:provenance'", "it is not read"):
+        assert text in message

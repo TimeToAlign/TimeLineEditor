@@ -187,6 +187,7 @@ NONE = (0.0, 0, 0)
 
 HEADER = {
     "format": "tilie-match-claims",
+    "warnings": [],
     "version": 1,
     "rows": 2,
     "timelines": [
@@ -242,6 +243,7 @@ def test_the_events_route_reads_a_virtual_node_back(server: TestClient) -> None:
     response = post(server, EVENTS, with_parameters(asked, table()))
     assert response.status_code == 200, response.text
     assert response.json() == {
+        "warnings": [],
         "claims": [
             {
                 "id": "claim_2",
@@ -261,7 +263,7 @@ def test_the_events_route_reads_a_virtual_node_back(server: TestClient) -> None:
                 "certainty": 1.0,
                 "is_synchronous": True,
             },
-        ]
+        ],
     }
 
 

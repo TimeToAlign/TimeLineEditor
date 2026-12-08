@@ -22,9 +22,9 @@ from fractions import Fraction
 from importlib.metadata import version
 from typing import Any
 
-from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Response
 
+from tilie_server.answers import JSON_ANSWER, answered, json_answer
 from tilie_server.manifests import PostedBody, Refusal, read_manifest
 from tilie_server.settings import API_PREFIX
 
@@ -119,8 +119,8 @@ def expanded_measure_maps(manifest: Any, measure_map: Any) -> list[dict[str, Any
     return answered
 
 
-@router.post(f"{API_PREFIX}measure-maps")
-def measure_maps(body: PostedBody) -> JSONResponse:
+@router.post(f"{API_PREFIX}measure-maps", responses=JSON_ANSWER)
+def measure_maps(body: PostedBody) -> Response:
     """Answer the expanded rows of every measure map of the posted manifest.
 
     The body is a manifest file's text in any serialization. A body that
@@ -129,10 +129,10 @@ def measure_maps(body: PostedBody) -> JSONResponse:
     ``{"detail": {"path", "message"}}``; a timetoalign that cannot expand
     measure maps, or a timetoshare that cannot read manifest files, 501.
     """
-    try:
+
+    def compute() -> dict[str, Any]:
         measure_map = measure_map_class()
         _, manifest = read_manifest(body)
-        answer = {"measure_maps": expanded_measure_maps(manifest, measure_map)}
-    except Refusal as refusal:
-        return refusal.response()
-    return JSONResponse(answer)
+        return {"measure_maps": expanded_measure_maps(manifest, measure_map)}
+
+    return answered(compute, json_answer)
