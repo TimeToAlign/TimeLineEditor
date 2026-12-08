@@ -352,7 +352,6 @@ export {
   addressParts,
   bandTimelineOf,
   changedPlace,
-  flowRootOf,
   frameGroupOf,
   placeChange,
   sameEditing,

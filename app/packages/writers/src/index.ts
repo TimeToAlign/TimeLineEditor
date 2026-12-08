@@ -109,7 +109,7 @@ export { addCommand, moveCommand, nudgeCommand } from "./moves.ts";
 export type { Cut, OnPage, Page, Placed } from "./page.ts";
 export { formatNumber, MARGIN, page } from "./page.ts";
 export type { NodeRect } from "./places.ts";
-export { ARRANGEMENT_GAP, arrangedPlaces, blockPlaces, packingOrigin } from "./places.ts";
+export { arrangedPlaces, blockPlaces, packingOrigin } from "./places.ts";
 export type { Delta, Handle, ResizeMode, Solved } from "./resize.ts";
 export {
   blockStretchPlaces,
