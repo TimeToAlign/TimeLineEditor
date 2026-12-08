@@ -19,7 +19,12 @@ import { deleteQuestion, rootHidden } from "../src/commands.ts";
 import { rulesOf } from "../src/containers.ts";
 import type { Editing } from "../src/editing.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
-import { handleKey, type KeyContext, keyboardFocusOnCanvas } from "../src/keys.ts";
+import {
+  handleKey,
+  inArrowControl,
+  type KeyContext,
+  keyboardFocusOnCanvas,
+} from "../src/keys.ts";
 import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.ts";
 import { A, blockIn, metrics, mixedView, storeOf } from "./support.ts";
 import { virtualView } from "./virtualCards.ts";
@@ -272,5 +277,42 @@ describe("keyboard focus on the canvas, for a cut name's flag", () => {
     expect(keyboardFocusOnCanvas(root, outside)).toBe(false);
     root.remove();
     outside.remove();
+  });
+});
+
+describe("arrow keys a control in the canvas reads itself", () => {
+  /** Whether `key` pressed on `target` is left to the control `target` lies in. */
+  function left(target: Element, key: string): boolean {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true });
+    let answer = false;
+    target.addEventListener("keydown", (pressed) => {
+      answer = inArrowControl(pressed as KeyboardEvent);
+    });
+    target.dispatchEvent(event);
+    return answer;
+  }
+
+  it.each(["toolbar", "radiogroup"])("leaves arrows, Home and End to a %s", (role) => {
+    const control = document.createElement("div");
+    control.setAttribute("role", role);
+    const button = document.createElement("button");
+    control.append(button);
+    document.body.append(control);
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      expect(left(button, key)).toBe(true);
+    }
+    expect(left(button, "Delete")).toBe(false);
+    expect(left(button, "1")).toBe(false);
+    control.remove();
+  });
+
+  it("keeps the arrows of every other element", () => {
+    const group = document.createElement("div");
+    group.setAttribute("role", "group");
+    const button = document.createElement("button");
+    group.append(button);
+    document.body.append(group);
+    expect(left(button, "ArrowRight")).toBe(false);
+    group.remove();
   });
 });

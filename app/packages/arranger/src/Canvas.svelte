@@ -62,7 +62,7 @@ import { previewed } from "./gestures/host.ts";
 import type { RegionLive } from "./gestures/region.ts";
 import { PAN_SPEED, shiftWheel } from "./gestures/wheel.ts";
 import type { KeyContext } from "./keys.ts";
-import { handleKey, inToolbar, isTextInput, within } from "./keys.ts";
+import { handleKey, inArrowControl, isTextInput, within } from "./keys.ts";
 import type { LiveStore } from "./liveStore.svelte.ts";
 import MatchFlag from "./MatchFlag.svelte";
 import MatchOverlay from "./MatchOverlay.svelte";
@@ -1241,7 +1241,7 @@ function keyContext(event: KeyboardEvent): KeyContext {
 function onkeydowncapture(event: KeyboardEvent) {
   if (event.defaultPrevented || isTextInput(event.target)) return;
   if (picking !== null && event.key === "Escape") return;
-  if (!within(root, event.target) || inToolbar(event) || inFlowPane(event)) return;
+  if (!within(root, event.target) || inArrowControl(event) || inFlowPane(event)) return;
   if (!pickOnKey(event) && !handleKey(keyContext(event), event)) return;
   event.preventDefault();
   event.stopPropagation();

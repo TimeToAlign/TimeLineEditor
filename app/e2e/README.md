@@ -465,7 +465,16 @@ journal entry is written out whole and compared with the journal.
 modes on `small` after two moves place `bare` and `nested` clear of every
 other block (journal 7, viewport (300, 40)): the keys 1 to 3 and the mode
 buttons choose a mode and show its handles (four corners for scale, eight
-for box and stretch) and the mode survives a change of selection; for a
+for box and stretch) and the mode survives a change of selection; with
+`bare` selected in scale and the scale segment focused, ArrowRight chooses
+box, End stretch, Home scale and ArrowLeft stretch, focus following each
+(the modes are a radio group, whose arrows, Home and End the canvas leaves
+to it), while `bare`'s stored placement and the journal length stay
+exactly as before (a nudge would change both); the keyboard focus then
+shows as a 2px solid ring in rgb(10, 132, 255) outside the group, 2px
+off it (3.6:1 on the white around it), and as a 2px solid white ring
+inside the chosen stretch segment (6.4:1 on its fill, where the blue
+would be 1.75:1); for a
 table of handle drags in every mode the stored placement is the one the
 resize rules derive from the drawn box and the drag, with the opposite edge
 exactly put, one `set` at the block (`{block}`) journalled on release and

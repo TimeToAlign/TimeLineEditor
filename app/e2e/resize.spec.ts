@@ -147,6 +147,48 @@ test.describe("the blocks of small", () => {
       });
     }
 
+    test("arrow keys, Home and End on the focused mode choose a mode and move no block", async ({
+      page,
+    }) => {
+      await select(page, [{ block: SMALL.bare }]);
+      await chooseMode(page, "scale");
+      const before = await placement(page, SMALL.bare);
+      const journal = await journalLength(page);
+      await page.locator('[data-testid="mode-scale"]').focus();
+      for (const [key, mode] of [
+        ["ArrowRight", "box"],
+        ["End", "stretch"],
+        ["Home", "scale"],
+        ["ArrowLeft", "stretch"],
+      ] as const) {
+        await page.keyboard.press(key);
+        expect(await page.evaluate(() => window.__tilie.mode())).toBe(mode);
+        await expect(page.locator(`[data-testid="mode-${mode}"]`)).toHaveAttribute(
+          "aria-checked",
+          "true",
+        );
+        await expect(page.locator(`[data-testid="mode-${mode}"]`)).toBeFocused();
+      }
+      expect(await placement(page, SMALL.bare)).toEqual(before);
+      expect(await journalLength(page)).toBe(journal);
+
+      // The keyboard focus is ringed outside the group, in the ring's blue, and inside the
+      // chosen segment in white, never in the blue on the chosen segment's blue fill.
+      const group = page.locator('[role="radiogroup"]:has([data-testid="mode-stretch"])');
+      expect(
+        await group.evaluate((item) => {
+          const style = getComputedStyle(item);
+          return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.outlineOffset];
+        }),
+      ).toEqual(["solid", "2px", "rgb(10, 132, 255)", "2px"]);
+      expect(
+        await page.locator('[data-testid="mode-stretch"]').evaluate((item) => {
+          const style = getComputedStyle(item);
+          return [style.outlineStyle, style.outlineWidth, style.outlineColor];
+        }),
+      ).toEqual(["solid", "2px", "rgb(255, 255, 255)"]);
+    });
+
     test("the mode is remembered across selections", async ({ page }) => {
       await select(page, [{ block: SMALL.bare }]);
       await chooseMode(page, "stretch");

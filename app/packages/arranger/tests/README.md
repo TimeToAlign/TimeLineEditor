@@ -6299,6 +6299,16 @@ the canvas answering it gives `false` (`focusOnCanvas` still decides
 where); an element outside the canvas gives `false`. The browser half
 (a click shows no flag, Tab does) is `e2e/name-flag.spec.ts`'s.
 
+**Arrow keys a control reads itself** (`inArrowControl`, `keys.test.ts`).
+The canvas reads the arrows as nudges and stops them, so a control inside
+it that moves with the arrows must be left them: a `toolbar` (between its
+buttons) and a `radiogroup` (the resize modes, choosing another mode). On
+a button in either, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Home and
+End are left to the control (`true`), Delete and `1` are not (`false`); on
+a button in a plain `group`, ArrowRight is not. What would be wrong: the
+modes' arrows moving the selected block (the browser half is
+`e2e/resize.spec.ts`).
+
 Escape hides a shown flag and does everything else it does (the key
 table's Escape row is unchanged; the block reads the key beside it). The
 flag stays hidden until the name under the pointer or the selection

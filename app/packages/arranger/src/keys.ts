@@ -687,9 +687,15 @@ export function hidesNameFlag(root: Element, event: KeyboardEvent): boolean {
   );
 }
 
-/** Whether arrows, Home and End belong to a toolbar the target lies in, moving between its buttons. */
-export function inToolbar(event: KeyboardEvent): boolean {
-  if (!(event.target instanceof Element) || event.target.closest('[role="toolbar"]') === null) {
+/**
+ * Whether arrows, Home and End belong to a control the target lies in that reads them itself:
+ * a toolbar, moving between its buttons, or a radio group, choosing another of its radios.
+ */
+export function inArrowControl(event: KeyboardEvent): boolean {
+  if (
+    !(event.target instanceof Element) ||
+    event.target.closest('[role="toolbar"], [role="radiogroup"]') === null
+  ) {
     return false;
   }
   return event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End";
