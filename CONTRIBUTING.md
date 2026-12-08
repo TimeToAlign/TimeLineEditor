@@ -38,7 +38,7 @@ pnpm build:embed
 pnpm dev
 ```
 
-`pnpm test:budget` runs the workspace store's timing budgets alone, one file at a time, and `pnpm test:build` the tests that make a production build; `pnpm test` excludes both. `pnpm build:embed` builds the embeddable editor into `app/packages/editor/dist-embed/` ([embedding](docs/architecture.md#embedding)); the wheel bundles only `dist/`.
+`pnpm test:budget` runs the timing budgets of core, layout, writers and arranger alone, one file at a time, and `pnpm test:build` the tests that make a production build; `pnpm test` excludes both. `pnpm build:embed` builds the embeddable editor into `app/packages/editor/dist-embed/` ([embedding](docs/architecture.md#embedding)); the wheel bundles only `dist/`.
 
 `pnpm dev` passes `/api` on to a server at `127.0.0.1:$TILIE_PORT` (8000 when `TILIE_PORT` is unset), replacing the development page's own `Origin` with the server's, since the server refuses every origin but its own; any other `Origin` is passed on for the server to refuse. Start one from `server/` with `uv run tilie --port 8000 --no-browser` (8000 is `tilie`'s default port too, but without `--port` it moves to a free port while 8000 is taken, where `pnpm dev` does not look), which prints the page's URL with a `#token=…` fragment, and open the development server's page with that fragment appended; the flag and the stamp tabs then show the values of the conversion maps that read a measure map, Show matches reads MatchClaim tables and Export package… exports packages; started with a `PATH` (`uv run tilie --port 8000 --no-browser <folder>`), the fragment also names what to open (`&folder=…&open=…`), which the page then opens through the server's file routes. Without a server, every conversion map that reads a measure map has no value in the flag and the stamp tabs, which say why instead, no MatchClaim table is read and no package exported. Files are opened and saved through the browser's pickers and downloads either way. The public mode and the container image are tried as [A public instance](README.md#a-public-instance) describes.
 
@@ -92,7 +92,7 @@ Package manifests declare compatible ranges for runtime and peer dependencies, s
 
 ## Packages
 
-The ladder is enforced by [`app/.dependency-cruiser.cjs`](app/.dependency-cruiser.cjs): core has no workspace dependency; layout and client may depend on core; writers may depend on layout and core; arranger may depend on writers, layout and core; editor may depend on every workspace package. Only arranger and editor may import Svelte.
+The ladder is enforced by [`app/.dependency-cruiser.cjs`](app/.dependency-cruiser.cjs): core has no workspace dependency; layout and client may depend on core; writers may depend on layout and core; arranger may depend on writers, layout and core; editor may depend on every workspace package, except that the editor's inspector modules (`app/packages/editor/src/inspector/**/*.ts`, not its components) never import arranger. Only arranger and editor may import Svelte.
 
 When adding a package, first establish a present need. Add its permitted edges to the dependency-cruiser configuration and the workspace ladder tests, keep it below the packages that consume it, and write its test readme before behavior tests. Do not put UI, DOM, or transport code into core.
 

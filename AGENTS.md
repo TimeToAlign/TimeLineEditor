@@ -13,7 +13,7 @@ These rules apply to every contributor, whether human or automated.
 | `tilie-writers` | layout and core | Svelte, DOM interaction, or application state |
 | `tilie-arranger` | writers, layout and core | workspace or manifest mutations outside commands, or client transport |
 | `tilie-client` | core | Svelte, layout, rendering, or editor state |
-| `tilie-editor` | every workspace package | reusable domain behavior that belongs lower in the ladder |
+| `tilie-editor` | every workspace package; its inspector's modules (`src/inspector/**/*.ts`, not its components) every one but arranger | reusable domain behavior that belongs lower in the ladder |
 
 Only arranger and editor may import `svelte`, and only arranger may import the canvas engine, `@xyflow/svelte` and `@xyflow/system`; the editor uses the canvas through arranger's components. Add a package only for a present need, and update the dependency-cruiser rules and their tests with any allowed edge.
 
@@ -61,7 +61,7 @@ Run each command from the stated directory.
 | `app/` | `pnpm format` | Apply Biome formatting. |
 | `app/` | `pnpm typecheck` | Type-check the workspace. |
 | `app/` | `pnpm test` | Run Vitest. |
-| `app/` | `pnpm test:budget` | Run the timing budgets alone, in one run, one file at a time (excluded from `pnpm test`): core's, the workspace store's and the MatchClaim anchor index's, and the arranger's, Show matches' overlay and hover and Show coordinates' hover; a failing budget stops none of the others. |
+| `app/` | `pnpm test:budget` | Run the timing budgets alone, in one run, one file at a time (excluded from `pnpm test`): core's (the workspace store's and the MatchClaim anchor index's among them), the layout's, the writers' and the arranger's (Show matches' overlay and hover, Show coordinates' hover); a failing budget stops none of the others. |
 | `app/` | `pnpm test:build` | Run the tests that need a production build (the attributions and notices file) alone (excluded from `pnpm test`). |
 | `app/` | `pnpm build` | Build the editor bundle. |
 | `app/` | `pnpm build:embed` | Build the embeddable editor into `app/packages/editor/dist-embed/` (`tilie.js`, `tilie.css`, `assets/`, the notices file). |
