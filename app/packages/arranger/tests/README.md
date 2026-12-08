@@ -4732,15 +4732,20 @@ server cannot expand them gives `unsupported`, one that no server answered
 `unreachable`; each is announced once (`changed`) and reading never asks
 again: a second `knotsOf` after a failure asks nothing (readings run on
 every redraw, so a retry there would ask the server on every redraw).
-`retry` forgets a failure only: after it the next `knotsOf` gives
-`pending` and asks exactly once more (two requests in all, a further
-`knotsOf` asking nothing); `retry` on rows that arrived, on `unsupported`
+`retry` forgets a failure and `unreachable` only: after it the next
+`knotsOf` gives `pending` and asks exactly once more (two requests in all,
+a further `knotsOf` asking nothing); after a retry of `unreachable` whose
+second request finds a server, the reading is the rows that server gave
+(the editor started before the server, which was started later and is
+found on the next pin); `retry` on rows that arrived, on `unsupported`
 or on a pending request changes nothing (the same array, the same answer,
 `pending` with no second request). The canvas calls `retry` for the block
 a click pins on, before it reads the pin, so pinning again is how a user
 asks again. The previous behaviour kept a failure for good and dropped the
 message, so the old case expecting the bare `failed` from a rejection
-carrying a message now expects the message. In
+carrying a message now expects the message. `unreachable` was kept for
+good too, so a server started after the editor stayed unasked until the
+manifest changed; it is now forgotten on a pin like a failure. In
 `group_measure_map` the `MeasureRecordMap` `cmap_1` of `score` has no
 value without them and says why in core's words: with no server
 (`no_server`) `needs a server to expand its measure map`, while pending

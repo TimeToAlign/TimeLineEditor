@@ -1799,8 +1799,8 @@ export type MeasureMapsAnswer = readonly MeasureKnots[] | "unsupported" | "unrea
  * (`MeasureMapsAnswer`); a request that fails otherwise leaves them
  * failed, with the rejection's message (the server's, where it gave one)
  * when it has one, else as the bare `failed`. Until the answer arrives they
- * are `pending`, so nothing waits for them. A failure is kept until
- * `retry` forgets it; reading never asks again.
+ * are `pending`, so nothing waits for them. A failure or `unreachable` is
+ * kept until `retry` forgets it; reading never asks again.
  */
 export class MeasureKnotsSource {
   readonly #fetch: (manifest: string) => Promise<MeasureMapsAnswer>;
@@ -1829,13 +1829,18 @@ export class MeasureKnotsSource {
   };
 
   /**
-   * Forget that `manifest`'s MeasureMaps failed, so the next `knotsOf` asks
-   * again; rows that arrived, an answer why there are none and a pending
-   * request are kept.
+   * Forget that `manifest`'s MeasureMaps failed or that no server answered
+   * for them, so the next `knotsOf` asks again; rows that arrived, a
+   * server's answer that it cannot expand them (`unsupported`) and a
+   * pending request are kept.
    */
   retry(manifest: Manifest): void {
     const known = this.#known.get(manifest);
-    if (known === "failed" || (typeof known === "object" && "failed" in known)) {
+    if (
+      known === "failed" ||
+      known === "unreachable" ||
+      (typeof known === "object" && "failed" in known)
+    ) {
       this.#known.delete(manifest);
     }
   }

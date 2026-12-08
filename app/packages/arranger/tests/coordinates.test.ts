@@ -47,6 +47,7 @@ import {
   lineAt,
   linesOf,
   MeasureKnotsSource,
+  type MeasureMapsAnswer,
   namedPin,
   pinnedPlace,
   placesAt,
@@ -2627,6 +2628,25 @@ describe("measure maps", () => {
     expect(source.knotsOf(manifest)).toBe("pending");
     await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(2));
     expect(source.knotsOf(manifest)).toEqual({ failed: REFUSAL });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks once more after a retry when no server answered, and takes the rows found then", async () => {
+    const rows: readonly MeasureKnots[] = [{ id: "bars", rows: [] }];
+    const fetch = vi
+      .fn((_text: string): Promise<MeasureMapsAnswer> => Promise.resolve(rows))
+      .mockImplementationOnce(() => Promise.resolve("unreachable"));
+    const changedCount = vi.fn();
+    const source = new MeasureKnotsSource(fetch, changedCount);
+    const manifest = withMeasureMaps();
+    source.knotsOf(manifest);
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(1));
+    expect(source.knotsOf(manifest)).toBe("unreachable");
+    source.retry(manifest);
+    expect(source.knotsOf(manifest)).toBe("pending");
+    expect(source.knotsOf(manifest)).toBe("pending");
+    await vi.waitFor(() => expect(changedCount).toHaveBeenCalledTimes(2));
+    expect(source.knotsOf(manifest)).toBe(rows);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
