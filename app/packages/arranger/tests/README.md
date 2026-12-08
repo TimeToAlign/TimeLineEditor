@@ -6494,6 +6494,15 @@ screen position chosen for the case or a value derived above.
 
 ### The block node (`components.test.ts`, `block-node.test.ts`)
 
+The node is one component with helpers of one job each: its marks
+(`nodeMarks.ts`, drawn by `BlockMarks.svelte`), the copies it draws of
+its elements (`blockShapes.ts`), what the pointer is over (`nodeHover.ts`),
+the slides of a reorder (`nodeSlides.svelte.ts`), a reordered card's copy
+(`GhostCard.svelte`) and its boxes' gestures (`nodeGestures.ts`). None of
+them is tested apart: each is reached only through the node, and the cases
+below prove what the node draws and does with all of them in place, so a
+helper that drew or hit anything else would fail them.
+
 1. **Screen equals export.** For every case of the installed schema
    package's drawing fixtures, the drawing is made from its `inputs.json`
    alone and rendered by the node at the case's scale. The node's `<svg>`
