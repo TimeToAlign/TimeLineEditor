@@ -944,6 +944,12 @@ describe("coordinates, Editor", () => {
       th.getAttribute("title"),
     );
     expect(titles).toEqual(["cmap_2", "cmap_1", null, "cmap_3", null]);
+    // The same ID is the heading's description, which a keyboard and a screen reader reach.
+    const described = [...area("Coordinates").querySelectorAll('th[scope="row"]')].map((th) => {
+      const id = th.getAttribute("aria-describedby");
+      return id === null ? null : (document.getElementById(id)?.textContent ?? "missing");
+    });
+    expect(described).toEqual(["ID cmap_2", "ID cmap_1", null, "ID cmap_3", null]);
   });
 
   it("list every timeline a named timestamp crosses, children included", () => {

@@ -3775,7 +3775,13 @@ core's message, so the oracle is core's own nesting rule written out:
    name: null`, `score`'s rows are "Performance" and "Unnamed group", the
    second titled `group_2`. A named group's label is titled by its ID too
    (`group_1`); a timeline's label in the Members is titled by its ID
-   where its name is shown.
+   where its name is shown. A title reaches no keyboard or screen-reader
+   user, so each checkbox whose label is not its ID is also described
+   (`aria-describedby`) by a visually hidden text "ID <id>": "ID group_2"
+   for the Unnamed group. Two labels alike cannot be told apart: with
+   both groups' names set to null, the rows read "Unnamed group
+   (group_1)" and "Unnamed group (group_2)" (`distinctLabels`, core),
+   titled and described by their IDs.
 2. **The Members of a selected group** (`membersOf`). For `group_1`, and
    alike for its title: legend "Members", the rows `annotations`,
    `page`, `performance`, `recording`, `excerpt`, `score`, labelled by name
@@ -4384,7 +4390,12 @@ on the samples axis, an int). An unnamed map's row is labelled by the
 unit it converts to, its ID the row's title: the rows read "seconds",
 "ticks", "coordinate" for Score and "samples", "coordinate" for
 Performance, each map's row titled by its ID (`cmap_2`, `cmap_1`,
-`cmap_3`), a coordinate's row untitled. **The example workspace "Timestamps"**
+`cmap_3`), a coordinate's row untitled. A title reaches no keyboard or
+screen-reader user, so each map's row heading is also described
+(`aria-describedby`) by a hidden text "ID cmap_2", "ID cmap_1", "ID
+cmap_3", a coordinate's by none. Two maps of one timeline converting to
+the same unit would read alike; core's `distinctLabels` follows each such
+label by its ID (core README, "Labels that read alike"). **The example workspace "Timestamps"**
 (the file the Examples menu opens, block `timestamps`): `score` (16
 quarters, fraction) with `bars` (×1/4 to whole notes, fraction), `tempo`
 (×1/2 to seconds, float), `ticks` (×480, int), in this canonical order,

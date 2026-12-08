@@ -19,6 +19,7 @@ import type {
 } from "../src/maps/timestamp.ts";
 import {
   ancestorMembers,
+  distinctLabels,
   measureText,
   missingValueText,
   pinAt,
@@ -849,3 +850,22 @@ function knotsOf(value: unknown): readonly MeasureKnots[] {
   if (!Array.isArray(value)) throw new Error("the parity table holds its MeasureMap's rows");
   return value;
 }
+
+describe("labels of one list that read alike", () => {
+  it("follows a label another entry carries too by its entry's ID", () => {
+    expect(
+      distinctLabels([
+        { label: "seconds", id: "cmap_1" },
+        { label: "samples", id: "cmap_2" },
+        { label: "seconds", id: "cmap_3" },
+        { label: "cmap_4", id: "cmap_4" },
+        { label: "cmap_4", id: "cmap_5" },
+      ]),
+    ).toEqual(["seconds (cmap_1)", "samples", "seconds (cmap_3)", "cmap_4", "cmap_4 (cmap_5)"]);
+  });
+
+  it("leaves a list of distinct labels as it is", () => {
+    expect(distinctLabels([{ label: "seconds", id: "cmap_1" }])).toEqual(["seconds"]);
+    expect(distinctLabels([])).toEqual([]);
+  });
+});

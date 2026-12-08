@@ -7296,6 +7296,17 @@ changes one answer, one error message or one error path fails.
   offset and then ID in code-point order, and a second call returns the same array object: the
   order is kept per timeline object, which a manifest never changes.
 
+**Labels that read alike** (`distinctLabels`). A map's row is labelled by
+its name, else the unit it converts to, else its ID; two maps of one
+timeline converting to seconds would both read "seconds", which no reader
+can tell apart. So a label another entry of the same list carries too is
+followed by its entry's ID in parentheses, and a label that is its entry's
+ID, or that no other entry carries, stays. For the entries seconds/cmap_1,
+samples/cmap_2, seconds/cmap_3, cmap_4/cmap_4, cmap_4/cmap_5 the labels
+are "seconds (cmap_1)", "samples", "seconds (cmap_3)", "cmap_4" and
+"cmap_4 (cmap_5)"; a single entry and the empty list stay as they are.
+`timestampRows` applies it to the maps of each timeline's part.
+
 ## The members a position crosses, by their spans (`timestamp-index.test.ts`, fast-check)
 
 A timestamp lists the anchor, then every member whose closed span on the anchor's axis holds the

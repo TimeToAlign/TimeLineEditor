@@ -969,6 +969,21 @@ function mapLabel(map: TimestampMap): string {
   return map.name ?? map.targetUnit ?? map.id;
 }
 
+/**
+ * The labels of one list, in order, each label that another entry of the list carries too
+ * followed by its entry's ID in parentheses ("seconds (cmap_2)"), so no two entries read alike;
+ * a label no other entry carries, or that is its entry's ID, stays as it is.
+ */
+export function distinctLabels(
+  entries: readonly { readonly label: string; readonly id: string }[],
+): string[] {
+  const counts = new Map<string, number>();
+  for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
+  return entries.map(({ label, id }) =>
+    (counts.get(label) ?? 0) > 1 && label !== id ? `${label} (${id})` : label,
+  );
+}
+
 /** The order of two ordinates, top first, an absent one after every present one. */
 function topDown(above: number | undefined, below: number | undefined): number {
   if (above === undefined || below === undefined) {
@@ -1012,16 +1027,17 @@ export function timestampRows(pin: Pin): TimestampRow[] {
       missing: valueless ? VALUELESS_TEXT : null,
       editable: !valueless,
     };
-    const maps = part.maps.map((map): TimestampRow => {
+    const labels = distinctLabels(part.maps.map((map) => ({ label: mapLabel(map), id: map.id })));
+    const maps = part.maps.map((map, index): TimestampRow => {
       const row: Row = { timeline, map: map.id };
+      const label = labels[index] ?? mapLabel(map);
       if (valueless) {
-        const label = mapLabel(map);
         return { row, timeline, label, value: null, missing: VALUELESS_TEXT, editable: false };
       }
       return {
         row,
         timeline,
-        label: mapLabel(map),
+        label,
         value: map.value,
         missing: map.value === null ? missingValueText(map) : null,
         editable: rowInvertible(pin.spec, row, reading),

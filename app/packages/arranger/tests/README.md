@@ -6315,6 +6315,13 @@ button in the canvas and on a button outside gives `true`; on a text field
 outside, on a button inside an element of role `dialog`, Ctrl+Escape,
 Alt+Escape and Enter give `false`. The key is only read: nothing takes it.
 
+**A map's ID in the coordinates flag** (`coordinate-marks.test.ts`, "lists
+the parts with their rows"). A map's name is titled by its ID for the
+pointer and described (`aria-describedby`) by a hidden text "ID <id>" for
+a keyboard or a screen reader: on `map` at 1000 the names read, top to
+bottom, titled and described `ticks`/"ID ticks", `tempo`/"ID tempo", the
+coordinate neither, `tempo`/"ID tempo", the coordinate neither.
+
 **Arrow keys a control reads itself** (`inArrowControl`, `keys.test.ts`).
 The canvas reads the arrows as nudges and stops them, so a control inside
 it that moves with the arrows must be left them: a `toolbar` (between its

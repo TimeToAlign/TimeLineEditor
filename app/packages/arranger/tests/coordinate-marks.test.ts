@@ -810,6 +810,21 @@ describe("the flag", () => {
       ),
     ).toEqual(["tempo"]);
     expect(one('[data-testid="coordinate-footer"]').textContent).toBe("click to pin");
+    // A map's ID is its name's title and, for a keyboard or a screen reader, its description.
+    const described = [...document.querySelectorAll(".tilie-coordinates-name")].map((name) => {
+      const id = name.getAttribute("aria-describedby");
+      return [
+        name.getAttribute("title"),
+        id === null ? null : document.getElementById(id)?.textContent,
+      ];
+    });
+    expect(described).toEqual([
+      ["ticks", "ID ticks"],
+      ["tempo", "ID tempo"],
+      [null, null],
+      ["tempo", "ID tempo"],
+      [null, null],
+    ]);
   });
 
   it("names a skeleton's levels and counts its unit", async () => {

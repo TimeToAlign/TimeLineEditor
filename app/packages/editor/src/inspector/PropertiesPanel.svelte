@@ -444,7 +444,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 {#if memberships !== null}
   <fieldset class="memberships">
     <legend class="tilie-section-heading">{memberships.legend}</legend>
-    {#each memberships.rows as row (row.id)}
+    {#each memberships.rows as row, index (row.id)}
       <label
         class={{ refused: row.refusal !== null }}
         title={row.refusal ?? undefined}
@@ -456,6 +456,7 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
           value={row.id}
           checked={row.checked}
           disabled={row.refusal !== null}
+          aria-describedby={row.label === row.id ? undefined : `${uid}-member-${index}`}
           {@attach indeterminate(row.mixed)}
           onchange={(event) => {
             // The box shows the stored membership until the store has taken the command.
@@ -465,6 +466,9 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
         />
         <span title={row.label === row.id ? undefined : row.id}>{row.label}</span>
       </label>
+      {#if row.label !== row.id}
+        <span class="visually-hidden" id="{uid}-member-{index}">ID {row.id}</span>
+      {/if}
     {/each}
   </fieldset>
 {/if}
@@ -490,6 +494,16 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 {/if}
 
 <style>
+  /* Read by assistive technology, not shown: the label's title shows it to the pointer. */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .hint {
     margin: 0;
     color: var(--tilie-text-muted);

@@ -202,7 +202,12 @@ async function copy(copied: string, what: string): Promise<void> {
               {@const claimed = through === "claimed" && row.row.map === null}
               {@const primary = group.primary === true && row.row.map === null}
               <tr data-row={row.key} class={{ claimed, primary }}>
-                <th scope="row" title={row.row.map ?? undefined}>{row.label}</th>
+                <th
+                  scope="row"
+                  title={row.row.map ?? undefined}
+                  aria-describedby={row.row.map === null ? undefined : `${uid}-${g}-${r}-id`}
+                  >{row.label}</th
+                >
                 <td class="value" title={locked ? READ_ONLY : undefined}>
                   {#if row.numberType === null}
                     <span class="text">{row.text}</span>
@@ -244,6 +249,14 @@ async function copy(copied: string, what: string): Promise<void> {
           </tbody>
         {/each}
       </table>
+      <!-- A map's ID, its row heading's description (hidden; a title reaches no keyboard). -->
+      <div hidden>
+        {#each groups as group, g (group.key)}
+          {#each group.rows as row, r (row.key)}
+            {#if row.row.map !== null}<span id="{uid}-{g}-{r}-id">ID {row.row.map}</span>{/if}
+          {/each}
+        {/each}
+      </div>
     {:else}
       {@const label = FORMAT_LABELS[shown]}
       {#if loadFailure !== null}

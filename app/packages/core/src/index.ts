@@ -230,6 +230,7 @@ export type {
 } from "./maps/timestamp.ts";
 export {
   ancestorMembers,
+  distinctLabels,
   measureText,
   pinAt,
   positionFor,

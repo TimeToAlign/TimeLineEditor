@@ -22,6 +22,7 @@ interface Props {
 }
 
 let { pin, hovered, x, y, top, width }: Props = $props();
+const uid = $props.id();
 
 /** The places a float is shown with: the granularity's. */
 const decimals = $derived(pin.timestamp.granularity.decimals);
@@ -49,17 +50,20 @@ function isHovered(row: Row): boolean {
 </script>
 
 <Flag kind="coordinate" label="Coordinates" {x} {y} {top} {width}>
-  {#each parts as part (part.timeline)}
+  {#each parts as part, p (part.timeline)}
     <div class="tilie-coordinates-part" data-timeline={part.timeline}>
       <div class="tilie-coordinates-head">{part.name}</div>
-      {#each part.rows as item (item.row.map)}
+      {#each part.rows as item, i (item.row.map)}
         <div
           class="tilie-coordinates-row"
           data-map={item.row.map ?? undefined}
           data-hovered={isHovered(item.row)}
           data-primary={item.row.map === null && item.row.timeline === primary}
         >
-          <span class="tilie-coordinates-name" title={item.row.map ?? undefined}
+          <span
+            class="tilie-coordinates-name"
+            title={item.row.map ?? undefined}
+            aria-describedby={item.row.map === null ? undefined : `${uid}-${p}-${i}-id`}
             >{item.row.map === null ? part.coordinateName : item.label}</span
           >
           <span class="tilie-coordinates-value" data-testid={item.row.map === null ? "coordinate" : undefined}
@@ -80,4 +84,12 @@ function isHovered(row: Row): boolean {
       {/each}
     </div>
   {/each}
+  <!-- A map's ID, its name's description (hidden; a title reaches no keyboard). -->
+  <div hidden>
+    {#each parts as part, p (part.timeline)}
+      {#each part.rows as item, i (item.row.map)}
+        {#if item.row.map !== null}<span id="{uid}-{p}-{i}-id">ID {item.row.map}</span>{/if}
+      {/each}
+    {/each}
+  </div>
 </Flag>

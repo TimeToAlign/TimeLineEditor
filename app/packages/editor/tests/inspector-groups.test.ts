@@ -320,6 +320,29 @@ describe("the mounted memberships", () => {
       ["Unnamed group", "group_2"],
     ]);
     expect(box("Groups", "Unnamed group").checked).toBe(false);
+    const described = box("Groups", "Unnamed group").getAttribute("aria-describedby");
+    expect(described === null ? null : document.getElementById(described)?.textContent).toBe(
+      "ID group_2",
+    );
+  });
+
+  it("follows two unnamed groups' labels by their IDs", () => {
+    const store = storeOf();
+    const changes = ["group_1", "group_2"].map((id) => ({
+      target: { block: M, id },
+      values: { name: null },
+    }));
+    expect(store.dispatch({ type: "set", changes })).toBe(null);
+    show(store, [CARD("score")]);
+    const spans = [...document.querySelectorAll("fieldset label span")];
+    expect(spans.map((span) => [span.textContent, span.getAttribute("title")])).toEqual([
+      ["Unnamed group (group_1)", "group_1"],
+      ["Unnamed group (group_2)", "group_2"],
+    ]);
+    const described = box("Groups", "Unnamed group (group_1)").getAttribute("aria-describedby");
+    expect(described === null ? null : document.getElementById(described)?.textContent).toBe(
+      "ID group_1",
+    );
   });
 
   it("lists a group's members, a child indented", () => {

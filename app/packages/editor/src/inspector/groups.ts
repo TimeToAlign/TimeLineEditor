@@ -31,6 +31,7 @@ import {
   apply,
   assertNever,
   createIdMinter,
+  distinctLabels,
   findTimeline,
   idAddress,
   inBlock,
@@ -42,7 +43,10 @@ import {
 export interface MembershipRow {
   /** The group's ID (`groupsOf`) or the timeline's (`membersOf`). */
   readonly id: string;
-  /** Its `name`, else a timeline's ID or, for a group, `UNNAMED_GROUP`; its ID is the label's title. */
+  /**
+   * Its `name`, else a timeline's ID or, for a group, `UNNAMED_GROUP`, followed by its ID where
+   * another row of the list carries the same label (`distinctLabels`); its ID is the label's title.
+   */
   readonly label: string;
   /** How deep a timeline lies below its root, 0 for a root; 0 for a group. */
   readonly depth: number;
@@ -65,6 +69,12 @@ export interface Memberships {
 export interface NewGroup {
   readonly command: AddCommand;
   readonly refusal: string | null;
+}
+
+/** `rows` with labels no two of which read alike (`distinctLabels`). */
+function told(rows: readonly MembershipRow[]): MembershipRow[] {
+  const labels = distinctLabels(rows);
+  return rows.map((row, index) => ({ ...row, label: labels[index] ?? row.label }));
 }
 
 /** Whether the level holds every group of a block: the arranger and the bundle editor. */
@@ -270,7 +280,7 @@ export function groupsOf(
       refusal: refusalOf(view, block, command, minter.copy()),
     };
   });
-  return { legend: "Groups", rows };
+  return { legend: "Groups", rows: told(rows) };
 }
 
 /**
@@ -310,7 +320,7 @@ export function membersOf(
       refusal: refusalOf(view, block, command, minter.copy()),
     };
   });
-  return { legend: "Members", rows };
+  return { legend: "Members", rows: told(rows) };
 }
 
 /**
