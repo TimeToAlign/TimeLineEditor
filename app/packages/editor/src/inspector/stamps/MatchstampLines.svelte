@@ -58,7 +58,7 @@ function toggleAnchor(line: AnchorLine, word: AnchorDisplay): void {
   const { id, display } = line.anchor;
   if (id === null || display === null) return;
   const command = anchorDisplayCommand(stamp.block, id, display, word);
-  drafts.send(line.key, () => dispatchMatchStamp(live, stamp.block, command));
+  drafts.send(line.key, () => dispatchMatchStamp(live.store, stamp.block, command));
 }
 
 function toggleTimestamp(line: TimestampLine, word: TimestampDisplay): void {
@@ -66,14 +66,14 @@ function toggleTimestamp(line: TimestampLine, word: TimestampDisplay): void {
   if (timestamp === null) return;
   const target = { block: stamp.block, id: timestamp.id };
   const command = displayCommand(target, TIMESTAMP_DISPLAY, timestamp.display, word);
-  drafts.send(line.key, () => dispatchMatchStamp(live, stamp.block, command));
+  drafts.send(line.key, () => dispatchMatchStamp(live.store, stamp.block, command));
 }
 
 function toggleGroupstamp(line: TimestampLine): void {
   const { timestamp, groupstamp } = line;
   if (timestamp === null || groupstamp === null) return;
   const command = groupstampCommand({ block: stamp.block, id: timestamp.id }, !groupstamp.on);
-  drafts.send(line.key, () => dispatchMatchStamp(live, stamp.block, command));
+  drafts.send(line.key, () => dispatchMatchStamp(live.store, stamp.block, command));
 }
 
 /** The names of MatchStamps, quoted, in words. */

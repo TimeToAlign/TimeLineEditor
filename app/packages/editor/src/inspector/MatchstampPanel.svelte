@@ -214,14 +214,14 @@ function commitName(): void {
     }
     const command = nameCommand(naming, name);
     const before = store.view.blocks[shown.block]?.manifest;
-    if (!drafts.send("name", () => dispatchMatchStamp(live, shown.block, command))) return;
+    if (!drafts.send("name", () => dispatchMatchStamp(live.store, shown.block, command))) return;
     const added = addedMatchStamp(before, store.view.blocks[shown.block]?.manifest);
     if (added !== null) onmatch({ kind: "named", block: shown.block, id: added.id });
   } else if (name === "") drafts.reverted("name", EMPTY_NAME);
   else if (name === shown.name) drafts.settled("name");
   else {
     const command = renameCommand(shown.block, shown.id, name);
-    drafts.send("name", () => dispatchMatchStamp(live, shown.block, command));
+    drafts.send("name", () => dispatchMatchStamp(live.store, shown.block, command));
   }
 }
 </script>

@@ -7,8 +7,7 @@
  * another block, then dispatches.
  */
 
-import type { LiveStore } from "@timetoalign/tilie-arranger";
-import type { Address, Command, DisplayWord, Problem } from "@timetoalign/tilie-core";
+import type { Address, Command, DisplayWord, Problem, Store } from "@timetoalign/tilie-core";
 
 /**
  * The words `shown` with `word` toggled: taken out where shown, else put in
@@ -42,12 +41,7 @@ export function displayCommand<Word extends DisplayWord>(
 }
 
 /** Close the editors a MatchStamp command of block `block` cannot run in, then dispatch `command`. */
-export function dispatchMatchStamp(
-  live: LiveStore,
-  block: string,
-  command: Command,
-): Problem | null {
-  const { store } = live;
+export function dispatchMatchStamp(store: Store, block: string, command: Command): Problem | null {
   for (let open = store.editing.at(-1); open !== undefined; open = store.editing.at(-1)) {
     if (open.kind === "bundle" && open.target.block === block) break;
     store.done();

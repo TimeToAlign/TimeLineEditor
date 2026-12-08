@@ -46,14 +46,15 @@ function update(): void {
   const next = comparison?.update ?? null;
   if (id === null || next === null || indexes === null || drawing === null) return;
   const command = updateCommand(stamp.block, id, next, indexes.compared, drawing);
-  drafts.send("update", () => dispatchMatchStamp(live, stamp.block, command));
+  drafts.send("update", () => dispatchMatchStamp(live.store, stamp.block, command));
 }
 
 function remove(): void {
   const { id } = stamp;
   if (id === null) return;
   const command = removeCommand(stamp.block, id);
-  if (drafts.send("remove", () => dispatchMatchStamp(live, stamp.block, command))) onmatch(null);
+  if (drafts.send("remove", () => dispatchMatchStamp(live.store, stamp.block, command)))
+    onmatch(null);
 }
 </script>
 
