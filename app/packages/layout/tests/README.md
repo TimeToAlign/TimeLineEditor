@@ -5585,6 +5585,27 @@ Before that rule the `vertical` drawings repeated it (a once card and 399 kept c
 `ordinals`, 400 cards behind their own frames for `seconds`). Each drawing takes 4 to 7 s on that code (measured), so each test's
 timeout is 120 s.
 
+## Snapping a moved block (`snap.test.ts`)
+
+Hand-built boxes, grid `{8, true}`, tolerance 6; the moving box `{x: 101,
+y: 203}` has its origin 41.5771484375 right of its left edge.
+
+| others | result |
+|---|---|
+| none | `(104, 200)`, no guide |
+| left edge 200, origin 260 | `(104, 200)` (all beyond 6) |
+| left edge 110 | `(110, 200)`, guide at 110 (exactly 6: inclusive) |
+| left edge 110.5 | `(104, 200)`, no guide |
+| origin 147 | `x = 147 − 41.5771484375 = 105.4228515625`, guide at 147 |
+| left edge 107; another's origin 145 | the nearer wins: `x = 103.4228515625` |
+| the moving box among the others | ignored |
+
+On a tie the first candidate wins (in the others' order, a left edge
+before an origin, the moving left edge before its origin). Without
+snapping, `(101.3, 203.3)` lands at `(101.2998046875, 203.2998046875)`.
+`y` only ever snaps to the grid, and a guide appears exactly when an
+alignment happens.
+
 ## Budgets (`budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite: `pnpm test` excludes the

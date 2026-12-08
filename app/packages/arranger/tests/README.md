@@ -563,27 +563,6 @@ snapping is decided before it (section "Snapping a moved block").
     120, touching: both are ignored, `(200, 128)`. At `(200, 53)` it ends
     at `120.37890625` and is met: `(688, 128)`.
 
-## Snapping a moved block (`snap.test.ts`)
-
-Hand-built boxes, grid `{8, true}`, tolerance 6; the moving box `{x: 101,
-y: 203}` has its origin 41.5771484375 right of its left edge.
-
-| others | result |
-|---|---|
-| none | `(104, 200)`, no guide |
-| left edge 200, origin 260 | `(104, 200)` (all beyond 6) |
-| left edge 110 | `(110, 200)`, guide at 110 (exactly 6: inclusive) |
-| left edge 110.5 | `(104, 200)`, no guide |
-| origin 147 | `x = 147 − 41.5771484375 = 105.4228515625`, guide at 147 |
-| left edge 107; another's origin 145 | the nearer wins: `x = 103.4228515625` |
-| the moving box among the others | ignored |
-
-On a tie the first candidate wins (in the others' order, a left edge
-before an origin, the moving left edge before its origin). Without
-snapping, `(101.3, 203.3)` lands at `(101.2998046875, 203.2998046875)`.
-`y` only ever snaps to the grid, and a guide appears exactly when an
-alignment happens.
-
 ## Resizing a block (`resize.test.ts`)
 
 The dragged edge ends under the pointer and the opposite edge stays
