@@ -7035,9 +7035,15 @@ the resize mode Box (8 handles: four corners, four sides).
 ### The store as Svelte state (`live-store.svelte.test.ts`)
 
 `liveStore` returns every value of the store as its own, never a copy,
-including the count of opened editors. An effect reading the view, the
+including the count of opened editors and whether the innermost level can
+undo and redo. An effect reading the view, the
 editing path, the changes and that count runs once per change of the
-store. The store is subscribed only while an effect reads it.
+store. In the editor of block A of `mixed` (opened on `{block: A}`, a
+level with nothing done in it), an effect reading only `canUndo` and
+`canRedo` reads exactly `[false, false]`, then after adding the region
+`region_3` (0 to 10 samples) to `dlt_1` `[true, false]`, after an undo
+`[false, true]` and after a redo `[true, false]`: the two follow the store without any other member being
+read (the Edit menu reads them so). The store is subscribed only while an effect reads it.
 
 ### The live placement of items and cards (`live-items.test.ts`)
 

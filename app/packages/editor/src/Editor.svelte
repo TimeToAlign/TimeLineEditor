@@ -697,14 +697,14 @@ const fileItems: readonly MenuItem[] = $derived([
 ]);
 
 /**
- * The Edit menu's items, read again after every change of the store: reading
- * the live store's `editing` subscribes to it (it tells of every command, undo
- * and redo), and `live` is made anew when the store is replaced.
+ * The Edit menu's items, read again after every command, undo and redo: each
+ * of the live store's members read here is tracked, and `live` is made anew
+ * when the store is replaced.
  */
 const editItems: readonly MenuItem[] = $derived.by(() => {
   const { live } = session;
   const editing = live.editing.length > 0;
-  const { canUndo, canRedo } = live.store;
+  const { canUndo, canRedo } = live;
   return editMenuItems({ canUndo, canRedo, editing }, SHORTCUTS.undo, SHORTCUTS.redo, {
     step: (back) => session.step(back),
     showShortcuts: () => void shortcutsDialog?.open(),

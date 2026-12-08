@@ -30,6 +30,10 @@ export interface LiveStore {
   readonly changes: number;
   /** How many times an editor has been opened since the store was created. */
   readonly openings: number;
+  /** Whether the innermost level has a change to undo. */
+  readonly canUndo: boolean;
+  /** Whether the innermost level has an undone change to redo. */
+  readonly canRedo: boolean;
 }
 
 /** `store` as a `LiveStore`, subscribed to the store while something reads it. */
@@ -65,6 +69,12 @@ export function liveStore(store: Store): LiveStore {
     },
     get openings() {
       return tracked((s) => s.openings);
+    },
+    get canUndo() {
+      return tracked((s) => s.canUndo);
+    },
+    get canRedo() {
+      return tracked((s) => s.canRedo);
     },
   };
 }

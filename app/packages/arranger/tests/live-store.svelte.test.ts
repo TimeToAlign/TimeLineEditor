@@ -40,6 +40,8 @@ describe("liveStore", () => {
       expect(live.sessions).toBe(store.sessions);
       expect(live.changes).toBe(store.changes);
       expect(live.openings).toBe(store.openings);
+      expect(live.canUndo).toBe(store.canUndo);
+      expect(live.canRedo).toBe(store.canRedo);
     };
     same();
     const before = store.view;
@@ -83,6 +85,38 @@ describe("liveStore", () => {
     expect(runs[3]?.slice(1)).toEqual([1, 1, 1]);
     flushSync();
     expect(runs.length).toBe(4);
+    destroy();
+  });
+
+  it("runs an effect reading canUndo and canRedo again after a command, an undo and a redo", () => {
+    const store = fresh();
+    // The editor of block A opens a level of its own, with nothing done in it yet.
+    expect(store.open({ block: A })).toBeNull();
+    const live = liveStore(store);
+    const runs: [boolean, boolean][] = [];
+    const destroy = $effect.root(() => {
+      $effect(() => {
+        runs.push([live.canUndo, live.canRedo]);
+      });
+    });
+    flushSync();
+    const refusal = store.dispatch({
+      type: "add",
+      into: inBlock(A, idAddress("dlt_1")),
+      region: { id: "region_3", name: "A", start: 0, end: 10 },
+    });
+    expect(refusal).toBeNull();
+    flushSync();
+    store.undo();
+    flushSync();
+    store.redo();
+    flushSync();
+    expect(runs).toEqual([
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, false],
+    ]);
     destroy();
   });
 
