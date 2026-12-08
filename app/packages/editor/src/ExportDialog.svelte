@@ -29,7 +29,7 @@ export function manifestCount(count: number): string {
 import type { Attachment } from "svelte/attachments";
 import ModalDialog from "./ModalDialog.svelte";
 import { numberedFileNames } from "./packageExport.ts";
-import type { PackageScope } from "./workspaceSession.svelte.ts";
+import type { PackageScope } from "./packageExporter.svelte.ts";
 
 const id = $props.id();
 let shell: ReturnType<typeof ModalDialog> | undefined = $state();

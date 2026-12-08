@@ -1,5 +1,5 @@
 <script module lang="ts">
-import type { Candidate, ImportChoice } from "./workspaceSession.svelte.ts";
+import type { Candidate, ImportChoice } from "./importer.svelte.ts";
 
 /** The candidates of `choice` the workspace does not hold yet: what an import may add. */
 export function importable(choice: ImportChoice): Candidate[] {

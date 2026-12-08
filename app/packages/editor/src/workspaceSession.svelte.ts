@@ -90,9 +90,6 @@ export type ServerOpening =
   | { readonly kind: "workspace"; readonly refusal: LoadError | null }
   | { readonly kind: "folder"; readonly choice: ImportChoice };
 
-export type { Candidate, ImportChoice } from "./importer.svelte.ts";
-export type { PackageScope } from "./packageExporter.svelte.ts";
-
 /**
  * The server's file routes below the folder `folder` of its root (`""` the
  * root itself), as a source reads them: every path relative to that folder.
