@@ -30,6 +30,7 @@ import { NOTICES_FILE } from "./attributions.ts";
 import type { Autosaving } from "./autosaving.ts";
 import { startAutosave } from "./autosaving.ts";
 import ConfirmDialog, { type Ask, provideAsk } from "./ConfirmDialog.svelte";
+import { DrawerState, provideDrawer } from "./drawer.svelte.ts";
 import ExportDialog from "./ExportDialog.svelte";
 import { editMenuItems } from "./editMenu.ts";
 import type { Example } from "./examples.ts";
@@ -114,7 +115,6 @@ let tablesDialog: ReturnType<typeof TablesDialog> | undefined = $state();
 let importDialog: ReturnType<typeof ImportDialog> | undefined = $state();
 let exportDialog: ReturnType<typeof ExportDialog> | undefined = $state();
 let about: ReturnType<typeof AboutDialog> | undefined = $state();
-let drawer: ReturnType<typeof InspectorDrawer> | undefined = $state();
 let userDialog: ReturnType<typeof UserDialog> | undefined = $state();
 let profilesDialog: ReturnType<typeof ProfilesDialog> | undefined = $state();
 let shortcutsDialog: ReturnType<typeof ShortcutsDialog> | undefined = $state();
@@ -237,7 +237,7 @@ const session = new WorkspaceSession({
   },
   selected: (selection) => {
     onselect?.(selection);
-    drawer?.selected(selection);
+    drawer.selected(selection);
   },
 });
 
@@ -268,9 +268,9 @@ function followEditing(): void {
     return;
   }
   const count = current.editing.length;
-  if (count > 0 && depth === 0 && drawer?.isOpen() === false) drawer.setOpen(true);
+  if (count > 0 && depth === 0 && !drawer.open) drawer.setOpen(true);
   const innermost = current.editing.at(-1);
-  if (count > depth && innermost !== undefined) void drawer?.editorEntered(innermost.kind);
+  if (count > depth && innermost !== undefined) void drawer.editorEntered(innermost.kind);
   if (count < depth) {
     void tick().then(() => {
       if (document.activeElement === null || document.activeElement === document.body) {
@@ -294,6 +294,21 @@ if (initial !== undefined) {
   const refusal = session.open(initial);
   if (refusal !== null) post("error", "The workspace could not be opened.", refusal.problems);
 }
+
+/**
+ * The inspector drawer's state, this editor's own, made once the workspace
+ * is open (the tab it first shows follows the editors open then): opening
+ * it selects nothing and follows no editor, so the session's callbacks above
+ * first reach the drawer after this line.
+ */
+const drawer = new DrawerState({
+  live: () => session.live,
+  indexesOf: (block) => indexesOf(block),
+  knotsOf: (manifest) => canvas?.knotsOf(manifest),
+  storageKey: () => storage?.inspectorKey ?? null,
+  pane,
+});
+provideDrawer(drawer);
 
 // --- Files ------------------------------------------------------------------
 
@@ -655,7 +670,7 @@ function listenDrops(element: HTMLElement): () => void {
  */
 function listenClicks(element: HTMLElement): () => void {
   return on(element, "click", (event) => {
-    if (!within(arranger, event.target)) drawer?.clickedAt(event.target);
+    if (!within(arranger, event.target)) drawer.clickedAt(event.target);
   });
 }
 
@@ -748,7 +763,7 @@ const indexesOf = (block: string) =>
  */
 const matches = $derived(matchInputs(session.live.view, session.tables.blocks, indexesOf));
 /** The potential MatchStamp the Matchstamp tab shows, with its block, drawn blue. */
-const pinnedMatchStamp = $derived(pinnedMatchStampOf(drawer?.shownMatch() ?? null, indexesOf));
+const pinnedMatchStamp = $derived(pinnedMatchStampOf(drawer.shownMatch, indexesOf));
 
 // --- The server and the autosave ---------------------------------------------
 
@@ -938,8 +953,8 @@ if (withTestHook) {
         bind:viewport
         onlive={(next) => (placement = next)}
         {transient}
-        pinned={drawer?.shownPin() ?? null}
-        oncoordinatepin={(pin, line) => drawer?.pinTimestamp(pin, line)}
+        pinned={drawer.shownPin}
+        oncoordinatepin={drawer.pinTimestamp}
         measureMaps={client === null ? undefined : measureMapsOf(client)}
         flows={client === null ? undefined : flowServerOf(client)}
         picking={picking.active ? picking.take : null}
@@ -948,7 +963,7 @@ if (withTestHook) {
         onrefuse={(text) => post("info", text)}
         onfail={(text) => post("error", text)}
         confirmDelete={(question) => askDeletion(ask, question)}
-        onmatchstamppin={(pin) => drawer?.pinMatchStamp(pin)}
+        onmatchstamppin={drawer.pinMatchStamp}
         onmatches={(shown) => {
           matchesShown = shown;
           if (shown) void session.loadNamedTables();
@@ -957,14 +972,9 @@ if (withTestHook) {
       <MessageBar messages={messages.shown} ondismiss={(id) => messages.dismiss(id)} />
     </div>
     <InspectorDrawer
-      bind:this={drawer}
-      live={session.live}
       selection={session.selection}
       {placement}
-      storageKey={storage?.inspectorKey ?? null}
-      knotsOf={(manifest) => canvas?.knotsOf(manifest)}
       tables={session.tables}
-      {indexesOf}
       onselect={(addresses) => (session.selection = selectionOf(addresses))}
       {locked}
     />

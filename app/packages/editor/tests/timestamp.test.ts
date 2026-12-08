@@ -37,10 +37,9 @@ import { fromFloat, Rational } from "@timetoalign/tilie-core/numbers";
 import { lineAxes } from "@timetoalign/tilie-layout";
 import type { TimeUnit } from "@timetoalign/timetoshare";
 import { dumps, fontMetrics } from "@timetoalign/timetoshare";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, type mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import InspectorDrawer from "../src/InspectorDrawer.svelte";
 import { isLoaded, loadCodec, writeText } from "../src/inspector/formats.svelte.ts";
 import type { Held, Shown } from "../src/inspector/tabs.ts";
 import { chosen, heldOf, outlived, pinned } from "../src/inspector/tabs.ts";
@@ -48,7 +47,8 @@ import { heldPinOf, timelineRows, timestampText } from "../src/inspector/timesta
 import { measureMapsOf } from "../src/measureMaps.ts";
 import { transientContext } from "../src/transient.ts";
 import { addStylesOf, fadingsOf } from "./dom.ts";
-import { conversionMapOf, noMatchClaims, posting, providing, storeOf } from "./support.ts";
+import { mountDrawer } from "./drawer.svelte.ts";
+import { conversionMapOf, posting, storeOf } from "./support.ts";
 
 const q = (n: number, d = 1) => Rational.fromParts(BigInt(n), BigInt(d));
 
@@ -237,22 +237,17 @@ interface Drawer {
 function drawer(store: Store, open: boolean, block: string = A, knotsOf?: KnotsOf): Drawer {
   informed = [];
   handed = [];
-  const mounted = mount(providing(InspectorDrawer), {
-    target: document.body,
+  const selection = selectionOf([{ block }]);
+  const { app: mountedApp, drawer: mounted } = mountDrawer({
+    live: liveStore(store),
+    selection: () => selection,
+    knotsOf,
     context: new Map<symbol, unknown>([
       ...posting(informed),
       ...transientContext((shown) => handed.push(shown)),
     ]),
-    props: {
-      live: liveStore(store),
-      selection: selectionOf([{ block }]),
-      placement: null,
-      storageKey: null,
-      ...noMatchClaims(),
-      ...(knotsOf === undefined ? {} : { knotsOf }),
-    },
   });
-  app = mounted;
+  app = mountedApp;
   const flushed =
     <T extends unknown[]>(run: (...args: T) => void) =>
     (...args: T) => {
@@ -266,7 +261,7 @@ function drawer(store: Store, open: boolean, block: string = A, knotsOf?: KnotsO
     clickedAt: flushed((target: EventTarget | null) => mounted.clickedAt(target)),
     setOpen: flushed((next: boolean) => mounted.setOpen(next)),
     selected: flushed((addresses: readonly Address[]) => mounted.selected(addresses)),
-    shownPin: () => mounted.shownPin(),
+    shownPin: () => mounted.shownPin,
   };
   flushSync();
   if (open) handle.setOpen(true);

@@ -10,12 +10,12 @@ import type { Selection } from "@timetoalign/tilie-arranger";
 import { liveStore, NOTHING_SELECTED, selectionOf } from "@timetoalign/tilie-arranger";
 import type { Address, ElementAddress, Store, View } from "@timetoalign/tilie-core";
 import { addressKey, createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, type mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import InspectorDrawer from "../src/InspectorDrawer.svelte";
 import { inspectedSubject } from "../src/inspector/words.ts";
+import { mountDrawer } from "./drawer.svelte.ts";
 import { holder } from "./holder.svelte.ts";
-import { blockId, storeOf as fixtureStore, noMatchClaims, posting } from "./support.ts";
+import { blockId, storeOf as fixtureStore, posting } from "./support.ts";
 
 /** The end-to-end workspaces, the generator's output. */
 const E2E_FIXTURES = path.join(import.meta.dirname, "..", "..", "..", "e2e", "fixtures");
@@ -261,19 +261,11 @@ describe("the subject beside the inspector's heading", () => {
   function drawer(name: string, store = storeOf(name)): { value: Selection } {
     if (app !== undefined) unmount(app);
     const selection = holder<Selection>(NOTHING_SELECTED);
-    app = mount(InspectorDrawer, {
-      target: document.body,
+    ({ app } = mountDrawer({
+      live: liveStore(store),
+      selection: () => selection.value,
       context: posting(),
-      props: {
-        live: liveStore(store),
-        get selection() {
-          return selection.value;
-        },
-        placement: null,
-        storageKey: null,
-        ...noMatchClaims(),
-      },
-    });
+    }));
     flushSync();
     return selection;
   }

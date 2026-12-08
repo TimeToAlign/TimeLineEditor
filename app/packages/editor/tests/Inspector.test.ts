@@ -33,21 +33,15 @@ import {
 } from "@timetoalign/timetoshare";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import InspectorDrawer from "../src/InspectorDrawer.svelte";
 import type { Format } from "../src/inspector/formats.svelte.ts";
 import { loadCodec } from "../src/inspector/formats.svelte.ts";
 import Inspector from "../src/inspector/Inspector.svelte";
 import type { TextOptions } from "../src/inspector/manifestText.ts";
 import { manifestOf, manifestText } from "../src/inspector/manifestText.ts";
 import { problemPointer } from "../src/inspector/problems.ts";
+import { mountDrawer } from "./drawer.svelte.ts";
 import { holder } from "./holder.svelte.ts";
-import {
-  fileText,
-  noMatchClaims,
-  posting,
-  providing,
-  storeOf as storeOfFixtures,
-} from "./support.ts";
+import { fileText, posting, providing, storeOf as storeOfFixtures } from "./support.ts";
 
 const A = "0000000000";
 const B = "0000000001";
@@ -976,17 +970,12 @@ describe("the inspector's warnings", () => {
 describe("the inspector in its drawer", () => {
   /** Mount the drawer, closed, on `store` with `selection` selected. */
   function drawer(store: Store, selection: Address[]): void {
-    app = mount(providing(InspectorDrawer), {
-      target: document.body,
+    const selected = selectionOf(selection);
+    ({ app } = mountDrawer({
+      live: liveStore(store),
+      selection: () => selected,
       context: posting(),
-      props: {
-        live: liveStore(store),
-        selection: selectionOf(selection),
-        placement: null,
-        storageKey: null,
-        ...noMatchClaims(),
-      },
-    });
+    }));
     flushSync();
   }
 

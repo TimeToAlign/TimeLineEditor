@@ -6,7 +6,6 @@ import type { Address, Entry, OpenEditor, Part, Store, View } from "@timetoalign
 import { listEntries } from "@timetoalign/tilie-core";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import InspectorDrawer from "../src/InspectorDrawer.svelte";
 import Inspector from "../src/inspector/Inspector.svelte";
 import type { JournalSource } from "../src/inspector/journal.ts";
 import type { Held, HeldMatch, Shown, Tab } from "../src/inspector/tabs.ts";
@@ -23,9 +22,10 @@ import {
   toggled,
 } from "../src/inspector/tabs.ts";
 import { addStylesOf, fadingsOf } from "./dom.ts";
+import { mountDrawer } from "./drawer.svelte.ts";
 import { holder } from "./holder.svelte.ts";
 import { MIXED, mixedStore } from "./mixed.ts";
-import { blockId, noMatchClaims, posting, providing, storeOf, withElisionMode } from "./support.ts";
+import { blockId, posting, providing, storeOf, withElisionMode } from "./support.ts";
 
 const { A } = MIXED;
 /** The address of block `A`. */
@@ -606,22 +606,17 @@ describe("with the store's own editors", () => {
 describe("in the drawer", () => {
   /** The drawer over `store`, closed; its `setOpen` opens and closes it as its buttons do. */
   function drawer(store: Store): { setOpen(open: boolean): void } {
-    const shown = mount(providing(InspectorDrawer), {
-      target: document.body,
+    const selection = selectionOf([]);
+    const shown = mountDrawer({
+      live: liveStore(store),
+      selection: () => selection,
       context: posting(),
-      props: {
-        live: liveStore(store),
-        selection: selectionOf([]),
-        placement: null,
-        storageKey: null,
-        ...noMatchClaims(),
-      },
     });
-    app = shown;
+    app = shown.app;
     flushSync();
     return {
       setOpen(open) {
-        shown.setOpen(open);
+        shown.drawer.setOpen(open);
         flushSync();
       },
     };
@@ -1144,30 +1139,22 @@ describe("a selected elision", () => {
      */
     function drawer() {
       const selection = holder<Selection>(selectionOf([at("score")]));
-      const shown = mount(providing(InspectorDrawer), {
-        target: document.body,
+      const shown = mountDrawer({
+        live: liveStore(stored()),
+        selection: () => selection.value,
         context: posting(),
-        props: {
-          live: liveStore(stored()),
-          get selection() {
-            return selection.value;
-          },
-          placement: null,
-          storageKey: null,
-          ...noMatchClaims(),
-        },
       });
-      app = shown;
+      app = shown.app;
       flushSync();
       return {
         setOpen(open: boolean) {
-          shown.setOpen(open);
+          shown.drawer.setOpen(open);
           flushSync();
         },
-        isOpen: () => shown.isOpen(),
+        isOpen: () => shown.drawer.open,
         select(addresses: Address[]) {
           selection.value = selectionOf(addresses);
-          shown.selected(addresses);
+          shown.drawer.selected(addresses);
           flushSync();
         },
       };
@@ -1217,25 +1204,17 @@ describe("a selected elision", () => {
     it("shows the Elisions tab with the form open for an automatic elision the drawing draws", () => {
       const selected: Address[] = [{ block: blockId(0), id: "score", part: ["elision"] }];
       const selection = holder<Selection>(selectionOf([]));
-      const shown = mount(providing(InspectorDrawer), {
-        target: document.body,
+      const shown = mountDrawer({
+        live: liveStore(withElisionMode(storeOf("groups/group_grandchild"), "auto")),
+        selection: () => selection.value,
         context: posting(),
-        props: {
-          live: liveStore(withElisionMode(storeOf("groups/group_grandchild"), "auto")),
-          get selection() {
-            return selection.value;
-          },
-          placement: null,
-          storageKey: null,
-          ...noMatchClaims(),
-        },
       });
-      app = shown;
-      shown.setOpen(true);
+      app = shown.app;
+      shown.drawer.setOpen(true);
       flushSync();
       click("Properties");
       selection.value = selectionOf(selected);
-      shown.selected(selected);
+      shown.drawer.selected(selected);
       flushSync();
       expect([current(), form()]).toEqual(["Elisions", "true"]);
     });

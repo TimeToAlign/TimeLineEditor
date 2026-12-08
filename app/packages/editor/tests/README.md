@@ -3982,6 +3982,63 @@ has a disclosure button labelled by its text that lists its changes,
 newest first (one undo greys a session's whole run: "Edited bundle Mixed (3
 changes, 2 undone)"), and nothing of the expansion reaches the store.
 
+## The drawer's state (`drawer-state.test.ts`)
+
+The inspector drawer's state (`DrawerState`) is one per editor: the editor
+makes it and provides it to the drawer through component context, and the
+drawer renders from it. The state is proven here without mounting any
+component, made in an effect root of its own (`drawer.svelte.ts`
+`drawerStateOf`) over a live store, so its one effect (a pin that no
+longer holds is dropped) runs as it does in the editor; each step is
+followed by `flushSync`. The drawers mounted on their own in the other
+files (`mountDrawer`) make it as the editor does, while the drawer is made.
+The oracles are the tab rule's functions (the tabs and panels above), whose
+values this section only reads, and the arranger's pins (`timelinePin`,
+`namedPin`, read without a server as in "The Timestamp tab"); expected
+values are written out.
+
+On `bundle_mixed` in block `A` (`storeOf`, no editor open), the pin `P`
+is the unnamed pin of `score` at 16/5 and `ORIGIN` the named timestamp
+`timestamp_9`:
+
+1. **Open and closed.** Made without a storage key, the state is closed
+   and shows Properties (`{tab: "properties", openings: 0}`); `setOpen(true)`
+   opens it, `setOpen(false)` closes it, the tab kept. With a storage key
+   whose `localStorage` value is `"true"` it is made open; `setOpen(false)`
+   writes `"false"` under that key.
+2. **Pinning a timestamp.** `P` pinned while closed opens the state on
+   Timestamp, `shownPin` equal to `P`; `pinTimestamp(null)` clears it
+   (`shownPin` `null`) and shows Properties again, the state staying open.
+   A click outside the canvas (`clickedAt(document.body)`) with no
+   inspector shown clears a pin the same way.
+3. **What a selection does to the pin.** `ORIGIN` selected alone opens a
+   closed state on Timestamp, `shownPin` the arranger's pin of `ORIGIN`;
+   the block selected then clears it (`null`, Properties). `P` pinned and
+   then the block selected keeps `P`: a selection clears only a named
+   timestamp shown.
+4. **A pin that no longer holds** is dropped once the effect runs: `P`
+   pinned, then `score` renamed (one `set` of its `name`, so block `A`'s
+   manifest is another object) gives `shownPin` `null`, Timestamp still
+   shown; undoing the rename does not bring `P` back.
+5. **Pinning a MatchStamp.** On the table fixture's manifest in block `A`
+   with the five-claim table held (`matches.ts`, as in "MatchClaims and
+   the Matchstamp tab"), the potential MatchStamp 0 of block `A` pinned
+   while closed opens the state on Matchstamp, `shownMatch` equal to
+   `{kind: "potential", block: A, index, matchStamp: 0, before:
+   "properties"}`, `index` being the block's shown anchor index;
+   `pinMatchStamp(null)` lets it go (`null`, Properties). Without a table
+   (`indexesOf` giving `null`) a pinned MatchStamp shows nothing and leaves
+   the state closed. The unnamed pin of `clt_1` at 0 pinned (Timestamp) and
+   then the MatchStamp pinned leaves no timestamp pinned (`shownPin`
+   `null`, Matchstamp).
+6. **Entering an editor.** A children editor entered while closed opens
+   the state on the selection tab; a group editor entered leaves the pick
+   as it was (the same object) and the state closed.
+7. **Two editors, two states.** Two states made over two stores of
+   `bundle_mixed`: opening one and pinning `P` in it leaves the other
+   closed, on Properties, with no pin; selecting `ORIGIN` in the other
+   leaves the first's pin `P`.
+
 ## The selection tab (`selection-panel.test.ts`)
 
 The selection tab's panel (`SelectionPanel`) shows the effective
