@@ -7,12 +7,12 @@ import {
   prepareAffected,
   TITLE_ADDRESS,
 } from "@timetoalign/tilie-core";
-import { manifestElements } from "@timetoalign/tilie-core/drawing";
 import { describe, expect, it, vi } from "vitest";
+import { manifestElements } from "../../core/src/manifest/elements.ts";
 import { A, blockIn, CHILD_MEMBER, groupNamed, load, MPM, numbersView } from "./support.ts";
 
-vi.mock("@timetoalign/tilie-core/drawing", async (original) => {
-  const module = await original<typeof import("@timetoalign/tilie-core/drawing")>();
+vi.mock("../../core/src/manifest/elements.ts", async (original) => {
+  const module = await original<typeof import("../../core/src/manifest/elements.ts")>();
   return { ...module, manifestElements: vi.fn(module.manifestElements) };
 });
 

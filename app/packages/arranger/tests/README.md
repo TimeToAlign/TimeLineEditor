@@ -1033,7 +1033,7 @@ What the affected addresses read of a manifest whatever is selected (its
 drawn addresses, listed by core's `manifestElements`, and the removal index)
 is read once per manifest, and a block node reads it while the browser is
 idle after its manifest is drawn, so the first selection costs what a later
-one does. Counted through a passthrough mock of `manifestElements` on
+one does. Counted through a passthrough mock of `manifestElements` (core's `manifest/elements.ts`, the module `affectedBy` imports it from) on
 `nested`: preparing the manifest lists its elements once, preparing it again
 lists nothing, and two selections after it (`clt_1`, then `clt_3`) list
 nothing more; the first gives what the same selection gives on a manifest
