@@ -102,7 +102,7 @@ def expanded_measure_maps(manifest: Any, measure_map: Any) -> list[dict[str, Any
     entries = manifest.get("measure_maps", [])
     if not isinstance(entries, list):
         raise Refusal(["measure_maps"], "measure_maps is not a list")
-    answered = []
+    expanded = []
     for index, entry in enumerate(entries):
         try:
             # Reading the entry checks it as a manifest reader does.
@@ -110,8 +110,8 @@ def expanded_measure_maps(manifest: Any, measure_map: Any) -> list[dict[str, Any
             rows = measure_map.expand_rows(entry["rows"], keep_unknown_keys=True)
         except (TypeError, ValueError) as error:
             raise Refusal(["measure_maps", index], str(error)) from error
-        answered.append({"id": read.id, "rows": [answer_row(r) for r in rows]})
-    return answered
+        expanded.append({"id": read.id, "rows": [answer_row(r) for r in rows]})
+    return expanded
 
 
 @router.post(f"{API_PREFIX}measure-maps", responses=JSON_ANSWER)
