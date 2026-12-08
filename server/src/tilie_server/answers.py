@@ -3,19 +3,24 @@
 A computing route answers with the Python warnings raised while it
 computed, so that what timetoalign or timetoshare warn about reaches the
 editor instead of the server's standard error. Each warning is
-``{"category": <the warning class's name>, "message": <its text>}``, in the
-order raised; the list is empty when nothing was raised and is always
-given. A route answering JSON gives it as the member ``warnings`` of the
-answer's object, the MatchClaim table route as the member ``warnings`` of
-its answer's JSON header, and a route answering a file (a manifest, a
-Parquet table, a zip) in the response header :data:`WARNINGS_HEADER`, the
-same list as JSON, so the file stays exactly what it is. A refusal carries
-no warnings.
+``{"category": <the warning class's name>, "message": <its text>}``; a pair
+raised again is given once, in the order first raised, and the list holds
+at most :data:`MOST_WARNINGS` entries (:meth:`Recording.answer`). The list
+is empty when nothing was raised and is always given. A route answering
+JSON gives it as the member ``warnings`` of the answer's object, the
+MatchClaim table route as the member ``warnings`` of its answer's JSON
+header, and a route answering a file (a manifest, a Parquet table, a zip)
+in the response header :data:`WARNINGS_HEADER`, the same list as JSON, so
+the file stays exactly what it is. A refusal carries no warnings; those
+raised before it, or before an unexpected failure, are handed to the
+display the server replaced, as any warning outside a request.
 
 An exception no route expects is answered by :class:`Failures` as 500 with
 the body of a refusal, ``{"detail": {"path": [], "message"}}``, the message
-naming the exception's class and its text, so the editor shows what failed
-instead of a bare status; the traceback goes to the server's log.
+naming the exception's class, and its text on a local server, so the editor
+shows what failed instead of a bare status. A public server names the
+class alone, since the text may hold a path of the server's disk; the
+traceback and the full text go to the server's log.
 
 The routes compute on the framework's thread pool, several at once, and
 ``warnings.catch_warnings`` would replace the filters and the display of
@@ -23,23 +28,40 @@ warnings for every thread while one request computes: two requests would
 take or lose each other's warnings. So the warnings are recorded per
 request instead. :func:`install`, called once when the application is
 built, replaces ``warnings.showwarning`` by a :class:`Recorder`, which
-appends a warning to the list of the request computing in the current
-context (:func:`recording`) and hands every other warning to the display
-it replaced. Each request computes in a context of its own (the framework
-runs a route function in a copy of the request's context, and
-:func:`recording` sets its list inside that copy), so a warning lands in
-the list of the request whose computation raised it, whatever runs on the
-other threads. A warning raised on a thread the computation starts itself
-is outside that context and is displayed as before.
+hands a warning to the :class:`Recording` of the request computing in the
+current context and every other warning to the display it replaced. Each
+request computes in a context of its own (the framework runs a route
+function in a copy of the request's context, and a :class:`Recording` is
+entered inside that copy), so a warning lands in the record of the request
+whose computation raised it, whatever runs on the other threads. A warning
+raised on a thread the computation starts itself is outside that context
+and is displayed as before.
 
-A warning reaches ``showwarning`` only where the filters let it through,
-and under the fallback action ``"default"`` only the first time from each
-place in the code, which would leave a second request with the same input
-without the warning the first one got. :func:`install` therefore appends
-the filter ``"always"`` behind every other filter: a warning no filter
-names is shown every time it is raised, and every filter set before (the
-interpreter's own, which ignore ``DeprecationWarning`` outside
-``__main__``, or the ``-W`` options) still decides first.
+The record has three limits, all in the interpreter's warnings machinery,
+which is one per process:
+
+- While any code, on any thread, runs inside ``warnings.catch_warnings``
+  (a library guarding a call of its own, say), the filters and the display
+  in place are that block's for the whole process. A warning raised then by
+  another request's computation reaches the block's display, not the
+  :class:`Recorder`, and is missing from that request's answer; with
+  ``record=True`` it lands in the block's list. The block puts the
+  :class:`Recorder` back when it ends.
+- A warning reaches ``showwarning`` only where the filters let it through,
+  and under the fallback action ``"default"`` only the first time from each
+  place in the code, which would leave a second request with the same
+  input without the warning the first one got. :func:`install` therefore
+  appends the filter ``"always"`` behind every other filter, for the whole
+  process: a warning no filter names is shown every time it is raised,
+  inside a request or outside one, where it repeats on the standard error.
+  Every filter set before (the interpreter's own, which ignore
+  ``DeprecationWarning`` outside ``__main__``, or the ``-W`` options) still
+  decides first.
+- A route's ``respond`` (:func:`answered`) runs once the record is closed,
+  since what it encodes holds the list. It encodes plain data and the
+  route's computed bytes and calls neither library, so no warning of
+  theirs is raised there; one that were would be displayed as any warning
+  outside a request.
 """
 
 from __future__ import annotations
@@ -47,9 +69,8 @@ from __future__ import annotations
 import json
 import logging
 import warnings
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable
+from contextvars import ContextVar, Token
 from typing import Any, TextIO, TypedDict, TypeVar
 
 from fastapi import Response
@@ -71,15 +92,81 @@ class RaisedWarning(TypedDict):
     message: str
 
 
-RECORDED: ContextVar[list[RaisedWarning] | None] = ContextVar(
+MOST_WARNINGS = 20
+"""The most warnings an answer gives; beyond them the last entry counts the
+others (:meth:`Recording.answer`)."""
+
+
+class Recording:
+    """The warnings raised in the current context while the block runs.
+
+    Each distinct ``(category, message)`` pair is kept once, as first
+    raised: a library warning once per measure would otherwise fill an
+    answer, and a response header, with hundreds of equal entries.
+    """
+
+    def __init__(self) -> None:
+        self.raised: dict[tuple[str, str], warnings.WarningMessage] = {}
+        self.token: Token[Recording | None] | None = None
+
+    def __enter__(self) -> Recording:
+        self.token = RECORDED.set(self)
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        if self.token is not None:
+            RECORDED.reset(self.token)
+            self.token = None
+
+    def add(self, warning: warnings.WarningMessage) -> None:
+        """Keep ``warning`` unless a warning of its category and text was."""
+        key = (warning.category.__name__, str(warning.message))
+        self.raised.setdefault(key, warning)
+
+    def answer(self) -> list[RaisedWarning]:
+        """The warnings as an answer gives them, in the order first raised.
+
+        At most :data:`MOST_WARNINGS` entries: when more distinct warnings
+        were raised, the last entry is a ``UserWarning`` saying how many
+        were left out.
+        """
+        given: list[RaisedWarning] = [
+            {"category": category, "message": message}
+            for category, message in self.raised
+        ]
+        if len(given) <= MOST_WARNINGS:
+            return given
+        kept = MOST_WARNINGS - 1
+        more = f"… and {len(given) - kept} more warnings"
+        return [*given[:kept], {"category": "UserWarning", "message": more}]
+
+    def display(self) -> None:
+        """Hand the warnings, each kept one once, to the display in place.
+
+        Called outside the block, where the :class:`Recorder` hands them to
+        the display it replaced: the warnings of a request answered without
+        them reach the server's standard error as any other.
+        """
+        for warning in self.raised.values():
+            warnings.showwarning(
+                warning.message,
+                warning.category,
+                warning.filename,
+                warning.lineno,
+                warning.file,
+                warning.line,
+            )
+
+
+RECORDED: ContextVar[Recording | None] = ContextVar(
     "tilie_server_recorded_warnings", default=None
 )
-"""The list of the request computing in the current context, if any."""
+"""The record of the request computing in the current context, if any."""
 
 
 class Recorder:
     """The display of warnings while the server runs: a warning raised in a
-    request's computation goes to that request's list, any other to the
+    request's computation goes to that request's record, any other to the
     display it replaced."""
 
     def __init__(self, shown: Callable[..., Any]) -> None:
@@ -98,7 +185,9 @@ class Recorder:
         if recorded is None:
             self.shown(message, category, filename, lineno, file, line)
             return
-        recorded.append({"category": category.__name__, "message": str(message)})
+        recorded.add(
+            warnings.WarningMessage(message, category, filename, lineno, file, line)
+        )
 
 
 def install() -> None:
@@ -114,21 +203,6 @@ def install() -> None:
     warnings.filterwarnings("always", append=True)
 
 
-@contextmanager
-def recording() -> Iterator[list[RaisedWarning]]:
-    """Record the warnings raised in the current context while the block runs.
-
-    Yields:
-        The list the warnings are appended to, in the order raised.
-    """
-    recorded: list[RaisedWarning] = []
-    token = RECORDED.set(recorded)
-    try:
-        yield recorded
-    finally:
-        RECORDED.reset(token)
-
-
 def answered(
     compute: Callable[[], T],
     respond: Callable[[T, list[RaisedWarning]], Response],
@@ -137,15 +211,23 @@ def answered(
 
     Args:
         compute: The route's computation; a :class:`Refusal` it raises is
-            answered as the refusal, without warnings.
-        respond: The answer of what ``compute`` returned and the warnings.
+            answered as the refusal, without warnings. The warnings raised
+            before a refusal or any other exception are displayed
+            (:meth:`Recording.display`); the other exception goes on.
+        respond: The answer of what ``compute`` returned and the warnings
+            (:meth:`Recording.answer`).
     """
-    with recording() as raised:
-        try:
+    recorded = Recording()
+    try:
+        with recorded:
             value = compute()
-        except Refusal as refusal:
-            return refusal.response()
-    return respond(value, raised)
+    except Refusal as refusal:
+        recorded.display()
+        return refusal.response()
+    except Exception:
+        recorded.display()
+        raise
+    return respond(value, recorded.answer())
 
 
 def json_answer(value: dict[str, Any], raised: list[RaisedWarning]) -> Response:
@@ -232,7 +314,8 @@ FAILURE_SCHEMA: dict[str, Any] = {
                 "path": {"type": "array", "maxItems": 0},
                 "message": {
                     "type": "string",
-                    "description": "``the server failed: <class>: <text>``",
+                    "description": "``the server failed: <class>: <text>``; "
+                    "a public server leaves ``: <text>`` out.",
                 },
             },
         }
@@ -249,10 +332,18 @@ FAILURE: dict[int | str, dict[str, Any]] = {
 """The OpenAPI description of the answer to an unexpected failure."""
 
 
-def failure_message(error: BaseException) -> str:
-    """The message answering an unexpected failure: its class and its text."""
-    text = str(error)
-    named = type(error).__name__ if not text else f"{type(error).__name__}: {text}"
+def failure_message(error: BaseException, *, text: bool = True) -> str:
+    """The message answering an unexpected failure.
+
+    Args:
+        error: The exception.
+        text: Whether the message gives the exception's text after its
+            class; a public server gives the class alone.
+    """
+    named = type(error).__name__
+    said = str(error) if text else ""
+    if said:
+        named = f"{named}: {said}"
     return f"the server failed: {named}"
 
 
@@ -261,11 +352,14 @@ class Failures:
 
     Runs inside the server's other layers, so the answer still passes the
     referrer policy. An exception raised after the answer began is left to
-    the server, which can only end the connection then.
+    the server, which can only end the connection then. The log names the
+    full failure; the answer of a public server names its class alone, as
+    the text may hold a path of the server's disk.
     """
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, *, public: bool = False) -> None:
         self.app = app
+        self.public = public
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -284,7 +378,13 @@ class Failures:
         except Exception as error:
             if started:
                 raise
-            LOGGER.exception("%s %s failed", scope["method"], scope["path"])
-            detail = {"path": [], "message": failure_message(error)}
+            LOGGER.exception(
+                "%s %s failed: %s",
+                scope["method"],
+                scope["path"],
+                failure_message(error),
+            )
+            message = failure_message(error, text=not self.public)
+            detail = {"path": [], "message": message}
             answer = JSONResponse({"detail": detail}, status_code=500)
             await answer(scope, receive, send)

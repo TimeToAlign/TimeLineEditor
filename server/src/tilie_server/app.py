@@ -68,14 +68,15 @@ def create_app(
     every posted table, and runs a limited number of computations at once;
     every ``/api/`` path no route serves then answers 404 for each method of
     :data:`API_METHODS` (any other method 405), so no request to the API
-    reaches the editor's files.
+    reaches the editor's files, and an unexpected failure is answered by its
+    class alone.
+
+    Building it installs the recording of warnings for every request
+    (:func:`tilie_server.answers.install`), for the whole process.
 
     Args:
         settings: The run's hosts, token, editor files, root folder, file
             access, body limit, table bounds and limit of computations.
-
-    Building it installs the recording of warnings for every request
-    (:func:`tilie_server.answers.install`), for the whole process.
         musicbrainz: The one client of MusicBrainz for the run's lookups; a
             new :class:`MusicBrainz` when not given.
     """
@@ -121,7 +122,7 @@ def create_app(
     app.state.root = settings.root.resolve()
     mount_static(app, static_dir)
     # Added first, so it is the innermost layer: the other layers see its 500.
-    app.add_middleware(answers.Failures)
+    app.add_middleware(answers.Failures, public=bool(settings.public_hosts))
     if settings.body_limit is not None:
         # Added before the guard, so it runs inside it: a foreign request is
         # refused for its origin before its body is looked at.

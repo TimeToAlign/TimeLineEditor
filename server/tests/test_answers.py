@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import logging
+import sys
 import threading
 import warnings
 from collections.abc import Callable
@@ -25,15 +26,16 @@ import tilie_server.routers.flows
 import tilie_server.routers.match_claims
 import tilie_server.routers.measure_maps
 import tilie_server.routers.packages
-from tilie_server.answers import WARNINGS_HEADER, Recorder, recording
+from tilie_server.answers import WARNINGS_HEADER, Recorder, Recording
 from tilie_server.app import create_app
-from tilie_server.manifests import Refusal, lacking
+from tilie_server.manifests import Refusal
 from tilie_server.settings import ServerSettings
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "record_answers.py"
 HOST = "127.0.0.1"
 PORT = 8765
 TOKEN = "recording-token"
+PUBLIC_HOST = "tilie.example.org"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 TIMEOUT = 60.0
 """A safety net only: how long a step may take before the test gives up."""
@@ -71,10 +73,10 @@ route reads its input through, and where its answer carries the warnings."""
 
 RAISED = [
     {"category": "UserWarning", "message": "read once"},
-    {"category": "UserWarning", "message": "read once"},
     {"category": "RuntimeWarning", "message": "read twice"},
 ]
-"""What the replaced reader raises, in order."""
+"""What an answer gives of the replaced reader's warnings: each pair once, in
+the order first raised."""
 
 
 @pytest.fixture(scope="module")
@@ -128,11 +130,12 @@ def test_every_computing_route_answers_the_warnings_raised(
     assert plain.status_code == 200, plain.text
     plain_warnings, plain_answer = warnings_of(carrier, plain)
     monkeypatch.setattr(module, reader, warning_reader(getattr(module, reader)))
-    warned = request(client(tmp_path))
-    assert warned.status_code == 200, warned.text
-    warned_warnings, warned_answer = warnings_of(carrier, warned)
-    assert warned_warnings == RAISED + plain_warnings
-    assert warned_answer == plain_answer
+    for _ in range(2):
+        warned = request(client(tmp_path))
+        assert warned.status_code == 200, warned.text
+        warned_warnings, warned_answer = warnings_of(carrier, warned)
+        assert warned_warnings == RAISED + plain_warnings
+        assert warned_answer == plain_answer
 
 
 def test_two_requests_at_once_keep_their_own_warnings(
@@ -167,16 +170,32 @@ def test_two_requests_at_once_keep_their_own_warnings(
     assert {name: answer.json() for name, answer in answers.items()} == {
         "a": {
             "measure_maps": [],
-            "warnings": [{"category": "UserWarning", "message": "a"}] * 2,
+            "warnings": [{"category": "UserWarning", "message": "a"}],
         },
         "b": {
             "measure_maps": [],
-            "warnings": [{"category": "RuntimeWarning", "message": "b"}] * 2,
+            "warnings": [{"category": "RuntimeWarning", "message": "b"}],
         },
     }
 
 
-def test_a_refusal_carries_no_warnings(
+def displayed_by(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[tuple[str, type[Warning]]]:
+    """What the display the server replaced is handed from now on; call it
+    after the application is built."""
+    displayed: list[tuple[str, type[Warning]]] = []
+
+    def display(message: Any, category: type[Warning], *_: Any) -> None:
+        displayed.append((str(message), category))
+
+    recorder = warnings.showwarning
+    assert isinstance(recorder, Recorder)
+    monkeypatch.setattr(recorder, "shown", display)
+    return displayed
+
+
+def test_a_refusal_carries_no_warnings_and_displays_them(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def refused(_manifest: Any, _measure_map: Any) -> list[Any]:
@@ -186,12 +205,99 @@ def test_a_refusal_carries_no_warnings(
     monkeypatch.setattr(
         tilie_server.routers.measure_maps, "expanded_measure_maps", refused
     )
-    response = client(tmp_path).post("/api/measure-maps", headers=AUTH, json={})
+    app = client(tmp_path)
+    displayed = displayed_by(monkeypatch)
+    response = app.post("/api/measure-maps", headers=AUTH, json={})
     assert response.status_code == 422
     assert response.json() == {
         "detail": {"path": ["measure_maps"], "message": "refused"}
     }
     assert WARNINGS_HEADER.lower() not in response.headers
+    assert displayed == [("before the refusal", UserWarning)]
+
+
+def test_a_failure_displays_the_warnings_raised_before(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def failing(_manifest: Any, _measure_map: Any) -> list[Any]:
+        warnings.warn("before the failure", UserWarning, stacklevel=1)
+        raise KeyError("x")
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", failing
+    )
+    app = client(tmp_path)
+    displayed = displayed_by(monkeypatch)
+    response = app.post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": {"path": [], "message": "the server failed: KeyError: 'x'"}
+    }
+    assert displayed == [("before the failure", UserWarning)]
+
+
+def test_a_warning_raised_again_is_answered_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def repeating(_manifest: Any, _measure_map: Any) -> list[Any]:
+        for _ in range(1000):
+            warnings.warn("again", UserWarning, stacklevel=1)
+        return []
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", repeating
+    )
+    response = client(tmp_path).post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "measure_maps": [],
+        "warnings": [{"category": "UserWarning", "message": "again"}],
+    }
+
+
+DISTINCT = 30
+"""How many distinct warnings the bounded answers' reader raises."""
+
+BOUNDED = [
+    *({"category": "UserWarning", "message": f"w{index}"} for index in range(19)),
+    {"category": "UserWarning", "message": "… and 11 more warnings"},
+]
+"""The warnings answered for :data:`DISTINCT` distinct ones: 19 and a count."""
+
+
+@pytest.mark.parametrize("name", ["measure-maps", "match-claims", "flows-flow-maps"])
+def test_the_warnings_are_bounded_in_every_carrier(
+    script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    module, reader, carrier = COMPUTING[name]
+    _, _, request = script.RECORDINGS[name]
+    plain = request(client(tmp_path))
+    assert plain.status_code == 200, plain.text
+    assert warnings_of(carrier, plain)[0] == []
+    read = getattr(module, reader)
+
+    def warned(*args: Any, **kwargs: Any) -> Any:
+        for index in range(DISTINCT):
+            warnings.warn(f"w{index}", UserWarning, stacklevel=1)
+        return read(*args, **kwargs)
+
+    monkeypatch.setattr(module, reader, warned)
+    response = request(client(tmp_path))
+    assert response.status_code == 200, response.text
+    assert warnings_of(carrier, response)[0] == BOUNDED
+
+
+def test_repeats_keep_the_order_first_raised() -> None:
+    recorder = Recorder(lambda *_: None)
+    with Recording() as recorded:
+        for index, message in enumerate("abacb"):
+            recorder(UserWarning(message), UserWarning, "file.py", index)
+    assert recorded.answer() == [
+        {"category": "UserWarning", "message": message} for message in "abc"
+    ]
 
 
 def test_a_warning_outside_a_request_is_displayed_as_before() -> None:
@@ -202,11 +308,11 @@ def test_a_warning_outside_a_request_is_displayed_as_before() -> None:
 
     recorder = Recorder(display)
     recorder(UserWarning("outside"), UserWarning, "file.py", 1)
-    with recording() as recorded:
+    with Recording() as recorded:
         recorder(RuntimeWarning("inside"), RuntimeWarning, "file.py", 2)
     recorder(UserWarning("after"), UserWarning, "file.py", 3)
     assert displayed == [("outside", UserWarning), ("after", UserWarning)]
-    assert recorded == [{"category": "RuntimeWarning", "message": "inside"}]
+    assert recorded.answer() == [{"category": "RuntimeWarning", "message": "inside"}]
 
 
 JSON_ROUTES = [
@@ -235,6 +341,11 @@ def test_the_openapi_description_names_the_warnings(tmp_path: Path) -> None:
     for route in FILE_ROUTES:
         headers = paths[route]["post"]["responses"]["200"]["headers"]
         assert list(headers) == [WARNINGS_HEADER], route
+    table = paths["/api/match-claims"]["post"]["responses"]["200"]
+    assert table["description"] == (
+        "The columns; the JSON header holds the member ``warnings``, the "
+        "warnings raised while they were computed."
+    )
 
 
 @pytest.mark.parametrize(
@@ -268,6 +379,43 @@ def test_an_unexpected_failure_answers_its_class_and_text(
     assert record.exc_info is not None and record.exc_info[1] is error
 
 
+def test_a_public_server_names_the_class_alone(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    text = "cannot write /srv/tilie/tmp/tilie-table-x/0.parquet"
+
+    def failing(_manifest: Any, _measure_map: Any) -> list[Any]:
+        raise OSError(text)
+
+    monkeypatch.setattr(
+        tilie_server.routers.measure_maps, "expanded_measure_maps", failing
+    )
+    settings = ServerSettings(
+        "0.0.0.0",
+        8000,
+        None,
+        tmp_path,
+        tmp_path,
+        public_hosts=(PUBLIC_HOST,),
+        files=False,
+    )
+    public = TestClient(create_app(settings), base_url=f"http://{PUBLIC_HOST}")
+    with caplog.at_level(logging.ERROR, logger="tilie_server"):
+        response = public.post("/api/measure-maps", json={})
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": {"path": [], "message": "the server failed: OSError"}
+    }
+    assert "/srv/" not in response.text
+    (record,) = caplog.records
+    assert (record.name, record.levelno) == ("tilie_server", logging.ERROR)
+    assert record.getMessage() == (
+        f"POST /api/measure-maps failed: the server failed: OSError: {text}"
+    )
+
+
 def test_a_missing_timetoalign_is_named(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -278,11 +426,17 @@ def test_a_missing_timetoalign_is_named(
     health = client(tmp_path).get("/api/health", headers=AUTH)
     assert health.status_code == 200
     assert health.json()["timetoalign"] is None
-    refusal = lacking("timetoalign", "expand measure maps")
-    assert (refusal.status_code, refusal.message) == (
-        501,
-        "timetoalign is not installed, so the server cannot expand measure maps",
-    )
+    # None in sys.modules makes the import raise ImportError.
+    monkeypatch.setitem(sys.modules, "timetoalign.timelines.structure", None)
+    response = client(tmp_path).post("/api/measure-maps", headers=AUTH, json={})
+    assert response.status_code == 501
+    assert response.json() == {
+        "detail": {
+            "path": [],
+            "message": "timetoalign is not installed, "
+            "so the server cannot expand measure maps",
+        }
+    }
 
 
 def test_the_openapi_description_names_the_failure(tmp_path: Path) -> None:
