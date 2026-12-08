@@ -93,8 +93,11 @@ test("a cut name's flag shows while its element is selected and the canvas has t
   await select(page, [{ block, id: "allegro_default" }]);
   await expect(flag).toHaveCount(0);
 
-  // The canvas focused: the selected element's name shows whole.
+  // The canvas focused by script, as a click focuses it: no flag. A key pressed there makes the
+  // focus the keyboard's, and the selected element's name shows whole.
   await arranger(page).focus();
+  await expect(flag).toHaveCount(0);
+  await page.keyboard.press("Shift");
   await expect(flag).toHaveCount(1);
   await expect(flag.locator("text")).toHaveText(WHOLE);
 
@@ -118,6 +121,23 @@ test("a cut name's flag shows while its element is selected and the canvas has t
   await arranger(page).evaluate((root) => {
     if (root instanceof HTMLElement) root.blur();
   });
+  await expect(flag).toHaveCount(0);
+});
+
+test("a click on a card with a cut name shows no flag once the pointer has left it", async ({
+  page,
+}) => {
+  const block = await start(page);
+  const flag = page.getByTestId("name-flag");
+  const name = await rectOf(element(page, block, { id: "allegro_default", part: ["name"] }));
+  // A click on the cut name selects it and focuses the canvas; the flag shows on hover.
+  await page.mouse.click(Math.round(name.x + 20), Math.round(name.y + name.height / 2));
+  await expect
+    .poll(() => selection(page))
+    .toEqual([{ block, id: "allegro_default", part: ["name"] }]);
+  await expect(flag).toHaveCount(1);
+  // The pointer gone, a mouse user's focus shows no flag.
+  await page.mouse.move(5, 500);
   await expect(flag).toHaveCount(0);
 });
 

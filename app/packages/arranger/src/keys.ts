@@ -666,6 +666,17 @@ export function focusOnCanvas(root: Element, target: EventTarget | null): boolea
 }
 
 /**
+ * Whether the focus on `target` is on the canvas `root`'s drawing (`focusOnCanvas`) and the
+ * browser reads it as keyboard focus (`target` matches `:focus-visible`), as a click focusing
+ * the canvas is not.
+ */
+export function keyboardFocusOnCanvas(root: Element, target: EventTarget | null): boolean {
+  return (
+    focusOnCanvas(root, target) && target instanceof Element && target.matches(":focus-visible")
+  );
+}
+
+/**
  * Whether `event` hides a cut name's shown flag on the canvas `root`: Escape without a
  * modifier, the focus on the canvas's drawing (`focusOnCanvas`). Whatever else Escape does
  * there it still does (the key table's Escape row).

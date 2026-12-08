@@ -62,7 +62,7 @@ import type { Ghost, NodeHost } from "./gestures/host.ts";
 import { movedItemGesture } from "./gestures/item.ts";
 import { prepareRegions } from "./gestures/region.ts";
 import { whenIdle } from "./idle.ts";
-import { focusOnCanvas, hidesNameFlag } from "./keys.ts";
+import { focusOnCanvas, hidesNameFlag, keyboardFocusOnCanvas } from "./keys.ts";
 import { OUT_OF_DATE_MARK } from "./matches.ts";
 import { settle, slide } from "./motion.ts";
 import NameFlag from "./NameFlag.svelte";
@@ -341,7 +341,11 @@ function flagAt(name: NameDrawing | null) {
  */
 const hoverFlag = $derived(flagAt(named));
 
-/** Whether the keyboard focus is on the drawing of the canvas holding this node (`focusOnCanvas`). */
+/**
+ * Whether the keyboard holds the focus on the drawing of the canvas holding this node: focus
+ * the browser reads as keyboard focus (`keyboardFocusOnCanvas`), or a key pressed there since,
+ * until a pointer press in the canvas. A click focusing the canvas shows no flag.
+ */
 let canvasFocused = $state(false);
 
 /**
@@ -373,32 +377,42 @@ const shownFlag = $derived(
 );
 
 /**
- * Follow the focus on the canvas holding the node's `<svg>` and the Escape
- * that hides a shown flag (`hidesNameFlag`), read beside the canvas's own
- * handling of the key, which it never takes.
+ * Follow the keyboard focus on the canvas holding the node's `<svg>` and the
+ * Escape that hides a shown flag (`hidesNameFlag`), read beside the canvas's
+ * own handling of the key, which it never takes; a pointer press in the
+ * canvas ends the keyboard focus until the next key.
  */
 const followFocus: Attachment<SVGSVGElement> = (element) => {
   const root = element.closest(".tilie-canvas");
   if (root === null) return;
-  canvasFocused = focusOnCanvas(root, document.activeElement);
+  canvasFocused = keyboardFocusOnCanvas(root, document.activeElement);
   // A plain listener: the canvas's own handling stops the key's propagation, after which a
   // listener added with Svelte's `on` would not run.
   const onkeydown = (event: KeyboardEvent) => {
+    if (focusOnCanvas(root, event.target)) canvasFocused = true;
     if (shownFlag !== null && hidesNameFlag(root, event)) {
       dismissal = { hover: named, selection: selectedElements };
     }
   };
+  // Captured, as the canvas's own pointer handling may stop the press.
+  const onpointerdown = () => {
+    canvasFocused = false;
+  };
   window.addEventListener("keydown", onkeydown, { capture: true });
+  root.addEventListener("pointerdown", onpointerdown, { capture: true });
   const stops = [
     on(root, "focusin", (event) => {
-      canvasFocused = focusOnCanvas(root, event.target);
+      canvasFocused = keyboardFocusOnCanvas(root, event.target);
     }),
     on(root, "focusout", (event) => {
-      canvasFocused = event instanceof FocusEvent && focusOnCanvas(root, event.relatedTarget);
+      if (!(event instanceof FocusEvent && focusOnCanvas(root, event.relatedTarget))) {
+        canvasFocused = false;
+      }
     }),
   ];
   return () => {
     window.removeEventListener("keydown", onkeydown, { capture: true });
+    root.removeEventListener("pointerdown", onpointerdown, { capture: true });
     for (const stop of stops) stop();
   };
 };

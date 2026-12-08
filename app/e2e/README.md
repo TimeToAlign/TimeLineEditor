@@ -2824,11 +2824,19 @@ name. Escape hides it; the pointer moved on the same name leaves it
 hidden; moved off the block and back onto the name, the flag shows again.
 **Focus**: the pointer off the block and `allegro_default` selected
 through the hook, no flag shows while the focus is outside the canvas;
-the canvas focused, one flag shows its whole name; the name part
+the canvas focused by script, as a click focuses it, still none (the flag
+of a selected element shows only while the keyboard holds the focus); a
+key pressed there (Shift, which does nothing else) makes the focus the
+keyboard's, and one flag shows its whole name; the name part
 `{id: "allegro_default", part: ["name"]}` selected shows it too, and
 `allegro` selected shows `allegro`'s own cut name whole. Escape then hides
 the flag and clears the selection (the selection reads `[]`); selecting
 `allegro_default` again shows the flag, and blurring the canvas hides it.
+**A click is no keyboard focus**: a click 20 px into the cut name selects
+the name part `{id: "allegro_default", part: ["name"]}` and focuses the
+canvas, and the flag shows while the pointer is on the name; moved off the
+block, no flag shows, since a mouse user's focus shows none (before, the
+focus the click gave kept the flag shown).
 **The flow editor's rows**: the FlowMap `by_hand` also named "Practice: the
 opening four times, a breath, then the coda" and the editor of `allegro`
 opened as in `names.spec.ts`, the pointer off the pane: `by_hand`'s row

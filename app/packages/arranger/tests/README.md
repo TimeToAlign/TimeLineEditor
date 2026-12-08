@@ -6272,6 +6272,20 @@ name `allegro_default` draws (`nameDrawingOf` at its index); unfocused,
 none; `{id: "allegro"}`, whose name is drawn whole, none; the card part
 `{id: "allegro_default", part: ["card"]}`, none; no sole element, none.
 
+"Keyboard focus" is focus the keyboard moved or holds: a click on a card
+with a cut name selects it and focuses the canvas, and its flag must not
+show for a mouse user once the pointer has left it. So the canvas counts
+as focused for the flag only while its focused element matches
+`:focus-visible` (the browser's own reading of keyboard focus) or a key
+was pressed there since, and a pointer press in the canvas ends it until
+the next key (`keyboardFocusOnCanvas`, tested in `keys.test.ts`, then the
+block). In jsdom, which
+never matches `:focus-visible`: a focused canvas element gives `false`;
+the same element answering `:focus-visible` gives `true`; a text field in
+the canvas answering it gives `false` (`focusOnCanvas` still decides
+where); an element outside the canvas gives `false`. The browser half
+(a click shows no flag, Tab does) is `e2e/name-flag.spec.ts`'s.
+
 Escape hides a shown flag and does everything else it does (the key
 table's Escape row is unchanged; the block reads the key beside it). The
 flag stays hidden until the name under the pointer or the selection

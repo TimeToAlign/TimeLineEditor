@@ -19,7 +19,7 @@ import { deleteQuestion, rootHidden } from "../src/commands.ts";
 import { rulesOf } from "../src/containers.ts";
 import type { Editing } from "../src/editing.ts";
 import { DEFAULT_GAP_MODES } from "../src/gaps.ts";
-import { handleKey, type KeyContext } from "../src/keys.ts";
+import { handleKey, type KeyContext, keyboardFocusOnCanvas } from "../src/keys.ts";
 import { NOTHING_SELECTED, type Selection, selectionOf } from "../src/selection.ts";
 import { A, blockIn, metrics, mixedView, storeOf } from "./support.ts";
 import { virtualView } from "./virtualCards.ts";
@@ -242,5 +242,35 @@ describe("Delete taking virtual timelines along", () => {
       dispatched: [{ type: "remove", targets: [{ block: A }] }],
       selection: NOTHING_SELECTED,
     });
+  });
+});
+
+describe("keyboard focus on the canvas, for a cut name's flag", () => {
+  /** `element` answering `:focus-visible` as a browser does for keyboard focus. */
+  function focusVisible(element: Element): void {
+    const matches = element.matches.bind(element);
+    Object.defineProperty(element, "matches", {
+      value: (selector: string) => selector === ":focus-visible" || matches(selector),
+    });
+  }
+
+  it("counts only focus the browser reads as keyboard focus", () => {
+    const root = document.createElement("div");
+    root.className = "tilie-canvas";
+    root.tabIndex = 0;
+    const field = document.createElement("input");
+    const outside = document.createElement("button");
+    root.append(field);
+    document.body.append(root, outside);
+    root.focus();
+    expect(keyboardFocusOnCanvas(root, root)).toBe(false);
+    focusVisible(root);
+    focusVisible(field);
+    focusVisible(outside);
+    expect(keyboardFocusOnCanvas(root, root)).toBe(true);
+    expect(keyboardFocusOnCanvas(root, field)).toBe(false);
+    expect(keyboardFocusOnCanvas(root, outside)).toBe(false);
+    root.remove();
+    outside.remove();
   });
 });
