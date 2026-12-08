@@ -22,11 +22,17 @@ export class ServerWarnings {
   /**
    * Post one warning for the messages of `warnings` not reported before
    * for `action`, joined by "; " in the order given; nothing when every
-   * one was.
+   * one was. The server's count of the warnings it left out ("… and 3
+   * more warnings") is reported every time: an answer with the same count
+   * left out other warnings.
    */
   report(warnings: readonly ServerWarning[], action: ServerAction): void {
     const fresh: string[] = [];
     for (const { message } of warnings) {
+      if (isCount(message)) {
+        fresh.push(message);
+        continue;
+      }
       const key = JSON.stringify([action, message]);
       if (this.#seen.has(key)) continue;
       this.#seen.add(key);
@@ -35,4 +41,9 @@ export class ServerWarnings {
     if (fresh.length === 0) return;
     this.#post("warning", `The library warned while computing the ${action}: ${fresh.join("; ")}`);
   }
+}
+
+/** Whether `message` is the server's count of the warnings it left out. */
+function isCount(message: string): boolean {
+  return message.startsWith("… and ") && message.endsWith(" more warnings");
 }

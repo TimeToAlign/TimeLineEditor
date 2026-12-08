@@ -6671,6 +6671,11 @@ message is a warning, and a warning stays until closed.
   and a third call with "a" alone posts nothing. The same message for
   another action is a new pair: "a" for the flow findings posts "The
   library warned while computing the flow findings: a".
+- The server's count of the warnings it left out is never dropped: a
+  call with "a" and "… and 3 more warnings" posts "…: a; … and 3 more
+  warnings", and a second call with the same two posts "…: … and 3 more
+  warnings", since the warnings left out the second time need not be the
+  first time's.
 - An empty list posts nothing.
 - Two instances share nothing they have seen: "a" for the measure maps,
   reported by one, is reported again by the other, each through its own

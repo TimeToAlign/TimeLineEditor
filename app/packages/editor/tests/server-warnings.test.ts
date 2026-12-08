@@ -49,6 +49,17 @@ describe("ServerWarnings", () => {
     ]);
   });
 
+  it("reports the count of the warnings left out every time", () => {
+    const { warnings, post } = reporter();
+    const more = warning("… and 3 more warnings");
+    warnings.report([warning("a"), more], "measure maps");
+    warnings.report([warning("a"), more], "measure maps");
+    expect(post.mock.calls).toEqual([
+      ["warning", "The library warned while computing the measure maps: a; … and 3 more warnings"],
+      ["warning", "The library warned while computing the measure maps: … and 3 more warnings"],
+    ]);
+  });
+
   it("posts nothing for an empty list", () => {
     const { warnings, post } = reporter();
     warnings.report([], "beliefs");
