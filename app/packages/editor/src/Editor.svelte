@@ -475,11 +475,12 @@ async function askMissingFolders(): Promise<void> {
 
 /**
  * Open what `tilie PATH` asked for in the server's folder, named `folder`
- * (`openServerPath`, which grants that folder): a workspace file replaces
- * the open workspace (`mayReplace`), saved back there, then the folders
- * its blocks name beyond the server's are asked for; a manifest is
- * imported at once; the folder itself or a `package.yaml` goes to the
- * import dialog (`importFrom`).
+ * (`openServerPath`, which grants that folder), into the workspace as it
+ * stands once the autosave's restore question is settled: a workspace file
+ * replaces the open workspace (`mayReplace`), saved back there, then the
+ * folders its blocks name beyond the server's are asked for; a manifest is
+ * imported as Open… imports one (`mayAdd`); the folder itself or a
+ * `package.yaml` goes to the import dialog (`importFrom`).
  */
 async function openAtStart({ folder, open }: Opening): Promise<void> {
   const path = open ?? "";
@@ -497,10 +498,13 @@ async function openAtStart({ folder, open }: Opening): Promise<void> {
         );
       return;
     }
+    const name = path.split("/").at(-1) ?? path;
+    const whole = path === "" || name === "package.yaml";
+    if (!whole && !(await mayAdd([name]))) return;
     const opened = await session.openServerPath(path, folder);
     if (opened.kind !== "folder" || canvas === undefined) return;
     const { choice } = opened;
-    if (path === "" || path.split("/").at(-1) === "package.yaml") {
+    if (whole) {
       await importFrom(choice, path === "" ? folder : path);
     } else if (choice.loose.length === 0) {
       post("warning", `No manifest was found at ${path}.`);
@@ -775,7 +779,10 @@ async function checkHealth(calls: Server): Promise<void> {
   }
   if (matchesShown) void session.loadNamedTables();
   const asked = untrack(() => opening);
-  if (asked !== null && serverFiles !== null) void openAtStart(asked);
+  if (asked === null || serverFiles === null) return;
+  // A restore answered after the opening would replace what it opened.
+  await autosaving?.settled;
+  void openAtStart(asked);
 }
 
 let autosaving: Autosaving | null = null;

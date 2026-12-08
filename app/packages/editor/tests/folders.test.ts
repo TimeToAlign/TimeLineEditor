@@ -6,11 +6,20 @@ import { strToU8, zipSync } from "fflate";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
+import { createAutosave, recoverWorkspace } from "../src/autosave.ts";
 import type { SessionFiles } from "../src/workspaceSession.svelte.ts";
 import { WorkspaceSession } from "../src/workspaceSession.svelte.ts";
 import { stubEditor } from "./dom.ts";
 import { heldFolder, TABLE_MANIFEST_TEXT } from "./matches.ts";
-import { answer, fixtureText, flushAutosaves, hook, openDialog, pickFile } from "./support.ts";
+import {
+  answer,
+  fixture,
+  fixtureText,
+  flushAutosaves,
+  hook,
+  openDialog,
+  pickFile,
+} from "./support.ts";
 
 const HEALTH = { name: "tilie-server", version: "0.1.0", timetoalign: "1.2.0" };
 const STEP = "story/step1.tts.yaml";
@@ -223,7 +232,15 @@ describe("tilie PATH", () => {
     if (app !== undefined) unmount(app);
     app = undefined;
     document.body.innerHTML = "";
+    // The unmounted page autosaved its unsaved import: the next page asks to
+    // restore it before it opens anything.
+    await vi.waitFor(async () => expect(await recoverWorkspace("current")).not.toBe(null), SETTLED);
     start("/#token=t&folder=LayerIt&open=pkg/package.yaml", rootFiles());
+    await vi.waitFor(
+      () => expect(openDialog()?.question.startsWith("Restore the unsaved workspace")).toBe(true),
+      SETTLED,
+    );
+    answer("Discard");
     await vi.waitFor(() => importDialog(), SETTLED);
     expect(groups()).toEqual([["Pack", ["one.tts.yaml", "two.tts.yaml"]]]);
   });
@@ -246,6 +263,87 @@ describe("tilie PATH", () => {
     start(`/#token=t&folder=LayerIt&open=${SAVED}`, held);
     await vi.waitFor(() => expect(blocks()).toEqual([[false, "LayerIt", STEP]]), SETTLED);
     expect(document.title).toBe(`${SAVED} – TimeLineEditor`);
+    expect(openDialog()).toBe(null);
+  });
+});
+
+describe("tilie PATH after a restore", () => {
+  /** Keep a workspace of the one block `bare` in the slot `current`, unsaved. */
+  async function keepRecoverable(): Promise<void> {
+    const source = new WorkspaceSession({ post: () => undefined, author: () => DEFAULT_USER.name });
+    const refusal = source.store.dispatch({
+      type: "add",
+      into: {},
+      block: { id: "0000000000", manifest: fixture("bare"), x: 0, y: 0 },
+    });
+    if (refusal !== null) throw new Error(refusal.message);
+    const autosave = createAutosave({ key: "current", delayMs: 0 });
+    autosave.schedule({ text: source.text(), name: "untitled.tle.json" });
+    await autosave.flush();
+    source.dispose();
+  }
+
+  /** The open dialog's question, once one is open. */
+  async function asked(): Promise<{ question: string; answers: string[] }> {
+    return vi.waitFor(() => {
+      const shown = openDialog();
+      if (shown === null) throw new Error("no question is open");
+      return shown;
+    }, SETTLED);
+  }
+
+  it("asks the restore question first, then adds the manifest as Open… adds one", async () => {
+    await keepRecoverable();
+    start(`/#token=t&folder=LayerIt&open=${STEP}`, rootFiles());
+    expect((await asked()).question.startsWith("Restore the unsaved workspace")).toBe(true);
+    // The health check answered meanwhile: the opening waits for the question.
+    await vi.waitFor(() => expect(hook().health()).not.toBe(null), SETTLED);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(blocks()).toEqual([]);
+    answer("Restore");
+    await vi.waitFor(() => expect(blocks()).toEqual([[false, undefined, undefined]]), SETTLED);
+    expect(await asked()).toEqual({
+      question: "Add step1.tts.yaml to the open workspace, or open it in a new, empty workspace?",
+      answers: ["Add", "New workspace", "Cancel"],
+    });
+    answer("Add");
+    await vi.waitFor(
+      () =>
+        expect(blocks()).toEqual([
+          [false, undefined, undefined],
+          [false, "LayerIt", STEP],
+        ]),
+      SETTLED,
+    );
+  });
+
+  it("asks about the restored workspace's changes before a workspace replaces it", async () => {
+    await keepRecoverable();
+    const held = rootFiles();
+    held.set(
+      SAVED,
+      new Blob([
+        new WorkspaceSession({ post: () => undefined, author: () => DEFAULT_USER.name }).text(),
+      ]),
+    );
+    start(`/#token=t&folder=LayerIt&open=${SAVED}`, held);
+    expect((await asked()).question.startsWith("Restore the unsaved workspace")).toBe(true);
+    answer("Restore");
+    expect(await asked()).toEqual({
+      question: "untitled.tle.json has unsaved changes. Save them?",
+      answers: ["Save", "Discard", "Cancel"],
+    });
+    answer("Cancel");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(blocks()).toEqual([[false, undefined, undefined]]);
+  });
+
+  it("opens the manifest into the empty workspace when the restore is discarded", async () => {
+    await keepRecoverable();
+    start(`/#token=t&folder=LayerIt&open=${STEP}`, rootFiles());
+    expect((await asked()).question.startsWith("Restore the unsaved workspace")).toBe(true);
+    answer("Discard");
+    await vi.waitFor(() => expect(blocks()).toEqual([[false, "LayerIt", STEP]]), SETTLED);
     expect(openDialog()).toBe(null);
   });
 });

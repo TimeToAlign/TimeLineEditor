@@ -50,6 +50,13 @@ export interface Autosaving {
   flush(): Promise<void>;
   /** Write the pending snapshot, give back the lock and follow the workspace no more. */
   stop(): void;
+  /**
+   * Settled once the restore question is: answered, or not asked (nothing to
+   * restore, the slot's lock held elsewhere, the autosave failing or
+   * stopped). Never rejects. What else the editor opens at its start waits
+   * for it, so that a restore never replaces what was opened.
+   */
+  readonly settled: Promise<void>;
 }
 
 /** The Web Lock an editor holds on a slot while it autosaves into it. */
@@ -239,13 +246,22 @@ export function startAutosave(session: WorkspaceSession, options: AutosavingOpti
   document.addEventListener("visibilitychange", onvisibilitychange);
   for (const [type, listener] of listeners) window.addEventListener(type, listener, true);
   window.addEventListener("blur", onblur);
-  void start();
+  let settle: () => void = () => undefined;
+  const settled = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  start().then(settle, (error: unknown) => {
+    failure(error);
+    settle();
+  });
 
   return {
+    settled,
     flush: () => autosave.flush().catch(failure),
     stop() {
       if (stopped) return;
       stopped = true;
+      settle();
       unlisten();
       document.removeEventListener("visibilitychange", onvisibilitychange);
       for (const [type, listener] of listeners) window.removeEventListener(type, listener, true);

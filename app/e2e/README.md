@@ -676,6 +676,26 @@ subfolder. Import gives three shown blocks, each recording the folder
 dropped offers the three rows already open. State is read through the
 hook, the canvas's nodes by their `data-id`, never pixels.
 
+**`startup.spec.ts`** (Chromium, Firefox, WebKit) proves that the page's
+start settles the autosave's restore question before it opens what the
+fragment asks for (`tilie PATH`). The server is stubbed in the page's
+routes: the health check answers (files offered), the folder route lists
+one file `bare.tts.yaml`, the file route serves it with `bare`'s text.
+With the pickers deleted, `nested.yaml` imported through Import manifest…
+gives one block, and the test waits until the autosave slot `current`
+holds a workspace. The page then leaves (`about:blank`) and comes back at
+`/#token=e2e-token&folder=Root&open=bare.tts.yaml`: once the health
+answered, the dialog "Restore the unsaved workspace…" is shown and the
+store holds no block, so the opening waited. Restore: the store holds
+exactly the block kept before (its ID, manifest and file entry), and the
+next dialog is the question Open… asks for a manifest beside open blocks,
+"Add bare.tts.yaml to the open workspace, or open it in a new, empty
+workspace?"; Add gives two blocks, the kept one first and unchanged, the
+second's manifest file `{folder: "Root", path: "bare.tts.yaml"}`. The
+existing flow asks before anything is added, and nothing is replaced:
+before, the opening ran as soon as the health answered and a Restore
+answered after it replaced the opened block without a word.
+
 **`export.spec.ts`** (Chromium, Firefox; skipped in WebKit, which hands a
 route no body of a request posted as a Blob, so the posted request reads
 empty there) proves that a package exported unchanged is its own files,

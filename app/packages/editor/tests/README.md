@@ -752,7 +752,9 @@ user saw, and each block records the folder it came from.
    `two.tts.yaml` `hidden: true`, the files recording folder `LayerIt` and
    their paths. At `open=story/step1.tts.yaml` no dialog opens and one block is
    added with `{folder: "LayerIt", path: "story/step1.tts.yaml"}`; at
-   `open=pkg/package.yaml` the dialog lists the package alone. At
+   `open=pkg/package.yaml`, on a page started after that one left (its
+   import autosaved, so the restore question comes first, answered
+   Discard: item 5), the dialog lists the package alone. At
    `open=layerit.tle.json` (a workspace of that root written by the
    session) the workspace opens as saved under that file name, asking
    nothing.
@@ -789,6 +791,22 @@ user saw, and each block records the folder it came from.
    and no message is shown. A block whose file states a `path`
    and no `folder` asks "Choose the folder this workspace was saved in.".
    "Not now" asks nothing more.
+5. **`tilie PATH` after a restore.** The slot `current` holds a
+   workspace of one block (`bare` as block `0000000000`, unsaved) and the
+   page starts at `/#token=t&folder=LayerIt&open=story/step1.tts.yaml`.
+   The first question is the restore question and, while it is open, the
+   store holds no block (the opening waits for it). Restore: the store
+   holds the restored block, then the next question is the one Open… asks
+   for a manifest beside open blocks, "Add step1.tts.yaml to the open
+   workspace, or open it in a new, empty workspace?" with Add, New
+   workspace and Cancel; Add gives two blocks, the restored one (no file)
+   and `{folder: "LayerIt", path: "story/step1.tts.yaml"}`. With
+   `open=layerit.tle.json` instead, Restore is followed by the unsaved
+   question "untitled.tle.json has unsaved changes. Save them?" (Save,
+   Discard, Cancel); Cancel keeps the restored block alone. Discard on the
+   restore question opens the manifest into the then empty workspace
+   asking nothing, as item 1. Before, the opening ran as soon as the health
+   check answered and a Restore answered later dropped it without a word.
 
 ## The import dialog (`import-dialog.test.ts`)
 
@@ -1120,8 +1138,20 @@ elsewhere, so changes here are not autosaved." when it does not, gives back
 a lock granted after it went, and writes nothing when it went during its
 recovery read. A failing storage is shown once and editing goes on.
 
+**The restore question is settled before anything else opens**
+(`autosave-start.test.ts`). The running autosave's `settled` promise
+resolves once the restore question is: a slot holding a recoverable
+workspace and an `ask` the test holds open leaves `settled` pending (a
+flag set by its `then` stays false one task after the question was
+asked), and the answer Restore resolves it with the session already
+holding the restored view (`toEqual` the slot's view); an empty slot
+resolves it without asking (the `ask` called 0 times). The editor's
+opening at start (`tilie PATH`) waits for it ("Folders on the page",
+item 5).
+
 **A refused Web Lock** (`autosave-start.test.ts`). A Web Locks `request`
-that rejects (`new Error("locks refused")`) ends the claim: the autosave
+that rejects (`new Error("locks refused")`) ends the claim and resolves
+`settled`: the autosave
 writes nothing (a change and a flush leave the slot `null`), and `post` was
 called exactly once, with `["error", "Autosave is not working, so unsaved
 changes cannot be recovered: locks refused"]`: the latched failure path, at
