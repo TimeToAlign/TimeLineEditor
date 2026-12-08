@@ -191,7 +191,8 @@ TimeLineEditor") gain "• " after a command, lose it when undo returns to
 the opened view and regain it on redo. New workspace, Open… and a
 workspace example on unsaved changes ask one question, "untitled.tle.json
 has unsaved changes. Save them?", with Save, Discard and Cancel in that
-order, the focus on Cancel: Cancel and Escape keep the workspace, Discard
+order, the focus on Cancel, Discard the one `danger` button (it destroys
+the changes) and Save and Cancel `plain`: Cancel and Escape keep the workspace, Discard
 replaces it, Save saves it first (a download, as Save without a file
 handle writes in jsdom) and then replaces it; a save that writes nothing
 (a picker cancelled) keeps it. Without unsaved changes nothing is asked.

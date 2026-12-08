@@ -25,10 +25,15 @@ export const [askOf, provideAsk, hasAsk] = createContext<Ask>();
  * the editor's one dialog shell (`ModalDialog`). `ask` resolves the answer
  * chosen, or `null` when the dialog is dismissed with Escape. Asked about
  * an anchor, the dialog opens just below it rather than centred, and a
- * click on its backdrop dismisses it too.
+ * click on its backdrop dismisses it too. An answer that destroys
+ * (`DESTRUCTIVE`, Discard) is the danger button, every other a plain one.
  */
+import { Button } from "@timetoalign/tilie-arranger";
 import type { Attachment } from "svelte/attachments";
 import ModalDialog from "./ModalDialog.svelte";
+
+/** The answers that destroy what the user made, wherever they are asked. */
+const DESTRUCTIVE: ReadonlySet<string> = new Set(["Discard"]);
 
 const id = $props.id();
 let shell: ReturnType<typeof ModalDialog> | undefined = $state();
@@ -78,7 +83,11 @@ function choose(choice: string): void {
   <p id="{id}-question">{question}</p>
   <div class="answers">
     {#each answers as choice, index (choice)}
-      <button type="button" {@attach held(index)} onclick={() => choose(choice)}>{choice}</button>
+      <Button
+        variant={DESTRUCTIVE.has(choice) ? "danger" : "plain"}
+        {@attach held(index)}
+        onclick={() => choose(choice)}>{choice}</Button
+      >
     {/each}
   </div>
 </ModalDialog>

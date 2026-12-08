@@ -99,6 +99,11 @@ let {
     outline-offset: var(--tilie-focus-offset, 2px);
   }
 
+  /* A busy button ignores presses but stays enabled, so that it keeps the focus. */
+  .tilie-button[aria-disabled="true"] {
+    cursor: progress;
+  }
+
   /* Only a disabled control is faded (the editor's rule for greyed text). */
   .tilie-button:disabled {
     opacity: 0.5;

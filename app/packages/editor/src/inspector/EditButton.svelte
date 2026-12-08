@@ -14,6 +14,7 @@
  */
 import type { Editing, Subject } from "@timetoalign/tilie-arranger";
 import {
+  Button,
   drawingOf,
   editorOf,
   openable,
@@ -86,26 +87,10 @@ function open(): void {
 </script>
 
 {#if opened !== null}
-  <button
-    type="button"
-    class="edit"
+  <Button
+    wide
     data-testid="edit-button"
     title="Open the editor of {editorTitle(view, opened)}"
-    onclick={open}>Edit</button
+    onclick={open}>Edit</Button
   >
 {/if}
-
-<style>
-  .edit {
-    padding: var(--tilie-space-1) var(--tilie-space-2);
-    border: 1px solid var(--tilie-text-greyed);
-    border-radius: var(--tilie-radius);
-    background: var(--tilie-surface);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .edit:hover {
-    background: var(--tilie-tint);
-  }
-</style>

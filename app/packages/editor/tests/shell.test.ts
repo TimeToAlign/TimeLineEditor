@@ -273,6 +273,12 @@ describe("opening and saving", () => {
       }),
     );
     expect(document.activeElement?.textContent).toBe("Cancel");
+    expect(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>("dialog[open] button"),
+        (button) => button.dataset.variant,
+      ),
+    ).toEqual(["plain", "danger", "plain"]);
     answer("Cancel");
     await vi.waitFor(() => expect(openDialog()).toBe(null));
     expect(hook().store()).toBe(store);

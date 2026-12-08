@@ -41,7 +41,7 @@ import type {
   PlaceProperty,
   Subject,
 } from "@timetoalign/tilie-arranger";
-import { deleteQuestion, liveStore } from "@timetoalign/tilie-arranger";
+import { Button, deleteQuestion, liveStore } from "@timetoalign/tilie-arranger";
 import type {
   AddCommand,
   Address,
@@ -470,22 +470,23 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 {/if}
 {#if newGroup !== null}
   {@const add = newGroup}
-  <button
-    type="button"
-    class="new-group"
-    disabled={add.refusal !== null}
-    title={add.refusal ?? undefined}
-    onclick={() => dispatchMembership(add.command)}>New group</button
-  >
+  <div class="action">
+    <Button
+      wide
+      disabled={add.refusal !== null}
+      title={add.refusal ?? undefined}
+      onclick={() => dispatchMembership(add.command)}>New group</Button
+    >
+  </div>
 {/if}
 {#if memberships !== null || newGroup !== null}
   <p class="problem" role="status">{membershipProblem ?? ""}</p>
 {/if}
 {#if virtualDeletion !== null}
   {@const remove = virtualDeletion}
-  <button type="button" class="delete-virtual" onclick={() => void deleteVirtual(remove)}
-    >Delete virtual timeline</button
-  >
+  <div class="action">
+    <Button wide onclick={() => void deleteVirtual(remove)}>Delete virtual timeline</Button>
+  </div>
 {/if}
 
 <style>
@@ -601,11 +602,8 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
     cursor: not-allowed;
   }
 
-  .new-group,
-  .delete-virtual {
-    display: block;
+  .action {
     margin-top: var(--tilie-space-2);
-    font: inherit;
   }
 
 </style>

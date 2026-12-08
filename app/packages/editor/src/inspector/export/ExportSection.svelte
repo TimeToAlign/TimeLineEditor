@@ -8,7 +8,7 @@
  * until Export or Copy is pressed; the PNG size shown needs only the page's.
  */
 import type { LiveStore, Subject } from "@timetoalign/tilie-arranger";
-import { SegmentedControl } from "@timetoalign/tilie-arranger";
+import { Button, SegmentedControl } from "@timetoalign/tilie-arranger";
 import { assertNever } from "@timetoalign/tilie-core";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { download } from "../../files.ts";
@@ -300,19 +300,19 @@ function copied(): Promise<void> {
   <p class="hint" role="status" data-testid="export-size">{warning}</p>
   <div class="actions">
     <!-- Busy, a button is marked and ignores presses but stays enabled, so it keeps the focus. -->
-    <button
-      type="button"
+    <Button
+      size="small"
       disabled={reason !== null}
       aria-disabled={busy}
       aria-describedby={reason === null ? undefined : `${uid}-reason`}
-      onclick={exported}>Export</button
+      onclick={exported}>Export</Button
     >
-    <button
-      type="button"
+    <Button
+      size="small"
       disabled={reason !== null}
       aria-disabled={busy}
       aria-describedby={reason === null ? undefined : `${uid}-reason`}
-      onclick={copied}>Copy</button
+      onclick={copied}>Copy</Button
     >
   </div>
   <p class="hint" id="{uid}-reason" role="status" data-testid="export-reason">{reason ?? ""}</p>
@@ -342,10 +342,6 @@ function copied(): Promise<void> {
   /* An empty status line takes no place in the column, and stays in the accessibility tree. */
   [role="status"]:empty {
     position: absolute;
-  }
-
-  button[aria-disabled="true"] {
-    cursor: progress;
   }
 
   .error {

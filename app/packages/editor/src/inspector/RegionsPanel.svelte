@@ -14,6 +14,7 @@
  * read only. With no timeline selected, one line says what to select.
  */
 import type { Subject } from "@timetoalign/tilie-arranger";
+import { Button } from "@timetoalign/tilie-arranger";
 import type { Address, Block, Command, Manifest, Store } from "@timetoalign/tilie-core";
 import { dispatchCommand } from "../dispatch.ts";
 import type { PropertyDrafts } from "./propertyDrafts.svelte.ts";
@@ -190,9 +191,11 @@ function onFieldKey(event: KeyboardEvent, row: RegionRow, field: RegionField): v
       {/if}
     </section>
   {/each}
-  <button type="button" class="add" disabled={list.add === null} onclick={() => send(list.add)}
-    >Add region</button
-  >
+  <div class="add">
+    <Button size="small" disabled={list.add === null} onclick={() => send(list.add)}
+      >Add region</Button
+    >
+  </div>
   <p class="problem" role="status">{actionProblem ?? ""}</p>
 {/if}
 

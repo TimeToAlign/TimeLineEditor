@@ -151,7 +151,8 @@ function onclick(event: MouseEvent): void {
       gap: var(--tilie-space-2);
     }
 
-    button {
+    /* A dialog's own buttons; the shared Button styles itself. */
+    button:not(.tilie-button) {
       padding: var(--tilie-space-1) var(--tilie-space-3);
       border: 1px solid var(--tilie-border);
       border-radius: var(--tilie-radius);
@@ -161,11 +162,11 @@ function onclick(event: MouseEvent): void {
       cursor: pointer;
     }
 
-    button:hover:not(:disabled) {
+    button:not(.tilie-button):hover:not(:disabled) {
       background: var(--tilie-tint);
     }
 
-    button:disabled {
+    button:not(.tilie-button):disabled {
       color: var(--tilie-text-greyed);
       cursor: default;
     }
