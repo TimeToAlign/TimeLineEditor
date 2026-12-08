@@ -788,32 +788,32 @@ if (withTestHook) {
 
   <ConfirmDialog bind:this={confirm} />
   {#if dialogs.tables.component}
-    {@const TablesDialog = dialogs.tables.component}
-    <TablesDialog bind:this={tablesDialog} />
+    {@const LoadedTables = dialogs.tables.component}
+    <LoadedTables bind:this={tablesDialog} />
   {/if}
   {#if dialogs.import.component}
-    {@const ImportDialog = dialogs.import.component}
-    <ImportDialog bind:this={importDialog} />
+    {@const LoadedImport = dialogs.import.component}
+    <LoadedImport bind:this={importDialog} />
   {/if}
   {#if dialogs.export.component}
-    {@const ExportDialog = dialogs.export.component}
-    <ExportDialog bind:this={exportDialog} />
+    {@const LoadedExport = dialogs.export.component}
+    <LoadedExport bind:this={exportDialog} />
   {/if}
   {#if dialogs.user.component}
-    {@const UserDialog = dialogs.user.component}
-    <UserDialog bind:this={userDialog} />
+    {@const LoadedUser = dialogs.user.component}
+    <LoadedUser bind:this={userDialog} />
   {/if}
   {#if dialogs.profiles.component}
-    {@const ProfilesDialog = dialogs.profiles.component}
-    <ProfilesDialog bind:this={profilesDialog} />
+    {@const LoadedProfiles = dialogs.profiles.component}
+    <LoadedProfiles bind:this={profilesDialog} />
   {/if}
   {#if dialogs.shortcuts.component}
-    {@const ShortcutsDialog = dialogs.shortcuts.component}
-    <ShortcutsDialog bind:this={shortcutsDialog} groups={SHORTCUT_GROUPS} />
+    {@const LoadedShortcuts = dialogs.shortcuts.component}
+    <LoadedShortcuts bind:this={shortcutsDialog} groups={SHORTCUT_GROUPS} />
   {/if}
   {#if dialogs.about.component}
-    {@const AboutDialog = dialogs.about.component}
-    <AboutDialog bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
+    {@const LoadedAbout = dialogs.about.component}
+    <LoadedAbout bind:this={about} connected={server !== null} {health} {offline} {noticesUrl} />
   {/if}
 
   {#if dragging}
