@@ -569,7 +569,8 @@ export const KEYS: readonly KeyRow[] = [
     keys: "Escape",
     description: "End a gesture, clear the selection, or close the innermost editor",
     // Escape first ends a gesture in progress, then clears the selection, then closes the
-    // innermost editor.
+    // innermost editor. It also hides a cut name's shown flag (`hidesNameFlag`), which each
+    // block node reads of the same key, so hiding a flag never takes the key from this row.
     match: (event) => plain(event) && event.key === "Escape",
     run(context) {
       if (context.abortGesture()) return true;
@@ -653,6 +654,26 @@ export function isTextInput(target: EventTarget | null): boolean {
 /** Whether `target` lies in `root` (or is it). */
 export function within(root: Element | undefined, target: EventTarget | null): boolean {
   return root !== undefined && target instanceof Node && root.contains(target);
+}
+
+/**
+ * Whether the keyboard focus, on `target`, is on the canvas `root`'s drawing: in `root` (the
+ * canvas's one tab stop or a control in it), out of its flow pane and of every text field.
+ */
+export function focusOnCanvas(root: Element, target: EventTarget | null): boolean {
+  if (!within(root, target) || isTextInput(target)) return false;
+  return !(target instanceof Element && target.closest(".tilie-flow-pane") !== null);
+}
+
+/**
+ * Whether `event` hides a cut name's shown flag on the canvas `root`: Escape without a
+ * modifier, the focus on the canvas's drawing (`focusOnCanvas`). Whatever else Escape does
+ * there it still does (the key table's Escape row).
+ */
+export function hidesNameFlag(root: Element, event: KeyboardEvent): boolean {
+  return (
+    event.key === "Escape" && plain(event) && !event.altKey && focusOnCanvas(root, event.target)
+  );
 }
 
 /** Whether arrows, Home and End belong to a toolbar the target lies in, moving between its buttons. */

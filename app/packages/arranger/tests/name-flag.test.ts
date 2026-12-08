@@ -16,7 +16,14 @@ import {
 } from "@timetoalign/tilie-layout";
 import type { Declaration, Graphical } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import { nameFlagOf } from "../src/nameFlag.ts";
+import {
+  flagDismissed,
+  focusedNameOf,
+  hoveredNameAt,
+  type NameDrawing,
+  nameDrawingOf,
+  nameFlagOf,
+} from "../src/nameFlag.ts";
 import { load, metrics } from "./support.ts";
 
 const measure = new TextMeasure(metrics);
@@ -160,5 +167,51 @@ describe("every cut name's flag", () => {
       ["#FFFFFF", "#FFFFFF"],
       ["#FFFFFF", "#FFFFFF"],
     ]);
+  });
+});
+
+describe("a flag hoverable, dismissible and shown on focus", () => {
+  const drawing = drawn("flow/virtual_cards", [], { allegro_default: {} });
+  const [index] = namesAt(drawing, { id: "allegro_default", part: ["name"] });
+  if (index === undefined) throw new Error("allegro_default draws no name");
+  const name = drawing.elements[index];
+  if (name?.type !== "name") throw new Error("allegro_default draws no name");
+  const hovered = nameDrawingOf(drawing, index);
+  const flag = nameFlagOf(drawing, index, ATTRIBUTES, measure);
+  if (hovered === null || flag === null) throw new Error("allegro_default's name has no flag");
+  const at = (x: number) => ({ x, y: name.baseline });
+
+  it("keeps the hovered name while the pointer lies on its flag's box", () => {
+    expect([flag.box.x + flag.box.width, flag.box.y + flag.box.height - name.baseline]).toEqual([
+      233.38427734375, 5.34423828125,
+    ]);
+    expect(hoveredNameAt(hovered, flag, at(116), null)).toBe(hovered);
+    expect(hoveredNameAt(hovered, flag, at(233.38427734375), null)).toBe(hovered);
+    expect(hoveredNameAt(hovered, flag, at(233.5), null)).toBeNull();
+    expect(hoveredNameAt(null, flag, at(116), null)).toBeNull();
+    expect(hoveredNameAt(hovered, null, at(116), null)).toBeNull();
+  });
+
+  it("gives the focused name of the one selected element or its name part", () => {
+    expect(focusedNameOf(drawing, { id: "allegro_default" }, true)).toEqual(hovered);
+    expect(focusedNameOf(drawing, { id: "allegro_default", part: ["name"] }, true)).toEqual(
+      hovered,
+    );
+    expect(focusedNameOf(drawing, { id: "allegro_default" }, false)).toBeNull();
+    expect(focusedNameOf(drawing, { id: "allegro" }, true)).toBeNull();
+    expect(focusedNameOf(drawing, { id: "allegro_default", part: ["card"] }, true)).toBeNull();
+    expect(focusedNameOf(drawing, null, true)).toBeNull();
+  });
+
+  it("stays hidden by Escape until the hovered name or the selection changes", () => {
+    const selection = new Map([["a", {}]]);
+    const other: NameDrawing = { ...hovered, key: "other" };
+    const dismissal = { hover: hovered, selection };
+    expect(flagDismissed(dismissal, hovered, selection)).toBe(true);
+    expect(flagDismissed(dismissal, hovered, new Map())).toBe(true);
+    expect(flagDismissed(dismissal, hovered, new Map([["a", {}]]))).toBe(false);
+    expect(flagDismissed(dismissal, other, selection)).toBe(false);
+    expect(flagDismissed(dismissal, null, selection)).toBe(false);
+    expect(flagDismissed(null, hovered, selection)).toBe(false);
   });
 });

@@ -6248,6 +6248,39 @@ filling the block `none` as well gives all four the canvas's `#FFFFFF`.
 What would be wrong: `none` on a flag's box (the cut text shows through),
 or a frame's, ancestor card's or block's `none` taken for a colour.
 
+**Hoverable, dismissible, shown on focus** (WCAG 1.4.13, Specs `card/editor`
+"A cut name is shown whole on hover and focus"). The flag lets the pointer
+through, so what lies under it decides the name under the pointer; the
+block keeps the name whose flag is shown while the pointer's drawing point
+lies on that flag's box, so the pointer can move onto the flag and read it
+(`hoveredNameAt`). On the `allegro_default` flag above (box from x 16 to
+`16 + 217.38427734375 = 233.38427734375`, from y `baseline − 12.96044921875`
+to y `baseline + 5.34423828125`), with the name's drawing hovered and
+nothing under the pointer: a point at (116, baseline) and one on the box's
+right edge (233.38427734375, baseline), which the box holds, keep the
+hovered name; a point at (233.5, baseline), right of the box, gives what is
+under the pointer (`null`); with no name hovered or no flag shown, what is
+under the pointer is given whatever the point.
+
+The canvas is one tab stop and no drawn element takes the focus, so "its
+element has the keyboard focus" reads: the focus on the canvas's drawing
+(in the canvas, out of its flow pane and of every text field) and exactly
+one element selected on the whole canvas whose name is cut (`focusedNameOf`).
+On the same drawing, focused: `{id: "allegro_default"}` and its name part
+`{id: "allegro_default", part: ["name"]}` both give the drawing of the
+name `allegro_default` draws (`nameDrawingOf` at its index); unfocused,
+none; `{id: "allegro"}`, whose name is drawn whole, none; the card part
+`{id: "allegro_default", part: ["card"]}`, none; no sole element, none.
+
+Escape hides a shown flag and does everything else it does (the key
+table's Escape row is unchanged; the block reads the key beside it). The
+flag stays hidden until the name under the pointer or the selection
+changes (`flagDismissed`): with the dismissal taken on hovered drawing H
+and the selected map S, the same H with S, or with an empty map (the same
+Escape clears a selection), stays hidden; the same H with another non-empty
+map, another hovered drawing, or no dismissal, does not. What would be
+wrong: the Escape that clears the selection bringing the flag straight back.
+
 ## The key table's own description (`key-table.test.ts`)
 
 Each row of the canvas's key table (`KEYS`) states, beside its `match` and

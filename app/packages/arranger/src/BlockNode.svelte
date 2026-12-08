@@ -8,6 +8,7 @@ import type { NodeProps } from "@xyflow/svelte";
 import { useStore } from "@xyflow/svelte";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { on } from "svelte/events";
 import { prepareAffected } from "./affected.ts";
 import { CardMotions } from "./animation/cardMotions.svelte.ts";
 import { placedAttributes } from "./animation/elide.ts";
@@ -61,10 +62,15 @@ import type { Ghost, NodeHost } from "./gestures/host.ts";
 import { movedItemGesture } from "./gestures/item.ts";
 import { prepareRegions } from "./gestures/region.ts";
 import { whenIdle } from "./idle.ts";
+import { focusOnCanvas, hidesNameFlag } from "./keys.ts";
 import { OUT_OF_DATE_MARK } from "./matches.ts";
 import { settle, slide } from "./motion.ts";
 import NameFlag from "./NameFlag.svelte";
 import {
+  type FlagDismissal,
+  flagDismissed,
+  focusedNameOf,
+  hoveredNameAt,
   type NameDrawing,
   nameDrawingOf,
   nameFlagOf,
@@ -90,7 +96,7 @@ let {
   Partial<Pick<NodeProps<BlockNodeType>, "positionAbsoluteX" | "positionAbsoluteY">> = $props();
 
 /** The canvas engine's state: the view of the pane and its size, which cull what the node draws. */
-const flow = useStore();
+const flow = useStore<BlockNodeType>();
 
 /** This node's own prefix for the IDs its drawing defines (the clips of raised cards). */
 const uid = $props.id();
@@ -285,11 +291,15 @@ function onpointermove(event: PointerEvent & { currentTarget: SVGSVGElement }) {
   // A band is highlighted in every view, where the press lies inside the edited element.
   const pressedInside = pressSelection(hit, editing, inside) !== null;
   show(hoverOf(hit, pressedInside ? bandUnder(drawing, hit, point, editing) : null));
-  const nextNamed =
+  const under =
     source !== null && !isAffordance(source) && source.type === "name"
       ? nameDrawingOf(drawing, source.element)
       : null;
-  if (!sameNameDrawing(named, nextNamed)) named = nextNamed;
+  const nextNamed = hoveredNameAt(named, shownFlag === hoverFlag ? hoverFlag : null, point, under);
+  if (!sameNameDrawing(named, nextNamed)) {
+    named = nextNamed;
+    dismissal = null;
+  }
   const chunk = source === null || isAffordance(source) ? null : chunkOf(manifest, source.address);
   hoverChunks(
     chunk !== null
@@ -300,6 +310,7 @@ function onpointermove(event: PointerEvent & { currentTarget: SVGSVGElement }) {
 
 function onpointerleave() {
   show(NO_HOVER);
+  if (named !== null) dismissal = null;
   named = null;
   hoverChunks([]);
 }
@@ -311,21 +322,86 @@ function onpointerleave() {
  */
 let named: NameDrawing | null = $state.raw(null);
 
-/**
- * The flag of the name under the pointer where the drawing cuts it
- * (`nameFlagOf`): its whole text, found through its element in the drawing
- * of the moment, over what lies behind; `null` off a cut name and where
- * that name is no longer drawn.
- */
-const nameFlag = $derived.by(() => {
-  if (named === null) return null;
-  const element = nameIndexOf(drawing, named);
+/** The flag of the name drawing `name` where the drawing of the moment cuts it (`nameFlagOf`). */
+function flagAt(name: NameDrawing | null) {
+  if (name === null) return null;
+  const element = nameIndexOf(drawing, name);
   if (element === null) return null;
   const entry = entries.find(
     (item) => item.descriptor.source.type === "name" && item.descriptor.source.element === element,
   );
   return entry === undefined ? null : nameFlagOf(drawing, element, shapeOf(entry), measure);
+}
+
+/**
+ * The flag of the name under the pointer where the drawing cuts it: its
+ * whole text, found through its element in the drawing of the moment, over
+ * what lies behind; `null` off a cut name and where that name is no longer
+ * drawn.
+ */
+const hoverFlag = $derived(flagAt(named));
+
+/** Whether the keyboard focus is on the drawing of the canvas holding this node (`focusOnCanvas`). */
+let canvasFocused = $state(false);
+
+/**
+ * The one element selected on the whole canvas where it lies in this block;
+ * `null` where none is or more than one (another block's included).
+ */
+const soleSelected = $derived.by(() => {
+  if (selectedElements.size !== 1) return null;
+  for (const node of flow.nodes) {
+    if (node.selected) return null;
+    if (node.id !== blockId && node.data.selectedElements.size > 0) return null;
+  }
+  return [...selectedElements.values()][0] ?? null;
 });
+
+/**
+ * The flag of the cut name the keyboard focus is on (`focusedNameOf`): the
+ * one selected element's name, or its name part selected, while the focus
+ * is on the canvas's drawing.
+ */
+const focusFlag = $derived(flagAt(focusedNameOf(drawing, soleSelected, canvasFocused)));
+
+/** The flag Escape hid last, until the name under the pointer or the selection changes (`flagDismissed`). */
+let dismissal: FlagDismissal | null = $state.raw(null);
+
+/** The flag shown: the hovered name's, else the focused name's, none while Escape hides it. */
+const shownFlag = $derived(
+  flagDismissed(dismissal, named, selectedElements) ? null : (hoverFlag ?? focusFlag),
+);
+
+/**
+ * Follow the focus on the canvas holding the node's `<svg>` and the Escape
+ * that hides a shown flag (`hidesNameFlag`), read beside the canvas's own
+ * handling of the key, which it never takes.
+ */
+const followFocus: Attachment<SVGSVGElement> = (element) => {
+  const root = element.closest(".tilie-canvas");
+  if (root === null) return;
+  canvasFocused = focusOnCanvas(root, document.activeElement);
+  // A plain listener: the canvas's own handling stops the key's propagation, after which a
+  // listener added with Svelte's `on` would not run.
+  const onkeydown = (event: KeyboardEvent) => {
+    if (shownFlag !== null && hidesNameFlag(root, event)) {
+      dismissal = { hover: named, selection: selectedElements };
+    }
+  };
+  window.addEventListener("keydown", onkeydown, { capture: true });
+  const stops = [
+    on(root, "focusin", (event) => {
+      canvasFocused = focusOnCanvas(root, event.target);
+    }),
+    on(root, "focusout", (event) => {
+      canvasFocused = event instanceof FocusEvent && focusOnCanvas(root, event.relatedTarget);
+    }),
+  ];
+  return () => {
+    window.removeEventListener("keydown", onkeydown, { capture: true });
+    for (const stop of stops) stop();
+  };
+};
 
 /**
  * While the browser is idle after the block's manifest is drawn, what a
@@ -905,6 +981,7 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
     {@attach bandMoves}
     {@attach drawn(sources)}
     {@attach keepSvg}
+    {@attach followFocus}
   >
     {#each backdrop as entry (entry.key)}
       <svelte:element
@@ -1149,8 +1226,8 @@ function ghostAttributesOf(descriptor: Descriptor): Record<string, string> {
         {/each}
       </g>
     {/if}
-    {#if nameFlag !== null}
-      <NameFlag flag={nameFlag} />
+    {#if shownFlag !== null}
+      <NameFlag flag={shownFlag} />
     {/if}
   </svg>
 </div>
