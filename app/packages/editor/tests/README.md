@@ -604,7 +604,13 @@ the exact paths `files()` lists and the exact bytes `read` gives.
 ## Opening folders and packages (`import.test.ts`)
 
 The session scans what the user handed it (`scan`) and imports what they
-chose (`importChosen`); the oracles are the schema package's package
+chose (`importChosen`). It composes one object for each job, and the tests
+reach each through it: the folders granted (`session.folders`: `grant`,
+`missingFolders`), the import (`session.importer`: `scan`, `importChosen`,
+`importManifest`, `importExample`), the loads of MatchClaim tables
+(`session.tableLoader`: `readTables`, `loadNamedTables`) and the exports
+(`session.exporter`: `exportPackage`, `wantedFileNames`); what each test
+proves is unchanged by that split. The oracles are the schema package's package
 fixture `packages/0.2.0/shared` (read from disk into a folder source
 named `shared`: `package.yaml` named "Two manifests sharing their
 registry and tables" listing `bach.tts.yaml` (named "Bach") and
