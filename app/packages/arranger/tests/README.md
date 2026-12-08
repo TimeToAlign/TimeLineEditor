@@ -6215,6 +6215,57 @@ filling the block `none` as well gives all four the canvas's `#FFFFFF`.
 What would be wrong: `none` on a flag's box (the cut text shows through),
 or a frame's, ancestor card's or block's `none` taken for a colour.
 
+## The key table's own description (`key-table.test.ts`)
+
+Each row of the canvas's key table (`KEYS`) states, beside its `match` and
+`run`, the keys it takes in `aria-keyshortcuts` form and what it does in a
+few words; the editor lists them to the viewer. What proves the data
+right is the table itself, not a second list: for every row and every
+combination its `keys` name, a `keydown` built from that combination (the
+named key as `event.key`, `Plus` as `+` and `Space` as a space; `[` and
+`]` with the `code` `BracketLeft` and `BracketRight`, which the z-order
+row reads; each named modifier held and no other) is matched first by
+that very row, so no row names a key another row takes before it, and no
+row names a key its `match` refuses. No combination holds Alt, which the
+table never takes (`handleKey` leaves every Alt key to the page). Every
+row has at least one combination and a description that is not empty.
+
+The labels the viewer reads are derived from `keys` (`keyLabels(keys,
+mac)`), one per combination the platform takes, in the row's order: on a
+Mac a combination holding Control is left out where the same combination
+with Meta in its place is listed, and the modifiers are written ⌃ ⌥ ⇧ ⌘ in
+that order before the key, without separators; elsewhere a combination
+holding Meta is left out, and the modifiers are written Ctrl, Alt, Shift,
+each followed by `+`. Keys are written as the viewer's keyboard names
+them: the arrows ← → ↑ ↓, `Plus` as `+`, `Escape` as `Esc`, `Space` as
+`Space`, a single character upper-cased; on a Mac `Enter` as ↩, `Delete`
+as ⌦ and `Backspace` as ⌫, elsewhere by their names. Exact values, the
+editor's own shortcuts first (their keys as the editor states them):
+
+| `keys` | Mac | elsewhere |
+|---|---|---|
+| `Control+O Meta+O` | `⌘O` | `Ctrl+O` |
+| `Control+Shift+Z Meta+Shift+Z Control+Y` | `⇧⌘Z`, `⌃Y` | `Ctrl+Shift+Z`, `Ctrl+Y` |
+| `Alt+ArrowLeft` | `⌥←` | `Alt+←` |
+| `Control+Alt+Shift+Meta+K` | `⌃⌥⇧⌘K` | none |
+
+and the table's twelve rows, in order:
+
+| Row | Mac | elsewhere |
+|---|---|---|
+| a band one step | `⌘↑`, `⌘↓` | `Ctrl+↑`, `Ctrl+↓` |
+| z-order | `⌘]`, `⌘[`, `⇧⌘]`, `⇧⌘[` | `Ctrl+]`, `Ctrl+[`, `Ctrl+Shift+]`, `Ctrl+Shift+[` |
+| arrows | `←`, `→`, `↑`, `↓`, `⇧←`, `⇧→`, `⇧↑`, `⇧↓` | `←`, `→`, `↑`, `↓`, `Shift+←`, `Shift+→`, `Shift+↑`, `Shift+↓` |
+| resize and gap modes | `1`, `2`, `3` | `1`, `2`, `3` |
+| delete | `⌦`, `⌫` | `Delete`, `Backspace` |
+| an elision's edge | `[`, `]` | `[`, `]` |
+| open or select | `↩`, `Space` | `Enter`, `Space` |
+| zoom and fit | `+`, `-`, `0` | `+`, `-`, `0` |
+| lock | `L` | `L` |
+| Show coordinates | `C` | `C` |
+| Show matches | `M` | `M` |
+| Escape | `Esc` | `Esc` |
+
 ## Package (`name.test.ts`)
 
 The package exports its exact name `"@timetoalign/tilie-arranger"`; its
@@ -6226,7 +6277,9 @@ axis value `axisValueAt` and `typedValue` (the inspector's fields and the
 flow editor's "+ Gap" share them), the selection helpers
 `resolveSelection`, `blockOf`, `existing`, `editedSelection`,
 `selectionOf`, `isSelected` and `NOTHING_SELECTED`, the key helpers
-`isTextInput` and `within`, `drawingOf`, `styleLayers`, `placeChange`
+`isTextInput` and `within`, the key table `KEYS` with its row type
+`KeyRow` and `keyLabels`, from which the editor lists the canvas's keys,
+`drawingOf`, `styleLayers`, `placeChange`
 and `changedPlace`, the inspector's readers `blockBox`, `boxOf`,
 `keyedBox`, `isItem`, `isHeld`, `fieldsOf`, `levelOf` and `shownValues`,
 `placeEdit`, the stamp tabs' `namedPin` and `timelinePin` and the type `KnotsOf`

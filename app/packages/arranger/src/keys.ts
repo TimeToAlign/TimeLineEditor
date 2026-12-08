@@ -122,6 +122,10 @@ export interface KeyContext {
 
 /** One row of the key table. */
 export interface KeyRow {
+  /** The keys the row takes, in `aria-keyshortcuts` form: combinations separated by spaces. */
+  readonly keys: string;
+  /** What the row does, in a few words, as the list of shortcuts shows it. */
+  readonly description: string;
   match(event: KeyboardEvent): boolean;
   /** Act; whether the key was the canvas's (it is then taken from the page). */
   run(context: KeyContext, event: KeyboardEvent): boolean;
@@ -367,6 +371,8 @@ function deleteDefaultGaps(context: KeyContext): boolean | null {
 /** The key table, in the order the rows are read. */
 export const KEYS: readonly KeyRow[] = [
   {
+    keys: "Control+ArrowUp Control+ArrowDown Meta+ArrowUp Meta+ArrowDown",
+    description: "Move the selected band one step up or down",
     // Ctrl/Cmd+Up/Down is the band's whenever a band is selected: it steps exactly one.
     match: (event) => command(event) && (event.key === "ArrowUp" || event.key === "ArrowDown"),
     run(context, event) {
@@ -391,6 +397,9 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Control+] Control+[ Control+Shift+] Control+Shift+[ Meta+] Meta+[ Meta+Shift+] Meta+Shift+[",
+    description:
+      "Bring the selected blocks forward or send them backward; with Shift, to the front or the back",
     // Raising and lowering reorders blocks.
     match: (event) => command(event) && Object.hasOwn(Z_ORDER, event.code),
     run(context, event) {
@@ -406,6 +415,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown",
+    description: `Nudge the selected blocks one grid step, with Shift ${LARGE_STEP}; move a selected elision's chosen edge, or the selected block or item of an arrangement one place`,
     // The arrows nudge the selected blocks where the level nudges: on the arranger. On the one
     // selected elision, Left and Right move its chosen edge under the gap modes; on an arranged
     // level they move the selected block or item to another place of the arrangement.
@@ -431,6 +442,9 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "1 2 3",
+    description:
+      "Choose the resize mode Scale, Box or Stretch; on a selected elision, 1 and 2 press or release Coordinates and Width",
     // A locked or read-only canvas offers no resize, so its mode is not chosen either. On a
     // selected elision `1` and `2` press or release the gap modes Coordinates and Width instead.
     match: (event) => plain(event) && Object.hasOwn(MODE_KEYS, event.key),
@@ -448,6 +462,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Delete Backspace",
+    description: "Delete the selection",
     match: (event) => plain(event) && (event.key === "Delete" || event.key === "Backspace"),
     run(context) {
       if (context.selection.size === 0 || !context.rules.remove) return false;
@@ -477,6 +493,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "[ ]",
+    description: "Choose the start or the end of the selected elision for the arrows",
     // `[` and `]` (the characters typed, whatever the layout) choose the edge of a selected
     // elision the arrows move: the start and the end.
     match: (event) => plain(event) && Object.hasOwn(GAP_EDGE_KEYS, event.key),
@@ -488,6 +506,9 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Enter Space",
+    description:
+      "Open the editor of the selected box or timeline (Enter), or select the focused block",
     // Enter opens the editor of the single selected box or timeline; else, like Space, it
     // selects the focused block as a click on its background would.
     match: (event) => plain(event) && (event.key === "Enter" || event.key === " "),
@@ -504,6 +525,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Plus - 0",
+    description: "Zoom in, zoom out, fit the blocks to the view",
     match: (event) => plain(event) && (event.key === "+" || event.key === "-" || event.key === "0"),
     run(context, event) {
       if (event.key === "+") context.zoomIn();
@@ -513,6 +536,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "L",
+    description: "Lock or unlock the canvas",
     match: (event) => plain(event) && (event.key === "l" || event.key === "L"),
     run(context) {
       if (!context.rules.lock) return false;
@@ -521,6 +546,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "C",
+    description: "Turn Show coordinates on or off",
     // "Show coordinates" is the viewer's own, on any canvas, read-only included.
     match: (event) => plain(event) && (event.key === "c" || event.key === "C"),
     run(context) {
@@ -529,6 +556,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "M",
+    description: "Turn Show matches on or off",
     // "Show matches" is the viewer's own too, on any canvas; it and "Show coordinates" take turns.
     match: (event) => plain(event) && (event.key === "m" || event.key === "M"),
     run(context) {
@@ -537,6 +566,8 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Escape",
+    description: "End a gesture, clear the selection, or close the innermost editor",
     // Escape first ends a gesture in progress, then clears the selection, then closes the
     // innermost editor.
     match: (event) => plain(event) && event.key === "Escape",
@@ -553,6 +584,59 @@ export const KEYS: readonly KeyRow[] = [
 export function handleKey(context: KeyContext, event: KeyboardEvent): boolean {
   if (event.altKey) return false;
   return KEYS.find((row) => row.match(event))?.run(context, event) ?? false;
+}
+
+/** How a key of an `aria-keyshortcuts` combination is written, the same on every platform. */
+const KEY_NAMES: { readonly [key: string]: string } = {
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Plus: "+",
+  Escape: "Esc",
+};
+
+/** How a Mac's keyboard names a key that other keyboards name by its `aria-keyshortcuts` name. */
+const MAC_KEY_NAMES: { readonly [key: string]: string } = {
+  Enter: "↩",
+  Delete: "⌦",
+  Backspace: "⌫",
+};
+
+/** The modifiers in the order a label writes them: a Mac's symbol, and elsewhere its name. */
+const MODIFIERS = [
+  ["Control", "⌃", "Ctrl+"],
+  ["Alt", "⌥", "Alt+"],
+  ["Shift", "⇧", "Shift+"],
+  ["Meta", "⌘", ""],
+] as const;
+
+/**
+ * The labels of the combinations `keys` names (`aria-keyshortcuts` form)
+ * that the platform takes, in their order: on a Mac (`mac`) a combination
+ * holding Control is left out where the same one with Meta in its place is
+ * named, and the modifiers are written as symbols (`⇧⌘Z`); elsewhere a
+ * combination holding Meta is left out, and the modifiers are written by
+ * name (`Ctrl+Shift+Z`).
+ */
+export function keyLabels(keys: string, mac: boolean): string[] {
+  const combinations = keys.split(" ").filter((combination) => combination !== "");
+  const named = new Set(combinations);
+  return combinations.flatMap((combination) => {
+    const parts = combination.split("+");
+    const key = parts.at(-1) ?? "";
+    const held = new Set(parts.slice(0, -1));
+    if (!mac && held.has("Meta")) return [];
+    if (mac && held.has("Control") && named.has(combination.replace("Control", "Meta"))) return [];
+    const modifiers = MODIFIERS.filter(([modifier]) => held.has(modifier))
+      .map(([, symbol, name]) => (mac ? symbol : name))
+      .join("");
+    const name =
+      (mac ? MAC_KEY_NAMES[key] : undefined) ??
+      KEY_NAMES[key] ??
+      (key.length === 1 ? key.toUpperCase() : key);
+    return [`${modifiers}${name}`];
+  });
 }
 
 /** Whether `target` takes typed text: a text field, a list box or an editable element. */

@@ -52,7 +52,8 @@ export {
 export { whenIdle } from "./idle.ts";
 export type { ShownValues } from "./items.ts";
 export { placeEdit, shownValues } from "./items.ts";
-export { isTextInput, within } from "./keys.ts";
+export type { KeyRow } from "./keys.ts";
+export { isTextInput, KEYS, keyLabels, within } from "./keys.ts";
 export type { LiveStore } from "./liveStore.svelte.ts";
 export { liveStore } from "./liveStore.svelte.ts";
 export type {
