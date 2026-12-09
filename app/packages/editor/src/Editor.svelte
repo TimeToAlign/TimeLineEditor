@@ -40,7 +40,9 @@ import { editMenuItems } from "./editMenu.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { MenuItem } from "./FileMenu.svelte";
 import FileMenu from "./FileMenu.svelte";
+import Find from "./Find.svelte";
 import { UNTITLED } from "./files.ts";
+import { chooseFound, type FindHost } from "./find.ts";
 import { flowServerOf } from "./flowServer.ts";
 import type ImportDialog from "./ImportDialog.svelte";
 import InspectorDrawer from "./InspectorDrawer.svelte";
@@ -669,6 +671,25 @@ export function focus(): void {
   canvas?.focus();
 }
 
+// --- Find -------------------------------------------------------------------
+
+/** The header's Find field. */
+let find: ReturnType<typeof Find> | undefined = $state();
+
+/** What choosing an entry of Find acts on; the editor's canvas is never read-only. */
+const findHost: FindHost = {
+  store: () => session.store,
+  readonly: () => false,
+  select: (address) => {
+    session.selection = selectionOf([address]);
+  },
+  pane: () => pane,
+  size: () => canvas?.visible() ?? { width: 0, height: 0 },
+  setViewport: (next) => canvas?.setViewport(next),
+  focusCanvas: focus,
+  refuse: (text) => post("info", text),
+};
+
 /** Write the pending autosave now and wait for it; at once without autosave. */
 export function flush(): Promise<void> {
   return autosaving?.flush() ?? Promise.resolve();
@@ -733,6 +754,12 @@ if (withTestHook) {
       fileName={session.fileName}
       dirty={session.dirty}
       onrename={(name) => session.rename(name)}
+    />
+    <Find
+      bind:this={find}
+      view={session.live.view}
+      onchoose={(address) => void chooseFound(findHost, address)}
+      onleave={focus}
     />
     <span class="server" aria-live="polite">
       {#if offline}<span class="offline" title={offline}
