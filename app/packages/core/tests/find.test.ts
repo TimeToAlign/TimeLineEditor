@@ -2,13 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isLoadError } from "../src/errors.ts";
+import { compareByLabel } from "../src/manifest/files.ts";
 import { readWorkspace } from "../src/workspace/file.ts";
-import {
-  compareLabelled,
-  editorsDownTo,
-  findEntries,
-  foundSelection,
-} from "../src/workspace/find.ts";
+import { editorsDownTo, findEntries, foundSelection } from "../src/workspace/find.ts";
 import type { Store } from "../src/workspace/store.ts";
 import { createStore } from "../src/workspace/store.ts";
 import type { View } from "../src/workspace/view.ts";
@@ -43,7 +39,7 @@ function listed(view: View, text: string) {
   }));
 }
 
-describe("compareLabelled", () => {
+describe("compareByLabel", () => {
   it("orders by code points, then by ID", () => {
     const items = [
       { label: "Take 2", id: "a" },
@@ -52,7 +48,7 @@ describe("compareLabelled", () => {
       { label: "Take 10", id: "d" },
       { label: "Take 2", id: "0" },
     ];
-    expect([...items].sort(compareLabelled).map(({ id }) => id)).toEqual(["d", "0", "a", "c", "b"]);
+    expect([...items].sort(compareByLabel).map(({ id }) => id)).toEqual(["d", "0", "a", "c", "b"]);
   });
 });
 

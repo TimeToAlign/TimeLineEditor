@@ -363,8 +363,8 @@ export {
   readWorkspace,
   writeWorkspace,
 } from "./workspace/file.ts";
-export type { EditorStep, FoundBlock, FoundEntry, FoundKind, Labelled } from "./workspace/find.ts";
-export { compareLabelled, editorsDownTo, findEntries, foundSelection } from "./workspace/find.ts";
+export type { EditorStep, FoundBlock, FoundEntry, FoundKind } from "./workspace/find.ts";
+export { editorsDownTo, findEntries, foundSelection } from "./workspace/find.ts";
 export type { IdMinter, IdMinterOptions } from "./workspace/ids.ts";
 export { createIdMinter, mintBlockId } from "./workspace/ids.ts";
 export { indexBetween, indicesBetween, isIndex } from "./workspace/order.ts";

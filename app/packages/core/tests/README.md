@@ -7476,7 +7476,7 @@ them), on a card 615.2 wide: the size of the drawings the timing budgets are set
 Read over the end-to-end workspace `e2e/fixtures/bundles.tle.json`, the generator's output, whose
 blocks lie in drawing order Mixed, Sonata, Sketches, Shared.
 
-What proves the order of every list of timelines and groups (`compareLabelled`): labels compare by
+What proves the order of every list of timelines and groups (`compareByLabel`): labels compare by
 code points, so "Take 10" comes before "Take 2", and "ｚ" (U+FF5A) before "𝒜" (U+1D49C), which a
 comparison of UTF-16 units would put first; equal labels compare by ID.
 

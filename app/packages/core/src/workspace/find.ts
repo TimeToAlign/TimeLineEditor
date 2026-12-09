@@ -5,10 +5,11 @@
  * block.
  */
 
-import { compareCodePoints } from "../json.ts";
 import type { Facet, OwnerAddress } from "../manifest/address.ts";
 import { BUNDLE_ADDRESS, bandAddress, cardAddress, idAddress } from "../manifest/address.ts";
 import { placedCards } from "../manifest/containers.ts";
+import type { Labelled } from "../manifest/files.ts";
+import { compareByLabel } from "../manifest/files.ts";
 import { locateTimeline, timelinesInOrder } from "../manifest/tree.ts";
 import type { Manifest } from "../manifest/types.ts";
 import type { Address } from "./address.ts";
@@ -16,20 +17,6 @@ import { inBlock } from "./address.ts";
 import type { EditorKind } from "./sessions.ts";
 import type { View } from "./view.ts";
 import { blocksInOrder } from "./view.ts";
-
-/** Something listed under a label it shows, told apart from its namesakes by its ID. */
-export interface Labelled {
-  readonly label: string;
-  readonly id: string;
-}
-
-/**
- * The one order of every list of timelines or groups: by the label shown,
- * by code points, then by ID.
- */
-export function compareLabelled(left: Labelled, right: Labelled): number {
-  return compareCodePoints(left.label, right.label) || compareCodePoints(left.id, right.id);
-}
 
 /** What Find lists: a group, a root timeline, a child timeline or a virtual timeline. */
 export type FoundKind = "group" | "root" | "child" | "virtual";
@@ -56,7 +43,7 @@ export interface FoundBlock {
  * Every timeline (root, child, virtual) and every group of `view`'s blocks
  * whose shown name (its name, else its ID) contains `text`, ignoring case:
  * by block in the blocks' drawing order (`blocksInOrder`), hidden ones
- * included, each block's entries by `compareLabelled`; a block with none is
+ * included, each block's entries by `compareByLabel`; a block with none is
  * left out. An empty text finds nothing.
  */
 export function findEntries(view: View, text: string): FoundBlock[] {
@@ -72,7 +59,7 @@ export function findEntries(view: View, text: string): FoundBlock[] {
       block: block.id,
       label: block.manifest.name ?? block.id,
       hidden: block.hidden === true,
-      entries: entries.sort(compareLabelled),
+      entries: entries.sort(compareByLabel),
     });
   }
   return found;
