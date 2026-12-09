@@ -35,13 +35,11 @@ import {
   zOrderCommand,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Arranged, DrawingOf, GapEdge, GapModes, PaneSource } from "@timetoalign/tilie-layout";
+import type { Arranged, GapEdge, GapModes, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockIndexCommand,
-  containerOf,
   gapCommand,
   gapStep,
-  heldBy,
   isDefaultGap,
   isGap,
   itemArrangementCommand,
@@ -49,13 +47,18 @@ import {
   rowRefusal,
   shownColumns,
   shownItemOrder,
-  siblingsOf,
   steppedItems,
   steppedOrder,
   subjectOf,
 } from "@timetoalign/tilie-layout";
-import type { LevelRules, ResizeMode } from "@timetoalign/tilie-writers";
-import { drawingOf, nudgeCommand } from "@timetoalign/tilie-writers";
+import type { DrawingOf, LevelRules, ResizeMode } from "@timetoalign/tilie-writers";
+import {
+  containerOf,
+  drawingOf,
+  heldBy,
+  nudgeCommand,
+  siblingsOf,
+} from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { BandDirection } from "./bands.ts";
 import { bandStepCommand } from "./bands.ts";
@@ -412,7 +415,13 @@ function selectAndFocus(context: KeyContext, address: Address): void {
 function stepSibling(context: KeyContext, back: boolean): boolean {
   const sole = soleOf(context.selection);
   if (!context.onDrawing || sole === null) return false;
-  const siblings = siblingsOf(context.view, sole, context.drawingOf, context.editing);
+  const siblings = siblingsOf(
+    context.view,
+    sole,
+    context.drawingOf,
+    context.editing,
+    context.metrics,
+  );
   if (siblings === null) return false;
   const index = siblings.findIndex((sibling) => sameAddress(sibling, sole));
   const next = siblings[index + (back ? -1 : 1)];
@@ -436,7 +445,7 @@ function goInto(context: KeyContext): boolean | null {
     if (!context.rules.open) return null;
     context.open(target);
   }
-  const [first] = heldBy(context.view, sole, context.drawingOf, context.editing);
+  const [first] = heldBy(context.view, sole, context.drawingOf, context.editing, context.metrics);
   if (first !== undefined) selectAndFocus(context, first);
   return true;
 }
@@ -452,7 +461,9 @@ function goUp(context: KeyContext): boolean {
   const sole = soleOf(context.selection);
   const edited = editedOf(context);
   const container =
-    sole === null ? null : containerOf(context.view, sole, context.drawingOf, context.editing);
+    sole === null
+      ? null
+      : containerOf(context.view, sole, context.drawingOf, context.editing, context.metrics);
   const leaves =
     edited !== null &&
     (context.selection.size === 0 ||

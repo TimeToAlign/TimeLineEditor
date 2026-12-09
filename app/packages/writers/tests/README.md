@@ -831,3 +831,107 @@ the `children` band of `pages` inside the flow-control editor of `score`,
 for `{block: bungroup00, id: nosuch, facet: children}`, which names no
 band, and for any band when the block has no drawing (`drawingOf` gives
 `undefined`).
+
+## Siblings, held elements and containers (`siblings.test.ts`)
+
+`siblingsOf`, `heldBy` and `containerOf` walk the tree the drawing nests as
+the canvas keys do: the shown blocks on the arranger, a block's items (its
+frames and the cards of its ungrouped roots), a frame's member cards, a
+card's bands, a band's elements. They live here, beside the press rules,
+because a band's elements are read through them. The tests read the
+end-to-end workspaces `e2e/fixtures/bundles.tle.json` and
+`e2e/fixtures/groups.tle.json` through core's `readWorkspace` and
+`createStore`, and draw every shown block as the canvas draws it
+(`drawingOf`, the defaults, the workspace's and the manifest's layers, at
+the block's own placement), measured with the schema package's font
+metrics; a hidden block has no drawing. Every expected list is an exact list
+of addresses, derived from the fixtures' stated facts, never from the code's
+output:
+
+- **Blocks by `index`.** Mixed (`bmixed0000`, `a0`), Sonata (`bshared000`,
+  `a1`), Sketches (`bungroup00`, `a2`) and Shared (`btwogroups`, `a3`): the
+  siblings of Sonata are the four in this order, whatever order the
+  workspace lists them in. With Sketches hidden they are Mixed, Sonata and
+  Shared, and the hidden block itself has none.
+- **A block's items in its arrangement's order.** Mixed holds the frames of
+  `group_2` (Facsimile, whose member `page` is the manifest's second root)
+  and `group_1` (Performance, whose first member root `performance` is the
+  third) and the card of its one ungrouped root drawn in a card,
+  `annotations` (`recording` holds the member `excerpt` and has no card of
+  its own): `group_2`, `group_1`, `annotations`'s card. Sketches, with no
+  group, holds the cards of `pages`, `recording` and `score`, in root order.
+  Each item's container is its block.
+- **A frame's member cards top to bottom.** The graphical `order` states the
+  stacking: Mixed's `group_1` holds `score` above `performance`, `group_2`
+  holds `page` above `excerpt`; `gstyled000`'s `group_1` (Edition) holds
+  `score`, `page`, `performance`. A member card's container is its frame.
+- **A card's bands top to bottom.** Of the bands present on `annotations`'s
+  card in Mixed, its markers band (its named timestamps) lies above its
+  regions band; on `score`'s card in Sketches, the conversion maps, markers
+  and flow-control bands follow one another from the top. A band's container
+  is its timeline's card.
+- **A card shared by two frames.** Shared's timeline `t` is a member of `g1`
+  (with `u`) and `g2` (with `v`), one card in each frame, both under the one
+  address `{id: t, part: ["card"]}`. The frame of `g2` holds `t` and `v`
+  whichever editor is open, so the first card Enter selects after opening
+  the group editor is the same as before opening it; the siblings of `t`'s
+  card are `t` and `v` in the group editor of `g2`, `t` and `u` in that of
+  `g1`, and none in the bundle editor, where no frame tells the two cards
+  apart.
+- **No siblings.** The edited element of the innermost editor has none (the
+  frame of `g2` in its group editor), nor has a block while an editor is
+  open.
+
+### A band's elements
+
+A band's elements are the elements a press inside the band selects, read
+with the press rules themselves (`pressedIn`), so the keys and a press never
+disagree. What a press inside the band can hit is every piece the card
+holding the band's timeline line draws (the elements in that card's range,
+and the affordances on its lines) whose bounds (layout's `boundsOf`) lie
+wholly in the band's rectangle, edges included; a cross-section line, which
+runs out of the band to the card's edge, and the card's own rectangle,
+where a press selects the band itself, are not inside. Each piece is
+pressed at the middle of its bounds under the timeline editor of the band's
+timeline. Of what a press selects, an element is kept and a part of one (a
+region's label, a segment's boundary or label, a flow-control element's
+symbol or label) is not: a part is selected for its style, and Tab steps
+from element to element. Each element is listed once, by where its drawing
+in the band starts along the band's timeline, the smallest left edge of its
+pieces (every card draws its timelines along `x`); elements that start
+together keep the order their first pieces are drawn in. Facet by facet:
+
+- **Regions.** `annotations` in Mixed has the regions Verse (`region_1`,
+  from 0 to 4) and Chorus (`region_2`, from 4 to 12) on a line 12 long: a
+  press on a brace selects its region, one on its label the label, a part,
+  so the band holds `region_1`, `region_2`, Verse first, as it starts at 0.
+  Edition's `score` (`gstyled000`) holds its one region `region_1`.
+- **Markers.** `annotations`'s named timestamps `timestamp_1` (origin, at 0)
+  and `timestamp_2` (length, at 12) each draw a wedge and a coordinate
+  label, both of which a press reads up to the timestamp (`ownerOf`): the
+  markers band holds `timestamp_1`, `timestamp_2`. Shared's `t`, whose card
+  is drawn in two frames, holds `timestamp_1` and `timestamp_2` once each.
+- **Conversion maps.** Mixed's `score` has `cmap_1` and `cmap_2`, both
+  spanning its whole line: they start together and keep their drawing
+  order, the manifest's, `cmap_1` then `cmap_2`. Mixed's `excerpt`, the
+  child of `recording`, draws its own `cmap_6` and `recording`'s `cmap_5`,
+  which it inherits; `cmap_5` is not `excerpt`'s, a press on it in
+  `excerpt`'s timeline editor selects nothing, and the band holds `cmap_6`
+  alone.
+- **Children.** Sonata's `recapitulation` holds the children
+  `recapitulation_first` (from 0, 6 long) and `recapitulation_second`
+  (from 6), the latter with its own map `cmap_4` over its whole length; its
+  children band draws the two lines and that map (and `score`'s inherited
+  `cmap_1`, which a press there does not select). A line's drawing starts
+  with its start circle, left of its start, a map at its start, so the band
+  holds `recapitulation_first`, `recapitulation_second`, `cmap_4`.
+- **A band whose elements a press cannot select.** Mixed's `score` draws
+  its flow-control element `jump_1` (a repeat end at 8) as its symbol
+  alone, which a press selects as a part: its flow-control band holds
+  nothing, `[]`, and so does Edition's `score`'s.
+- **Walking them.** In the timeline editor of `annotations` the container
+  of `region_2` is its regions band, and the siblings of `region_1` are
+  `region_1`, `region_2`; the first element the regions band holds, the one
+  Enter selects, is `region_1`. A region holds nothing. Outside the
+  timeline editor of its timeline no band is offered, so `region_1` has no
+  container and no siblings in Mixed's bundle editor.

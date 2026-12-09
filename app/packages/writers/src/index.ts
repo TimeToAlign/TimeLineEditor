@@ -138,6 +138,7 @@ export {
   editorsAt,
   hitAt,
   holdingMatchStamp,
+  insideIn,
   ON_PANE,
   openable,
   ownerOf,
@@ -145,6 +146,8 @@ export {
   RECENTRE,
   resizableOf,
 } from "./selectionRules.ts";
+export type { DrawingOf } from "./siblings.ts";
+export { containerOf, heldBy, siblingsOf } from "./siblings.ts";
 export type { DescriptorSource } from "./source.ts";
 export type { EmbeddedFonts, SvgOptions } from "./svg.ts";
 export { attributeText, descriptorSvg, writeSvg } from "./svg.ts";

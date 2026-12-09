@@ -13,14 +13,20 @@ import {
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
 import {
-  containerOf,
-  type Drawing,
+  containerOf as containerIn,
   type DrawingOf,
-  draw,
-  heldBy,
-  manifestLayer,
-  siblingsOf,
+  drawingOf,
+  heldBy as heldIn,
+  siblingsOf as siblingsIn,
 } from "../src/index.ts";
+
+/** The walk, measured with the schema package's font metrics as the canvas measures it. */
+const siblingsOf = (view: View, address: Address, drawingOf: DrawingOf, editing: Editing | null) =>
+  siblingsIn(view, address, drawingOf, editing, fontMetrics);
+const heldBy = (view: View, address: Address, drawingOf: DrawingOf, editing: Editing | null) =>
+  heldIn(view, address, drawingOf, editing, fontMetrics);
+const containerOf = (view: View, address: Address, drawingOf: DrawingOf, editing: Editing | null) =>
+  containerIn(view, address, drawingOf, editing, fontMetrics);
 
 const MIXED = "bmixed0000";
 const SONATA = "bshared000";
@@ -51,32 +57,13 @@ function hiding(view: View, id: string): View {
   return { ...view, blocks: { ...view.blocks, [id]: { ...block, hidden: true } } };
 }
 
-/** The drawing of each shown block of `view` at its own placement; none for a hidden block. */
+/** The drawing of each shown block of `view` as the canvas draws it (`drawingOf`); none for a hidden block. */
 function drawingsOf(view: View): DrawingOf {
-  const drawn = new Map<string, Drawing>();
   return (id) => {
     const block = view.blocks[id];
-    if (block === undefined || block.hidden === true) return undefined;
-    let drawing = drawn.get(id);
-    if (drawing === undefined) {
-      const { length, spacing, margin, places } = block;
-      drawing = draw(
-        block.manifest,
-        {
-          length,
-          spacing,
-          margin,
-          width: null,
-          height: null,
-          places,
-          arrangement: block.arrangement ?? null,
-        },
-        [manifestLayer(block.manifest)],
-        fontMetrics,
-      );
-      drawn.set(id, drawing);
-    }
-    return drawing;
+    return block === undefined || block.hidden === true
+      ? undefined
+      : drawingOf(block, view.graphical, fontMetrics);
   };
 }
 
@@ -238,12 +225,122 @@ describe("no siblings", () => {
     expect(siblingsOf(view, frame(SHARED, "g2"), drawingOf, groupEditor(SHARED, "g2"))).toBeNull();
     expect(siblingsOf(view, blockOf(SHARED), drawingOf, bundleEditor(SHARED))).toBeNull();
   });
+});
 
-  it("lists no element of a band", () => {
+const timelineEditor = (block: string, timeline: string): Editing => ({
+  target: { block, id: timeline },
+  kind: "timeline",
+});
+const element = (block: string, id: string): Address => ({ block, id });
+
+describe("a band's elements", () => {
+  it("holds the regions Verse and Chorus by their start, without their labels", () => {
     const view = viewOf("bundles");
-    const editing: Editing = { target: { block: MIXED, id: "annotations" }, kind: "timeline" };
-    expect(heldBy(view, band(MIXED, "annotations", "regions"), drawingsOf(view), editing)).toEqual(
-      [],
-    );
+    expect(
+      heldBy(
+        view,
+        band(MIXED, "annotations", "regions"),
+        drawingsOf(view),
+        timelineEditor(MIXED, "annotations"),
+      ),
+    ).toEqual([element(MIXED, "region_1"), element(MIXED, "region_2")]);
+    const groups = viewOf("groups");
+    expect(
+      heldBy(
+        groups,
+        band(STYLED, "score", "regions"),
+        drawingsOf(groups),
+        timelineEditor(STYLED, "score"),
+      ),
+    ).toEqual([element(STYLED, "region_1")]);
+  });
+
+  it("holds each named timestamp once for its wedge and its label", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    expect(
+      heldBy(
+        view,
+        band(MIXED, "annotations", "markers"),
+        drawingOf,
+        timelineEditor(MIXED, "annotations"),
+      ),
+    ).toEqual([element(MIXED, "timestamp_1"), element(MIXED, "timestamp_2")]);
+    expect(
+      heldBy(view, band(SHARED, "t", "markers"), drawingOf, timelineEditor(SHARED, "t")),
+    ).toEqual([element(SHARED, "timestamp_1"), element(SHARED, "timestamp_2")]);
+  });
+
+  it("holds conversion maps that start together in drawing order, never an inherited one", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    expect(
+      heldBy(
+        view,
+        band(MIXED, "score", "conversion_maps"),
+        drawingOf,
+        timelineEditor(MIXED, "score"),
+      ),
+    ).toEqual([element(MIXED, "cmap_1"), element(MIXED, "cmap_2")]);
+    expect(
+      heldBy(
+        view,
+        band(MIXED, "excerpt", "conversion_maps"),
+        drawingOf,
+        timelineEditor(MIXED, "excerpt"),
+      ),
+    ).toEqual([element(MIXED, "cmap_6")]);
+  });
+
+  it("holds the children's lines and the maps drawn on them", () => {
+    const view = viewOf("bundles");
+    expect(
+      heldBy(
+        view,
+        band(SONATA, "recapitulation", "children"),
+        drawingsOf(view),
+        timelineEditor(SONATA, "recapitulation"),
+      ),
+    ).toEqual([
+      element(SONATA, "recapitulation_first"),
+      element(SONATA, "recapitulation_second"),
+      element(SONATA, "cmap_4"),
+    ]);
+  });
+
+  it("holds nothing where a press selects only parts", () => {
+    const view = viewOf("bundles");
+    expect(
+      heldBy(
+        view,
+        band(MIXED, "score", "flow_control"),
+        drawingsOf(view),
+        timelineEditor(MIXED, "score"),
+      ),
+    ).toEqual([]);
+    const groups = viewOf("groups");
+    expect(
+      heldBy(
+        groups,
+        band(STYLED, "score", "flow_control"),
+        drawingsOf(groups),
+        timelineEditor(STYLED, "score"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("walks the regions in the timeline editor alone", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    const editing = timelineEditor(MIXED, "annotations");
+    const regions = band(MIXED, "annotations", "regions");
+    const verse = element(MIXED, "region_1");
+    const chorus = element(MIXED, "region_2");
+    expect(containerOf(view, chorus, drawingOf, editing)).toEqual(regions);
+    expect(siblingsOf(view, verse, drawingOf, editing)).toEqual([verse, chorus]);
+    expect(heldBy(view, regions, drawingOf, editing)[0]).toEqual(verse);
+    expect(heldBy(view, verse, drawingOf, editing)).toEqual([]);
+    expect(containerOf(view, verse, drawingOf, bundleEditor(MIXED))).toBeNull();
+    expect(siblingsOf(view, verse, drawingOf, bundleEditor(MIXED))).toBeNull();
   });
 });

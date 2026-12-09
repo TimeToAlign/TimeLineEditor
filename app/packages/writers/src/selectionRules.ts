@@ -66,6 +66,29 @@ export interface PressedBlock {
   };
 }
 
+const NO_ELEMENTS: ReadonlySet<string> = new Set();
+
+/**
+ * The keys of the drawn addresses of block `block`, drawn as `drawing`, that
+ * lie inside the edited element of `editing`, the innermost open editor
+ * (layout's `insideOf`, with the root that editor raises): every drawn
+ * address on the arranger, none in another block's editor.
+ */
+export function insideIn(
+  block: Block,
+  drawing: Drawing,
+  editing: Editing | null,
+): ReadonlySet<string> {
+  const edited = editing === null ? null : addressParts(editing.target);
+  if (edited !== null && edited.block !== block.id) return NO_ELEMENTS;
+  return insideOf(
+    block.manifest,
+    drawing,
+    edited === null ? null : (edited.element?.id ?? null),
+    raisedRoot(block, editing),
+  );
+}
+
 /** What a pointer or key target on the canvas is, read once from its event. */
 export interface Pressed {
   /** The block node it lies in; `undefined` off every block. */

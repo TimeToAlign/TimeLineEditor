@@ -228,8 +228,6 @@ export {
   steppedOrder,
 } from "./reorder.ts";
 export type { WedgeCorner } from "./rotation.ts";
-export type { DrawingOf } from "./siblings.ts";
-export { containerOf, heldBy, siblingsOf } from "./siblings.ts";
 export type { Box, Guide } from "./snap.ts";
 export { snap } from "./snap.ts";
 export type { Span } from "./stacks.ts";

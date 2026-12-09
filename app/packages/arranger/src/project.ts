@@ -11,8 +11,13 @@ import {
   shownBlocksInOrder,
 } from "@timetoalign/tilie-core";
 import type { PaneSource } from "@timetoalign/tilie-layout";
-import { insideOf, raisedRoot } from "@timetoalign/tilie-layout";
-import { blockPlaces, descriptorsOf, drawingOf, nodePosition } from "@timetoalign/tilie-writers";
+import {
+  blockPlaces,
+  descriptorsOf,
+  drawingOf,
+  insideIn,
+  nodePosition,
+} from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
 import { BLOCK_ROLE_DESCRIPTION, blockName } from "./blockName.ts";
 import type { BlockNode } from "./node.ts";
@@ -81,14 +86,7 @@ export function project(
     const drawing = drawingOf(block, view.graphical, metrics, undefined, pane);
     const position = places.get(block.id) ?? nodePosition(block, drawing);
     const outside = edited !== null && edited.block !== block.id;
-    const inside = outside
-      ? NO_ELEMENTS
-      : insideOf(
-          block.manifest,
-          drawing,
-          edited === null ? null : (edited.element?.id ?? null),
-          raisedRoot(block, editing),
-        );
+    const inside = insideIn(block, drawing, editing);
     const selected = isSelected(selection, { block: block.id });
     const selectedElements = elements.get(block.id) ?? NOTHING;
     const prior = before.get(block.id);
