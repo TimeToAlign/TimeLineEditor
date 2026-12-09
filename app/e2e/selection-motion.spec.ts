@@ -189,6 +189,16 @@ test.describe("the selection", () => {
     expect(await selection(page)).toEqual([first]);
   });
 
+  test("Selection on opening", async ({ page }) => {
+    await select(page, []);
+    expect(await selection(page)).toEqual([]);
+    await openSettled(page, { block: SHARED, id: "take_2" });
+    expect(await editing(page)).toEqual([
+      { target: { block: SHARED, id: "take_2" }, kind: "timeline" },
+    ]);
+    expect(await selection(page)).toEqual([card("take_2")]);
+  });
+
   test("a click outside the edited element deselects; Shift keeps the selection", async ({
     page,
   }) => {
