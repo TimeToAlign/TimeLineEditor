@@ -87,7 +87,8 @@ test("Tab with nothing selected", async ({ page }) => {
   expect(await selection(page)).toEqual([]);
 });
 
-test("Into a block", async ({ page }) => {
+/** Enter on Mixed opens its bundle editor and selects its first item, not the block. */
+async function intoMixed({ page }: { page: Page }): Promise<void> {
   await open(page, "bundles");
   await selectAndFocus(page, { block: BUNDLES.mixed });
   await page.keyboard.press("Enter");
@@ -96,6 +97,48 @@ test("Into a block", async ({ page }) => {
     .toEqual([{ target: { block: BUNDLES.mixed }, kind: "bundle" }]);
   // Mixed's items in its arrangement's order: the frame of Facsimile first.
   await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: "group_2" }]);
+}
+
+test("Into a block", intoMixed);
+
+test("Selection on opening by Enter", intoMixed);
+
+/** The blocks Tab selects one after the other from `from`, `presses` times. */
+async function tabbed(page: Page, from: string, presses: number): Promise<(string | undefined)[]> {
+  await selectAndFocus(page, { block: from });
+  const reached: (string | undefined)[] = [];
+  for (let press = 0; press < presses; press += 1) {
+    const before = await selection(page);
+    await page.keyboard.press("Tab");
+    await expect.poll(() => selection(page)).not.toEqual(before);
+    const [selected] = await selection(page);
+    reached.push(selected?.block);
+  }
+  return reached;
+}
+
+test("The blocks of a workspace", async ({ page }) => {
+  await open(page, "bundles");
+  // Mixed (a0), then Sonata (a1), Sketches (a2) and Shared (a3).
+  expect(await tabbed(page, BUNDLES.mixed, 3)).toEqual([
+    BUNDLES.shared,
+    BUNDLES.ungrouped,
+    BUNDLES.twoGroups,
+  ]);
+});
+
+test("A hidden block", async ({ page }) => {
+  await open(page, "bundles");
+  expect(
+    await page.evaluate(
+      (block) =>
+        window.__tilie
+          .store()
+          .dispatch({ type: "set", changes: [{ target: { block }, values: { hidden: true } }] }),
+      BUNDLES.ungrouped,
+    ),
+  ).toBeNull();
+  expect(await tabbed(page, BUNDLES.mixed, 2)).toEqual([BUNDLES.shared, BUNDLES.twoGroups]);
 });
 
 test("Enter on a button in the canvas", async ({ page }) => {
