@@ -11,7 +11,7 @@
  * every part through context.
  */
 import type { Viewport } from "@timetoalign/tilie-arranger";
-import { Canvas, isTextInput, KEYS, Pane, within } from "@timetoalign/tilie-arranger";
+import { Canvas, KEYS, Pane, within } from "@timetoalign/tilie-arranger";
 import type { Health, Server } from "@timetoalign/tilie-client";
 import { connect } from "@timetoalign/tilie-client";
 import type {
@@ -69,7 +69,14 @@ import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
 import type ShortcutsDialog from "./ShortcutsDialog.svelte";
 import { ServerWarnings } from "./serverWarnings.ts";
 import type { ShortcutName } from "./shortcuts.ts";
-import { editorShortcuts, MAC, presses, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
+import {
+  editorShortcuts,
+  keepsKey,
+  MAC,
+  presses,
+  SHORTCUT_NAMES,
+  shortcutGroups,
+} from "./shortcuts.ts";
 import type TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
 import { bandsOf, boxesOf, installTestHook, TEST_HOOK } from "./testHook.ts";
@@ -411,14 +418,14 @@ const SHORTCUT_GROUPS = shortcutGroups(SHORTCUTS, KEYS, MAC);
 /**
  * The shortcuts, wherever the focus is in their scope outside a dialog:
  * open, save and save as (the browser's own actions prevented), and undo,
- * redo and find except in a text field, where the browser's own undo
- * applies and / is typed.
+ * redo except in a form control, where the browser's own undo applies,
+ * and find except in a text field, where / is typed (`keepsKey`).
  */
 function onkeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
   if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
   const name = SHORTCUT_NAMES.find((each) => presses(SHORTCUTS[each].keys, event));
-  if (name === undefined || (!SHORTCUTS[name].inText && isTextInput(event.target))) return;
+  if (name === undefined || keepsKey(name, SHORTCUTS[name], event.target)) return;
   event.preventDefault();
   ACTIONS[name]();
 }

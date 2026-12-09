@@ -515,6 +515,21 @@ case, exactly the combination's modifiers held, kept in the test as the
 oracle) answers. The cases are built from the table, so an entry added
 later is covered without a new line.
 
+**Which focus keeps a shortcut's key** (`keepsKey(name, shortcut,
+target)`): Find's / is kept only by a text field (`isTextField`): an
+`input` of type `text`, `search`, `url`, `tel`, `email`, `password` or
+`number`, a `textarea` and an editable element (jsdom does not compute
+`isContentEditable`, so the test sets it to `true` on a `div` with
+`contenteditable="true"`) keep it; an `input` of type `checkbox`, `radio`
+and `button`, a `button`, a `select`, a plain `div` and no target
+(`null`) do not, so / moves the focus into Find from a checkbox of the
+inspector. Undo and Redo are kept, as before, by every `input`,
+`textarea`, `select` and editable element (`isTextInput`): by the
+checkbox, the radio button, the `input` of type `button` and the
+`select` as by the text fields, and not by the `button`, the `div` or no
+target. Open, Save and
+Save as are never kept: `false` for every target above.
+
 **The Edit menu's items** (`editMenuItems`, a pure function of whether the
 innermost level can undo and redo and whether an editor is open) are
 Undo with the label and keys of the table's Undo, Redo likewise, then

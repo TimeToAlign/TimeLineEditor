@@ -7,7 +7,14 @@
 import { KEYS, keyLabels } from "@timetoalign/tilie-arranger";
 import { describe, expect, it, vi } from "vitest";
 import { editMenuItems } from "../src/editMenu.ts";
-import { editorShortcuts, presses, SHORTCUT_NAMES, shortcutGroups } from "../src/shortcuts.ts";
+import {
+  editorShortcuts,
+  isTextField,
+  keepsKey,
+  presses,
+  SHORTCUT_NAMES,
+  shortcutGroups,
+} from "../src/shortcuts.ts";
 
 describe("editorShortcuts", () => {
   it("states each shortcut's keys, group, description and place in a text field", () => {
@@ -228,5 +235,78 @@ describe("editMenuItems", () => {
       [[true], [false]],
       1,
     ]);
+  });
+});
+
+describe("keepsKey", () => {
+  /** An `input` of `type`. */
+  function input(type: string): HTMLInputElement {
+    const element = document.createElement("input");
+    element.type = type;
+    return element;
+  }
+
+  /** An editable `div`, its `isContentEditable` set since jsdom does not compute it. */
+  function editable(): HTMLElement {
+    const element = document.createElement("div");
+    element.setAttribute("contenteditable", "true");
+    Object.defineProperty(element, "isContentEditable", { value: true });
+    return element;
+  }
+
+  const fields: [string, EventTarget][] = [
+    ...["text", "search", "url", "tel", "email", "password", "number"].map(
+      (type): [string, EventTarget] => [`input ${type}`, input(type)],
+    ),
+    ["textarea", document.createElement("textarea")],
+    ["editable div", editable()],
+  ];
+  const controls: [string, EventTarget][] = [
+    ["input checkbox", input("checkbox")],
+    ["input radio", input("radio")],
+    ["input button", input("button")],
+    ["select", document.createElement("select")],
+  ];
+  const others: [string, EventTarget | null][] = [
+    ["button", document.createElement("button")],
+    ["div", document.createElement("div")],
+    ["null", null],
+  ];
+  const shortcuts = editorShortcuts(false);
+
+  it("keeps Find's / in a text field and nowhere else", () => {
+    for (const [name, target] of fields) {
+      expect([name, isTextField(target), keepsKey("find", shortcuts.find, target)]).toEqual([
+        name,
+        true,
+        true,
+      ]);
+    }
+    for (const [name, target] of [...controls, ...others]) {
+      expect([name, isTextField(target), keepsKey("find", shortcuts.find, target)]).toEqual([
+        name,
+        false,
+        false,
+      ]);
+    }
+  });
+
+  it("keeps Undo and Redo in every form control, as before", () => {
+    for (const each of ["undo", "redo"] as const) {
+      for (const [name, target] of [...fields, ...controls]) {
+        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, true]);
+      }
+      for (const [name, target] of others) {
+        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, false]);
+      }
+    }
+  });
+
+  it("never keeps Open, Save and Save as", () => {
+    for (const each of ["open", "save", "saveAs"] as const) {
+      for (const [name, target] of [...fields, ...controls, ...others]) {
+        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, false]);
+      }
+    }
   });
 });

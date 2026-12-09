@@ -5,7 +5,7 @@
  */
 
 import type { KeyRow } from "@timetoalign/tilie-arranger";
-import { keyLabels } from "@timetoalign/tilie-arranger";
+import { isTextInput, keyLabels } from "@timetoalign/tilie-arranger";
 
 /** Whether the page runs on a Mac, whose keyboards name the modifiers by symbols. */
 export const MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -107,6 +107,44 @@ export function presses(
       event.altKey === parts.includes("Alt")
     );
   });
+}
+
+/** The types of an `input` that text is typed into, where / types a /. */
+const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
+  "text",
+  "search",
+  "url",
+  "tel",
+  "email",
+  "password",
+  "number",
+]);
+
+/**
+ * Whether `target` is a text field: an `input` of a type text is typed into
+ * (`TEXT_INPUT_TYPES`), a `textarea` or an editable element; a checkbox, a
+ * radio button, a button or a `select` is none.
+ */
+export function isTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(target.type);
+  return target instanceof HTMLTextAreaElement || target.isContentEditable === true;
+}
+
+/**
+ * Whether the focused `target` keeps the key of the shortcut `name` for
+ * itself: none for a shortcut applying in text (`inText`); Find's / in a
+ * text field (`isTextField`) alone; any other shortcut in any form control
+ * (`isTextInput`: every `input`, `textarea`, `select` and editable
+ * element), where the browser's own undo and redo apply.
+ */
+export function keepsKey(
+  name: ShortcutName,
+  shortcut: Pick<Shortcut, "inText">,
+  target: EventTarget | null,
+): boolean {
+  if (shortcut.inText) return false;
+  return name === "find" ? isTextField(target) : isTextInput(target);
 }
 
 /** One line of the list of shortcuts: the labels of its keys and what they do. */

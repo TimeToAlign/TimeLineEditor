@@ -17,6 +17,9 @@ import {
   fixtureText,
   OPENED_JOURNAL,
   open,
+  panel,
+  select,
+  tab,
   viewportOf,
 } from "./support.ts";
 
@@ -87,6 +90,26 @@ test("Reaching Find by its key", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(field(page)).toHaveValue("");
   await expect(arranger(page)).toBeFocused();
+});
+
+test("/ on a checkbox of the inspector", async ({ page }) => {
+  await open(page, "bundles");
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "/")
+        (window as unknown as { slash: boolean }).slash = event.defaultPrevented;
+    });
+  });
+  await select(page, [{ block: BUNDLES.mixed, id: "score" }]);
+  await page.getByRole("button", { name: "Open inspector" }).click();
+  await tab(page, "Properties").click();
+  const box = (await panel(page, "Properties")).getByRole("checkbox", { disabled: false }).first();
+  await box.focus();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("/");
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("");
+  expect(await page.evaluate(() => (window as unknown as { slash: boolean }).slash)).toBe(true);
 });
 
 test("/ in a text field", async ({ page }) => {

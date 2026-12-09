@@ -3330,7 +3330,13 @@ groups", empty, and the keydown reaches the window with its default
 prevented (the browser's own find never opens); Escape leaves the field
 empty and the arranger focused. */ in a text field*: in the open field
 "Workspace name", / is typed into it (its value gains "/") and the focus
-stays there. *Two blocks with a Performance*: "perf" lists exactly
+stays there. */ on a checkbox of the inspector* (the requirement's
+"pressed while the focus lies in no text field"; a checkbox, radio button
+or `select` is no text field): with the timeline `score` of Mixed
+selected, the inspector opened and the first enabled checkbox of its
+Properties tab focused, / moves
+the focus into the field, empty, and the keydown reaches the window with
+its default prevented. *Two blocks with a Performance*: "perf" lists exactly
 `[["Mixed", ["Performance, group", "Performance, root timeline"]],
 ["Shared", ["Performance, group", "Performance, root timeline"]]]`, the
 blocks in drawing order and the group before the timeline (ties of name
