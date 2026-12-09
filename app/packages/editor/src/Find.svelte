@@ -26,6 +26,8 @@ interface Props {
 let { view, onchoose, onleave }: Props = $props();
 
 const LABEL = "Find timelines and groups";
+/** What an entry of a hidden block states after its kind. */
+const HIDDEN = " Its block is hidden.";
 const id = $props.id();
 let text = $state("");
 let open = $state(false);
@@ -200,8 +202,9 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
                 if (event.button === 0) choose(index);
               }}
             >
-              <span class="name">{entry.label}</span><span class="kind">, {kindOf(entry)}</span
-              >{#if found.hidden}<span class="reason"> Its block is hidden.</span>{/if}
+              <span class="name">{entry.label}</span><span class="kind"
+                >, {kindOf(entry)}{found.hidden ? HIDDEN : ""}</span
+              >
             </div>
           {/each}
         </div>
@@ -290,8 +293,7 @@ const keepFocus: Attachment<HTMLElement> = (element) => {
     background: none;
   }
 
-  .kind,
-  .reason {
+  .kind {
     color: var(--tilie-text-muted);
   }
 
