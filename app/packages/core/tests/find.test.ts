@@ -146,8 +146,8 @@ describe("editorsDownTo and foundSelection", () => {
     ]);
     expect(foundSelection(view, score)).toEqual({ block: MIXED, id: "score", part: ["card"] });
     expect(editorsDownTo(view, { block: SHARED, id: "t" })?.at(-1)).toEqual({
-      pressed: { block: SHARED, id: "g2" },
-      target: { block: SHARED, id: "g2" },
+      pressed: { block: SHARED, id: "g1" },
+      target: { block: SHARED, id: "g1" },
       kind: "group",
     });
   });

@@ -8,7 +8,7 @@
 import { compareCodePoints } from "../json.ts";
 import type { Facet, OwnerAddress } from "../manifest/address.ts";
 import { BUNDLE_ADDRESS, bandAddress, cardAddress, idAddress } from "../manifest/address.ts";
-import { holdingOf, placedCards } from "../manifest/containers.ts";
+import { placedCards } from "../manifest/containers.ts";
 import { locateTimeline, timelinesInOrder } from "../manifest/tree.ts";
 import type { Manifest } from "../manifest/types.ts";
 import type { Address } from "./address.ts";
@@ -118,7 +118,7 @@ export interface EditorStep {
  * first, the last being that level: for a group's frame, and for the card
  * of a root or virtual timeline that no group lists, the bundle editor of
  * its block; for a member's card, the group editor of the first group
- * listing it (its first frame in drawing order), inside the bundle editor;
+ * listing it in the manifest's order of groups, inside the bundle editor;
  * for a child that no group lists, the children editor of its parent,
  * entered through the parent's timeline editor at the level that shows the
  * parent. `null` for an address naming no group or timeline of a block.
@@ -133,9 +133,8 @@ export function editorsDownTo(view: View, address: Address): readonly EditorStep
   };
   const bundle = step(BUNDLE_ADDRESS, "bundle");
   if (manifest.groups.some((group) => group.id === id)) return [bundle];
-  const frame = placedCards(manifest, id).find((card) => holdingOf(card) === "frame");
-  const group = frame?.holder?.address.id;
-  if (group !== undefined) return [bundle, step(idAddress(group), "group")];
+  const group = manifest.groups.find((candidate) => candidate.members.includes(id));
+  if (group !== undefined) return [bundle, step(idAddress(group.id), "group")];
   if ((manifest.virtual_timelines ?? []).some((virtual) => virtual.id === id)) return [bundle];
   const located = locateTimeline(manifest, id);
   if (located === undefined) return null;

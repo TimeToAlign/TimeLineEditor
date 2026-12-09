@@ -7498,9 +7498,9 @@ its card; the ungrouped child `page_1` of Sketches by the bundle editor, the tim
 children band `{block, id: "pages", facet: "children"}`, target `{block, id: "pages"}`), selecting
 `{block, id: "page_1"}`; the child `exposition_first` of Sonata by the bundle editor, the group
 editor of `group_1`, then the timeline and the children editor of `exposition`; the root `t` of
-Shared, member of both groups, by the group editor of `g2`, whose frame the drawing draws first
-(item order puts `g2` before `g1`, though the manifest lists `g1` first); an ID no block holds
-gives `null`.
+Shared, member of both groups, by the group editor of `g1`, the first group listing it in the
+manifest's order of groups, though the drawing draws the frame of `g2` first (item order puts `g2`
+before `g1`); an ID no block holds gives `null`.
 
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
