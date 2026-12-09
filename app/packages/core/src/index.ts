@@ -83,6 +83,7 @@ export {
 export { affectedBy, prepareAffected } from "./manifest/affected.ts";
 export type {
   AncestorCardRef,
+  BlockKind,
   CardPlace,
   ContainerDescriptor,
   ContainerKind,
@@ -96,6 +97,7 @@ export type {
   Places,
 } from "./manifest/containers.ts";
 export {
+  blockKind,
   CARD_PLACE_MEMBERS,
   CONTAINERS,
   containersOf,

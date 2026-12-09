@@ -1,9 +1,10 @@
 /**
- * What a block is heard as: its accessible name, which follows its derived kind, and the help
- * text naming the keys that act on it now. Pure functions of the block and the canvas's rules.
+ * What a block is heard as: its accessible name, which follows its kind (core's `blockKind`),
+ * and the help text naming the keys that act on it now. Pure functions of the block and the canvas's rules.
  */
 
 import type { Block } from "@timetoalign/tilie-core";
+import { blockKind } from "@timetoalign/tilie-core";
 
 /** What a bundle is called that has neither a `name` nor an `id`. */
 const ANONYMOUS_BUNDLE = "Anonymous bundle";
@@ -12,20 +13,17 @@ const ANONYMOUS_BUNDLE = "Anonymous bundle";
 export const BLOCK_ROLE_DESCRIPTION = "block";
 
 /**
- * The accessible name of `block`, by its derived kind: of the kind timeline (one root, no
- * groups, anonymous) its root's `name`, else its id; of the kind group (one group, anonymous)
- * its group's `name`, else its id; a bundle its manifest's `name`, else its `id`, else
- * "Anonymous bundle".
+ * The accessible name of `block`, by its kind (`blockKind`): of the kind timeline its root's
+ * `name`, else its id; of the kind group its group's `name`, else its id; a bundle its
+ * manifest's `name`, else its `id`, else "Anonymous bundle".
  */
 export function blockName(block: Block): string {
   const { manifest } = block;
-  const anonymous = manifest.name == null && manifest.id == null;
-  const [root, ...otherRoots] = manifest.timelines;
-  if (anonymous && root !== undefined && otherRoots.length === 0 && manifest.groups.length === 0) {
-    return root.name ?? root.id;
-  }
-  const [group, ...otherGroups] = manifest.groups;
-  if (anonymous && group !== undefined && otherGroups.length === 0) return group.name ?? group.id;
+  const kind = blockKind(manifest);
+  const [root] = manifest.timelines;
+  const [group] = manifest.groups;
+  if (kind === "timeline" && root !== undefined) return root.name ?? root.id;
+  if (kind === "group" && group !== undefined) return group.name ?? group.id;
   return manifest.name ?? manifest.id ?? ANONYMOUS_BUNDLE;
 }
 

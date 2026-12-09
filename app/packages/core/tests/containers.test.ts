@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContainerRef, PlaceKey, Places } from "../src/manifest/containers.ts";
 import {
+  blockKind,
   CARD_PLACE_MEMBERS,
   CONTAINER_KINDS,
   CONTAINERS,
@@ -452,5 +453,24 @@ describe("ancestor cards", () => {
       false,
     ]);
     for (const root of ["sonata", "session", "page"]) expect(bands.has(root)).toBe(false);
+  });
+});
+
+describe("the block kind", () => {
+  it("is derived from the manifest's name, id, roots and groups", () => {
+    const mixed = load(MIXED);
+    const { id: _id, ...unidentified } = mixed;
+    const anonymous = { ...unidentified, name: null };
+    const [root] = mixed.timelines;
+    const [group] = mixed.groups;
+    if (root === undefined || group === undefined)
+      throw new Error("bundle_mixed has a root and a group");
+    expect(mixed.groups).toHaveLength(2);
+    expect(blockKind(mixed)).toBe("bundle");
+    expect(blockKind({ ...anonymous, timelines: [root], groups: [] })).toBe("timeline");
+    expect(blockKind({ ...anonymous, groups: [group] })).toBe("group");
+    expect(blockKind(anonymous)).toBe("bundle");
+    expect(blockKind({ ...anonymous, timelines: [], groups: [] })).toBe("bundle");
+    expect(blockKind({ ...anonymous, id: "m", timelines: [root], groups: [] })).toBe("bundle");
   });
 });

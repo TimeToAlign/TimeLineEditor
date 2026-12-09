@@ -43,6 +43,20 @@ export const CONTAINER_LEVELS = {
 /** The semantic level represented by a container kind. */
 export type ContainerLevel = (typeof CONTAINER_LEVELS)[ContainerKind];
 
+/** The kinds a block is shown as: what its manifest holds, never a stored state. */
+export type BlockKind = "timeline" | "group" | "bundle";
+
+/**
+ * The kind of the block holding `manifest`, derived from its content and never stored: an
+ * anonymous manifest (neither `name` nor `id`) holding one root and no groups is of the kind
+ * timeline, one holding one group of the kind group, every other manifest of the kind bundle.
+ */
+export function blockKind(manifest: Manifest): BlockKind {
+  if (manifest.name != null || manifest.id != null) return "bundle";
+  if (manifest.timelines.length === 1 && manifest.groups.length === 0) return "timeline";
+  return manifest.groups.length === 1 ? "group" : "bundle";
+}
+
 /**
  * How a card is held: by the block (an ungrouped root), by a frame (a group member), or by the
  * block behind a frame (an ancestor card, which has no place).

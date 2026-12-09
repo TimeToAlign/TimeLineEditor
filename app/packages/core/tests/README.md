@@ -2231,6 +2231,18 @@ string form is `addressKey`, and nothing splits or composes an ID.
     `timestamp_3` resolves to `timestamp` with its owner `allegro_default`
     (`indexOf(manifest).owners`).
 
+18. **The block kind** (`blockKind`), derived from the manifest and never
+    stored: an anonymous manifest (neither `name` nor `id`) holding one root
+    and no groups is of the kind timeline, one holding one group of the kind
+    group, every other of the kind bundle. On `bundle_mixed` (named, two
+    groups): bundle; anonymous with its first root alone and no groups:
+    timeline; anonymous with its first group alone: group, its roots
+    whatever they are; anonymous with both its groups: bundle; anonymous
+    with no root and no group: bundle; given an `id` with its first root
+    alone and no groups: bundle. What would be wrong: a kind read from
+    anything but the manifest's content, or a named manifest taken for a
+    timeline or a group.
+
 ## Commands (`commands.test.ts`)
 
 There are four commands, each aimed at **addresses**, objects read by
