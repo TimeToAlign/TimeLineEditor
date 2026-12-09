@@ -3317,3 +3317,46 @@ open. Before the shots both faces are forced to load and the face check above
 must hold, so no baseline holds text laid out with a stand-in font. The
 baselines are made and checked only in the pinned container (`pnpm
 e2e:visual:update`, `pnpm e2e:visual`).
+
+**`find.spec.ts`** (Chromium) proves Find in the header on `bundles`, one
+test per scenario of the requirements, named after it. The list's groups
+are read as each block's name (the group's `aria-labelledby`) and its
+options' texts, "<name>, <kind>", the kind "group", "root timeline",
+"virtual timeline" or "child timeline of <parent>", a hidden block's
+option followed by " Its block is hidden.". *Reaching Find by its key*:
+with the arranger focused, / focuses the field "Find timelines and
+groups", empty, and the keydown reaches the window with its default
+prevented (the browser's own find never opens); Escape leaves the field
+empty and the arranger focused. */ in a text field*: in the open field
+"Workspace name", / is typed into it (its value gains "/") and the focus
+stays there. *Two blocks with a Performance*: "perf" lists exactly
+`[["Mixed", ["Performance, group", "Performance, root timeline"]],
+["Shared", ["Performance, group", "Performance, root timeline"]]]`, the
+blocks in drawing order and the group before the timeline (ties of name
+broken by ID: `group_1` before `performance`, `g1` before `u`). *Children
+of the same name*: "first theme" lists exactly `[["Sonata", ["First
+theme, child timeline of Exposition", "First theme, child timeline of
+Recapitulation", "First theme, child timeline of Take 1"]]]` (by ID:
+`exposition_first`, `recapitulation_first`, `take_1_first`). *Nothing
+found*: "xyz" shows no option and the text "No timeline or group matches
+'xyz'.". *A hidden block*: Sketches hidden by one `set` of `{hidden: true}` on
+the block, "pages" lists exactly `[["Sketches", ["Pages, root timeline Its
+block is hidden."]]]`, the option `aria-disabled="true"`; ArrowDown makes
+no option active (`aria-activedescendant` absent) and Enter opens
+nothing. *A member of a group*: "score" lists Score under Mixed; choosing
+it leaves exactly the bundle editor of Mixed and the group editor of
+`group_1` (Performance) open, in that order. *Choosing a group*: with the
+bundle editor of Sonata and the timeline editor of `take_2` open, clicking
+the group Performance under Mixed leaves exactly the bundle editor of
+Mixed open, the journal its 4 entries (the Sonata editors closed as Done
+change nothing), the selection exactly `[{block: "bmixed0000", id:
+"group_1"}]`, the arranger focused, and the viewport exactly the one
+`centringViewport` gives for the frame of `group_1` with that editor open,
+the arranger's size and the pane at it. *Choosing a member by the
+keyboard*: / then "score", ArrowDown as many times as Mixed's Score is
+places down the list (1 + its index), Enter: the bundle editor of Mixed
+and the group editor of `group_1` are open, stacked, and the selection is
+exactly the card `[{block: "bmixed0000", id: "score", part: ["card"]}]`.
+*Choosing an ungrouped root*: clicking Pages under Sketches leaves exactly
+the bundle editor of Sketches open and the selection the card
+`[{block: "bungroup00", id: "pages", part: ["card"]}]`.
