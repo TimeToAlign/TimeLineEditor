@@ -464,7 +464,9 @@ function goInto(context: KeyContext): boolean | null {
  * is the innermost editor's edited element, where that element is selected or where nothing is
  * selected in an editor, the innermost editor closes as Done and its edited element is selected.
  * Where the selection has no container (a block on the arranger, no selection on the arranger,
- * several selected, an element the walk does not reach) the key is left to the browser.
+ * several selected, an element the walk does not reach) the key is taken and nothing changes, so
+ * that Svelte Flow, whose selection keys include Enter with Shift held, never selects the focused
+ * node beside the selection.
  */
 function goUp(context: KeyContext): boolean {
   if (!context.onDrawing) return false;
@@ -484,8 +486,7 @@ function goUp(context: KeyContext): boolean {
     selectAndFocus(context, edited);
     return true;
   }
-  if (container === null) return false;
-  selectAndFocus(context, container);
+  if (container !== null) selectAndFocus(context, container);
   return true;
 }
 

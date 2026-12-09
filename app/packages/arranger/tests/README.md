@@ -6398,8 +6398,12 @@ focus on, presses the focused button).
   `exposition_first`, the first child. What would be wrong: Shift+Enter
   taken and doing nothing, as when the child had no container.
 - **Shift+Enter without a container.** On the arranger, Shift+Enter on a
-  selected block, or with nothing selected, is not taken: no container
-  exists, so the key is left to the browser and nothing changes.
+  selected block, or with nothing selected, is taken and changes nothing:
+  no container exists, the selection stays as it was, no editor opens or
+  closes and no block is focused. What would be wrong: the key passed on,
+  where Svelte Flow, whose selection keys include Enter with Shift held,
+  would mark the focused block's node selected while the selection stays
+  unchanged.
 - **Enter on a card shared by two frames.** On `bundles.tle.json`, in the
   group editor of Shared's (`btwogroups`) `g1`, Enter on the card of `t`
   (a member of `g1` and `g2`) opens the timeline editor of `t` and selects

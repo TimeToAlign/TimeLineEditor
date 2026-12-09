@@ -3539,7 +3539,13 @@ editors stay open, the children editor innermost. *Shift+Enter from a
 child*: in the same children editor with First theme selected, Shift+Enter
 closes the children editor as Done, so only the timeline editor of
 Exposition stays open, and selects the children editor's edited element,
-`{block: "bshared000", id: "exposition"}`. *The blocks of a workspace*: from Mixed
+`{block: "bshared000", id: "exposition"}`. *Shift+Enter with nothing
+selected*: on the arranger with nothing selected and the keyboard focus on
+Sonata's node, Shift+Enter leaves the selection exactly `[]`, opens no
+editor, keeps the focus on Sonata's node and leaves no node with Svelte
+Flow's `selected` class (`selectedNodes` is `[]`); the key taken by the
+canvas never reaches Svelte Flow's own selection keys, which include Enter
+with Shift held. *The blocks of a workspace*: from Mixed
 selected and focused, Tab three times selects Sonata (`bshared000`),
 Sketches (`bungroup00`) and Shared (`btwogroups`), the blocks in `index`
 order. *A hidden block*: Sketches hidden by one `set` of `{hidden:

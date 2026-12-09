@@ -596,10 +596,10 @@ describe("walking the drawing by keys", () => {
     });
   });
 
-  it("leaves Shift+Enter to the browser where the selection has no container", () => {
+  it("takes Shift+Enter and changes nothing where the selection has no container", () => {
     for (const selected of [[{ block: A }], []]) {
       expect(press(storeIn(null), selected, SHIFT_ENTER)).toEqual({
-        taken: false,
+        taken: true,
         selection: selectionOf(selected),
         focused: [],
         editing: [],

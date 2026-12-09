@@ -17,6 +17,7 @@ import {
   node,
   open,
   select,
+  selectedNodes,
   viewportOf,
 } from "./support.ts";
 
@@ -383,6 +384,18 @@ test("Shift+Enter from a child", async ({ page }) => {
   await page.keyboard.press("Shift+Enter");
   await expect.poll(() => editing(page)).toEqual([{ target: EXPOSITION, kind: "timeline" }]);
   await expect.poll(() => selection(page)).toEqual([EXPOSITION]);
+});
+
+test("Shift+Enter with nothing selected", async ({ page }) => {
+  await open(page, "bundles");
+  await select(page, []);
+  await node(page, SONATA).focus();
+  expect(await focusedNode(page)).toBe(SONATA);
+  await page.keyboard.press("Shift+Enter");
+  expect(await selection(page)).toEqual([]);
+  expect(await editing(page)).toEqual([]);
+  expect(await focusedNode(page)).toBe(SONATA);
+  expect(await selectedNodes(page)).toEqual([]);
 });
 
 test("The keys that walk the selection", async ({ page }) => {
