@@ -29,9 +29,11 @@ function focusInCanvas(page: Page): Promise<boolean> {
 
 /** Select `address` alone through the hook and put the keyboard focus on its block. */
 async function selectAndFocus(page: Page, address: Address): Promise<void> {
+  const { block } = address;
+  if (block === undefined) throw new Error("the address names no block");
   await select(page, [address]);
-  await node(page, address.block).focus();
-  expect(await focusedNode(page)).toBe(address.block);
+  await node(page, block).focus();
+  expect(await focusedNode(page)).toBe(block);
 }
 
 /** Open the editors of `targets` one after the other through the hook. */
