@@ -1,0 +1,441 @@
+{
+  "blocks": {
+    "manygroups": {
+      "height": null,
+      "id": "manygroups",
+      "index": "a0",
+      "length": 400,
+      "manifest": {
+        "graphical": {
+          "elisions": [],
+          "matchstamps": [],
+          "order": {},
+          "rules": [],
+          "styles": {},
+          "timestamps": [
+            {
+              "coordinate": 0.0,
+              "display": ["wedge", "coordinate"],
+              "groupstamp": false,
+              "id": "performance_origin",
+              "matchstamp": false,
+              "name": "origin",
+              "timeline": "performance"
+            },
+            {
+              "coordinate": 120.0,
+              "display": ["wedge", "coordinate"],
+              "groupstamp": false,
+              "id": "performance_length",
+              "matchstamp": false,
+              "name": "length",
+              "timeline": "performance"
+            },
+            {
+              "coordinate": [0, 1],
+              "display": ["wedge", "coordinate"],
+              "groupstamp": false,
+              "id": "score_origin",
+              "matchstamp": false,
+              "name": "origin",
+              "timeline": "score"
+            },
+            {
+              "coordinate": [64, 1],
+              "display": ["wedge", "coordinate"],
+              "groupstamp": false,
+              "id": "score_length",
+              "matchstamp": false,
+              "name": "length",
+              "timeline": "score"
+            }
+          ]
+        },
+        "groups": [
+          {
+            "id": "group_01",
+            "members": [],
+            "meta": {},
+            "name": "Trio"
+          },
+          {
+            "id": "group_02",
+            "members": [],
+            "meta": {},
+            "name": "Take 2"
+          },
+          {
+            "id": "group_03",
+            "members": [],
+            "meta": {},
+            "name": "Exposition"
+          },
+          {
+            "id": "group_04",
+            "members": [],
+            "meta": {},
+            "name": "Take 1"
+          },
+          {
+            "id": "group_05",
+            "members": [],
+            "meta": {},
+            "name": "Coda"
+          },
+          {
+            "id": "group_06",
+            "members": [],
+            "meta": {},
+            "name": "Andante"
+          },
+          {
+            "id": "group_07",
+            "members": [],
+            "meta": {},
+            "name": "Take 3"
+          },
+          {
+            "id": "group_08",
+            "members": [],
+            "meta": {},
+            "name": "Recapitulation"
+          },
+          {
+            "id": "group_09",
+            "members": [],
+            "meta": {},
+            "name": "Allegro"
+          },
+          {
+            "id": "group_10",
+            "members": [],
+            "meta": {},
+            "name": "Introduction"
+          },
+          {
+            "id": "group_11",
+            "members": [],
+            "meta": {},
+            "name": "Cadenza"
+          },
+          {
+            "id": "group_12",
+            "members": [],
+            "meta": {},
+            "name": "Development"
+          }
+        ],
+        "measure_maps": [],
+        "meta": {},
+        "name": "Takes",
+        "resources": [],
+        "timelines": [
+          {
+            "children": [],
+            "conversion_maps": [],
+            "flow_control": [],
+            "id": "performance",
+            "is_segment_line": false,
+            "length": 120.0,
+            "locked": false,
+            "meta": {},
+            "name": "Performance",
+            "number_type": "float",
+            "regions": [],
+            "unit": "seconds"
+          },
+          {
+            "children": [],
+            "conversion_maps": [],
+            "flow_control": [],
+            "id": "score",
+            "is_segment_line": false,
+            "length": [64, 1],
+            "locked": false,
+            "meta": {},
+            "name": "Score",
+            "number_type": "fraction",
+            "regions": [],
+            "unit": "quarters"
+          }
+        ],
+        "timetoshare": "0.2.0"
+      },
+      "margin": 0,
+      "parent": null,
+      "places": {},
+      "scale": 1,
+      "spacing": 8,
+      "width": null,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "graphical": {},
+  "journal": [
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "block": {
+          "height": null,
+          "id": "manygroups",
+          "length": 400,
+          "manifest": {
+            "name": "Takes",
+            "timelines": [],
+            "timetoshare": "0.2.0"
+          },
+          "margin": 0,
+          "scale": 1,
+          "spacing": 8,
+          "width": null,
+          "x": 0,
+          "y": 0
+        },
+        "into": {},
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:00.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "ids": ["score_origin", "score_length"],
+        "into": {
+          "block": "manygroups"
+        },
+        "timeline": {
+          "id": "score",
+          "length": [64, 1],
+          "name": "Score",
+          "unit": "quarters"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:01.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "ids": ["performance_origin", "performance_length"],
+        "into": {
+          "block": "manygroups"
+        },
+        "timeline": {
+          "id": "performance",
+          "length": 120,
+          "name": "Performance",
+          "unit": "seconds"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:02.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_01",
+          "members": [],
+          "name": "Trio"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:03.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_02",
+          "members": [],
+          "name": "Take 2"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:04.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_03",
+          "members": [],
+          "name": "Exposition"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:05.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_04",
+          "members": [],
+          "name": "Take 1"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:06.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_05",
+          "members": [],
+          "name": "Coda"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:07.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_06",
+          "members": [],
+          "name": "Andante"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:08.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_07",
+          "members": [],
+          "name": "Take 3"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:09.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_08",
+          "members": [],
+          "name": "Recapitulation"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:10.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_09",
+          "members": [],
+          "name": "Allegro"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:11.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_10",
+          "members": [],
+          "name": "Introduction"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:12.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_11",
+          "members": [],
+          "name": "Cadenza"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:13.000Z"
+    },
+    {
+      "author": "Fixture Generator",
+      "command": {
+        "group": {
+          "id": "group_12",
+          "members": [],
+          "name": "Development"
+        },
+        "into": {
+          "block": "manygroups"
+        },
+        "type": "add"
+      },
+      "time": "2026-10-12T09:00:14.000Z"
+    }
+  ],
+  "meta": {
+    "format": "tilie-workspace",
+    "version": 8
+  },
+  "name": "untitled",
+  "sessions": {},
+  "settings": {
+    "blockDefaults": {
+      "height": null,
+      "length": 400,
+      "margin": 0,
+      "scale": 1,
+      "spacing": 8,
+      "width": null
+    },
+    "granularity": {
+      "decimals": 3,
+      "denominator": 2520
+    },
+    "grid": {
+      "size": 8,
+      "snap": true
+    },
+    "manifests": {},
+    "matchClaimFilters": {}
+  }
+}

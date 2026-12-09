@@ -29,6 +29,7 @@ import {
 } from "../../packages/core/src/index.ts";
 import type { FixtureBlock } from "../../packages/editor/src/fixtureWorkspace.ts";
 import {
+  FIXTURE_AUTHOR,
   FIXTURE_SEED,
   FIXTURE_TIME,
   fixtureWorkspace,
@@ -108,12 +109,65 @@ function* grid(blocks: number, columns: number): Generator<FixtureBlock> {
   }
 }
 
+/** The block of `many-groups`. */
+export const MANY_GROUPS_BLOCK = "manygroups";
+
+/**
+ * The groups of `many-groups`, in the manifest's order: ID and name; three
+ * named "Take …", none of them first or last, and no other name holding
+ * "take".
+ */
+export const MANY_GROUPS = [
+  ["group_01", "Trio"],
+  ["group_02", "Take 2"],
+  ["group_03", "Exposition"],
+  ["group_04", "Take 1"],
+  ["group_05", "Coda"],
+  ["group_06", "Andante"],
+  ["group_07", "Take 3"],
+  ["group_08", "Recapitulation"],
+  ["group_09", "Allegro"],
+  ["group_10", "Introduction"],
+  ["group_11", "Cadenza"],
+  ["group_12", "Development"],
+] as const;
+
+/**
+ * The commands of `many-groups`, in order: one block "Takes" holding the
+ * roots `score` (64 quarters) and `performance` (120 seconds), each with
+ * its default `origin` and `length` timestamps, then the twelve groups of
+ * `MANY_GROUPS`, each added empty, so that no timeline is a member of any.
+ */
+export function manyGroupsCommands(): Command[] {
+  const block = { block: MANY_GROUPS_BLOCK };
+  const manifest = { timetoshare: SCHEMA_VERSION, name: "Takes", timelines: [] };
+  return [
+    { type: "add", into: {}, block: { id: MANY_GROUPS_BLOCK, manifest, x: 0, y: 0 } },
+    {
+      type: "add",
+      into: block,
+      timeline: { id: "score", name: "Score", unit: "quarters", length: [64, 1] },
+      ids: ["score_origin", "score_length"],
+    },
+    {
+      type: "add",
+      into: block,
+      timeline: { id: "performance", name: "Performance", unit: "seconds", length: 120 },
+      ids: ["performance_origin", "performance_length"],
+    },
+    ...MANY_GROUPS.map(
+      ([id, name]): Command => ({ type: "add", into: block, group: { id, name, members: [] } }),
+    ),
+  ];
+}
+
 /** Every fixture file name and its text. */
 export function fixtures(): Map<string, string> {
   const result = new Map([
     ["small.tle.json", listed(SMALL)],
     ["groups.tle.json", listed(GROUPS)],
     ["bundles.tle.json", listed(BUNDLES)],
+    ["many-groups.tle.json", commandsWorkspace(manyGroupsCommands(), FIXTURE_AUTHOR)],
   ]);
   for (const [name, { blocks, columns }] of Object.entries(GRIDS)) {
     result.set(`${name}.tle.json`, fixtureWorkspace(grid(blocks, columns)));
@@ -240,14 +294,14 @@ export function timestampsCommands(): Command[] {
 }
 
 /**
- * The workspace text of `commands`, journalled by `EXAMPLE_AUTHOR`, the
- * first at `FIXTURE_TIME` and each next one second later, every ID a
- * command creates minted by a minter of `FIXTURE_SEED`.
+ * The workspace text of `commands`, journalled by `author`, the first at
+ * `FIXTURE_TIME` and each next one second later, every ID a command
+ * creates minted by a minter of `FIXTURE_SEED`.
  */
-export function exampleWorkspace(commands: readonly Command[]): string {
+function commandsWorkspace(commands: readonly Command[], author: string): string {
   let calls = 0;
   const store = createStore(emptyWorkspace(), {
-    author: EXAMPLE_AUTHOR,
+    author,
     clock: () => new Date(Date.parse(FIXTURE_TIME) + 1000 * calls++),
     minter: createIdMinter({ seed: FIXTURE_SEED }),
   });
@@ -258,6 +312,11 @@ export function exampleWorkspace(commands: readonly Command[]): string {
     }
   }
   return writeWorkspace(store.snapshot());
+}
+
+/** The workspace text of `commands` (`commandsWorkspace`), journalled by `EXAMPLE_AUTHOR`. */
+export function exampleWorkspace(commands: readonly Command[]): string {
+  return commandsWorkspace(commands, EXAMPLE_AUTHOR);
 }
 
 /** Every example file name and its text. */
