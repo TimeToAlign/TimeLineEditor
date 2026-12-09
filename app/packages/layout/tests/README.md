@@ -5641,3 +5641,50 @@ names.
 A budget that fails is reported (each figure is a soft expectation, so both are printed); it
 is raised only where the cost is inherent to what the code now does, never to hide an
 accidental one.
+
+## Siblings, held elements and containers (`siblings.test.ts`)
+
+`siblingsOf`, `heldBy` and `containerOf` walk the tree the drawing nests as
+the canvas keys do: the shown blocks on the arranger, a block's items (its
+frames and the cards of its ungrouped roots), a frame's member cards, a
+card's bands. The tests read the end-to-end workspaces
+`e2e/fixtures/bundles.tle.json` and `e2e/fixtures/groups.tle.json` through
+core's `readWorkspace` and `createStore`, and draw every shown block with
+`draw` at the block's own placement and the manifest's layer; a hidden block
+has no drawing. Every expected list is an exact list of addresses, derived
+from the fixtures' stated facts, never from the code's output:
+
+- **Blocks by `index`.** Mixed (`bmixed0000`, `a0`), Sonata (`bshared000`,
+  `a1`), Sketches (`bungroup00`, `a2`) and Shared (`btwogroups`, `a3`): the
+  siblings of Sonata are the four in this order, whatever order the
+  workspace lists them in. With Sketches hidden they are Mixed, Sonata and
+  Shared, and the hidden block itself has none.
+- **A block's items in its arrangement's order.** Mixed holds the frames of
+  `group_2` (Facsimile, whose member `page` is the manifest's second root)
+  and `group_1` (Performance, whose first member root `performance` is the
+  third) and the card of its one ungrouped root drawn in a card,
+  `annotations` (`recording` holds the member `excerpt` and has no card of
+  its own): `group_2`, `group_1`, `annotations`'s card. Sketches, with no
+  group, holds the cards of `pages`, `recording` and `score`, in root order.
+  Each item's container is its block.
+- **A frame's member cards top to bottom.** The graphical `order` states the
+  stacking: Mixed's `group_1` holds `score` above `performance`, `group_2`
+  holds `page` above `excerpt`; `gstyled000`'s `group_1` (Edition) holds
+  `score`, `page`, `performance`. A member card's container is its frame.
+- **A card's bands top to bottom.** Of the bands present on `annotations`'s
+  card in Mixed, its markers band (its named timestamps) lies above its
+  regions band; on `score`'s card in Sketches, the conversion maps, markers
+  and flow-control bands follow one another from the top. A band's container
+  is its timeline's card.
+- **A card shared by two frames.** Shared's timeline `t` is a member of `g1`
+  (with `u`) and `g2` (with `v`), one card in each frame, both under the one
+  address `{id: t, part: ["card"]}`. The frame of `g2` holds `t` and `v`
+  whichever editor is open, so the first card Enter selects after opening
+  the group editor is the same as before opening it; the siblings of `t`'s
+  card are `t` and `v` in the group editor of `g2`, `t` and `u` in that of
+  `g1`, and none in the bundle editor, where no frame tells the two cards
+  apart.
+- **No siblings.** The edited element of the innermost editor has none (the
+  frame of `g2` in its group editor), nor has a block while an editor is
+  open; a band's elements are not listed (a band holds nothing here), so
+  `heldBy` of a band is empty.
