@@ -7505,7 +7505,12 @@ What proves the level that shows an element (`editorsDownTo`) and what choosing 
 its frame `{block, id: "group_1"}`; the root `score` of Mixed, a member of Performance, by the
 bundle editor of Mixed, then the group editor of `group_1`, selecting its card `{block, id: "score",
 part: ["card"]}`; the ungrouped root `pages` of Sketches by the bundle editor of Sketches, selecting
-its card; the ungrouped child `page_1` of Sketches by the bundle editor, the timeline editor of
+its card; the root `recording` of Mixed, a group's member's ancestor
+drawn only as an ancestor card behind the frame of `group_2` (it has no
+card of its own), by the bundle editor of Mixed, selecting `{block, id:
+"recording", part: ["card"]}`, the address a press on that ancestor card
+selects, as core's `timelineBoxAddress` gives it for a timeline drawn in
+any card; the ungrouped child `page_1` of Sketches by the bundle editor, the timeline editor of
 `pages` (pressed on `{block, id: "pages"}`) and the children editor of `pages` (pressed on its
 children band `{block, id: "pages", facet: "children"}`, target `{block, id: "pages"}`), selecting
 `{block, id: "page_1"}`; the child `exposition_first` of Sonata by the bundle editor, the group

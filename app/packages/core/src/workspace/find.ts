@@ -6,14 +6,14 @@
  */
 
 import type { Facet, OwnerAddress } from "../manifest/address.ts";
-import { BUNDLE_ADDRESS, bandAddress, cardAddress, idAddress } from "../manifest/address.ts";
-import { placedCards } from "../manifest/containers.ts";
+import { BUNDLE_ADDRESS, bandAddress, idAddress } from "../manifest/address.ts";
 import type { Labelled } from "../manifest/files.ts";
 import { compareByLabel } from "../manifest/files.ts";
 import { locateTimeline, timelinesInOrder } from "../manifest/tree.ts";
 import type { Manifest } from "../manifest/types.ts";
 import type { Address } from "./address.ts";
 import { inBlock } from "./address.ts";
+import { timelineBoxAddress } from "./selection.ts";
 import type { EditorKind } from "./sessions.ts";
 import type { View } from "./view.ts";
 import { blocksInOrder } from "./view.ts";
@@ -143,15 +143,15 @@ export function editorsDownTo(view: View, address: Address): readonly EditorStep
 }
 
 /**
- * What choosing `address` selects at the level that shows it: a group's
- * frame `{block, id: G}`, a timeline's card `{block, id: T, part: ["card"]}`
- * where it has one at that level (a member's or an ungrouped root's or
- * virtual timeline's), else the timeline itself (a child drawn in its
- * parent's card).
+ * What choosing `address` selects at the level that shows it, what a press
+ * on its box selects there (`timelineBoxAddress`): a group's frame `{block,
+ * id: G}`, a timeline's card `{block, id: T, part: ["card"]}` where it is
+ * drawn in one (a member's, an ungrouped root's or virtual timeline's, and
+ * a root drawn only as ancestor cards, whose press selects the same
+ * address), else the timeline itself (a child drawn in its parent's card).
  */
 export function foundSelection(view: View, address: Address): Address {
   const { block, id } = address;
-  const manifest = block === undefined ? undefined : view.blocks[block]?.manifest;
-  if (block === undefined || id === undefined || manifest === undefined) return address;
-  return placedCards(manifest, id).length > 0 ? inBlock(block, cardAddress(id)) : address;
+  if (block === undefined || id === undefined || view.blocks[block] === undefined) return address;
+  return timelineBoxAddress(view, block, id);
 }

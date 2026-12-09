@@ -156,6 +156,18 @@ describe("editorsDownTo and foundSelection", () => {
     expect(foundSelection(view, pages)).toEqual({ block: SKETCHES, id: "pages", part: ["card"] });
   });
 
+  it("selects the ancestor card of a root drawn only as ancestor cards, as a press does", () => {
+    const recording = { block: MIXED, id: "recording" };
+    expect(editorsDownTo(view, recording)).toEqual([
+      { pressed: { block: MIXED }, target: { block: MIXED }, kind: "bundle" },
+    ]);
+    expect(foundSelection(view, recording)).toEqual({
+      block: MIXED,
+      id: "recording",
+      part: ["card"],
+    });
+  });
+
   it("shows an ungrouped child in its parent's children editor", () => {
     const page = { block: SKETCHES, id: "page_1" };
     const pages = { block: SKETCHES, id: "pages" };
