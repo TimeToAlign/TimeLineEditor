@@ -499,8 +499,10 @@ Meta+Shift+Z Control+Y` and Find `/` in the group Edit. Their labels are
 Mac `⌘O`, `⌘S`, `⇧⌘S`, `⌘Z`, `⇧⌘Z` and `/`; their descriptions "Open a
 workspace or manifests", "Save the workspace", "Save the workspace under
 another name", "Undo the last change", "Redo the last change undone" and
-"Find timelines and groups". Only Undo, Redo and Find leave a text field
-to the browser.
+"Find timelines and groups". Each row states which focused elements keep
+its key for themselves (`keptIn`): none for Open, Save and Save as
+(`null`), every form control for Undo and Redo (`"text-input"`), a text
+field for Find (`"text-field"`).
 
 **Which key presses a shortcut** (`presses(keys, event)`): `/` is matched
 by the character typed, `event.key === "/"`, with or without Shift (on
@@ -515,8 +517,8 @@ case, exactly the combination's modifiers held, kept in the test as the
 oracle) answers. The cases are built from the table, so an entry added
 later is covered without a new line.
 
-**Which focus keeps a shortcut's key** (`keepsKey(name, shortcut,
-target)`): Find's / is kept only by a text field (`isTextField`): an
+**Which focus keeps a shortcut's key** (`keepsKey(shortcut, target)`,
+read from the row's `keptIn`, never from its name): Find's / is kept only by a text field (`isTextField`): an
 `input` of type `text`, `search`, `url`, `tel`, `email`, `password` or
 `number`, a `textarea` and an editable element (jsdom does not compute
 `isContentEditable`, so the test sets it to `true` on a `div` with

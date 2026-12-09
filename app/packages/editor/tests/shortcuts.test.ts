@@ -17,32 +17,32 @@ import {
 } from "../src/shortcuts.ts";
 
 describe("editorShortcuts", () => {
-  it("states each shortcut's keys, group, description and place in a text field", () => {
+  it("states each shortcut's keys, group, description and the focus keeping its key", () => {
     const shortcuts = editorShortcuts(false);
     expect(
       SHORTCUT_NAMES.map((name) => {
-        const { keys, group, description, inText } = shortcuts[name];
-        return [name, keys, group, description, inText];
+        const { keys, group, description, keptIn } = shortcuts[name];
+        return [name, keys, group, description, keptIn];
       }),
     ).toEqual([
-      ["open", "Control+O Meta+O", "File", "Open a workspace or manifests", true],
-      ["save", "Control+S Meta+S", "File", "Save the workspace", true],
+      ["open", "Control+O Meta+O", "File", "Open a workspace or manifests", null],
+      ["save", "Control+S Meta+S", "File", "Save the workspace", null],
       [
         "saveAs",
         "Control+Shift+S Meta+Shift+S",
         "File",
         "Save the workspace under another name",
-        true,
+        null,
       ],
-      ["undo", "Control+Z Meta+Z", "Edit", "Undo the last change", false],
+      ["undo", "Control+Z Meta+Z", "Edit", "Undo the last change", "text-input"],
       [
         "redo",
         "Control+Shift+Z Meta+Shift+Z Control+Y",
         "Edit",
         "Redo the last change undone",
-        false,
+        "text-input",
       ],
-      ["find", "/", "Edit", "Find timelines and groups", false],
+      ["find", "/", "Edit", "Find timelines and groups", "text-field"],
     ]);
   });
 
@@ -276,14 +276,14 @@ describe("keepsKey", () => {
 
   it("keeps Find's / in a text field and nowhere else", () => {
     for (const [name, target] of fields) {
-      expect([name, isTextField(target), keepsKey("find", shortcuts.find, target)]).toEqual([
+      expect([name, isTextField(target), keepsKey(shortcuts.find, target)]).toEqual([
         name,
         true,
         true,
       ]);
     }
     for (const [name, target] of [...controls, ...others]) {
-      expect([name, isTextField(target), keepsKey("find", shortcuts.find, target)]).toEqual([
+      expect([name, isTextField(target), keepsKey(shortcuts.find, target)]).toEqual([
         name,
         false,
         false,
@@ -294,10 +294,10 @@ describe("keepsKey", () => {
   it("keeps Undo and Redo in every form control, as before", () => {
     for (const each of ["undo", "redo"] as const) {
       for (const [name, target] of [...fields, ...controls]) {
-        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, true]);
+        expect([each, name, keepsKey(shortcuts[each], target)]).toEqual([each, name, true]);
       }
       for (const [name, target] of others) {
-        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, false]);
+        expect([each, name, keepsKey(shortcuts[each], target)]).toEqual([each, name, false]);
       }
     }
   });
@@ -305,7 +305,7 @@ describe("keepsKey", () => {
   it("never keeps Open, Save and Save as", () => {
     for (const each of ["open", "save", "saveAs"] as const) {
       for (const [name, target] of [...fields, ...controls, ...others]) {
-        expect([each, name, keepsKey(each, shortcuts[each], target)]).toEqual([each, name, false]);
+        expect([each, name, keepsKey(shortcuts[each], target)]).toEqual([each, name, false]);
       }
     }
   });

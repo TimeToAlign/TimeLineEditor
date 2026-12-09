@@ -6,6 +6,7 @@
 
 import type { KeyRow } from "@timetoalign/tilie-arranger";
 import { isTextInput, keyLabels } from "@timetoalign/tilie-arranger";
+import { assertNever } from "@timetoalign/tilie-core";
 
 /** Whether the page runs on a Mac, whose keyboards name the modifiers by symbols. */
 export const MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -22,9 +23,15 @@ export interface Shortcut {
   readonly group: ShortcutGroupTitle;
   /** What it does, as the list of shortcuts says. */
   readonly description: string;
-  /** Whether it applies in a text field, which otherwise keeps the key for itself. */
-  readonly inText: boolean;
+  /**
+   * The focused elements that keep its key for themselves (`keepsKey`): a text field
+   * (`isTextField`), any form control (`isTextInput`), or none where it applies everywhere.
+   */
+  readonly keptIn: KeptIn;
 }
+
+/** The focused elements that keep a shortcut's key for themselves; `null` for none. */
+export type KeptIn = "text-field" | "text-input" | null;
 
 /** The names of the editor's shortcuts, in the order a key is matched against them. */
 export const SHORTCUT_NAMES = ["open", "save", "saveAs", "undo", "redo", "find"] as const;
@@ -39,42 +46,42 @@ export function editorShortcuts(mac: boolean): Readonly<Record<ShortcutName, Sho
       label: mac ? "⌘O" : "Ctrl+O",
       group: "File",
       description: "Open a workspace or manifests",
-      inText: true,
+      keptIn: null,
     },
     save: {
       keys: "Control+S Meta+S",
       label: mac ? "⌘S" : "Ctrl+S",
       group: "File",
       description: "Save the workspace",
-      inText: true,
+      keptIn: null,
     },
     saveAs: {
       keys: "Control+Shift+S Meta+Shift+S",
       label: mac ? "⇧⌘S" : "Ctrl+Shift+S",
       group: "File",
       description: "Save the workspace under another name",
-      inText: true,
+      keptIn: null,
     },
     undo: {
       keys: "Control+Z Meta+Z",
       label: mac ? "⌘Z" : "Ctrl+Z",
       group: "Edit",
       description: "Undo the last change",
-      inText: false,
+      keptIn: "text-input",
     },
     redo: {
       keys: "Control+Shift+Z Meta+Shift+Z Control+Y",
       label: mac ? "⇧⌘Z" : "Ctrl+Y",
       group: "Edit",
       description: "Redo the last change undone",
-      inText: false,
+      keptIn: "text-input",
     },
     find: {
       keys: "/",
       label: "/",
       group: "Edit",
       description: "Find timelines and groups",
-      inText: false,
+      keptIn: "text-field",
     },
   };
 }
@@ -132,19 +139,23 @@ export function isTextField(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether the focused `target` keeps the key of the shortcut `name` for
- * itself: none for a shortcut applying in text (`inText`); Find's / in a
- * text field (`isTextField`) alone; any other shortcut in any form control
- * (`isTextInput`: every `input`, `textarea`, `select` and editable
- * element), where the browser's own undo and redo apply.
+ * Whether the focused `target` keeps the key of `shortcut` for itself, as
+ * its row states (`keptIn`): never for a shortcut applying everywhere
+ * (`null`); in a text field alone (`isTextField`, where Find's / is typed);
+ * in any form control (`isTextInput`: every `input`, `textarea`, `select`
+ * and editable element, where the browser's own undo and redo apply).
  */
-export function keepsKey(
-  name: ShortcutName,
-  shortcut: Pick<Shortcut, "inText">,
-  target: EventTarget | null,
-): boolean {
-  if (shortcut.inText) return false;
-  return name === "find" ? isTextField(target) : isTextInput(target);
+export function keepsKey(shortcut: Pick<Shortcut, "keptIn">, target: EventTarget | null): boolean {
+  switch (shortcut.keptIn) {
+    case null:
+      return false;
+    case "text-field":
+      return isTextField(target);
+    case "text-input":
+      return isTextInput(target);
+    default:
+      return assertNever(shortcut.keptIn);
+  }
 }
 
 /** One line of the list of shortcuts: the labels of its keys and what they do. */

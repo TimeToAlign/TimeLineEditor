@@ -427,7 +427,7 @@ function onkeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
   if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
   const name = SHORTCUT_NAMES.find((each) => presses(SHORTCUTS[each].keys, event));
-  if (name === undefined || keepsKey(name, SHORTCUTS[name], event.target)) return;
+  if (name === undefined || keepsKey(SHORTCUTS[name], event.target)) return;
   event.preventDefault();
   ACTIONS[name]();
 }
