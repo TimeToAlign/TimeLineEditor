@@ -59,7 +59,7 @@ import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import BlockNode from "./BlockNode.svelte";
 import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
-import { blockHelp } from "./blockName.ts";
+import { blockAriaLabels } from "./blockName.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
@@ -989,16 +989,12 @@ function focusBlock(id: string): void {
 }
 
 /**
- * The help text of every block (`blockHelp`): Enter opens it where editors open, the arrow keys
- * move it where blocks move. Svelte Flow describes each node by its one description, given here.
+ * The canvas library's texts about a block (`blockAriaLabels`): its help text says that Enter
+ * opens it where editors open and that the arrow keys move it where blocks move.
  */
-const ariaLabelConfig = $derived.by(() => {
-  const help = blockHelp(
-    rules.open,
-    rules.nudge || (editing === null && rules.arranged !== undefined),
-  );
-  return { "node.a11yDescription.default": help, "node.a11yDescription.keyboardDisabled": help };
-});
+const ariaLabelConfig = $derived(
+  blockAriaLabels(rules.open, rules.nudge || (editing === null && rules.arranged !== undefined)),
+);
 
 /**
  * The canvas keys, read before Svelte Flow sees them, so its own handling of

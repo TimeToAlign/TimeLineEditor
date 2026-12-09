@@ -6379,6 +6379,22 @@ focus on, presses the focused button).
   "bshared000", id: "recapitulation_first"}`. What would be wrong: the
   card address of a timeline that has no card, which names nothing.
 
+## The canvas library's texts about a block (`block-name.test.ts`)
+
+Svelte Flow describes each node and announces a moved node with texts of
+its own, every one of which says "node" (its `ariaLabelConfig`). The canvas
+gives it texts in the words of blocks (`blockAriaLabels`); what proves no
+"node" is ever heard is the whole configuration Svelte Flow then reads,
+its defaults merged with ours (`mergeAriaLabelConfig` of `@xyflow/system`),
+so a text the library adds in a later version is checked too. For each of
+the four combinations of `opens` and `moves`, no text of the merged
+configuration, a string or a function's result for `{direction: "up", x:
+40, y: 80}`, holds the word "node" (any case). The live message reads
+exactly "Moved the selected block up. New position, x: 40, y: 80", and
+both descriptions are the help text, with `opens` and `moves` "Select with
+Space or Enter, then Enter opens it and the arrow keys move it.", with
+neither "Select with Space or Enter.".
+
 ## The key table's own description (`key-table.test.ts`)
 
 Each row of the canvas's key table (`KEYS`) states, beside its `match` and
