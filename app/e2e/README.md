@@ -3344,23 +3344,39 @@ groups", empty, and the keydown reaches the window with its default
 prevented (the browser's own find never opens); Escape leaves the field
 empty and the arranger focused. */ in a text field*: in the open field
 "Workspace name", / is typed into it (its value gains "/") and the focus
-stays there. */ on a checkbox of the inspector* (the requirement's
-"pressed while the focus lies in no text field"; a checkbox, radio button
-or `select` is no text field): with the timeline `score` of Mixed
-selected, the inspector opened and the first enabled checkbox of its
-Properties tab focused, / moves
-the focus into the field, empty, and the keydown reaches the window with
-its default prevented. *Two blocks with a Performance*: "perf" lists exactly
+stays there. */ on a checkbox* (a checkbox, radio button, button or `select` is no
+text field): with Sonata (`bshared000`) selected, the inspector opened on
+its Matchstamp tab and the checkbox Exposition of the fieldset "Timelines"
+(checked, the default filter) focused, / moves the focus into the field,
+empty, the keydown reaches the window with its default prevented, and the
+checkbox is still checked. */ in a list's search field*: in the same tab,
+with the focus in "Search Timelines", / is typed into it (its value `"/"`)
+and the focus stays there. *A layout that types / with Shift*: Playwright
+types with a US layout, so the press a German or Swiss layout reports for
+Shift+7, a keydown with `key` "/", `code` "Digit7" and `shiftKey` set, is
+dispatched on the focused arranger; the field then has the focus. */ with
+Ctrl held*: Control+/ on the focused arranger leaves the focus there and
+the field unfocused. *An empty field*: on opening, the field's value is
+`""` and its placeholder "Find…". *Counting the entries*: with Sketches
+hidden, the status region of Find (the `role="status"` element of Find
+itself, not the canvas's `key-selection` region) reads "4 results" for
+"perf" (two entries under Mixed, two under Shared) with no message card
+(`data-testid="message"`) shown, "1 result" for "pages" (the disabled
+entry counts), "No results" for "xyz" and is empty once the field is.
+*Two blocks with a Performance* and *A group and a root timeline* (one
+body, the two scenarios checking the same list): "perf" lists exactly
 `[["Mixed", ["Performance, group", "Performance, root timeline"]],
 ["Shared", ["Performance, group", "Performance, root timeline"]]]`, the
 blocks in drawing order and the group before the timeline (ties of name
 broken by ID: `group_1` before `performance`, `g1` before `u`). *Children
-of the same name*: "first theme" lists exactly `[["Sonata", ["First
+of the same name* and *A child timeline* (one body): "first theme" lists exactly `[["Sonata", ["First
 theme, child timeline of Exposition", "First theme, child timeline of
 Recapitulation", "First theme, child timeline of Take 1"]]]` (by ID:
 `exposition_first`, `recapitulation_first`, `take_1_first`). *Nothing
 found*: "xyz" shows no option and the text "No timeline or group matches
-'xyz'.". *A hidden block*: Sketches hidden by one `set` of `{hidden: true}` on
+'xyz'.". *An entry of a hidden block*: Sketches hidden by one `set` of `{hidden:
+true}` on the block, "pages" lists exactly `[["Sketches", ["Pages, root
+timeline. Its block is hidden."]]]`. *A hidden block*: Sketches hidden by one `set` of `{hidden: true}` on
 the block, "pages" lists exactly `[["Sketches", ["Pages, root timeline. Its
 block is hidden."]]]`, the option of that accessible name `aria-disabled="true"`; ArrowDown makes
 no option active (`aria-activedescendant` absent) and Enter opens
@@ -3388,7 +3404,7 @@ exactly the card `[{block: "bmixed0000", id: "score", part: ["card"]}]`.
 *Choosing an ungrouped root*: clicking Pages under Sketches leaves exactly
 the bundle editor of Sketches open and the selection the card
 `[{block: "bungroup00", id: "pages", part: ["card"]}]`.
-*Choosing a child, then Shift+Enter*: clicking "First theme, child
+*A child of a member of a group*: clicking "First theme, child
 timeline of Exposition" under Sonata leaves open, outermost first, the
 bundle editor of Sonata, the group editor of `group_1` (Exposition lists
 `exposition`), the timeline editor of `exposition` and its children editor,
@@ -3396,11 +3412,30 @@ and selects exactly `[{block: "bshared000", id: "exposition_first"}]`, the
 child itself (it has no card). With the arranger focused, Shift+Enter then
 closes the children editor as Done, the three editors before it staying
 open, and selects `[{block: "bshared000", id: "exposition"}]`.
-*Find is empty after a choice*: the scenario "Reaching Find by its key"
-asks for an empty field however Find was left. With "perf" typed and the
-arranger focused again, / gives the field the focus with the value `""`;
-once Pages under Sketches is chosen, the field holds no text (the choice
-empties it) and / again gives it the focus with the value `""`.
+*Find after a choice*: with "perf" typed, clicking "Performance, group"
+under Mixed leaves the arranger focused and the field with the value
+`""`, the placeholder "Find…", `aria-expanded="false"` and no option; /
+then gives the field the focus, still `""`, collapsed and without option.
+*Stepping over a hidden block*: with Sketches hidden, "score" lists
+exactly `[["Mixed", ["Score, root timeline"]], ["Sonata", ["Score, root
+timeline"]], ["Sketches", ["Score, root timeline. Its block is hidden."]],
+["Shared", ["Score, root timeline"]]]`; ArrowDown three times makes the
+options of Mixed, Sonata and Shared active in turn (the field's
+`aria-activedescendant` naming each option's `id`), a fourth Mixed's again,
+and ArrowUp then Shared's, the field focused after every press.
+*Choosing a group with the pointer*: with "perf" typed, the primary
+button pressed at the centre of "Performance, group" under Mixed opens no
+editor and leaves the field focused; released there, it leaves exactly the
+bundle editor of Mixed open, the selection exactly `[{block: "bmixed0000",
+id: "group_1"}]` and the arranger focused. *A child of an ungrouped
+root*: with "page 1" typed, clicking "Page 1, child timeline of Pages"
+under Sketches leaves open, outermost first, the bundle editor of
+`bungroup00`, the timeline editor of `pages` and its children editor, and
+selects exactly `[{block: "bungroup00", id: "page_1"}]`.
+*An element the view cannot be centred on* is proven by the unit test of
+`find.ts` only (`packages/editor/tests/find.test.ts`): its block must
+become undrawable between the choice and the centring, a moment no user
+action in a page can reach.
 
 ### Walking the selection by key (`keyboard-reach.spec.ts`)
 
