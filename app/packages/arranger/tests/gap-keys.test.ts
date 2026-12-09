@@ -88,7 +88,7 @@ function press(
       fit: () => {},
       abortGesture: () => false,
       done: () => {},
-      open: () => {},
+      open: () => true,
       openable: () => null,
       pressed: () => null,
       onDrawing: true,

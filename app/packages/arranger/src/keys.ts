@@ -119,8 +119,8 @@ export interface KeyContext {
   abortGesture(): boolean;
   /** Closes the innermost editor. */
   done(): void;
-  /** Opens the editor of `target`. */
-  open(target: Address): void;
+  /** Opens the editor of `target`; whether it opened, a refusal reported. */
+  open(target: Address): boolean;
   /** The editor Enter opens (`openable`); `null` when the selection opens none. */
   openable(): Address | null;
   /** What a press on the focused element (the key's target) selects, as a click would. */

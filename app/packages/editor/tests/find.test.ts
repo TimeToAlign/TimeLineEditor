@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Store } from "@timetoalign/tilie-core";
 import { createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
+import { editorOf } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
+import type { Opener } from "../src/find.ts";
 import { openDownTo } from "../src/find.ts";
 
 const MIXED = "bmixed0000";
@@ -28,6 +30,24 @@ function storeOf(): Store {
   return store;
 }
 
+/**
+ * The canvas's opening (its `openEditor`) as these openings use it: the
+ * editor `editorOf` names opened in `store`, its refusal posted to `posted`;
+ * none of them opens a window's or a chunk's editor, whose chosen focus the
+ * canvas adds.
+ */
+function openerOf(store: Store, posted: string[]): Opener {
+  return {
+    open: ({ target }) => {
+      const opened = editorOf(target);
+      const error = store.open(opened.target, opened.kind);
+      if (error !== null) posted.push(error.message);
+      return error === null;
+    },
+    inform: (text) => posted.push(text),
+  };
+}
+
 /** The open editors, outermost first, as target and kind. */
 function editors(store: Store) {
   return store.editing.map(({ target, kind }) => ({ target, kind }));
@@ -36,24 +56,30 @@ function editors(store: Store) {
 describe("openDownTo", () => {
   it("closes the open editors as Done and opens a group's bundle editor", () => {
     const store = storeOf();
+    const posted: string[] = [];
     const journal = store.journal.length;
-    expect(openDownTo(store, { block: MIXED, id: "group_1" })).toBeNull();
+    expect(openDownTo(store, { block: MIXED, id: "group_1" }, openerOf(store, posted))).toBe(true);
     expect(editors(store)).toEqual([{ target: { block: MIXED }, kind: "bundle" }]);
     expect(store.journal.length).toBe(journal);
+    expect(posted).toEqual([]);
   });
 
   it("opens a member's group editor inside the bundle editor", () => {
     const store = storeOf();
-    expect(openDownTo(store, { block: MIXED, id: "score" })).toBeNull();
+    const posted: string[] = [];
+    expect(openDownTo(store, { block: MIXED, id: "score" }, openerOf(store, posted))).toBe(true);
     expect(editors(store)).toEqual([
       { target: { block: MIXED }, kind: "bundle" },
       { target: { block: MIXED, id: "group_1" }, kind: "group" },
     ]);
+    expect(posted).toEqual([]);
   });
 
   it("opens an ungrouped root's bundle editor", () => {
     const store = storeOf();
-    expect(openDownTo(store, { block: SKETCHES, id: "pages" })).toBeNull();
+    const posted: string[] = [];
+    expect(openDownTo(store, { block: SKETCHES, id: "pages" }, openerOf(store, posted))).toBe(true);
     expect(editors(store)).toEqual([{ target: { block: SKETCHES }, kind: "bundle" }]);
+    expect(posted).toEqual([]);
   });
 });

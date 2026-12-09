@@ -700,7 +700,12 @@ const findHost: FindHost = {
   size: () => canvas?.visible() ?? { width: 0, height: 0 },
   setViewport: (next) => canvas?.setViewport(next),
   focusCanvas: focus,
-  refuse: (text) => post("info", text),
+  open: (opening) => {
+    if (canvas === undefined)
+      throw new Error("Find opened an editor before the canvas was mounted");
+    return canvas.openEditor(opening);
+  },
+  inform: (text) => post("info", text),
 };
 
 /** Write the pending autosave now and wait for it; at once without autosave. */

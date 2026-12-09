@@ -557,14 +557,16 @@ function dispatch(command: Command): boolean {
  * address it was asked from (`openedFocus`): a window's element selected in
  * the virtual card's editor, in place of the edited element its opening
  * selected, or a chunk's entry chosen in its FlowMap's row of the
- * flow-control editor's pane.
+ * flow-control editor's pane. The one opening of the canvas, for a
+ * double-click, a double tap, the long press's menu, Enter and a host
+ * (Find). Whether the editor opened: a refusal is reported (`onrefuse`).
  */
-function openEditor({ target, from }: Opening): void {
+export function openEditor({ target, from }: Opening): boolean {
   const opened = editorOf(target);
   const error = store.open(opened.target, opened.kind);
   if (error !== null) {
     onrefuse?.(error.message);
-    return;
+    return false;
   }
   const focus = openedFocus(store.view, opened, from);
   if (focus?.kind === "select") selection = selectionOf([focus.address]);
@@ -572,6 +574,7 @@ function openEditor({ target, from }: Opening): void {
   if (focus?.kind === "chunk" && flow !== null) {
     flowSession.choose(flow, focus.flowMap, focus.index);
   }
+  return true;
 }
 
 /** The one address selected, which Enter opens the editor of; `null` for none or several. */

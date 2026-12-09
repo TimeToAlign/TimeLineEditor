@@ -604,7 +604,7 @@ function keyContext(view: View, selection: Selection, editing: Editing | null) {
     fit: () => {},
     abortGesture: () => false,
     done: () => {},
-    open: () => {},
+    open: () => true,
     openable: () => null,
     pressed: () => null,
     onDrawing: true,

@@ -1,7 +1,7 @@
 /**
  * Choosing what Find found: the open editors closed as Done, the editors
  * from its block down to the level that shows it opened as a double-click
- * on each opens them (`openable`, `editorOf`, the store's `open`), then the
+ * on each opens them (`openable`, then the canvas's opening), then the
  * element selected, centred and the canvas focused.
  */
 
@@ -15,8 +15,7 @@ import {
   sameAddress,
   selectionOf,
 } from "@timetoalign/tilie-core";
-import type { PaneSource } from "@timetoalign/tilie-layout";
-import { editorOf } from "@timetoalign/tilie-layout";
+import type { Opening, PaneSource } from "@timetoalign/tilie-layout";
 import { drawingOf, openable } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { tick } from "svelte";
@@ -27,18 +26,39 @@ function innermostOf(store: Store): Editing | null {
   return innermost === undefined ? null : { target: innermost.target, kind: innermost.kind };
 }
 
+/** What opens the editors down to a found element, and where what it reports goes. */
+export interface Opener {
+  /**
+   * Open the editor `opening` asks for as a double-click on its address
+   * does: the canvas's one opening (its `openEditor`). Whether it opened; a
+   * refusal is reported by the opening itself.
+   */
+  open(opening: Opening): boolean;
+  /** Post `text` as information in the message bar. */
+  inform(text: string): void;
+}
+
 /**
  * Close every open editor of `store` as Done, then open the editors that
  * lead from the block of `address` down to the level that shows it
  * (`editorsDownTo`), each as a double-click on what opens it would: the
  * target `openable` names for it, from its block's drawing at `pane`,
- * opened through `editorOf`. The refusal's words, or `null` once the level
- * is open.
+ * opened through `opener`. Whether the level is open; else what stopped it
+ * is reported, an opening's refusal by the opening, an element that opens
+ * no editor or not the one expected as "<it> does not open.".
  */
-export function openDownTo(store: Store, address: Address, pane?: PaneSource): string | null {
+export function openDownTo(
+  store: Store,
+  address: Address,
+  opener: Opener,
+  pane?: PaneSource,
+): boolean {
   while (store.editing.length > 0) store.done();
   const steps = editorsDownTo(store.view, address);
-  if (steps === null) return `${addressWords(store.view, address)} is not in the workspace.`;
+  if (steps === null) {
+    opener.inform(`${addressWords(store.view, address)} is not in the workspace.`);
+    return false;
+  }
   for (const step of steps) {
     const { view } = store;
     const target = openable(
@@ -52,19 +72,18 @@ export function openDownTo(store: Store, address: Address, pane?: PaneSource): s
       },
       innermostOf(store),
     );
-    const opened = target === null ? null : editorOf(target);
-    const error = opened === null ? null : store.open(opened.target, opened.kind);
-    if (error !== null) return error.message;
+    if (target !== null && !opener.open({ target, from: step.pressed })) return false;
     const innermost = innermostOf(store);
-    if (opened === null || innermost === null || !sameAddress(innermost.target, step.target)) {
-      return `${addressWords(view, step.target)} does not open.`;
+    if (target === null || innermost === null || !sameAddress(innermost.target, step.target)) {
+      opener.inform(`${addressWords(view, step.target)} does not open.`);
+      return false;
     }
   }
-  return null;
+  return true;
 }
 
 /** What choosing an entry acts on: the store, the selection, the canvas. */
-export interface FindHost {
+export interface FindHost extends Opener {
   store(): Store;
   select(address: Address): void;
   /** The canvas's pane, which its drawings are drawn at. */
@@ -73,7 +92,6 @@ export interface FindHost {
   size(): { readonly width: number; readonly height: number };
   setViewport(next: Viewport): void;
   focusCanvas(): void;
-  refuse(text: string): void;
 }
 
 /**
@@ -86,11 +104,7 @@ export interface FindHost {
  */
 export async function chooseFound(host: FindHost, address: Address): Promise<void> {
   const store = host.store();
-  const refusal = openDownTo(store, address, host.pane());
-  if (refusal !== null) {
-    host.refuse(refusal);
-    return;
-  }
+  if (!openDownTo(store, address, host, host.pane())) return;
   host.select(foundSelection(store.view, address));
   host.focusCanvas();
   await tick();
