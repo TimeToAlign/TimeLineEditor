@@ -8,6 +8,7 @@ export const name = "@timetoalign/tilie-arranger" as const;
 
 export { default as ArrangeMenu } from "./ArrangeMenu.svelte";
 export { default as Canvas } from "./Canvas.svelte";
+export { centringViewport } from "./centring.ts";
 export { default as Button } from "./controls/Button.svelte";
 export type { ButtonSize, ButtonVariant, Segment } from "./controls/buttons.ts";
 export { notAppliedText } from "./controls/buttons.ts";

@@ -3207,6 +3207,16 @@ pixels) zooms it: Svelte Flow's pinch zoom, `2 ^ (100 × 0.002) = 2 ^ 0.2
 = 1.148698354997035` outside macOS, about the pointer; the zoom read back
 is exactly that.
 
+## Centring one element (`centring.test.ts`)
+
+`centringViewport` frames an element as an editor's opening frames its edited element, read from
+the node the canvas projects. Over `mixedView()` without ancestor cards, in a canvas of 1000 × 800
+pixels on the arranger, the group `group_1` of block A gives exactly the viewport
+`focusViewport` gives for the frame's rectangle that `focus.test.ts` owns (x 48, y 302.0625,
+width 561.052001953125, height 166.7265625), without a reach: the zoom fits that rectangle with
+the focus margins and its centre lands at the canvas's centre (500, 400). A hidden block and an
+element the drawing does not draw give `null`.
+
 ## The editor's viewport (`focus.test.ts`)
 
 The rectangle an editor centres is its target's container on the canvas,
