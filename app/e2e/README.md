@@ -3324,7 +3324,7 @@ test per scenario of the requirements, named after it. The list's groups
 are read as each block's name (the group's `aria-labelledby`) and its
 options' texts, "<name>, <kind>", the kind "group", "root timeline",
 "virtual timeline" or "child timeline of <parent>", a hidden block's
-option followed by " Its block is hidden.". *Reaching Find by its key*:
+option followed by ". Its block is hidden.", a full stop after the kind. *Reaching Find by its key*:
 with the arranger focused, / focuses the field "Find timelines and
 groups", empty, and the keydown reaches the window with its default
 prevented (the browser's own find never opens); Escape leaves the field
@@ -3347,8 +3347,8 @@ Recapitulation", "First theme, child timeline of Take 1"]]]` (by ID:
 `exposition_first`, `recapitulation_first`, `take_1_first`). *Nothing
 found*: "xyz" shows no option and the text "No timeline or group matches
 'xyz'.". *A hidden block*: Sketches hidden by one `set` of `{hidden: true}` on
-the block, "pages" lists exactly `[["Sketches", ["Pages, root timeline Its
-block is hidden."]]]`, the option `aria-disabled="true"`; ArrowDown makes
+the block, "pages" lists exactly `[["Sketches", ["Pages, root timeline. Its
+block is hidden."]]]`, the option of that accessible name `aria-disabled="true"`; ArrowDown makes
 no option active (`aria-activedescendant` absent) and Enter opens
 nothing. *A member of a group*: "score" lists Score under Mixed; choosing
 it leaves exactly the bundle editor of Mixed and the group editor of

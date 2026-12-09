@@ -178,9 +178,11 @@ test("A hidden block", async ({ page }) => {
     .toBe(true);
   await find(page, "pages");
   await expect(listbox(page)).toBeVisible();
-  expect(await listed(page)).toEqual([["Sketches", ["Pages, root timeline Its block is hidden."]]]);
+  expect(await listed(page)).toEqual([
+    ["Sketches", ["Pages, root timeline. Its block is hidden."]],
+  ]);
   await expect(
-    option(page, "Sketches", "Pages, root timeline Its block is hidden."),
+    option(page, "Sketches", "Pages, root timeline. Its block is hidden."),
   ).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("ArrowDown");
   await expect(field(page)).not.toHaveAttribute("aria-activedescendant");

@@ -28,7 +28,7 @@ let { view, onchoose, onleave }: Props = $props();
 
 const LABEL = "Find timelines and groups";
 /** What an entry of a hidden block states after its kind. */
-const HIDDEN = " Its block is hidden.";
+const HIDDEN = ". Its block is hidden.";
 const id = $props.id();
 let text = $state("");
 let open = $state(false);
