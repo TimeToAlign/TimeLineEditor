@@ -3401,8 +3401,10 @@ line is marked, then Shift+Enter closes the group editor and selects the
 frame of Edition, whose title is the same, "Group Edition": the region
 holds exactly one line with that text and it is not the marked one, so
 the text is announced again (each announcement is a new element, which a
-live region reports even when its text equals the one before). Enter on
-a region in a timeline editor changes nothing; Shift+Enter
+live region reports even when its text equals the one before). In the timeline editor of Mixed's `annotations`, Tab from its
+region Verse (from 0) selects its region Chorus (from 4), the next element of
+its regions band, and the editors stay open. Enter on a region in a timeline
+editor changes nothing; Shift+Enter
 from Performance's card closes the group editor and selects the frame, again
 the bundle editor and selects the block; Escape after Enter clears, then
 closes. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both

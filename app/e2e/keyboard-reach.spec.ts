@@ -114,6 +114,37 @@ test("Stepping among the member cards of a group", async ({ page }) => {
   expect(await focusedNode(page)).toBe(GROUPS.styled);
 });
 
+/** The ID of the region named `name` of the root `timeline` of block `block`. */
+async function regionNamed(
+  page: Page,
+  block: string,
+  timeline: string,
+  name: string,
+): Promise<string> {
+  const id = await page.evaluate(
+    ({ block, timeline, name }) =>
+      window.__tilie
+        .store()
+        .view.blocks[block]?.manifest.timelines.find((root) => root.id === timeline)
+        ?.regions?.find((region) => region.name === name)?.id,
+    { block, timeline, name },
+  );
+  if (id === undefined) throw new Error(`no region ${name} on ${timeline}`);
+  return id;
+}
+
+test("The regions of a timeline", async ({ page }) => {
+  await open(page, "bundles");
+  const verse = await regionNamed(page, BUNDLES.mixed, "annotations", "Verse");
+  const chorus = await regionNamed(page, BUNDLES.mixed, "annotations", "Chorus");
+  await openEditors(page, { block: BUNDLES.mixed }, { block: BUNDLES.mixed, id: "annotations" });
+  await selectAndFocus(page, { block: BUNDLES.mixed, id: verse });
+  await page.keyboard.press("Tab");
+  await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: chorus }]);
+  expect(await editing(page)).toHaveLength(2);
+  expect(await focusedNode(page)).toBe(BUNDLES.mixed);
+});
+
 test("An element that holds nothing", async ({ page }) => {
   await open(page, "bundles");
   const region = await page.evaluate(
