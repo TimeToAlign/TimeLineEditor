@@ -6326,6 +6326,44 @@ Escape clears a selection), stays hidden; the same H with another non-empty
 map, another hovered drawing, or no dismissal, does not. What would be
 wrong: the Escape that clears the selection bringing the flag straight back.
 
+## Walking the drawing by keys (`keys.test.ts`)
+
+Tab and Shift+Tab, Enter and Shift+Enter walk the tree the drawing nests
+(the walk itself, `siblingsOf`, `heldBy` and `containerOf`, is the writers'
+`siblings.test.ts`). What is proven here is each key row: when it takes the
+key, what it selects, which editor it opens or closes. The canvas is block A
+holding `mixed` (`mixedView`) on a store whose `open` and `done` are the
+canvas's own; the drawings are the writers' `drawingOf` of each block, and
+the host's `openable` is the writers' `openable`, as the canvas gives them.
+A key "not taken" returns `false` from `handleKey`, changes no selection and
+opens or closes nothing, so the browser does with it what it does (moves the
+focus on, presses the focused button).
+
+- **Off the drawing.** With the focus on a control in the canvas (a button
+  of the toolbar, `onDrawing` false) and the card of `annotations` selected
+  on the arranger, none of Tab, Shift+Tab, Shift+Enter and Enter is taken.
+  What would be wrong: Enter on a toolbar button selecting or opening
+  instead of pressing the button.
+- **Tab at the ends.** In the bundle editor of A, the items of A are, in
+  order, the frames of `group_2` and `group_1` and the card of
+  `annotations`. Tab on `group_2` selects `group_1` and focuses block A;
+  Shift+Tab on `group_2` and Tab on the card of `annotations` are not
+  taken (the siblings never wrap); with nothing selected Tab is not taken.
+- **Enter into a block, a frame, a card and a band.** On the arranger,
+  Enter on `{block: A}` opens the bundle editor of A and selects
+  `group_2`, its first item. In that editor, Enter on `group_1` opens its
+  group editor and selects the card of `score`, its first member; there,
+  Enter on that card opens the timeline editor of `score` and selects its
+  first band, `conversion_maps`. In the timeline editor of `annotations`,
+  Enter on its `regions` band opens nothing (the timeline's editor is open)
+  and selects `region_1`, the band's first region.
+- **Shift+Enter.** In the timeline editor of `annotations`, Shift+Enter on
+  `region_1` selects the `regions` band and keeps the editor open; on that
+  band its container is the card of `annotations`, the edited element, so
+  the editor closes as Done and the card is selected. In the group editor
+  of `group_1`, Shift+Enter on the card of `score` closes the editor as
+  Done and selects `group_1`.
+
 ## The key table's own description (`key-table.test.ts`)
 
 Each row of the canvas's key table (`KEYS`) states, beside its `match` and

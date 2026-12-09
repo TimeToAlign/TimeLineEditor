@@ -7,6 +7,7 @@
 
 import type { Address, Command, Editing, Store } from "@timetoalign/tilie-core";
 import {
+  bandAddress,
   cardAddress,
   DEFAULT_GRANULARITY,
   deleteQuestion,
@@ -20,7 +21,7 @@ import {
   selectionOf,
 } from "@timetoalign/tilie-core";
 import { DEFAULT_GAP_MODES } from "@timetoalign/tilie-layout";
-import { rulesOf } from "@timetoalign/tilie-writers";
+import { type DrawingOf, drawingOf, openable, rulesOf } from "@timetoalign/tilie-writers";
 import { describe, expect, it } from "vitest";
 import {
   focusOnCanvas,
@@ -57,18 +58,26 @@ const NO_QUESTION: KeyContext["confirmDelete"] = () => {
   throw new Error("no deletion question expected");
 };
 
-/** Delete pressed on the canvas of `store` with `addresses` selected, `confirm` its host's question. */
-function deleteWith(
-  confirm: KeyContext["confirmDelete"],
-  store: Store,
-  ...addresses: Address[]
-): Pressed & { readonly selected: () => Selection } {
+/** The innermost editor open in `store`, as the canvas reads it; `null` on the arranger. */
+function editingIn(store: Store): Editing | null {
   const innermost = store.editing.at(-1);
-  const editing: Editing | null =
-    innermost === undefined ? null : { target: innermost.target, kind: innermost.kind };
-  const pressed = { refused: [] as string[], dispatched: [] as Command[] };
-  let selection: Selection = selectionOf(addresses);
-  const context: KeyContext = {
+  return innermost === undefined ? null : { target: innermost.target, kind: innermost.kind };
+}
+
+/**
+ * The canvas of `store` as a key pressed on it sees it, with `selection`
+ * selected: `select` and `focusBlock` recorded, the store's own `open` and
+ * `done`, and the fields `overrides` gives.
+ */
+function contextIn(
+  store: Store,
+  selection: Selection,
+  overrides: Partial<KeyContext> = {},
+): KeyContext & { readonly selected: () => Selection; readonly focused: string[] } {
+  const editing = editingIn(store);
+  let selected = selection;
+  const focused: string[] = [];
+  return {
     view: store.view,
     selection,
     editing,
@@ -82,14 +91,11 @@ function deleteWith(
     chooseGapEdge: () => {},
     editors: store.editing.length,
     select: (next) => {
-      selection = next;
+      selected = next;
     },
-    dispatch: (command) => {
-      pressed.dispatched.push(command);
-      return store.dispatch(command) === null;
-    },
-    refuse: (message) => pressed.refused.push(message),
-    confirmDelete: confirm,
+    dispatch: (command) => store.dispatch(command) === null,
+    refuse: () => {},
+    confirmDelete: NO_QUESTION,
     setMode: () => {},
     toggleLock: () => {},
     toggleCoordinates: () => {},
@@ -98,17 +104,39 @@ function deleteWith(
     zoomOut: () => {},
     fit: () => {},
     abortGesture: () => false,
-    done: () => {},
-    open: () => true,
+    done: () => store.done(),
+    open: (target) => store.open(target) === null,
     openable: () => null,
     pressed: () => null,
     onDrawing: true,
     drawingOf: () => undefined,
-    focusBlock: () => {},
+    focusBlock: (block) => focused.push(block),
+    ...overrides,
+    selected: () => selected,
+    focused,
   };
+}
+
+/** Delete pressed on the canvas of `store` with `addresses` selected, `confirm` its host's question. */
+function deleteWith(
+  confirm: KeyContext["confirmDelete"],
+  store: Store,
+  ...addresses: Address[]
+): Pressed & { readonly selected: () => Selection } {
+  const pressed = { refused: [] as string[], dispatched: [] as Command[] };
+  const context = contextIn(store, selectionOf(addresses), {
+    dispatch: (command) => {
+      pressed.dispatched.push(command);
+      return store.dispatch(command) === null;
+    },
+    refuse: (message) => pressed.refused.push(message),
+    confirmDelete: confirm,
+    done: () => {},
+    open: () => true,
+  });
   const taken = handleKey(context, new KeyboardEvent("keydown", { key: "Delete" }));
   expect(taken).toBe(true);
-  return { ...pressed, selection, selected: () => selection };
+  return { ...pressed, selection: context.selected(), selected: context.selected };
 }
 
 /** Delete pressed on the canvas of `store` with `addresses` selected, asking nothing. */
@@ -382,5 +410,143 @@ describe("the canvas's drawing holding the focus, and Escape hiding a name's fla
     expect(hides(root, outside, { key: "Escape", altKey: true })).toBe(false);
     expect(hides(root, root, { key: "Enter" })).toBe(false);
     remove();
+  });
+});
+
+describe("walking the drawing by keys", () => {
+  const bundle = { block: A };
+  const group1 = inBlock(A, idAddress("group_1"));
+  const group2 = inBlock(A, idAddress("group_2"));
+  const annotations = inBlock(A, cardAddress("annotations"));
+  const score = inBlock(A, cardAddress("score"));
+  const regions = inBlock(A, bandAddress("annotations", "regions"));
+  const verse = inBlock(A, idAddress("region_1"));
+
+  /** `key` pressed on the canvas of `store` with `selected` selected, the drawings as the canvas draws them. */
+  function press(
+    store: Store,
+    selected: readonly Address[],
+    init: KeyboardEventInit,
+    overrides: Partial<KeyContext> = {},
+  ) {
+    const { view } = store;
+    const drawings: DrawingOf = (id) => {
+      const block = view.blocks[id];
+      return block === undefined ? undefined : drawingOf(block, view.graphical, metrics);
+    };
+    const selection = selectionOf(selected);
+    const editing = editingIn(store);
+    const context = contextIn(store, selection, {
+      drawingOf: drawings,
+      openable: () => openable(view, selection, drawings, editing),
+      ...overrides,
+    });
+    const taken = handleKey(context, new KeyboardEvent("keydown", init));
+    return {
+      taken,
+      selection: context.selected(),
+      focused: context.focused,
+      editing: store.editing.map(({ target, kind }) => ({ target, kind })),
+    };
+  }
+
+  const TAB = { key: "Tab" };
+  const SHIFT_TAB = { key: "Tab", shiftKey: true };
+  const ENTER = { key: "Enter" };
+  const SHIFT_ENTER = { key: "Enter", shiftKey: true };
+
+  it("leaves Tab, Shift+Tab, Shift+Enter and Enter to a control in the canvas", () => {
+    for (const init of [TAB, SHIFT_TAB, SHIFT_ENTER, ENTER]) {
+      const store = storeIn(null);
+      expect(press(store, [annotations], init, { onDrawing: false })).toEqual({
+        taken: false,
+        selection: selectionOf([annotations]),
+        focused: [],
+        editing: [],
+      });
+    }
+  });
+
+  it("steps by Tab to the next item and never past either end", () => {
+    const store = storeIn(bundle);
+    const editing = [{ target: bundle, kind: "bundle" }];
+    expect(press(store, [group2], TAB)).toEqual({
+      taken: true,
+      selection: selectionOf([group1]),
+      focused: [A],
+      editing,
+    });
+    for (const [selected, init] of [
+      [[group2], SHIFT_TAB],
+      [[annotations], TAB],
+      [[], TAB],
+    ] as const) {
+      expect(press(store, selected, init)).toEqual({
+        taken: false,
+        selection: selectionOf(selected),
+        focused: [],
+        editing,
+      });
+    }
+  });
+
+  it("goes by Enter into a block, a frame, a card and a band", () => {
+    const store = storeIn(null);
+    expect(press(store, [bundle], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([group2]),
+      focused: [A],
+      editing: [{ target: bundle, kind: "bundle" }],
+    });
+    expect(press(store, [group1], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([score]),
+      focused: [A],
+      editing: [
+        { target: bundle, kind: "bundle" },
+        { target: group1, kind: "group" },
+      ],
+    });
+    expect(press(store, [score], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([inBlock(A, bandAddress("score", "conversion_maps"))]),
+      focused: [A],
+      editing: [
+        { target: bundle, kind: "bundle" },
+        { target: group1, kind: "group" },
+        { target: inBlock(A, idAddress("score")), kind: "timeline" },
+      ],
+    });
+    const timeline = storeIn(inBlock(A, idAddress("annotations")));
+    expect(press(timeline, [regions], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([verse]),
+      focused: [A],
+      editing: [{ target: inBlock(A, idAddress("annotations")), kind: "timeline" }],
+    });
+  });
+
+  it("goes by Shift+Enter to the container, leaving the editor as Done at the edited element", () => {
+    const store = storeIn(inBlock(A, idAddress("annotations")));
+    const editing = [{ target: inBlock(A, idAddress("annotations")), kind: "timeline" }];
+    expect(press(store, [verse], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([regions]),
+      focused: [A],
+      editing,
+    });
+    expect(press(store, [regions], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([annotations]),
+      focused: [A],
+      editing: [],
+    });
+    const group = storeIn(group1);
+    expect(press(group, [score], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([group1]),
+      focused: [A],
+      editing: [],
+    });
   });
 });

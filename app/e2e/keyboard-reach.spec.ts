@@ -88,6 +88,18 @@ test("Into a block", async ({ page }) => {
   await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: "group_2" }]);
 });
 
+test("Enter on a button in the canvas", async ({ page }) => {
+  await open(page, "bundles");
+  await select(page, [{ block: BUNDLES.mixed }]);
+  const lock = arranger(page).getByRole("button", { name: "Lock the canvas" });
+  await expect(lock).toHaveAttribute("aria-pressed", "false");
+  await lock.focus();
+  await page.keyboard.press("Enter");
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+  expect(await editing(page)).toEqual([]);
+  expect(await selection(page)).toEqual([{ block: BUNDLES.mixed }]);
+});
+
 // Edition stacks its cards Score, Page, Performance (the graphical `order`): Score is the top one.
 test("Into a frame", async ({ page }) => {
   await open(page, "groups");

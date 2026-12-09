@@ -3407,7 +3407,10 @@ its regions band, and the editors stay open. Enter on a region in a timeline
 editor changes nothing; Shift+Enter
 from Performance's card closes the group editor and selects the frame, again
 the bundle editor and selects the block; Escape after Enter clears, then
-closes. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
+closes. *Enter on a button in the canvas*: with Mixed selected and the
+keyboard focus on the canvas toolbar's "Lock the canvas" button, Enter
+presses the button (its `aria-pressed` turns from "false" to "true"),
+opens no editor and leaves Mixed selected. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
 with the role description "block"; the help text loses the arrow keys when
 the canvas is locked; the list of shortcuts shows Tab and Shift+Tab, Enter
 and Space, and Shift+Enter. Enter on Edition's frame in the bundle editor of

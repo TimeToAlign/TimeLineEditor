@@ -434,9 +434,11 @@ function stepSibling(context: KeyContext, back: boolean): boolean {
  * Enter on one selected element: the editor a double-click on it opens is opened unless it is
  * open, and the first element it holds in drawing order (`heldBy`) is selected; an element that
  * holds none keeps the selection. In an editor with nothing selected Enter goes into the edited
- * element. `null` where neither applies: Enter then selects the focused block, as Space does.
+ * element. `null` where neither applies and where the focus is off the drawing (a button in the
+ * canvas keeps its own Enter): Enter then selects the focused block, as Space does.
  */
 function goInto(context: KeyContext): boolean | null {
+  if (!context.onDrawing) return null;
   const sole =
     soleOf(context.selection) ?? (context.selection.size === 0 ? editedOf(context) : null);
   if (sole === null) return null;
