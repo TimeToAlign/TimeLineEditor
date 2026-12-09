@@ -433,8 +433,8 @@ function stepSibling(context: KeyContext, back: boolean): boolean {
 /**
  * Enter on one selected element: the editor a double-click on it opens is opened unless it is
  * open, and the first element it holds in drawing order (`heldBy`) is selected; an element that
- * holds none keeps the selection. In an editor with nothing selected Enter goes into the edited
- * element. `null` where neither applies and where the focus is off the drawing (a button in the
+ * holds none keeps the selection, as does an editor that refuses to open. In an editor with
+ * nothing selected Enter goes into the edited element. `null` where neither applies and where the focus is off the drawing (a button in the
  * canvas keeps its own Enter): Enter then selects the focused block, as Space does.
  */
 function goInto(context: KeyContext): boolean | null {
@@ -445,7 +445,7 @@ function goInto(context: KeyContext): boolean | null {
   const target = context.openable();
   if (target !== null) {
     if (!context.rules.open) return null;
-    context.open(target);
+    if (!context.open(target)) return true;
   }
   const [first] = heldBy(context.view, sole, context.drawingOf, context.editing, context.metrics);
   if (first !== undefined) selectAndFocus(context, first);

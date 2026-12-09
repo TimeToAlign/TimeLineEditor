@@ -526,6 +526,16 @@ describe("walking the drawing by keys", () => {
     });
   });
 
+  it("selects nothing by Enter in an editor that refused to open", () => {
+    const store = storeIn(null);
+    expect(press(store, [bundle], ENTER, { open: () => false })).toEqual({
+      taken: true,
+      selection: selectionOf([bundle]),
+      focused: [],
+      editing: [],
+    });
+  });
+
   it("goes by Shift+Enter to the container, leaving the editor as Done at the edited element", () => {
     const store = storeIn(inBlock(A, idAddress("annotations")));
     const editing = [{ target: inBlock(A, idAddress("annotations")), kind: "timeline" }];

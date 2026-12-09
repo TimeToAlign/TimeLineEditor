@@ -6357,6 +6357,10 @@ focus on, presses the focused button).
   first band, `conversion_maps`. In the timeline editor of `annotations`,
   Enter on its `regions` band opens nothing (the timeline's editor is open)
   and selects `region_1`, the band's first region.
+- **Enter in an editor that refuses to open.** Where the host's `open`
+  reports a refusal (returns `false`), Enter on `{block: A}` is taken, the
+  selection stays `{block: A}` and no editor is open: nothing is selected
+  inside an editor that is not there.
 - **Shift+Enter.** In the timeline editor of `annotations`, Shift+Enter on
   `region_1` selects the `regions` band and keeps the editor open; on that
   band its container is the card of `annotations`, the edited element, so
