@@ -179,7 +179,10 @@ test.describe("the selection", () => {
     await arranger(page).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => editing(page)).toHaveLength(2);
-    expect(await selection(page)).toEqual([card("recapitulation")]);
+    // Opened by Enter, the editor selects the first element the card holds: its top band.
+    expect(await selection(page)).toEqual([
+      { block: SHARED, id: "recapitulation", facet: "children" },
+    ]);
 
     const first: Address = { block: SHARED, id: "recapitulation_first" };
     await openSettled(page, first);

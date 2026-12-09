@@ -2362,8 +2362,9 @@ screen 87.4 to 654.8 and 702.8 to 1270.2.
 - **Opening an editor selects the edited element**, whatever was
   selected: a double-click on `group_2`'s frame gives
   `[{block: "bshared000", id: "group_2"}]`; Enter on the selected card of
-  `recapitulation` gives
-  `[{block: "bshared000", id: "recapitulation", part: ["card"]}]`; the
+  `recapitulation`, which goes into the card, selects instead the first
+  element the card holds, its top band, the children band
+  `[{block: "bshared000", id: "recapitulation", facet: "children"}]`; the
   editor of its child `recapitulation_first`, which no card draws, gives
   `[{block: "bshared000", id: "recapitulation_first"}]`.
 - **A click outside the edited element deselects**: in `group_2`'s
