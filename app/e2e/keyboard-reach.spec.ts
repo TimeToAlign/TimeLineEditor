@@ -7,7 +7,7 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Address } from "@timetoalign/tilie-core";
+import type { Address } from "../packages/core/src/index.ts";
 import { arranger, BUNDLES, editing, GROUPS, node, open, select, viewportOf } from "./support.ts";
 
 const EDITION = "group_1";
