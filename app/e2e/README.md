@@ -178,6 +178,7 @@ present. The files are never edited by hand.
 | `bundles.tle.json` | the four named manifests of `bundles/`: `bmixed0000` (`bundles/bundle_mixed`) at (0, 0), `bshared000` (`bundles/bundle_shared_parent`) at (640, 952), `bungroup00` (`bundles/bundle_ungrouped`) at (0, 480), `btwogroups` (`bundles/bundle_shared_member`: `t` a member of `g1` and of `g2`) at (640, 560) |
 | `grid-300.tle.json` | 300 `bare` blocks `g000000000` … `g000000299`, block `n` at (512 × (n mod 20), 80 × ⌊n / 20⌋) |
 | `grid-900.tle.json` | 900 `bare` blocks, block `n` at (512 × (n mod 30), 80 × ⌊n / 30⌋) |
+| `many-groups.tle.json` | built by commands alone, no manifest fixture: block `manygroups` "Takes" at (0, 0), its roots `score` "Score" (64 quarters) and `performance` "Performance" (120 seconds), then twelve empty groups in this order: `group_01` "Trio", `group_02` "Take 2", `group_03` "Exposition", `group_04` "Take 1", `group_05` "Coda", `group_06` "Andante", `group_07` "Take 3", `group_08` "Recapitulation", `group_09` "Allegro", `group_10` "Introduction", `group_11` "Cadenza", `group_12` "Development"; no timeline is a member of any |
 
 A block's `(x, y)` is the canvas position of its drawing's place origin,
 the point its items are placed from; where an ancestor card (drawing.md
@@ -231,7 +232,8 @@ grandchild (two), members under three different roots beside a root
 member, and a styled frame. The bundle workspace holds every synthetic
 manifest of `bundles/` named above.
 
-After opening, the journal holds one `add` per block (5, 4, 4, 300, 900); a gesture
+After opening, the journal holds one `add` per block (5, 4, 4, 300, 900), and
+`many-groups` its 15 `add`s (the block, two roots, twelve groups); a gesture
 is proven to be one command by the journal growing by exactly one entry.
 
 ### Drawing facts the expected values rest on
@@ -1292,6 +1294,31 @@ after which the manifest's groups are `group_1` and `group_2` as before
 and a third of `annotations`, its ID the one the store minted and
 journaled with the `add`, and the fieldset "Groups" shows that ID, the
 group having no name, checked.
+
+**`checkbox-lists.spec.ts`** (Chromium) proves the checkbox lists of the
+inspector, one test per scenario of their two requirements, each named
+after it. "The Timelines of the MatchClaim filter": `bundles` with
+`bshared000` (Sonata) selected and the Matchstamp tab shown, the
+fieldset "Timelines" reads its sixteen labels Exposition, First theme ×3,
+Page, Phrase 1 ×2, Phrase 2 ×2, Recapitulation, Score, Second theme ×3,
+Take 1, Take 2, in this order (the manifest's labels sorted by code point,
+ties by ID). "Clearing the themes from the MatchClaim filter": every box
+checked (the default filter), "theme" typed into "Search Timelines" shows
+the six "First theme" and "Second theme" boxes; Select none clears them,
+the journal unchanged, and the filter stored for the block (the hook's
+`view.settings.matchClaimFilters`) lists the other ten IDs in code-point
+order, `exposition`, `page`, `recapitulation`, `recapitulation_first_1`,
+`recapitulation_first_2`, `recapitulation_second_1`,
+`recapitulation_second_2`, `score`, `take_1`, `take_2`; emptying the field
+shows all sixteen again, ten checked. "Joining every group found":
+`many-groups` with `score`'s card selected and the Properties tab shown,
+"take" typed into "Search Groups" shows Take 1, Take 2, Take 3; Select all
+adds exactly one journal entry, `set {block: "manygroups", id: "score"}`
+`groups ["group_04", "group_02", "group_07"]` (the three groups in the
+order shown), and the manifest's groups then hold `score` in exactly
+those three. "A short list": `bundles` with `bmixed0000`'s `score`
+selected, the fieldset "Groups" reads Facsimile and Performance, with no
+search field and no button Select all or Select none.
 
 **`a11y.spec.ts`** (Chromium, Firefox, WebKit) runs axe-core on the page
 with `small` open and requires an empty violation list on the canvas, with
