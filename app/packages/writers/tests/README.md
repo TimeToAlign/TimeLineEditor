@@ -793,3 +793,41 @@ A drawing written with a cut compiles too: the every-kind drawing (`200 ×
 part of every side, compiles with exit status 0 and the same clean log.
 The test is skipped where `lualatex` is absent and fails without it when
 `TILIE_REQUIRE_LUALATEX` is set.
+
+## Opening the selected band (`selection-rules.test.ts`)
+
+Enter and the inspector's Edit button open the editor of the one selected
+address (`openable`), as a double-click on it would. A band opens by what
+it is, a band of a timeline, whether or not the drawing records it: every
+timeline has six bands, the `children` band of any timeline opens that
+timeline's children editor and a root's `flow_control` band the root's
+flow-control editor, and a band that holds nothing and that no rule shows
+is not drawn. The proof is a band the selection can name but the drawing
+cannot: the end-to-end workspace `e2e/fixtures/bundles.tle.json`, block
+Sketches (`bungroup00`), whose root `pages` is a segment line. Its three
+children are its segments, drawn on its line, so its `children` band holds
+nothing, and it has no flow control. Its drawing records the bands
+`conversion_maps` and `markers` of `pages` and no record for `{id: pages,
+facet: children}` or `{id: pages, facet: flow_control}`; the test checks
+this first, since without it the case proves nothing.
+
+With the timeline editor of `pages` open (`{target: {block: bungroup00,
+id: pages}, kind: timeline}`):
+
+- the `children` band of `pages` names `{block: bungroup00, id: pages,
+  facet: children}`, which opens (layout's `editorOf`) the editor
+  `{target: {block: bungroup00, id: pages}, kind: children}`;
+- the `flow_control` band of `pages` names `{block: bungroup00, id: pages,
+  facet: flow_control}`, which opens `{target: {block: bungroup00, id:
+  pages}, kind: flow}`;
+- the drawn `markers` band of `pages` names nothing (`null`): it opens the
+  timeline editor of `pages`, the edited element itself.
+
+The drawn `flow_control` band of `score` in the timeline editor of `score`
+names `{block: bungroup00, id: score, facet: flow_control}`, as before. On
+the arranger (no editor open) the `children` band of `pages` names `{block:
+bungroup00, id: pages, facet: children}` too. Nothing opens (`null`) for
+the `children` band of `pages` inside the flow-control editor of `score`,
+for `{block: bungroup00, id: nosuch, facet: children}`, which names no
+band, and for any band when the block has no drawing (`drawingOf` gives
+`undefined`).

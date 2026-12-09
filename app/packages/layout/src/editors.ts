@@ -9,6 +9,7 @@ import type {
   Editing,
   EditorKind,
   ElementAddress,
+  Facet,
   Manifest,
   ResolvedElement,
   StatedEditorKind,
@@ -29,15 +30,7 @@ import {
 } from "@timetoalign/tilie-core";
 import type { DrawnBox } from "./boxes.ts";
 import type { Drawing } from "./elements.ts";
-import {
-  type BandBox,
-  bandUnder,
-  boxAt,
-  type DrawingPoint,
-  type Hit,
-  isAncestorCard,
-  isBand,
-} from "./hits.ts";
+import { bandUnder, boxAt, type DrawingPoint, type Hit, isAncestorCard, isBand } from "./hits.ts";
 
 /** The facet of the band whose double-click opens the flow-control editor of its root. */
 const FLOW_BAND = "flow_control";
@@ -173,6 +166,32 @@ export function editorTargetOf(
   const target =
     hit.kind === "element" ? elementTarget(hit, manifest) : boxTarget(hit, manifest, editing, at);
   return target === null ? null : openableIn(manifest, target, editing);
+}
+
+/**
+ * The editor target Enter and the inspector's Edit button open on the
+ * selected band `address` (`{block, id: T, facet}`), by the rule
+ * `editorTargetOf` opens a band hit by (`bandTarget`, `openableIn`), read
+ * from the manifest and never from a drawing: every timeline has its six
+ * bands, so a band that holds nothing and is not drawn (the children band
+ * of a segment line, whose segments lie on its line; the flow control band
+ * of a root without flow control) opens as a drawn one does. `null` for an
+ * address naming no band of a timeline (core's `resolveElement`), and
+ * inside the flow-control editor.
+ */
+export function bandEditorTargetOf(
+  view: View,
+  address: Address,
+  editing: Editing | null,
+): Address | null {
+  const { block, element } = addressParts(address);
+  const manifest = view.blocks[block]?.manifest;
+  if (manifest === undefined || element === null || editing?.kind === "flow") return null;
+  const { id, facet, part } = element;
+  if (id === undefined || facet === undefined || part !== undefined) return null;
+  const resolved = resolveElement(manifest, element);
+  if (resolved?.kind !== "band" && resolved?.kind !== "virtual_band") return null;
+  return openableIn(manifest, bandTarget(block, id, facet, manifest), editing);
 }
 
 /**
@@ -318,19 +337,19 @@ function boxTarget(
         ? hit.box
         : null
       : bandUnder(at.drawing, hit, at.point, editing);
-  if (band !== null) return bandTarget(hit.block, band, manifest);
+  if (band !== null) return bandTarget(hit.block, band.band.timeline, band.band.facet, manifest);
   if (hit.kind === "block") return { block: hit.block };
   return containerTarget(hit.block, standsFor(hit.box, manifest));
 }
 
 /**
- * What a band opens: a timeline's children band and a root's flow control
- * band their own address, which opens the timeline's children editor or the
- * root's flow-control editor (`editorOf`), any other band its timeline's
- * address, which opens the timeline editor.
+ * What the band of facet `facet` of `timeline` opens: a timeline's children
+ * band and a root's flow control band their own address, which opens the
+ * timeline's children editor or the root's flow-control editor
+ * (`editorOf`), any other band its timeline's address, which opens the
+ * timeline editor.
  */
-function bandTarget(block: string, band: BandBox, manifest: Manifest): Address {
-  const { timeline, facet } = band.band;
+function bandTarget(block: string, timeline: string, facet: Facet, manifest: Manifest): Address {
   const root = manifest.timelines.some((item) => item.id === timeline);
   return statedBandKind(facet, root) === null
     ? inBlock(block, idAddress(timeline))

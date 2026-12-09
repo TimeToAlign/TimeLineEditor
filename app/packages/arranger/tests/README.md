@@ -2791,7 +2791,7 @@ editor, as does the card hit with no point (Enter on the selected card).
 In the timeline editor of `allegro`, a band is hit, and the band hit
 itself names the band; the store then holds two editors, the innermost
 `{target: {block: A, id: "allegro"}, kind: "flow"}`; Enter on that band
-selected there (`openable`, the band read from the drawing's records)
+selected there (`openable`, the band read from the manifest)
 names it too, and nothing without the block's drawing. In both, an element
 that band draws (the volta jump `{id: "volta_jump"}`, hit before the
 band) names the band, with or without the card it lies in, on the

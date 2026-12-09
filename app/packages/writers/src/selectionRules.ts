@@ -37,13 +37,12 @@ import type {
   Opening,
 } from "@timetoalign/tilie-layout";
 import {
-  boxOf,
+  bandEditorTargetOf,
   editorsUnder,
   editorTargetOf,
   gapOf,
   hitForAddress,
   insideOf,
-  isBand,
   pressSelection,
   raisedRoot,
   workedBox,
@@ -229,9 +228,12 @@ export function editorsAt(
  * The editor Enter and the inspector's Edit button open: that of the
  * single selected address, as a double-click on it would, its hit read
  * from its block's drawing (`drawingOf`, `hitForAddress`), never from the
- * DOM, so a block outside the view opens as one in it; a selected band (in
- * its timeline's editor) opens as a press on it would. `null` when the
- * selection is not one openable address.
+ * DOM, so a block outside the view opens as one in it; a selected band
+ * opens as a press on it would, whether or not the drawing records it
+ * (`bandEditorTargetOf`: a band holding nothing is not drawn, yet the
+ * children band of a segment line opens its children editor). `null` when
+ * the selection is not one openable address, and without the block's
+ * drawing.
  */
 export function openable(
   view: View,
@@ -245,16 +247,10 @@ export function openable(
   const block = blockOf(address);
   const drawing = drawingOf(block);
   if (drawing === undefined) return null;
-  const hit = hitForAddress(block, drawing, address, editing) ?? bandHitOf(drawing, address);
-  return hit === null ? null : editorTargetOf(view, hit, editing);
-}
-
-/** The hit of the selected band `address` in `drawing`: its first record; `null` for anything else. */
-function bandHitOf(drawing: Drawing, address: Address): Hit | null {
-  const { block, element } = addressParts(address);
-  const box = element === null ? undefined : boxOf(drawing, element);
-  if (box === undefined || !isBand(box)) return null;
-  return { block, kind: "band", address, box, boundary: false, within: null };
+  const hit = hitForAddress(block, drawing, address, editing);
+  return hit === null
+    ? bandEditorTargetOf(view, address, editing)
+    : editorTargetOf(view, hit, editing);
 }
 
 /**
