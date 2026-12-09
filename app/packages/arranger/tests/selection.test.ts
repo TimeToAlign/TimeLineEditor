@@ -271,6 +271,12 @@ describe("editedSelection", () => {
     expect(
       keysOf(editedSelection(shared, { target: inA(idAddress("t")), kind: "timeline" })),
     ).toEqual(keys(inA(cardAddress("t"))));
+    expect(
+      keysOf(editedSelection(nested, { target: inA(idAddress("clt_1")), kind: "children" })),
+    ).toEqual(keys(inA(cardAddress("clt_1"))));
+    expect(
+      keysOf(editedSelection(nested, { target: inA(idAddress("clt_3")), kind: "children" })),
+    ).toEqual(keys(inA(idAddress("clt_3"))));
     expect(timelineBoxAddress(nested, A, "clt_3")).toEqual(inA(idAddress("clt_3")));
     expect(timelineBoxAddress(nested, A, "clt_1")).toEqual(inA(cardAddress("clt_1")));
   });

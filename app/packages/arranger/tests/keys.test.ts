@@ -584,7 +584,7 @@ describe("walking the drawing by keys", () => {
     });
     expect(press(opened(), [first], SHIFT_ENTER)).toEqual({
       taken: true,
-      selection: selectionOf([exposition]),
+      selection: selectionOf([{ block: "bshared000", ...cardAddress("exposition") }]),
       focused: ["bshared000"],
       editing: [{ target: exposition, kind: "timeline" }],
     });
@@ -593,6 +593,39 @@ describe("walking the drawing by keys", () => {
       selection: selectionOf([first]),
       focused: ["bshared000"],
       editing: both,
+    });
+  });
+
+  it("goes by Shift+Enter twice from a child to the timeline drawn in a card, then out", () => {
+    const sketches = { block: "bungroup00" };
+    const pages = { block: "bungroup00", id: "pages" };
+    const card = { block: "bungroup00", ...cardAddress("pages") };
+    const store = bundlesStore([sketches], [pages], [pages, "children"]);
+    expect(press(store, [{ block: "bungroup00", id: "page_1" }], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([card]),
+      focused: ["bungroup00"],
+      editing: [
+        { target: sketches, kind: "bundle" },
+        { target: pages, kind: "timeline" },
+      ],
+    });
+    for (const init of [TAB, SHIFT_TAB]) {
+      expect(press(store, [card], init)).toEqual({
+        taken: false,
+        selection: selectionOf([card]),
+        focused: [],
+        editing: [
+          { target: sketches, kind: "bundle" },
+          { target: pages, kind: "timeline" },
+        ],
+      });
+    }
+    expect(press(store, [card], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([card]),
+      focused: ["bungroup00"],
+      editing: [{ target: sketches, kind: "bundle" }],
     });
   });
 

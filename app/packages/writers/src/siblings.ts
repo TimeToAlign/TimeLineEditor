@@ -303,10 +303,12 @@ function childrenOf(
 }
 
 /**
- * The timeline edited by the children editor `editing` when `address` is one
+ * The timeline edited by the children editor `editing`, by its box address
+ * (`timelineBoxAddress`, the editor's edited element), when `address` is one
  * of its children (`childrenOf`); `null` for any other address and editor.
  */
 function childrenEditorHolding(
+  view: View,
   block: Block,
   drawing: Drawing,
   address: Address,
@@ -317,7 +319,7 @@ function childrenEditorHolding(
   if (timeline === null) return null;
   const children = childrenOf(block, drawing, timeline, metrics);
   return children.some((child) => sameAddress(child, address))
-    ? inBlock(block.id, idAddress(timeline))
+    ? timelineBoxAddress(view, block.id, timeline)
     : null;
 }
 
@@ -369,7 +371,7 @@ export function containerOf(
   const drawing = drawingOf(block);
   const shown = view.blocks[block];
   if (element === null || drawing === undefined || shown === undefined) return null;
-  const edited = childrenEditorHolding(shown, drawing, address, editing, metrics);
+  const edited = childrenEditorHolding(view, shown, drawing, address, editing, metrics);
   if (edited !== null) return edited;
   const box = boxNamed(address, drawing, editing);
   if (box === undefined) return bandHolding(view, address, drawingOf, editing, metrics);
@@ -400,7 +402,7 @@ export function heldBy(
   if (drawing === undefined || shown === undefined) return [];
   if (element === null) return itemsOf(view, block, drawing);
   const parent = childrenTimelineOf(block, editing);
-  if (parent !== null && sameAddress(address, inBlock(block, idAddress(parent)))) {
+  if (parent !== null && sameAddress(address, timelineBoxAddress(view, block, parent))) {
     return childrenOf(shown, drawing, parent, metrics);
   }
   const box = boxNamed(address, drawing, editing);

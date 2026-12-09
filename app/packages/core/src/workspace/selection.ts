@@ -156,11 +156,13 @@ export function timelineBoxAddress(view: View, block: BlockId, id: string): Addr
  * What the selection holds once `editing` has opened in `view`: the edited
  * element, by the address a click on its box selects: the block for the
  * bundle editor, the group for the group editor (a press on its frame
- * selects the group), and for the timeline editor the timeline's
- * (`timelineBoxAddress`).
+ * selects the group), and for the timeline editor and a timeline's children
+ * editor the timeline's (`timelineBoxAddress`): its card where it is drawn in
+ * one, else the timeline.
  */
 export function editedSelection(view: View, editing: Editing): Selection {
   const { target } = editing;
-  if (editing.kind !== "timeline" || target.id === undefined) return selectionOf([target]);
+  const timeline = editing.kind === "timeline" || editing.kind === "children";
+  if (!timeline || target.id === undefined) return selectionOf([target]);
   return selectionOf([timelineBoxAddress(view, blockOf(target), target.id)]);
 }

@@ -888,7 +888,10 @@ output:
   that band alone, and the band's siblings are the band itself.
 - **The children in a timeline's children editor.** There a child timeline
   is selected on its own, outside any card. Its container is the edited
-  timeline, `{block, id}` (the address the children editor selects), and
+  timeline by the address the children editor selects, core's
+  `timelineBoxAddress`, as the timeline editor of the same timeline does:
+  its card `{block, id, part: ["card"]}` where it is drawn in one, else
+  `{block, id}`; and
   its siblings are the edited timeline's children by start, ties in
   drawing order. A segment line draws its children as the segments of its
   own line, which no press selects as timelines (a press selects the line,
@@ -898,17 +901,30 @@ output:
   a child's line. Sonata's (`bshared000`) `exposition`, a segment line
   without a children band, has the children `exposition_first` (First
   theme, offset 0, 6 long) and `exposition_second` (Second theme, offset
-  6): in the children editor of `exposition` the container of either is
-  `{block: "bshared000", id: "exposition"}`, which holds the two in this
-  order, and the siblings of either are the two in this order. Under the
+  6): `exposition` is a member of `group_1`, drawn in a card, so in the
+  children editor of `exposition` the container of either is `{block:
+  "bshared000", id: "exposition", part: ["card"]}`, which holds the two in
+  this order, and the siblings of either are the two in this order; the
+  bare `{block: "bshared000", id: "exposition"}` holds nothing there.
+  Sketches' (`bungroup00`) `pages`, an ungrouped root drawn in a card and a
+  segment line, has the children `page_1`, `page_2` and `page_3` (offsets
+  0, 1754 and 3508): in its children editor the container of each is
+  `{block: "bungroup00", id: "pages", part: ["card"]}`, which holds the
+  three in this order. What would be wrong: the bare `{block, id}` as the
+  container, an address the timeline editor below does not select, so that
+  Shift+Enter from a child leaves the timeline editor's edited element
+  unselected and a second Shift+Enter finds no way up. Under the
   timeline editor of `exposition` a child has no container (no band holds
-  it). `recapitulation` holds `recapitulation_first` and
+  it). `recapitulation`, a member of `group_2` drawn in a card, holds by
+  its card `{block: "bshared000", id: "recapitulation", part: ["card"]}`
+  `recapitulation_first` and
   `recapitulation_second` (offsets 0 and 6) in its children editor, never
   its map `cmap_4`; under its timeline editor a child's container is its
   children band `{block: "bshared000", id: "recapitulation", facet:
   "children"}`, the band the keys walk there.
 - **No siblings.** The edited element of the innermost editor has none (the
-  frame of `g2` in its group editor, `exposition` in its children editor),
+  frame of `g2` in its group editor, the card of `exposition` in its
+  children editor),
   nor has a block while an editor is open.
 
 ### A band's elements

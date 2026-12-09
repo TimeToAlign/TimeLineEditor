@@ -4286,7 +4286,7 @@ as the inspector hands it the drawer's:
 | bundle editor of `A`, `group_1` selected | Group Performance | Export |
 | group editor of `group_1`, nothing selected | Group Performance | Export |
 | children editor of `clt_1`, nothing selected | Children clt_1 | Export, Children |
-| children editor of `clt_1`, `clt_1` selected (as entering it selects) | Children clt_1 | Export, Children |
+| children editor of `clt_1`, the card of `clt_1` (`{block: A, id: "clt_1", part: ["card"]}`, a root drawn in a card) selected (as entering it selects) | Children clt_1 | Export, Children |
 | children editor of `clt_1`, child `clt_3` selected | Timeline clt_3 | Export, Children |
 | flow-control editor of `allegro` ("Allegro"), nothing selected | Flow control Allegro | Export, the flow-control panel's two areas |
 

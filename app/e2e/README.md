@@ -3457,7 +3457,9 @@ bundle editor of Sonata, the group editor of `group_1` (Exposition lists
 and selects exactly `[{block: "bshared000", id: "exposition_first"}]`, the
 child itself (it has no card). With the arranger focused, Shift+Enter then
 closes the children editor as Done, the three editors before it staying
-open, and selects `[{block: "bshared000", id: "exposition"}]`.
+open, and selects `[{block: "bshared000", id: "exposition", part:
+["card"]}]`, the card of the timeline Exposition (a member of the group
+Exposition, drawn in a card), the address its timeline editor selects.
 *Find after a choice*: with "perf" typed, clicking "Performance, group"
 under Mixed leaves the arranger focused and the field with the value
 `""`, the placeholder "Find…", `aria-expanded="false"` and no option; /
@@ -3477,7 +3479,18 @@ id: "group_1"}]` and the arranger focused. *A child of an ungrouped
 root*: with "page 1" typed, clicking "Page 1, child timeline of Pages"
 under Sketches leaves open, outermost first, the bundle editor of
 `bungroup00`, the timeline editor of `pages` and its children editor, and
-selects exactly `[{block: "bungroup00", id: "page_1"}]`.
+selects exactly `[{block: "bungroup00", id: "page_1"}]`. *Choosing
+Page 1, then Shift+Enter twice*: after that choice, with the arranger
+focused, the first Shift+Enter closes the children editor as Done, leaving
+exactly the bundle editor of `bungroup00` and the timeline editor of
+`pages` open, and selects exactly `[{block: "bungroup00", id: "pages",
+part: ["card"]}]`, the card of Pages; Tab then leaves the selection and
+the two editors exactly as they are; the second Shift+Enter, with the
+arranger focused again, closes the timeline editor as Done, leaving
+exactly the bundle editor open, and the selection stays exactly the card
+of Pages. What would be wrong: the bare `{block: "bungroup00", id:
+"pages"}` after the first press, which the timeline editor does not
+select, so that the second press closes nothing.
 *An element the view cannot be centred on* is proven by the unit test of
 `find.ts` only (`packages/editor/tests/find.test.ts`): its block must
 become undrawable between the choice and the centring, a moment no user
@@ -3539,7 +3552,9 @@ editors stay open, the children editor innermost. *Shift+Enter from a
 child*: in the same children editor with First theme selected, Shift+Enter
 closes the children editor as Done, so only the timeline editor of
 Exposition stays open, and selects the children editor's edited element,
-`{block: "bshared000", id: "exposition"}`. *Shift+Enter with nothing
+the card of Exposition, `{block: "bshared000", id: "exposition", part:
+["card"]}` (a member of the group Exposition, drawn in a card), the
+address the timeline editor of Exposition selects. *Shift+Enter with nothing
 selected*: on the arranger with nothing selected and the keyboard focus on
 Sonata's node, Shift+Enter leaves the selection exactly `[]`, opens no
 editor, keeps the focus on Sonata's node and leaves no node with Svelte

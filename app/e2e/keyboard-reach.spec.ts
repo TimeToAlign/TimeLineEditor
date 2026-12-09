@@ -383,7 +383,7 @@ test("Shift+Enter from a child", async ({ page }) => {
   await selectAndFocus(page, { block: SONATA, id: "exposition_first" });
   await page.keyboard.press("Shift+Enter");
   await expect.poll(() => editing(page)).toEqual([{ target: EXPOSITION, kind: "timeline" }]);
-  await expect.poll(() => selection(page)).toEqual([EXPOSITION]);
+  await expect.poll(() => selection(page)).toEqual([card(SONATA, "exposition")]);
 });
 
 test("Shift+Enter with nothing selected", async ({ page }) => {

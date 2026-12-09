@@ -366,7 +366,9 @@ test("A child of a member of a group", async ({ page }) => {
   await expect(arranger(page)).toBeFocused();
   await page.keyboard.press("Shift+Enter");
   await expect.poll(() => editing(page)).toEqual(above);
-  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([exposition]);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([
+    { ...exposition, part: ["card"] },
+  ]);
 });
 
 test("Find after a choice", async ({ page }) => {
@@ -444,4 +446,28 @@ test("A child of an ungrouped root", async ({ page }) => {
   expect(await page.evaluate(() => window.__tilie.selection())).toEqual([
     { block: BUNDLES.ungrouped, id: "page_1" },
   ]);
+});
+
+test("Choosing Page 1, then Shift+Enter twice", async ({ page }) => {
+  await open(page, "bundles");
+  await find(page, "page 1");
+  await option(page, "Sketches", "Page 1, child timeline of Pages").click();
+  const sketches = { target: { block: BUNDLES.ungrouped }, kind: "bundle" };
+  const pages = { block: BUNDLES.ungrouped, id: "pages" };
+  const timeline = { target: pages, kind: "timeline" };
+  await expect
+    .poll(() => editing(page))
+    .toEqual([sketches, timeline, { target: pages, kind: "children" }]);
+  await expect(arranger(page)).toBeFocused();
+  const card = { ...pages, part: ["card"] };
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => editing(page)).toEqual([sketches, timeline]);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([card]);
+  await page.keyboard.press("Tab");
+  expect(await editing(page)).toEqual([sketches, timeline]);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([card]);
+  await arranger(page).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => editing(page)).toEqual([sketches]);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([card]);
 });

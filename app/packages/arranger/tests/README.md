@@ -1113,7 +1113,11 @@ given, and `isSelected` asks for an address by its key.
   The rule is core's `timelineBoxAddress`, which the walk of the canvas
   keys takes a band's container from as well: on `nested` it gives
   `{block: A, id: "clt_3"}` for `clt_3` and `{block: A, id: "clt_1", part:
-  ["card"]}` for `clt_1`.
+  ["card"]}` for `clt_1`. A timeline's children editor selects the same
+  address as its timeline editor: on `nested`, that of `clt_1` gives
+  `{block: A, id: "clt_1", part: ["card"]}` and that of `clt_3` `{block: A,
+  id: "clt_3"}`. What would be wrong: the bare `{block, id}` for a timeline
+  drawn in a card, which its timeline editor below does not select.
 
 ## What a press hits (`boxes.test.ts`)
 
@@ -6393,10 +6397,26 @@ focus on, presses the focused button).
   and keeps both editors open; Tab on `exposition_second`, the last child,
   is not taken. Shift+Enter on `exposition_first` closes the children
   editor as Done, leaving the timeline editor of `exposition` open, and
-  selects the children editor's edited element `{block: "bshared000", id:
-  "exposition"}`. With nothing selected there, Enter selects
+  selects the children editor's edited element, `exposition` by its box
+  address (a member of `group_1`, drawn in a card): `{block: "bshared000",
+  id: "exposition", part: ["card"]}`, the address the timeline editor of
+  `exposition` selects as well. With nothing selected there, Enter selects
   `exposition_first`, the first child. What would be wrong: Shift+Enter
   taken and doing nothing, as when the child had no container.
+- **Shift+Enter twice from a child.** On `bundles.tle.json`, with the
+  bundle editor of Sketches (`bungroup00`), the timeline editor of its
+  `pages` (an ungrouped root drawn in a card) and the children editor of
+  `pages` open, and `page_1` selected (the state Find leaves for Page 1):
+  Shift+Enter closes the children editor as Done and selects `{block:
+  "bungroup00", id: "pages", part: ["card"]}`, focusing `bungroup00`, the
+  bundle and timeline editors staying open. Tab and Shift+Tab on that card,
+  the timeline editor's edited element, are not taken and change nothing.
+  Shift+Enter then closes the timeline editor as Done, the bundle editor
+  staying open, and the card stays selected. What would be wrong: the
+  bare `{block: "bungroup00", id: "pages"}` selected by the first press, an
+  address the timeline editor does not select as its edited element, so
+  that the second press finds no way up and leaves the timeline editor
+  open.
 - **Shift+Enter without a container.** On the arranger, Shift+Enter on a
   selected block, or with nothing selected, is taken and changes nothing:
   no container exists, the selection stays as it was, no editor opens or

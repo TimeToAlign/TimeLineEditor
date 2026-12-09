@@ -241,15 +241,22 @@ describe("the children in a timeline's children editor", () => {
     const view = viewOf("bundles");
     const drawingOf = drawingsOf(view);
     const editing = childrenEditor(SONATA, "exposition");
-    const exposition = { block: SONATA, id: "exposition" };
+    const exposition = card(SONATA, "exposition");
     const children = [
       { block: SONATA, id: "exposition_first" },
       { block: SONATA, id: "exposition_second" },
     ];
     expect(heldBy(view, exposition, drawingOf, editing)).toEqual(children);
+    expect(heldBy(view, element(SONATA, "exposition"), drawingOf, editing)).toEqual([]);
     for (const child of children) {
       expect(containerOf(view, child, drawingOf, editing)).toEqual(exposition);
       expect(siblingsOf(view, child, drawingOf, editing)).toEqual(children);
+    }
+    const pages = childrenEditor(SKETCHES, "pages");
+    const leaves = ["page_1", "page_2", "page_3"].map((id) => element(SKETCHES, id));
+    expect(heldBy(view, card(SKETCHES, "pages"), drawingOf, pages)).toEqual(leaves);
+    for (const page of leaves) {
+      expect(containerOf(view, page, drawingOf, pages)).toEqual(card(SKETCHES, "pages"));
     }
     expect(
       containerOf(view, children[0] as Address, drawingOf, timelineEditor(SONATA, "exposition")),
@@ -260,7 +267,7 @@ describe("the children in a timeline's children editor", () => {
     const view = viewOf("bundles");
     const drawingOf = drawingsOf(view);
     const editing = childrenEditor(SONATA, "recapitulation");
-    const recapitulation = { block: SONATA, id: "recapitulation" };
+    const recapitulation = card(SONATA, "recapitulation");
     const children = [
       { block: SONATA, id: "recapitulation_first" },
       { block: SONATA, id: "recapitulation_second" },
@@ -285,12 +292,7 @@ describe("no siblings", () => {
     expect(siblingsOf(view, frame(SHARED, "g2"), drawingOf, groupEditor(SHARED, "g2"))).toBeNull();
     expect(siblingsOf(view, blockOf(SHARED), drawingOf, bundleEditor(SHARED))).toBeNull();
     expect(
-      siblingsOf(
-        view,
-        { block: SONATA, id: "exposition" },
-        drawingOf,
-        childrenEditor(SONATA, "exposition"),
-      ),
+      siblingsOf(view, card(SONATA, "exposition"), drawingOf, childrenEditor(SONATA, "exposition")),
     ).toBeNull();
   });
 });

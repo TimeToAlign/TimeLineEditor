@@ -183,7 +183,7 @@ describe("what the tab shows", () => {
     const children = [TITLE, EXPORT, "selection-children"];
     expect([
       seen(nested, []),
-      seen(nested, [{ block: A, id: "clt_1" }]),
+      seen(nested, [{ block: A, id: "clt_1", part: ["card"] }]),
       seen(nested, [{ block: A, id: "clt_3" }]),
     ]).toEqual([
       ["Children clt_1", children, null],
