@@ -447,6 +447,13 @@ function goInto(context: KeyContext): boolean | null {
     if (!context.rules.open) return null;
     if (!context.open(target)) return true;
   }
+  // `context.editing` is the editor open when the key was pressed, not the one just opened: the
+  // context is read once per key. It holds the same elements under either. The editors Enter
+  // opens are a bundle editor on a block (its items), a group editor on a frame (its member
+  // cards, one box each), a timeline editor on a card (its bands) and a children editor on a
+  // children band (that band's elements): none of these reads the editor, except a card shared
+  // by two frames, which the group editor open before picks in its own frame and the timeline
+  // editor after leaves to its timeline (`heldBy`), both giving the timeline's bands.
   const [first] = heldBy(context.view, sole, context.drawingOf, context.editing, context.metrics);
   if (first !== undefined) selectAndFocus(context, first);
   return true;

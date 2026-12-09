@@ -409,7 +409,10 @@ export function heldBy(
   }
   if (box?.kind === "card" && element.id !== undefined) return bandsOf(block, drawing, element.id);
   if (box !== undefined && isBand(box)) return elementsOfBand(shown, drawing, element, metrics);
-  // A timeline drawn in no card (a child) is its own box's address and holds its bands.
+  // No box is named, and the address is its timeline's box address (`timelineBoxAddress`): a
+  // child, drawn in no card, whose address is the timeline itself; or a card shared by two frames
+  // while no group editor tells the frames apart (`workedBox`), whose card address stands for its
+  // timeline. Either holds its timeline's bands, which every drawing of it draws alike.
   if (
     box === undefined &&
     element.id !== undefined &&
