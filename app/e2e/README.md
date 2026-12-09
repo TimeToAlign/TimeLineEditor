@@ -562,21 +562,21 @@ the About pane names the editor, the bundled packages and the server
 (offline in the test build, where no server answers the health check) and
 links a notices file the build serves.
 
-**`edit-menu.spec.ts`** (Chromium) proves the Edit menu and the list of
+**`edit-menu.spec.ts`** (Chromium, Firefox, WebKit) proves the Edit menu and the list of
 keyboard shortcuts on `small` (journal 5): one `set` of `bare`'s `x` to 8
 (journal 6) leaves the Edit menu with Undo enabled and Redo disabled,
 described by "Nothing to redo."; Undo chosen in the menu leaves the journal
 at 5 and `bare`'s placement as `small` holds it, and Redo enabled.
 "Keyboard shortcuts…" opens the dialog "Keyboard shortcuts", whose Edit
-group lists "Undo the last change" with `Ctrl+Z` (the container's
-Chromium is no Mac) and whose Canvas group lists "Lock or unlock the
+group lists "Undo the last change" with `Ctrl+Z` (`⌘Z` where the user agent
+names a Mac, as WebKit's does) and whose Canvas group lists "Lock or unlock the
 canvas" with `L`, both read from the tables the dialog is built from;
 axe-core reports no violation with it open; Escape closes it and the
 focus is back on the Edit menu's button. *Nothing to undo*: on the workspace TiLiE opens on
 starting (journal 0; a fixture's file carries its journal, which Undo
 steps back through, so no fixture is opened unchanged in this sense), the
 Edit menu's Undo and Redo are both `aria-disabled="true"`, show `Ctrl+Z`
-and `Ctrl+Y` in their `kbd`, carry the `aria-keyshortcuts` "Control+Z
+and `Ctrl+Y` (`⌘Z` and `⇧⌘Z` on a Mac) in their `kbd`, carry the `aria-keyshortcuts` "Control+Z
 Meta+Z" and "Control+Shift+Z Meta+Shift+Z Control+Y", and are described
 by "Nothing to undo." and "Nothing to redo.". *Looking up a shortcut*:
 the dialog's rows, read in order as the texts of their `kbd` elements and
@@ -585,7 +585,8 @@ a workspace or manifests, `Ctrl+S` Save the workspace, `Ctrl+Shift+S`
 Save the workspace under another name, `Ctrl+Z` Undo the last change,
 `Ctrl+Y` Redo the last change undone, `/` Find timelines and groups)
 followed by every row of the arranger's key table `KEYS`, each labelled
-by `keyLabels(keys, false)` and its description: the list holds every
+by `keyLabels(keys, mac)` and its description; the six are labelled `⌘O`, `⌘S`,
+`⇧⌘S`, `⌘Z`, `⇧⌘Z` and `/` on a Mac: the list holds every
 shortcut and what it does.
 
 **`open-save.spec.ts`** (Chromium, Firefox, WebKit) proves Open… with a

@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { KEYS, keyLabels } from "../packages/arranger/src/keys.ts";
-import { journalLength, OPENED_JOURNAL, open, placement, SMALL } from "./support.ts";
+import { journalLength, macUserAgent, OPENED_JOURNAL, open, placement, SMALL } from "./support.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "small");
@@ -43,7 +43,9 @@ test("undoes through the Edit menu and lists the shortcuts", async ({ page }) =>
       .getByRole("region", { name: group })
       .getByTestId("shortcut")
       .filter({ hasText: description });
-  await expect(row("Edit", "Undo the last change").locator("kbd")).toHaveText(["Ctrl+Z"]);
+  await expect(row("Edit", "Undo the last change").locator("kbd")).toHaveText(
+    (await macUserAgent(page)) ? ["⌘Z"] : ["Ctrl+Z"],
+  );
   await expect(row("Canvas", "Lock or unlock the canvas").locator("kbd")).toHaveText(["L"]);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -60,9 +62,11 @@ test("Nothing to undo", async ({ page }) => {
   await page.waitForFunction(() => window.__tilie !== undefined);
   expect(await journalLength(page)).toBe(0);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // The labels are the platform's: on a Mac (WebKit's user agent names one) ⌘Z and ⇧⌘Z.
+  const mac = await macUserAgent(page);
   for (const [name, label, keys, reason] of [
-    ["Undo", "Ctrl+Z", "Control+Z Meta+Z", "Nothing to undo."],
-    ["Redo", "Ctrl+Y", "Control+Shift+Z Meta+Shift+Z Control+Y", "Nothing to redo."],
+    ["Undo", mac ? "⌘Z" : "Ctrl+Z", "Control+Z Meta+Z", "Nothing to undo."],
+    ["Redo", mac ? "⇧⌘Z" : "Ctrl+Y", "Control+Shift+Z Meta+Shift+Z Control+Y", "Nothing to redo."],
   ] as const) {
     const item = page.getByRole("menuitem", { name, exact: true });
     await expect(item).toHaveAttribute("aria-disabled", "true");
@@ -83,14 +87,19 @@ test("Looking up a shortcut", async ({ page }) => {
       description: item.querySelector("dd")?.textContent ?? "",
     })),
   );
-  // The container's Chromium is no Mac: the editor's labels and the canvas's are its own.
+  // The editor's labels and the canvas's are the platform's: a Mac's (WebKit's user agent names
+  // one) name the modifiers by symbols.
+  const mac = await macUserAgent(page);
   expect(rows).toEqual([
-    { labels: ["Ctrl+O"], description: "Open a workspace or manifests" },
-    { labels: ["Ctrl+S"], description: "Save the workspace" },
-    { labels: ["Ctrl+Shift+S"], description: "Save the workspace under another name" },
-    { labels: ["Ctrl+Z"], description: "Undo the last change" },
-    { labels: ["Ctrl+Y"], description: "Redo the last change undone" },
+    { labels: [mac ? "⌘O" : "Ctrl+O"], description: "Open a workspace or manifests" },
+    { labels: [mac ? "⌘S" : "Ctrl+S"], description: "Save the workspace" },
+    {
+      labels: [mac ? "⇧⌘S" : "Ctrl+Shift+S"],
+      description: "Save the workspace under another name",
+    },
+    { labels: [mac ? "⌘Z" : "Ctrl+Z"], description: "Undo the last change" },
+    { labels: [mac ? "⇧⌘Z" : "Ctrl+Y"], description: "Redo the last change undone" },
     { labels: ["/"], description: "Find timelines and groups" },
-    ...KEYS.map(({ keys, description }) => ({ labels: keyLabels(keys, false), description })),
+    ...KEYS.map(({ keys, description }) => ({ labels: keyLabels(keys, mac), description })),
   ]);
 });
