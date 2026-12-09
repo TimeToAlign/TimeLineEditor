@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Address, Command, Editing, Store } from "@timetoalign/tilie-core";
+import type { Address, Command, Editing, EditorKind, Store } from "@timetoalign/tilie-core";
 import {
   bandAddress,
   cardAddress,
@@ -531,7 +531,8 @@ describe("walking the drawing by keys", () => {
     });
   });
 
-  it("leaves a child's timeline editor by Shift+Enter on its band, selecting the timeline", () => {
+  /** A store over the end-to-end workspace `bundles.tle.json`, the editors of `opened` open in turn. */
+  function bundlesStore(...opened: readonly (readonly [Address, EditorKind?])[]): Store {
     const read = readWorkspace(
       readFileSync(
         path.join(import.meta.dirname, "..", "..", "..", "e2e", "fixtures", "bundles.tle.json"),
@@ -540,6 +541,15 @@ describe("walking the drawing by keys", () => {
     );
     if (isLoadError(read)) throw new Error("bundles.tle.json is refused");
     const store = createStore(read);
+    for (const [target, kind] of opened) {
+      const refusal = store.open(target, kind);
+      if (refusal !== null) throw new Error(refusal.message);
+    }
+    return store;
+  }
+
+  it("leaves a child's timeline editor by Shift+Enter on its band, selecting the timeline", () => {
+    const store = bundlesStore();
     const child = { block: "bshared000", id: "recapitulation_first" };
     expect(store.open(child)).toBeNull();
     const maps = { block: "bshared000", ...bandAddress("recapitulation_first", "conversion_maps") };
@@ -548,6 +558,68 @@ describe("walking the drawing by keys", () => {
       selection: selectionOf([child]),
       focused: ["bshared000"],
       editing: [],
+    });
+  });
+
+  it("steps by Tab among the children in a children editor and leaves it by Shift+Enter", () => {
+    const exposition = { block: "bshared000", id: "exposition" };
+    const first = { block: "bshared000", id: "exposition_first" };
+    const second = { block: "bshared000", id: "exposition_second" };
+    const opened = (): Store => bundlesStore([exposition], [exposition, "children"]);
+    const both = [
+      { target: exposition, kind: "timeline" },
+      { target: exposition, kind: "children" },
+    ];
+    expect(press(opened(), [first], TAB)).toEqual({
+      taken: true,
+      selection: selectionOf([second]),
+      focused: ["bshared000"],
+      editing: both,
+    });
+    expect(press(opened(), [second], TAB)).toEqual({
+      taken: false,
+      selection: selectionOf([second]),
+      focused: [],
+      editing: both,
+    });
+    expect(press(opened(), [first], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([exposition]),
+      focused: ["bshared000"],
+      editing: [{ target: exposition, kind: "timeline" }],
+    });
+    expect(press(opened(), [], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([first]),
+      focused: ["bshared000"],
+      editing: both,
+    });
+  });
+
+  it("leaves Shift+Enter to the browser where the selection has no container", () => {
+    for (const selected of [[{ block: A }], []]) {
+      expect(press(storeIn(null), selected, SHIFT_ENTER)).toEqual({
+        taken: false,
+        selection: selectionOf(selected),
+        focused: [],
+        editing: [],
+      });
+    }
+  });
+
+  it("goes by Enter from a card shared by two frames to its first band", () => {
+    const g1 = { block: "btwogroups", id: "g1" };
+    const store = bundlesStore([{ block: "btwogroups" }], [g1]);
+    const shared = { block: "btwogroups", ...cardAddress("t") };
+    expect(press(store, [shared], ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([{ block: "btwogroups", ...bandAddress("t", "markers") }]),
+      focused: ["btwogroups"],
+      editing: [
+        { target: { block: "btwogroups" }, kind: "bundle" },
+        { target: g1, kind: "group" },
+        { target: { block: "btwogroups", id: "t" }, kind: "timeline" },
+      ],
     });
   });
 

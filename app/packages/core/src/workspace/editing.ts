@@ -63,6 +63,16 @@ export function frameGroupOf(block: BlockId, editing: Editing | null): string | 
   return editedIn(block, editing, "group");
 }
 
+/**
+ * The timeline whose children block `block` offers to the keys under
+ * `editing`, the innermost open editor: the edited timeline when `editing`
+ * is a children editor in this block, else `null`. The children of that
+ * timeline are the level the keys walk there.
+ */
+export function childrenTimelineOf(block: BlockId, editing: Editing | null): string | null {
+  return editedIn(block, editing, "children");
+}
+
 /** The ID of the element `editing` edits when it is an editor of `kind` in block `block`, else `null`. */
 function editedIn(block: BlockId, editing: Editing | null, kind: EditorKind): string | null {
   if (editing?.kind !== kind) return null;

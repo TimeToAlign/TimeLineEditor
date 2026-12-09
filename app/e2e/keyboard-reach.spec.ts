@@ -292,6 +292,46 @@ test("The same block after leaving the editor", async ({ page }) => {
   );
 });
 
+const SONATA = BUNDLES.shared;
+const EXPOSITION: Address = { block: SONATA, id: "exposition" };
+
+/** The timeline editor of Exposition and its children editor, opened through the store. */
+async function openChildrenOfExposition(page: Page): Promise<void> {
+  for (const kind of ["timeline", "children"] as const) {
+    expect(
+      await page.evaluate(({ target, kind }) => window.__tilie.store().open(target, kind), {
+        target: EXPOSITION,
+        kind,
+      }),
+    ).toBeNull();
+  }
+  expect(await editing(page)).toEqual([
+    { target: EXPOSITION, kind: "timeline" },
+    { target: EXPOSITION, kind: "children" },
+  ]);
+}
+
+test("Tab among the children", async ({ page }) => {
+  await open(page, "bundles");
+  await openChildrenOfExposition(page);
+  await selectAndFocus(page, { block: SONATA, id: "exposition_first" });
+  await page.keyboard.press("Tab");
+  await expect.poll(() => selection(page)).toEqual([{ block: SONATA, id: "exposition_second" }]);
+  expect(await editing(page)).toEqual([
+    { target: EXPOSITION, kind: "timeline" },
+    { target: EXPOSITION, kind: "children" },
+  ]);
+});
+
+test("Shift+Enter from a child", async ({ page }) => {
+  await open(page, "bundles");
+  await openChildrenOfExposition(page);
+  await selectAndFocus(page, { block: SONATA, id: "exposition_first" });
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => editing(page)).toEqual([{ target: EXPOSITION, kind: "timeline" }]);
+  await expect.poll(() => selection(page)).toEqual([EXPOSITION]);
+});
+
 test("The keys that walk the selection", async ({ page }) => {
   await open(page, "bundles");
   await page.getByRole("button", { name: "Edit", exact: true }).click();

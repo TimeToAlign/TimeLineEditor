@@ -354,6 +354,7 @@ export {
   addressParts,
   bandTimelineOf,
   changedPlace,
+  childrenTimelineOf,
   frameGroupOf,
   placeChange,
   sameEditing,

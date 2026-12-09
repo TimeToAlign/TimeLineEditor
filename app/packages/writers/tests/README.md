@@ -886,9 +886,30 @@ output:
   timeline editor of `recapitulation_first` that band's container is
   `{block: "bshared000", id: "recapitulation_first"}`, the timeline holds
   that band alone, and the band's siblings are the band itself.
+- **The children in a timeline's children editor.** There a child timeline
+  is selected on its own, outside any card. Its container is the edited
+  timeline, `{block, id}` (the address the children editor selects), and
+  its siblings are the edited timeline's children by start, ties in
+  drawing order. A segment line draws its children as the segments of its
+  own line, which no press selects as timelines (a press selects the line,
+  a segment's label or its start boundary, parts): they are taken by their
+  offsets on the line. Any other timeline draws them in its children band:
+  they are the band's elements that are its children, never a map drawn on
+  a child's line. Sonata's (`bshared000`) `exposition`, a segment line
+  without a children band, has the children `exposition_first` (First
+  theme, offset 0, 6 long) and `exposition_second` (Second theme, offset
+  6): in the children editor of `exposition` the container of either is
+  `{block: "bshared000", id: "exposition"}`, which holds the two in this
+  order, and the siblings of either are the two in this order. Under the
+  timeline editor of `exposition` a child has no container (no band holds
+  it). `recapitulation` holds `recapitulation_first` and
+  `recapitulation_second` (offsets 0 and 6) in its children editor, never
+  its map `cmap_4`; under its timeline editor a child's container is its
+  children band `{block: "bshared000", id: "recapitulation", facet:
+  "children"}`, the band the keys walk there.
 - **No siblings.** The edited element of the innermost editor has none (the
-  frame of `g2` in its group editor), nor has a block while an editor is
-  open.
+  frame of `g2` in its group editor, `exposition` in its children editor),
+  nor has a block while an editor is open.
 
 ### A band's elements
 

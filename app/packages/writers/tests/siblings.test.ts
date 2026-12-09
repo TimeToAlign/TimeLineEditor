@@ -231,12 +231,67 @@ describe("a card shared by two frames", () => {
   });
 });
 
+const childrenEditor = (block: string, timeline: string): Editing => ({
+  target: { block, id: timeline },
+  kind: "children",
+});
+
+describe("the children in a timeline's children editor", () => {
+  it("holds the edited timeline's children by start, the edited timeline their container", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    const editing = childrenEditor(SONATA, "exposition");
+    const exposition = { block: SONATA, id: "exposition" };
+    const children = [
+      { block: SONATA, id: "exposition_first" },
+      { block: SONATA, id: "exposition_second" },
+    ];
+    expect(heldBy(view, exposition, drawingOf, editing)).toEqual(children);
+    for (const child of children) {
+      expect(containerOf(view, child, drawingOf, editing)).toEqual(exposition);
+      expect(siblingsOf(view, child, drawingOf, editing)).toEqual(children);
+    }
+    expect(
+      containerOf(view, children[0] as Address, drawingOf, timelineEditor(SONATA, "exposition")),
+    ).toBeNull();
+  });
+
+  it("leaves the maps drawn on the children's lines out", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    const editing = childrenEditor(SONATA, "recapitulation");
+    const recapitulation = { block: SONATA, id: "recapitulation" };
+    const children = [
+      { block: SONATA, id: "recapitulation_first" },
+      { block: SONATA, id: "recapitulation_second" },
+    ];
+    expect(heldBy(view, recapitulation, drawingOf, editing)).toEqual(children);
+    expect(containerOf(view, { block: SONATA, id: "cmap_4" }, drawingOf, editing)).toBeNull();
+    expect(
+      containerOf(
+        view,
+        children[0] as Address,
+        drawingOf,
+        timelineEditor(SONATA, "recapitulation"),
+      ),
+    ).toEqual(band(SONATA, "recapitulation", "children"));
+  });
+});
+
 describe("no siblings", () => {
   it("gives the edited element and a block under an editor none", () => {
     const view = viewOf("bundles");
     const drawingOf = drawingsOf(view);
     expect(siblingsOf(view, frame(SHARED, "g2"), drawingOf, groupEditor(SHARED, "g2"))).toBeNull();
     expect(siblingsOf(view, blockOf(SHARED), drawingOf, bundleEditor(SHARED))).toBeNull();
+    expect(
+      siblingsOf(
+        view,
+        { block: SONATA, id: "exposition" },
+        drawingOf,
+        childrenEditor(SONATA, "exposition"),
+      ),
+    ).toBeNull();
   });
 });
 

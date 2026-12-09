@@ -6378,6 +6378,28 @@ focus on, presses the focused button).
   conversion maps band closes the editor as Done and selects `{block:
   "bshared000", id: "recapitulation_first"}`. What would be wrong: the
   card address of a timeline that has no card, which names nothing.
+- **Tab and Shift+Enter in a children editor.** On `bundles.tle.json`, in
+  the children editor of Sonata's `exposition` (opened inside its timeline
+  editor), Tab on its child `exposition_first` (First theme, from 0)
+  selects `exposition_second` (Second theme, from 6), focuses `bshared000`
+  and keeps both editors open; Tab on `exposition_second`, the last child,
+  is not taken. Shift+Enter on `exposition_first` closes the children
+  editor as Done, leaving the timeline editor of `exposition` open, and
+  selects the children editor's edited element `{block: "bshared000", id:
+  "exposition"}`. With nothing selected there, Enter selects
+  `exposition_first`, the first child. What would be wrong: Shift+Enter
+  taken and doing nothing, as when the child had no container.
+- **Shift+Enter without a container.** On the arranger, Shift+Enter on a
+  selected block, or with nothing selected, is not taken: no container
+  exists, so the key is left to the browser and nothing changes.
+- **Enter on a card shared by two frames.** On `bundles.tle.json`, in the
+  group editor of Shared's (`btwogroups`) `g1`, Enter on the card of `t`
+  (a member of `g1` and `g2`) opens the timeline editor of `t` and selects
+  the first band of that card. The first held element is read with the
+  editor open before Enter, the group editor, which picks the card in the
+  frame of `g1`; read under the timeline editor just opened, no group
+  editor tells the two cards apart and the card stands for its timeline,
+  whose bands both cards draw alike, so the result is the same band.
 
 ## The canvas library's texts about a block (`block-name.test.ts`)
 

@@ -456,7 +456,8 @@ function goInto(context: KeyContext): boolean | null {
  * Shift+Enter: the container of the one selected element (`containerOf`) is selected; where it
  * is the innermost editor's edited element, where that element is selected or where nothing is
  * selected in an editor, the innermost editor closes as Done and its edited element is selected.
- * On the arranger a selected block, or no selection, stays as it is.
+ * Where the selection has no container (a block on the arranger, no selection on the arranger,
+ * several selected, an element the walk does not reach) the key is left to the browser.
  */
 function goUp(context: KeyContext): boolean {
   if (!context.onDrawing) return false;
@@ -476,7 +477,8 @@ function goUp(context: KeyContext): boolean {
     selectAndFocus(context, edited);
     return true;
   }
-  if (container !== null) selectAndFocus(context, container);
+  if (container === null) return false;
+  selectAndFocus(context, container);
   return true;
 }
 

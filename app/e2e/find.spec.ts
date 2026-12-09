@@ -263,6 +263,28 @@ test("Choosing an ungrouped root", async ({ page }) => {
   ]);
 });
 
+test("Choosing a child, then Shift+Enter", async ({ page }) => {
+  await open(page, "bundles");
+  await find(page, "first theme");
+  await option(page, "Sonata", "First theme, child timeline of Exposition").click();
+  const exposition = { block: BUNDLES.shared, id: "exposition" };
+  const above = [
+    { target: { block: BUNDLES.shared }, kind: "bundle" },
+    { target: { block: BUNDLES.shared, id: "group_1" }, kind: "group" },
+    { target: exposition, kind: "timeline" },
+  ];
+  await expect
+    .poll(() => editing(page))
+    .toEqual([...above, { target: exposition, kind: "children" }]);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([
+    { block: BUNDLES.shared, id: "exposition_first" },
+  ]);
+  await expect(arranger(page)).toBeFocused();
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => editing(page)).toEqual(above);
+  expect(await page.evaluate(() => window.__tilie.selection())).toEqual([exposition]);
+});
+
 test("Find is empty after a choice", async ({ page }) => {
   await open(page, "bundles");
   await find(page, "perf");

@@ -3388,6 +3388,14 @@ exactly the card `[{block: "bmixed0000", id: "score", part: ["card"]}]`.
 *Choosing an ungrouped root*: clicking Pages under Sketches leaves exactly
 the bundle editor of Sketches open and the selection the card
 `[{block: "bungroup00", id: "pages", part: ["card"]}]`.
+*Choosing a child, then Shift+Enter*: clicking "First theme, child
+timeline of Exposition" under Sonata leaves open, outermost first, the
+bundle editor of Sonata, the group editor of `group_1` (Exposition lists
+`exposition`), the timeline editor of `exposition` and its children editor,
+and selects exactly `[{block: "bshared000", id: "exposition_first"}]`, the
+child itself (it has no card). With the arranger focused, Shift+Enter then
+closes the children editor as Done, the three editors before it staying
+open, and selects `[{block: "bshared000", id: "exposition"}]`.
 *Find is empty after a choice*: the scenario "Reaching Find by its key"
 asks for an empty field however Find was left. With "perf" typed and the
 arranger focused again, / gives the field the focus with the value `""`;
@@ -3438,3 +3446,13 @@ is open and Sonata's description reads "Select with Space or Enter, then
 Enter opens it and the arrow keys move it." again. Enter on Edition's frame in the bundle editor of
 `gstyled000` opens its group editor on top and selects the card of Score,
 the top one.
+*Tab among the children*: in Sonata (`bshared000`), with the timeline
+editor of Exposition (`exposition`) and its children editor opened through
+the store (the bundle and group editors are not needed to reach it) and
+its child First theme (`exposition_first`, from 0) selected on the focused
+block, Tab selects Second theme (`exposition_second`, from 6) and both
+editors stay open, the children editor innermost. *Shift+Enter from a
+child*: in the same children editor with First theme selected, Shift+Enter
+closes the children editor as Done, so only the timeline editor of
+Exposition stays open, and selects the children editor's edited element,
+`{block: "bshared000", id: "exposition"}`.

@@ -3,7 +3,8 @@
  * selected element in drawing order, the first element an element holds and
  * the container holding it. The levels are the shown blocks on the
  * arranger, a bundle's frames and ungrouped cards, a frame's member cards,
- * a card's bands and a band's elements, which are read through the press
+ * a card's bands, a band's elements and, in a timeline's children editor,
+ * that timeline's children. A band's elements are read through the press
  * rules (`pressedIn`), so the keys and a press never disagree. Nothing here
  * reads the DOM.
  */
@@ -14,6 +15,7 @@ import type {
   BlockId,
   Editing,
   ElementAddress,
+  PlaceKey,
   ResolvedElement,
   View,
 } from "@timetoalign/tilie-core";
@@ -21,7 +23,9 @@ import {
   addressKey,
   addressParts,
   assertNever,
+  bandAddress,
   bandTimelineOf,
+  childrenTimelineOf,
   editedSelection,
   idAddress,
   inBlock,
@@ -31,6 +35,7 @@ import {
   shownBlocksInOrder,
   timelineBoxAddress,
 } from "@timetoalign/tilie-core";
+import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { Bounds, Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import {
   affordancesOf,
@@ -145,19 +150,18 @@ interface Piece {
 }
 
 /**
- * The pieces the card holding `band`'s timeline line (`band.holder`) draws, in
- * drawing order: each element of the card's range once, its descriptor's
- * source standing for it, then the affordances on the card's lines
- * (`affordancesOf`, the root `editing` raises).
+ * The pieces the card placed under `holder` draws, in drawing order: each
+ * element of the card's range once, its descriptor's source standing for
+ * it, then the affordances on the card's lines (`affordancesOf`, the root
+ * `editing` raises).
  */
 function piecesOf(
   block: Block,
   drawing: Drawing,
-  band: DrawnBox,
+  holder: PlaceKey | null,
   editing: Editing | null,
   measure: TextMeasure,
 ): readonly Piece[] {
-  const { holder } = band;
   const card =
     holder === null
       ? undefined
@@ -192,36 +196,39 @@ function piecesOf(
   return pieces;
 }
 
+/** Where a press is read: the card placed under `holder`, the pieces it draws that `inside` keeps. */
+interface PressedArea {
+  readonly holder: PlaceKey | null;
+  readonly inside: (bounds: Bounds) => boolean;
+}
+
 /**
- * The elements of the band `element` of block `block`, drawn as `drawing`:
- * what a press inside the band selects (`pressedIn`, under the timeline
- * editor of the band's timeline), pressing every piece its card draws
- * wholly inside one of the band's rectangles at the middle of the piece's
- * bounds, keeping elements and leaving parts and containers out
- * (`isElement`); each once, by where its drawing in the band starts along
- * the band's timeline (the smallest left edge of its pieces: a card draws
- * its timelines along `x`), elements that start together in the order
- * their first pieces are drawn in.
+ * The elements a press in `areas` of block `block`, drawn as `drawing`,
+ * selects under the timeline editor of timeline `timeline` (`pressedIn`):
+ * every piece the area's card draws and the area keeps is pressed at the
+ * middle of its bounds, elements are kept and parts and containers left
+ * out (`isElement`); each once, by where its drawing starts along the
+ * card's timelines (the smallest left edge of its pieces: a card draws its
+ * timelines along `x`), elements that start together in the order their
+ * first pieces are drawn in.
  */
-function elementsOfBand(
+function pressedElements(
   block: Block,
   drawing: Drawing,
-  element: ElementAddress,
+  timeline: string,
+  areas: readonly PressedArea[],
   metrics: FontMetrics,
 ): readonly Address[] {
-  const { id } = element;
-  if (id === undefined) return [];
-  const editing: Editing = { target: inBlock(block.id, idAddress(id)), kind: "timeline" };
+  const editing: Editing = { target: inBlock(block.id, idAddress(timeline)), kind: "timeline" };
   const node: PressedBlock = {
     id: block.id,
     data: { block, drawing, inside: insideIn(block, drawing, editing) },
   };
   const measure = new TextMeasure(metrics);
   const starts = new Map<string, { readonly address: Address; start: number }>();
-  for (const band of drawing.boxes) {
-    if (!isBand(band) || !sameAddress(band.address, element)) continue;
-    for (const { source, bounds } of piecesOf(block, drawing, band, editing, measure)) {
-      if (!holds(band, bounds)) continue;
+  for (const { holder, inside } of areas) {
+    for (const { source, bounds } of piecesOf(block, drawing, holder, editing, measure)) {
+      if (!inside(bounds)) continue;
       const point = { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 };
       const pressed = pressedIn({ node, source, point, pane: false }, editing);
       const selected = pressed === null ? null : addressParts(pressed).element;
@@ -238,6 +245,80 @@ function elementsOfBand(
   return [...starts.values()]
     .sort((left, right) => left.start - right.start)
     .map(({ address }) => address);
+}
+
+/**
+ * The elements of the band `element` of block `block`, drawn as `drawing`:
+ * what a press inside the band selects (`pressedElements`, under the
+ * timeline editor of the band's timeline), reading the pieces its card
+ * draws wholly inside one of the band's rectangles.
+ */
+function elementsOfBand(
+  block: Block,
+  drawing: Drawing,
+  element: ElementAddress,
+  metrics: FontMetrics,
+): readonly Address[] {
+  const { id } = element;
+  if (id === undefined) return [];
+  const areas = drawing.boxes.flatMap((band): PressedArea[] =>
+    isBand(band) && sameAddress(band.address, element)
+      ? [{ holder: band.holder, inside: (bounds) => holds(band, bounds) }]
+      : [],
+  );
+  return pressedElements(block, drawing, id, areas, metrics);
+}
+
+/**
+ * The children of timeline `timeline` of block `block`, drawn as `drawing`,
+ * by where they start, ties in drawing order. A segment line draws its
+ * children as the segments of its own line (`LineAxis.segments`): they are
+ * taken by their offsets on it, ties in the order its first line drawn
+ * lists them, since no press selects a segment as a timeline. Any other
+ * timeline draws them in its children band: they are that band's elements
+ * (`elementsOfBand`) that are its children, leaving out the maps drawn on
+ * their lines.
+ */
+function childrenOf(
+  block: Block,
+  drawing: Drawing,
+  timeline: string,
+  metrics: FontMetrics,
+): readonly Address[] {
+  const line = [...lineAxes(drawing).values()].find(
+    (each) => each.timeline === timeline && each.ancestor === undefined && each.segments.length > 0,
+  );
+  if (line !== undefined) {
+    // `sort` is stable: segments that start together keep the order the line lists them in.
+    return [...line.segments]
+      .sort((left, right) => compareReal(left.offset, right.offset))
+      .map((segment) => inBlock(block.id, idAddress(segment.id)));
+  }
+  const band = elementsOfBand(block, drawing, bandAddress(timeline, "children"), metrics);
+  return band.filter((address) => {
+    const { element } = addressParts(address);
+    const resolved = element === null ? undefined : resolveElement(block.manifest, element);
+    return resolved?.kind === "timeline" && resolved.at.parent?.timeline.id === timeline;
+  });
+}
+
+/**
+ * The timeline edited by the children editor `editing` when `address` is one
+ * of its children (`childrenOf`); `null` for any other address and editor.
+ */
+function childrenEditorHolding(
+  block: Block,
+  drawing: Drawing,
+  address: Address,
+  editing: Editing | null,
+  metrics: FontMetrics,
+): Address | null {
+  const timeline = childrenTimelineOf(block.id, editing);
+  if (timeline === null) return null;
+  const children = childrenOf(block, drawing, timeline, metrics);
+  return children.some((child) => sameAddress(child, address))
+    ? inBlock(block.id, idAddress(timeline))
+    : null;
 }
 
 /** The box `address` names in its block's drawing, the one of the frame worked in for a shared card. */
@@ -273,8 +354,9 @@ function bandHolding(
  * The element holding `address` (a block's item its block, a member card its
  * group's frame, a band its timeline's box, `timelineBoxAddress`: the card,
  * or a child's timeline, which has none; a band's element its band in the
- * timeline editor offering it); `null` for a block, for an element the
- * walk does not reach and for an element of a block not drawn.
+ * timeline editor offering it; a child timeline the edited timeline in that
+ * timeline's children editor); `null` for a block, for an element the walk
+ * does not reach and for an element of a block not drawn.
  */
 export function containerOf(
   view: View,
@@ -285,7 +367,10 @@ export function containerOf(
 ): Address | null {
   const { block, element } = addressParts(address);
   const drawing = drawingOf(block);
-  if (element === null || drawing === undefined || view.blocks[block] === undefined) return null;
+  const shown = view.blocks[block];
+  if (element === null || drawing === undefined || shown === undefined) return null;
+  const edited = childrenEditorHolding(shown, drawing, address, editing, metrics);
+  if (edited !== null) return edited;
   const box = boxNamed(address, drawing, editing);
   if (box === undefined) return bandHolding(view, address, drawingOf, editing, metrics);
   if (box.kind === "band") {
@@ -299,7 +384,8 @@ export function containerOf(
 /**
  * The elements `address` holds, in drawing order: a block's items, a
  * frame's member cards, a card's bands or a child timeline's (drawn in no
- * card), a band's elements; empty for anything else.
+ * card), a band's elements, the edited timeline's children in its children
+ * editor; empty for anything else.
  */
 export function heldBy(
   view: View,
@@ -313,6 +399,10 @@ export function heldBy(
   const shown = view.blocks[block];
   if (drawing === undefined || shown === undefined) return [];
   if (element === null) return itemsOf(view, block, drawing);
+  const parent = childrenTimelineOf(block, editing);
+  if (parent !== null && sameAddress(address, inBlock(block, idAddress(parent)))) {
+    return childrenOf(shown, drawing, parent, metrics);
+  }
   const box = boxNamed(address, drawing, editing);
   if (box?.kind === "frame" && element.id !== undefined) {
     return membersOf(block, drawing, element.id);
@@ -333,8 +423,9 @@ export function heldBy(
 /**
  * The siblings of `address` in drawing order, itself among them: the shown
  * blocks by their `index` on the arranger, the items of its block, the
- * member cards of its frame, the bands of its card or the elements of its
- * band (`heldBy` of its container). `null` where it has none: the edited
+ * member cards of its frame, the bands of its card, the elements of its
+ * band or, in a timeline's children editor, that timeline's children
+ * (`heldBy` of its container). `null` where it has none: the edited
  * element of the innermost open editor `editing`, a block while an editor
  * is open, an element the walk does not reach.
  */
