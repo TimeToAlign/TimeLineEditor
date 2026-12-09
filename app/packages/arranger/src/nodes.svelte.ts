@@ -31,6 +31,8 @@ export interface Projected {
   readonly editing: Editing | null;
   /** The pane of the canvas (`Pane.view`). */
   readonly pane: PaneSource | undefined;
+  /** The canvas's Svelte Flow id, naming the element that describes blocks outside the editor. */
+  readonly flow: string;
 }
 
 /** The block a gesture or a transient command previews, and the view its command gives. */
@@ -115,8 +117,8 @@ export class CanvasNodes {
 
   /** One node per block of the view: re-run when the view, the selection or the editor changes. */
   readonly projected: readonly BlockNode[] = $derived.by(() => {
-    const { view, selection, metrics, editing, pane } = this.#input();
-    this.#previous = project(view, selection, this.#previous, metrics, editing, pane);
+    const { view, selection, metrics, editing, pane, flow } = this.#input();
+    this.#previous = project(view, selection, this.#previous, metrics, editing, pane, flow);
     return this.#previous;
   });
 

@@ -6395,6 +6395,15 @@ both descriptions are the help text, with `opens` and `moves` "Select with
 Space or Enter, then Enter opens it and the arrow keys move it.", with
 neither "Select with Space or Enter.".
 
+A block outside the open editor carries a help text of its own
+(`ownBlockHelp(editing, block)`): with no editor open it has none
+(`null`), and so has the block the innermost editor edits, whether the
+editor's target is the block itself (a bundle editor) or an element in it
+(a timeline editor of `{block: "a", id: "t"}`); every other block's is
+exactly "Outside the open editor. Escape leaves the editor.". The element
+holding that text is named after the canvas's Svelte Flow id,
+`outsideEditorHelpId("f1")` being exactly "f1-outside-editor-help".
+
 ## The key table's own description (`key-table.test.ts`)
 
 Each row of the canvas's key table (`KEYS`) states, beside its `match` and

@@ -5,7 +5,7 @@
 
 import { mergeAriaLabelConfig } from "@xyflow/system";
 import { describe, expect, it } from "vitest";
-import { blockAriaLabels } from "../src/blockName.ts";
+import { blockAriaLabels, outsideEditorHelpId, ownBlockHelp } from "../src/blockName.ts";
 
 const MOVED = { direction: "up", x: 40, y: 80 };
 
@@ -37,5 +37,26 @@ describe("the canvas library's texts about a block", () => {
     expect(
       mergeAriaLabelConfig(blockAriaLabels(false, false))["node.a11yDescription.default"],
     ).toBe("Select with Space or Enter.");
+  });
+});
+
+describe("the help text of a block outside the open editor", () => {
+  const OUTSIDE = "Outside the open editor. Escape leaves the editor.";
+
+  it("is none without an open editor", () => {
+    expect(ownBlockHelp(null, "a")).toBeNull();
+  });
+
+  it("is none for the edited block and the text for every other block", () => {
+    const bundle = { target: { block: "a" }, kind: "bundle" } as const;
+    const timeline = { target: { block: "a", id: "t" }, kind: "timeline" } as const;
+    expect(ownBlockHelp(bundle, "a")).toBeNull();
+    expect(ownBlockHelp(bundle, "b")).toBe(OUTSIDE);
+    expect(ownBlockHelp(timeline, "a")).toBeNull();
+    expect(ownBlockHelp(timeline, "b")).toBe(OUTSIDE);
+  });
+
+  it("is held by an element named after the canvas", () => {
+    expect(outsideEditorHelpId("f1")).toBe("f1-outside-editor-help");
   });
 });

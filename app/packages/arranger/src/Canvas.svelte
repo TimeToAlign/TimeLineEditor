@@ -59,7 +59,7 @@ import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import BlockNode from "./BlockNode.svelte";
 import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
-import { blockAriaLabels } from "./blockName.ts";
+import { blockAriaLabels, OUTSIDE_EDITOR_HELP, outsideEditorHelpId } from "./blockName.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
@@ -351,7 +351,7 @@ const transientPreview = $derived(
 );
 
 const nodes = new CanvasNodes(
-  () => ({ view, selection, metrics, editing, pane }),
+  () => ({ view, selection, metrics, editing, pane, flow: flowId }),
   () => transientPreview,
 );
 
@@ -1170,6 +1170,8 @@ function onkeydowncapture(event: KeyboardEvent) {
         lockable={rules.lock}
         arrange={arrangeMenu}
       />
+      <!-- The help text of a block outside the open editor (`project` points it there). -->
+      <div id={outsideEditorHelpId(flowId)} hidden>{OUTSIDE_EDITOR_HELP}</div>
     </SvelteFlow>
   {:catch error}
     <p class="tilie-font-state" role="status">

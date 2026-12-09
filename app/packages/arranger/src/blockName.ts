@@ -4,8 +4,8 @@
  * in the words of blocks. Pure functions of the block and the canvas's rules.
  */
 
-import type { Block } from "@timetoalign/tilie-core";
-import { blockKind } from "@timetoalign/tilie-core";
+import type { Block, Editing } from "@timetoalign/tilie-core";
+import { addressParts, blockKind } from "@timetoalign/tilie-core";
 import type { AriaLabelConfig } from "@xyflow/system";
 
 /** What a bundle is called that has neither a `name` nor an `id`. */
@@ -40,6 +40,28 @@ export function blockHelp(opens: boolean, moves: boolean): string {
   return then.length === 0
     ? "Select with Space or Enter."
     : `Select with Space or Enter, then ${then.join(" and ")}.`;
+}
+
+/**
+ * The help text of a block outside the open editor's edited element, on which the keys that
+ * select, open and move a block do not act.
+ */
+export const OUTSIDE_EDITOR_HELP = "Outside the open editor. Escape leaves the editor.";
+
+/** The id of the element of canvas `flow` holding `OUTSIDE_EDITOR_HELP`. */
+export function outsideEditorHelpId(flow: string): string {
+  return `${flow}-outside-editor-help`;
+}
+
+/**
+ * The help text block `block` carries of its own while `editing` is the innermost open editor:
+ * `OUTSIDE_EDITOR_HELP` where an editor is open and edits another block, else `null`, the block
+ * then carrying the help text every block shares (`blockHelp`).
+ */
+export function ownBlockHelp(editing: Editing | null, block: string): string | null {
+  return editing !== null && addressParts(editing.target).block !== block
+    ? OUTSIDE_EDITOR_HELP
+    : null;
 }
 
 /**

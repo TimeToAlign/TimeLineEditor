@@ -3413,6 +3413,14 @@ presses the button (its `aria-pressed` turns from "false" to "true"),
 opens no editor and leaves Mixed selected. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
 with the role description "block"; the help text loses the arrow keys when
 the canvas is locked; the list of shortcuts shows Tab and Shift+Tab, Enter
-and Space, and Shift+Enter. Enter on Edition's frame in the bundle editor of
+and Space, and Shift+Enter. *Another block while a bundle editor is open*:
+with the bundle editor of Mixed opened through the hook, the accessible
+description of Sonata (`bshared000`) reads exactly "Outside the open
+editor. Escape leaves the editor.", while Mixed, the edited block, keeps
+the help text every block shares, there "Select with Space or Enter, then
+Enter opens it." (blocks do not move while an editor is open). *The same
+block after leaving the editor*: after Done in the editing bar no editor
+is open and Sonata's description reads "Select with Space or Enter, then
+Enter opens it and the arrow keys move it." again. Enter on Edition's frame in the bundle editor of
 `gstyled000` opens its group editor on top and selects the card of Score,
 the top one.

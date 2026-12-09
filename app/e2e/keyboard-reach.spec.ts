@@ -268,6 +268,30 @@ test("A locked canvas", async ({ page }) => {
   );
 });
 
+test("Another block while a bundle editor is open", async ({ page }) => {
+  await open(page, "bundles");
+  await openEditors(page, { block: BUNDLES.mixed });
+  await expect(node(page, BUNDLES.shared)).toHaveAccessibleDescription(
+    "Outside the open editor. Escape leaves the editor.",
+  );
+  await expect(node(page, BUNDLES.mixed)).toHaveAccessibleDescription(
+    "Select with Space or Enter, then Enter opens it.",
+  );
+});
+
+test("The same block after leaving the editor", async ({ page }) => {
+  await open(page, "bundles");
+  await openEditors(page, { block: BUNDLES.mixed });
+  await page
+    .getByRole("group", { name: "Editing" })
+    .getByRole("button", { name: "Done", exact: true })
+    .click();
+  expect(await editing(page)).toEqual([]);
+  await expect(node(page, BUNDLES.shared)).toHaveAccessibleDescription(
+    "Select with Space or Enter, then Enter opens it and the arrow keys move it.",
+  );
+});
+
 test("The keys that walk the selection", async ({ page }) => {
   await open(page, "bundles");
   await page.getByRole("button", { name: "Edit", exact: true }).click();

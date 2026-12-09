@@ -19,7 +19,12 @@ import {
   nodePosition,
 } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
-import { BLOCK_ROLE_DESCRIPTION, blockName } from "./blockName.ts";
+import {
+  BLOCK_ROLE_DESCRIPTION,
+  blockName,
+  outsideEditorHelpId,
+  ownBlockHelp,
+} from "./blockName.ts";
 import type { BlockNode } from "./node.ts";
 
 const NO_ELEMENTS: ReadonlySet<string> = new Set();
@@ -64,7 +69,9 @@ function elementsByBlock(selection: Selection): Map<string, Map<string, ElementA
  * it names what the node draws. A node of `previous` whose block, drawing, position,
  * rank, selection and editor are unchanged is returned as the same object,
  * so Svelte Flow skips it. Every node is named by its block (`blockName`) and described as a
- * block, never by the canvas library's words.
+ * block, never by the canvas library's words. Given `flow`, the canvas's Svelte Flow id, a node
+ * outside the open editor is described by that canvas's element of `OUTSIDE_EDITOR_HELP`
+ * (`outsideEditorHelpId`), every other node by the help text the canvas library gives them all.
  */
 export function project(
   view: View,
@@ -73,6 +80,7 @@ export function project(
   metrics: FontMetrics,
   editing: Editing | null,
   pane?: PaneSource,
+  flow?: string,
 ): BlockNode[] {
   const before = new Map(previous.map((node) => [node.id, node]));
   const elements = elementsByBlock(selection);
@@ -85,7 +93,7 @@ export function project(
     ranks.set(siblings, zIndex + 1);
     const drawing = drawingOf(block, view.graphical, metrics, undefined, pane);
     const position = places.get(block.id) ?? nodePosition(block, drawing);
-    const outside = edited !== null && edited.block !== block.id;
+    const outside = ownBlockHelp(editing, block.id) !== null;
     const inside = insideIn(block, drawing, editing);
     const selected = isSelected(selection, { block: block.id });
     const selectedElements = elements.get(block.id) ?? NOTHING;
@@ -123,7 +131,13 @@ export function project(
       selected,
       zIndex,
       ariaLabel: blockName(block),
-      domAttributes: { "aria-roledescription": BLOCK_ROLE_DESCRIPTION },
+      domAttributes:
+        outside && flow !== undefined
+          ? {
+              "aria-roledescription": BLOCK_ROLE_DESCRIPTION,
+              "aria-describedby": outsideEditorHelpId(flow),
+            }
+          : { "aria-roledescription": BLOCK_ROLE_DESCRIPTION },
       ...editorMembers,
       data: {
         block,
