@@ -66,8 +66,6 @@ export function openDownTo(store: Store, address: Address, pane?: PaneSource): s
 /** What choosing an entry acts on: the store, the selection, the canvas. */
 export interface FindHost {
   store(): Store;
-  /** Whether the canvas is read-only, where no editor opens. */
-  readonly(): boolean;
   select(address: Address): void;
   /** The canvas's pane, which its drawings are drawn at. */
   pane(): PaneSource;
@@ -83,22 +81,18 @@ export interface FindHost {
  * `{block, id}`): open the editors down to the level that shows it
  * (`openDownTo`), select it there (`foundSelection`), give the canvas the
  * keyboard focus, and, once the page has settled with the editors open,
- * centre the view on it (`centringViewport`). On a read-only canvas, where
- * no editor opens, it is selected on the arranger and the view centred on
- * it, the editors and the focus left as they are. A refusal is reported and
+ * centre the view on it (`centringViewport`). A refusal is reported and
  * leaves the selection and the view as they are.
  */
 export async function chooseFound(host: FindHost, address: Address): Promise<void> {
   const store = host.store();
-  if (!host.readonly()) {
-    const refusal = openDownTo(store, address, host.pane());
-    if (refusal !== null) {
-      host.refuse(refusal);
-      return;
-    }
+  const refusal = openDownTo(store, address, host.pane());
+  if (refusal !== null) {
+    host.refuse(refusal);
+    return;
   }
   host.select(foundSelection(store.view, address));
-  if (!host.readonly()) host.focusCanvas();
+  host.focusCanvas();
   await tick();
   const next = centringViewport(
     store.view,

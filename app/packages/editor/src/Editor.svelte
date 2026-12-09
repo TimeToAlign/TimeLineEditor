@@ -690,10 +690,9 @@ export function focus(): void {
 /** The header's Find field. */
 let find: ReturnType<typeof Find> | undefined = $state();
 
-/** What choosing an entry of Find acts on; the editor's canvas is never read-only. */
+/** What choosing an entry of Find acts on. */
 const findHost: FindHost = {
   store: () => session.store,
-  readonly: () => false,
   select: (address) => {
     session.selection = selectionOf([address]);
   },

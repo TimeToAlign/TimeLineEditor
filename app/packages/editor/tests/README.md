@@ -7582,10 +7582,3 @@ the bundle editor of Sonata and the timeline editor of its `take_2` open: choosi
 (the Sonata editors changed nothing); choosing the timeline `score` of Mixed opens the bundle
 editor of Mixed and the group editor of `group_1` (kinds `bundle`, `group`); choosing the root
 `pages` of Sketches opens its bundle editor alone. Each answers `null`.
-
-`chooseFound` on a read-only canvas (its host answering `readonly()` true), over the same
-workspace with nothing open, choosing the timeline `score` of Mixed: no editor opens (the store's
-open editors stay none), the selection is exactly the card `{block: "bmixed0000", id: "score",
-part: ["card"]}`, the view is set exactly once, to the viewport that centres `score` on the
-arranger (`centringViewport` with no editor open, an 800 × 600 canvas, not `null`), and neither the
-canvas's focus nor a refusal is asked for.

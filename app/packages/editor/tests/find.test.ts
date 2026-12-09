@@ -1,12 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Viewport } from "@timetoalign/tilie-arranger";
-import { centringViewport } from "@timetoalign/tilie-arranger";
-import type { Address, Store } from "@timetoalign/tilie-core";
+import type { Store } from "@timetoalign/tilie-core";
 import { createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
-import { fontMetrics } from "@timetoalign/timetoshare";
 import { describe, expect, it } from "vitest";
-import { chooseFound, openDownTo } from "../src/find.ts";
+import { openDownTo } from "../src/find.ts";
 
 const MIXED = "bmixed0000";
 const SONATA = "bshared000";
@@ -58,37 +55,5 @@ describe("openDownTo", () => {
     const store = storeOf();
     expect(openDownTo(store, { block: SKETCHES, id: "pages" })).toBeNull();
     expect(editors(store)).toEqual([{ target: { block: SKETCHES }, kind: "bundle" }]);
-  });
-});
-
-describe("chooseFound", () => {
-  it("on a read-only canvas selects on the arranger and centres the view, opening no editor", async () => {
-    const store = plainStore();
-    const size = { width: 800, height: 600 };
-    const calls: string[] = [];
-    const selected: Address[] = [];
-    const viewports: Viewport[] = [];
-    const score = { block: MIXED, id: "score" };
-    await chooseFound(
-      {
-        store: () => store,
-        readonly: () => true,
-        select: (address) => selected.push(address),
-        pane: () => ({ view: undefined }),
-        size: () => size,
-        setViewport: (next) => viewports.push(next),
-        focusCanvas: () => calls.push("focus"),
-        refuse: (text) => calls.push(text),
-      },
-      score,
-    );
-    expect(editors(store)).toEqual([]);
-    expect(selected).toEqual([{ block: MIXED, id: "score", part: ["card"] }]);
-    const centred = centringViewport(store.view, score, null, fontMetrics, size, {
-      view: undefined,
-    });
-    expect(centred).not.toBeNull();
-    expect(viewports).toEqual([centred]);
-    expect(calls).toEqual([]);
   });
 });
