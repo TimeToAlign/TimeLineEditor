@@ -14,6 +14,7 @@ import type { PaneSource } from "@timetoalign/tilie-layout";
 import { insideOf, raisedRoot } from "@timetoalign/tilie-layout";
 import { blockPlaces, descriptorsOf, drawingOf, nodePosition } from "@timetoalign/tilie-writers";
 import type { FontMetrics } from "@timetoalign/timetoshare";
+import { BLOCK_ROLE_DESCRIPTION, blockName } from "./blockName.ts";
 import type { BlockNode } from "./node.ts";
 
 const NO_ELEMENTS: ReadonlySet<string> = new Set();
@@ -57,7 +58,8 @@ function elementsByBlock(selection: Selection): Map<string, Map<string, ElementA
  * the editor edits, read with the root the editor raises (`raisedRoot`), so
  * it names what the node draws. A node of `previous` whose block, drawing, position,
  * rank, selection and editor are unchanged is returned as the same object,
- * so Svelte Flow skips it.
+ * so Svelte Flow skips it. Every node is named by its block (`blockName`) and described as a
+ * block, never by the canvas library's words.
  */
 export function project(
   view: View,
@@ -122,6 +124,8 @@ export function project(
       handles: [],
       selected,
       zIndex,
+      ariaLabel: blockName(block),
+      domAttributes: { "aria-roledescription": BLOCK_ROLE_DESCRIPTION },
       ...editorMembers,
       data: {
         block,

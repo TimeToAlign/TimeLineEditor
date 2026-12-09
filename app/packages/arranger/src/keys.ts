@@ -20,12 +20,14 @@ import type {
 import {
   addressParts,
   deleteQuestion,
+  editedSelection,
   holdingOf,
   isCommandError,
   isElementAddress,
   NOTHING_SELECTED,
   removeCommand,
   resolveAddress,
+  sameAddress,
   selectedBand,
   selectionOf,
   shownBlocksInOrder,
@@ -33,11 +35,13 @@ import {
   zOrderCommand,
 } from "@timetoalign/tilie-core";
 import { arrangementInEffect } from "@timetoalign/tilie-core/drawing";
-import type { Arranged, GapEdge, GapModes, PaneSource } from "@timetoalign/tilie-layout";
+import type { Arranged, DrawingOf, GapEdge, GapModes, PaneSource } from "@timetoalign/tilie-layout";
 import {
   blockIndexCommand,
+  containerOf,
   gapCommand,
   gapStep,
+  heldBy,
   isDefaultGap,
   isGap,
   itemArrangementCommand,
@@ -45,6 +49,7 @@ import {
   rowRefusal,
   shownColumns,
   shownItemOrder,
+  siblingsOf,
   steppedItems,
   steppedOrder,
   subjectOf,
@@ -120,6 +125,15 @@ export interface KeyContext {
   openable(): Address | null;
   /** What a press on the focused element (the key's target) selects, as a click would. */
   pressed(): Selection | null;
+  /**
+   * Whether the keyboard focus lies on the canvas's drawing (`focusOnCanvas`): its own tab stop
+   * or a block, never a control inside the canvas.
+   */
+  readonly onDrawing: boolean;
+  /** The drawing a shown block's node draws; `undefined` for a block not shown. */
+  readonly drawingOf: DrawingOf;
+  /** Moves the keyboard focus to the node of block `block`. */
+  focusBlock(block: string): void;
 }
 
 /** One row of the key table. */
@@ -370,6 +384,89 @@ function deleteDefaultGaps(context: KeyContext): boolean | null {
   return true;
 }
 
+/** The one selected address; `null` for none or several. */
+function soleOf(selection: Selection): Address | null {
+  const [address, ...others] = selection.values();
+  return address !== undefined && others.length === 0 ? address : null;
+}
+
+/** The address the innermost open editor selects on opening (`editedSelection`); `null` on the arranger. */
+function editedOf({ view, editing }: KeyContext): Address | null {
+  if (editing === null) return null;
+  const [edited] = editedSelection(view, editing).values();
+  return edited ?? null;
+}
+
+/** Selects `address` alone and moves the keyboard focus to its block. */
+function selectAndFocus(context: KeyContext, address: Address): void {
+  context.select(selectionOf([address]));
+  if (address.block !== undefined) context.focusBlock(address.block);
+}
+
+/**
+ * Tab or Shift+Tab: the one selected element's next or previous sibling in drawing order
+ * (`siblingsOf`) is selected and its block takes the keyboard focus. Where none applies (nothing
+ * or several selected, the last or first sibling, the edited element, the focus off the
+ * drawing) the key is left to the browser, which moves the focus on: the siblings never wrap.
+ */
+function stepSibling(context: KeyContext, back: boolean): boolean {
+  const sole = soleOf(context.selection);
+  if (!context.onDrawing || sole === null) return false;
+  const siblings = siblingsOf(context.view, sole, context.drawingOf, context.editing);
+  if (siblings === null) return false;
+  const index = siblings.findIndex((sibling) => sameAddress(sibling, sole));
+  const next = siblings[index + (back ? -1 : 1)];
+  if (index < 0 || next === undefined) return false;
+  selectAndFocus(context, next);
+  return true;
+}
+
+/**
+ * Enter on one selected element: the editor a double-click on it opens is opened unless it is
+ * open, and the first element it holds in drawing order (`heldBy`) is selected; an element that
+ * holds none keeps the selection. In an editor with nothing selected Enter goes into the edited
+ * element. `null` where neither applies: Enter then selects the focused block, as Space does.
+ */
+function goInto(context: KeyContext): boolean | null {
+  const sole =
+    soleOf(context.selection) ?? (context.selection.size === 0 ? editedOf(context) : null);
+  if (sole === null) return null;
+  const target = context.openable();
+  if (target !== null) {
+    if (!context.rules.open) return null;
+    context.open(target);
+  }
+  const [first] = heldBy(context.view, sole, context.drawingOf, context.editing);
+  if (first !== undefined) selectAndFocus(context, first);
+  return true;
+}
+
+/**
+ * Shift+Enter: the container of the one selected element (`containerOf`) is selected; where it
+ * is the innermost editor's edited element, where that element is selected or where nothing is
+ * selected in an editor, the innermost editor closes as Done and its edited element is selected.
+ * On the arranger a selected block, or no selection, stays as it is.
+ */
+function goUp(context: KeyContext): boolean {
+  if (!context.onDrawing) return false;
+  const sole = soleOf(context.selection);
+  const edited = editedOf(context);
+  const container =
+    sole === null ? null : containerOf(context.view, sole, context.drawingOf, context.editing);
+  const leaves =
+    edited !== null &&
+    (context.selection.size === 0 ||
+      (sole !== null && sameAddress(sole, edited)) ||
+      (container !== null && sameAddress(container, edited)));
+  if (leaves && edited !== null) {
+    context.done();
+    selectAndFocus(context, edited);
+    return true;
+  }
+  if (container !== null) selectAndFocus(context, container);
+  return true;
+}
+
 /** The key table, in the order the rows are read. */
 export const KEYS: readonly KeyRow[] = [
   {
@@ -508,18 +605,27 @@ export const KEYS: readonly KeyRow[] = [
     },
   },
   {
+    keys: "Tab Shift+Tab",
+    description: "Select the next or previous sibling of the selected element",
+    match: (event) => plain(event) && event.key === "Tab",
+    run: (context, event) => stepSibling(context, event.shiftKey),
+  },
+  {
+    keys: "Shift+Enter",
+    description: "Go up to the container of the selected element, or leave the editor as Done",
+    match: (event) => plain(event) && event.shiftKey && event.key === "Enter",
+    run: (context) => goUp(context),
+  },
+  {
     keys: "Enter Space",
     description:
-      "Open the editor of the selected box or timeline (Enter), or select the focused block",
-    // Enter opens the editor of the single selected box or timeline; else, like Space, it
-    // selects the focused block as a click on its background would.
+      "Go into the selected element: open its editor and select the first element it holds (Enter), or select the focused block",
+    // Enter goes into the single selected element; else, like Space, it selects the focused
+    // block as a click on its background would.
     match: (event) => plain(event) && (event.key === "Enter" || event.key === " "),
     run(context, event) {
-      const target = event.key === "Enter" && context.rules.open ? context.openable() : null;
-      if (target !== null) {
-        context.open(target);
-        return true;
-      }
+      const entered = event.key === "Enter" ? goInto(context) : null;
+      if (entered !== null) return entered;
       const next = context.pressed();
       if (next === null) return false;
       context.select(next);

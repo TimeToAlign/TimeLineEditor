@@ -607,6 +607,9 @@ function keyContext(view: View, selection: Selection, editing: Editing | null) {
     open: () => {},
     openable: () => null,
     pressed: () => null,
+    onDrawing: true,
+    drawingOf: () => undefined,
+    focusBlock: () => {},
   };
   return { context, dispatched, refused };
 }

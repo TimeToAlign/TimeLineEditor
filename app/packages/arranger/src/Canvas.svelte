@@ -59,6 +59,7 @@ import { untrack } from "svelte";
 import { createSubscriber, MediaQuery } from "svelte/reactivity";
 import BlockNode from "./BlockNode.svelte";
 import { BlockDrag, type NodeDrag } from "./blockDrag.ts";
+import { blockHelp } from "./blockName.ts";
 import CanvasToolbar from "./CanvasToolbar.svelte";
 import CoordinateFlag from "./CoordinateFlag.svelte";
 import CoordinateMarks from "./CoordinateMarks.svelte";
@@ -80,7 +81,7 @@ import { previewed } from "./gestures/host.ts";
 import type { RegionLive } from "./gestures/region.ts";
 import { PAN_SPEED, shiftWheel } from "./gestures/wheel.ts";
 import type { KeyContext } from "./keys.ts";
-import { handleKey, inArrowControl, isTextInput, within } from "./keys.ts";
+import { focusOnCanvas, handleKey, inArrowControl, isTextInput, within } from "./keys.ts";
 import type { LiveStore } from "./liveStore.svelte.ts";
 import MatchFlag from "./MatchFlag.svelte";
 import MatchOverlay from "./MatchOverlay.svelte";
@@ -222,6 +223,12 @@ interface Props {
   confirmDelete?: (
     question: DeleteQuestion,
   ) => Promise<RemoveCommand | SetCommand | StyleCommand | null>;
+  /**
+   * Called after a key changed the selection (Tab, Enter, Shift+Enter, Escape, …), once the
+   * selection and the open editors are those the key left, so the host can announce what is
+   * selected.
+   */
+  onkeyselect?: () => void;
 }
 
 let {
@@ -248,6 +255,7 @@ let {
   pane = new Pane(),
   flows,
   confirmDelete,
+  onkeyselect,
 }: Props = $props();
 
 /**
@@ -965,8 +973,29 @@ function keyContext(event: KeyboardEvent): KeyContext {
     openable: () => openable(view, selection, (id) => nodes.byId.get(id)?.data.drawing, editing),
     // The focused block, reached by Tab, is selected as a click on its background would.
     pressed: () => pointer.pressedBy(event),
+    onDrawing: root !== undefined && focusOnCanvas(root, event.target),
+    drawingOf: (id) => nodes.byId.get(id)?.data.drawing,
+    focusBlock,
   };
 }
+
+/** Moves the keyboard focus to the node of block `id`, unless it holds it. */
+function focusBlock(id: string): void {
+  const node = root?.querySelector<HTMLElement>(`.svelte-flow__node[data-id="${CSS.escape(id)}"]`);
+  if (node !== null && node !== undefined && document.activeElement !== node) node.focus();
+}
+
+/**
+ * The help text of every block (`blockHelp`): Enter opens it where editors open, the arrow keys
+ * move it where blocks move. Svelte Flow describes each node by its one description, given here.
+ */
+const ariaLabelConfig = $derived.by(() => {
+  const help = blockHelp(
+    rules.open,
+    rules.nudge || (editing === null && rules.arranged !== undefined),
+  );
+  return { "node.a11yDescription.default": help, "node.a11yDescription.keyboardDisabled": help };
+});
 
 /**
  * The canvas keys, read before Svelte Flow sees them, so its own handling of
@@ -977,9 +1006,12 @@ function onkeydowncapture(event: KeyboardEvent) {
   if (event.defaultPrevented || isTextInput(event.target)) return;
   if (picking !== null && event.key === "Escape") return;
   if (!within(root, event.target) || inArrowControl(event) || inFlowPane(event)) return;
+  const before = selection;
+  const editors = live.editing.length;
   if (!pickOnKey(event) && !handleKey(keyContext(event), event)) return;
   event.preventDefault();
   event.stopPropagation();
+  if (selection !== before || live.editing.length !== editors) onkeyselect?.();
 }
 </script>
 
@@ -1028,6 +1060,7 @@ function onkeydowncapture(event: KeyboardEvent) {
   {:then}
     <SvelteFlow
       id={flowId}
+      {ariaLabelConfig}
       bind:nodes={nodes.nodes}
       bind:viewport
       edges={[]}

@@ -102,6 +102,9 @@ function deleteWith(
     open: () => {},
     openable: () => null,
     pressed: () => null,
+    onDrawing: true,
+    drawingOf: () => undefined,
+    focusBlock: () => {},
   };
   const taken = handleKey(context, new KeyboardEvent("keydown", { key: "Delete" }));
   expect(taken).toBe(true);

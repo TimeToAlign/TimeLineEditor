@@ -91,6 +91,9 @@ function press(
       open: () => {},
       openable: () => null,
       pressed: () => null,
+      onDrawing: true,
+      drawingOf: () => undefined,
+      focusBlock: () => {},
     };
     return handleKey(context, new KeyboardEvent("keydown", { key }));
   });

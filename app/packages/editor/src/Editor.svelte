@@ -25,6 +25,7 @@ import type {
 import { isCommandError, readAddress, sameView, selectionOf } from "@timetoalign/tilie-core";
 import type { LivePlacement } from "@timetoalign/tilie-layout";
 import type { ResizeMode } from "@timetoalign/tilie-writers";
+import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Snippet } from "svelte";
 import { onMount, tick, untrack } from "svelte";
@@ -49,6 +50,8 @@ import InspectorDrawer from "./InspectorDrawer.svelte";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
 import { askDeletion } from "./inspector/properties.ts";
+import { effectiveSelection } from "./inspector/selection.ts";
+import { selectionTitle } from "./inspector/words.ts";
 import { createLookup, NO_LOOKUP, provideLookup } from "./lookup/index.ts";
 import MessageBar from "./MessageBar.svelte";
 import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
@@ -191,6 +194,22 @@ provideTransient((shown) => (transient = shown));
  * user's belief where recorded, else the block's belief filter).
  */
 const pane: Pane = new Pane((block): FlowReading => readingOf(session.live.view, block, user.user));
+
+/**
+ * What the canvas's status region says once a key changed the selection: the selection tab's
+ * title, its word and its name, so stepping through the drawing is heard without a message.
+ */
+let keySelection = $state("");
+
+function announceKeySelection(): void {
+  const { view, editing } = session.live;
+  const { selection } = session;
+  const innermost = editing.at(-1);
+  const subjects = resolveSelection(view, selection, innermost ?? null, fontMetrics, pane);
+  const effective = effectiveSelection(view, selection, subjects, innermost, fontMetrics, pane);
+  const { word, name } = selectionTitle(view, effective);
+  keySelection = `${word} ${name}`;
+}
 providePane(pane);
 
 // --- The user, the type profiles and the lookup ---------------------------------
@@ -784,6 +803,7 @@ if (withTestHook) {
         onrefuse={(text) => post("info", text)}
         onfail={(text) => post("error", text)}
         confirmDelete={(question) => askDeletion(ask, question)}
+        onkeyselect={announceKeySelection}
         onmatchstamppin={drawer.pinMatchStamp}
         onmatches={(shown) => {
           matchesShown = shown;
@@ -791,6 +811,7 @@ if (withTestHook) {
         }}
       />
       <MessageBar messages={messages.shown} ondismiss={(id) => messages.dismiss(id)} />
+      <p class="visually-hidden" role="status" data-testid="key-selection">{keySelection}</p>
     </div>
     <InspectorDrawer
       selection={session.selection}
