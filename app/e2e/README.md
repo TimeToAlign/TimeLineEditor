@@ -3360,3 +3360,26 @@ exactly the card `[{block: "bmixed0000", id: "score", part: ["card"]}]`.
 *Choosing an ungrouped root*: clicking Pages under Sketches leaves exactly
 the bundle editor of Sketches open and the selection the card
 `[{block: "bungroup00", id: "pages", part: ["card"]}]`.
+
+### Walking the selection by key (`keyboard-reach.spec.ts`)
+
+One test per scenario, named after it, on `bundles.tle.json` (blocks Mixed
+`a0`, Sonata `a1`, Sketches `a2`, Shared `a3`) and `groups.tle.json`
+(`gstyled000`, its one group Edition stacking Score, Page and Performance).
+Selection, open editors and viewport are read through the hook, the focus
+from `document.activeElement`, names and help texts from the accessibility
+tree; never pixels. Tab from Sonata selects and focuses Sketches without
+moving the viewport, Shift+Tab returns; Tab on Shared passes the focus out
+of the canvas with Shared still selected; Tab with nothing selected selects
+nothing. Enter on Mixed opens its bundle editor and selects the frame of
+`group_2`, the first item of its arrangement; Tab from Page's card in
+Edition's group editor selects Performance's, the status region then reads
+the selection tab's title, "Timeline Performance", and no message card is
+shown. Enter on a region in a timeline editor changes nothing; Shift+Enter
+from Performance's card closes the group editor and selects the frame, again
+the bundle editor and selects the block; Escape after Enter clears, then
+closes. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
+with the role description "block"; the help text loses the arrow keys when
+the canvas is locked; the list of shortcuts shows Tab and Shift+Tab, Enter
+and Space, and Shift+Enter. "Into a frame" is held (`fixme`): Enter on
+Edition's frame selects Score, the top card, where the scenario names Page.

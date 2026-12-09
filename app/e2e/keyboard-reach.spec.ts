@@ -1,0 +1,214 @@
+/**
+ * The canvas keys that walk the selection (Tab, Shift+Tab, Enter, Shift+Enter), the status
+ * region announcing a selection made by key, every block's accessible name, role description
+ * and help text, and the four keys in the list of shortcuts. State is read through the test
+ * hook and the accessibility attributes, never from pixels.
+ */
+
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Address } from "@timetoalign/tilie-core";
+import { arranger, BUNDLES, editing, GROUPS, node, open, select, viewportOf } from "./support.ts";
+
+const EDITION = "group_1";
+const card = (block: string, id: string): Address => ({ block, id, part: ["card"] });
+
+function selection(page: Page): Promise<Address[]> {
+  return page.evaluate(() => window.__tilie.selection());
+}
+
+function focusedNode(page: Page): Promise<string | null> {
+  return page.evaluate(
+    () => document.activeElement?.closest(".svelte-flow__node")?.getAttribute("data-id") ?? null,
+  );
+}
+
+function focusInCanvas(page: Page): Promise<boolean> {
+  return arranger(page).evaluate((root) => root.contains(document.activeElement));
+}
+
+/** Select `address` alone through the hook and put the keyboard focus on its block. */
+async function selectAndFocus(page: Page, address: Address): Promise<void> {
+  await select(page, [address]);
+  await node(page, address.block).focus();
+  expect(await focusedNode(page)).toBe(address.block);
+}
+
+/** Open the editors of `targets` one after the other through the hook. */
+async function openEditors(page: Page, ...targets: Address[]): Promise<void> {
+  for (const target of targets) {
+    expect(await page.evaluate((t) => window.__tilie.open(t), target)).toBeNull();
+  }
+  expect(await editing(page)).toHaveLength(targets.length);
+}
+
+test("Stepping from block to block", async ({ page }) => {
+  await open(page, "bundles");
+  await selectAndFocus(page, { block: BUNDLES.shared });
+  const before = await viewportOf(page);
+  await page.keyboard.press("Tab");
+  await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.ungrouped }]);
+  expect(await focusedNode(page)).toBe(BUNDLES.ungrouped);
+  expect(await viewportOf(page)).toEqual(before);
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.shared }]);
+  expect(await focusedNode(page)).toBe(BUNDLES.shared);
+  expect(await viewportOf(page)).toEqual(before);
+});
+
+test("Tab on the last block", async ({ page }) => {
+  await open(page, "bundles");
+  await selectAndFocus(page, { block: BUNDLES.twoGroups });
+  for (let press = 0; press < 20 && (await focusInCanvas(page)); press += 1) {
+    await page.keyboard.press("Tab");
+  }
+  expect(await focusInCanvas(page)).toBe(false);
+  expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  expect(await selection(page)).toEqual([{ block: BUNDLES.twoGroups }]);
+});
+
+test("Tab with nothing selected", async ({ page }) => {
+  await open(page, "bundles");
+  await select(page, []);
+  await arranger(page).focus();
+  await page.keyboard.press("Tab");
+  expect(await selection(page)).toEqual([]);
+});
+
+test("Into a block", async ({ page }) => {
+  await open(page, "bundles");
+  await selectAndFocus(page, { block: BUNDLES.mixed });
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => editing(page))
+    .toEqual([{ target: { block: BUNDLES.mixed }, kind: "bundle" }]);
+  // Mixed's items in its arrangement's order: the frame of Facsimile first.
+  await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: "group_2" }]);
+});
+
+// Edition stacks its cards Score, Page, Performance (the graphical `order`), so the first card
+// top to bottom is Score, while the scenario names Page: held until the expectation is settled.
+test.fixme("Into a frame", async ({ page }) => {
+  await open(page, "groups");
+  await openEditors(page, { block: GROUPS.styled });
+  await selectAndFocus(page, { block: GROUPS.styled, id: EDITION });
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => editing(page))
+    .toEqual([
+      { target: { block: GROUPS.styled }, kind: "bundle" },
+      { target: { block: GROUPS.styled, id: EDITION }, kind: "group" },
+    ]);
+  await expect.poll(() => selection(page)).toEqual([card(GROUPS.styled, "page")]);
+});
+
+test("Stepping among the member cards of a group", async ({ page }) => {
+  await open(page, "groups");
+  await openEditors(page, { block: GROUPS.styled }, { block: GROUPS.styled, id: EDITION });
+  await selectAndFocus(page, card(GROUPS.styled, "page"));
+  await page.keyboard.press("Tab");
+  await expect.poll(() => selection(page)).toEqual([card(GROUPS.styled, "performance")]);
+  expect(await editing(page)).toHaveLength(2);
+  expect(await focusedNode(page)).toBe(GROUPS.styled);
+});
+
+test("An element that holds nothing", async ({ page }) => {
+  await open(page, "bundles");
+  const region = await page.evaluate(
+    (block) =>
+      window.__tilie
+        .store()
+        .view.blocks[block]?.manifest.timelines.find((root) => root.id === "annotations")
+        ?.regions?.[0]?.id,
+    BUNDLES.mixed,
+  );
+  expect(region).toBeDefined();
+  await openEditors(page, { block: BUNDLES.mixed }, { block: BUNDLES.mixed, id: "annotations" });
+  const opened = await editing(page);
+  await selectAndFocus(page, { block: BUNDLES.mixed, id: region as string });
+  await page.keyboard.press("Enter");
+  expect(await selection(page)).toEqual([{ block: BUNDLES.mixed, id: region }]);
+  expect(await editing(page)).toEqual(opened);
+});
+
+test("Out of a group editor", async ({ page }) => {
+  await open(page, "groups");
+  await openEditors(page, { block: GROUPS.styled }, { block: GROUPS.styled, id: EDITION });
+  await selectAndFocus(page, card(GROUPS.styled, "performance"));
+  await page.keyboard.press("Shift+Enter");
+  await expect
+    .poll(() => editing(page))
+    .toEqual([{ target: { block: GROUPS.styled }, kind: "bundle" }]);
+  await expect.poll(() => selection(page)).toEqual([{ block: GROUPS.styled, id: EDITION }]);
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => editing(page)).toEqual([]);
+  await expect.poll(() => selection(page)).toEqual([{ block: GROUPS.styled }]);
+});
+
+test("Escape after Enter", async ({ page }) => {
+  await open(page, "bundles");
+  await selectAndFocus(page, { block: BUNDLES.mixed });
+  await page.keyboard.press("Enter");
+  await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: "group_2" }]);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selection(page)).toEqual([]);
+  expect(await editing(page)).toHaveLength(1);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => editing(page)).toEqual([]);
+});
+
+test("Stepping to a member card", async ({ page }) => {
+  await open(page, "groups");
+  await openEditors(page, { block: GROUPS.styled }, { block: GROUPS.styled, id: EDITION });
+  await selectAndFocus(page, card(GROUPS.styled, "page"));
+  await page.keyboard.press("Tab");
+  await expect.poll(() => selection(page)).toEqual([card(GROUPS.styled, "performance")]);
+  const status = page.getByTestId("key-selection");
+  await expect(status).toHaveAttribute("role", "status");
+  // The selection tab titles a card by the word "Timeline" and its timeline's name.
+  await expect(status).toHaveText("Timeline Performance");
+  await expect(page.getByTestId("message")).toHaveCount(0);
+});
+
+test("A named bundle", async ({ page }) => {
+  await open(page, "bundles");
+  const mixed = node(page, BUNDLES.mixed);
+  await expect(mixed).toHaveAccessibleName("Mixed");
+  await expect(mixed).toHaveAttribute("aria-roledescription", "block");
+});
+
+test("An anonymous block of the kind group", async ({ page }) => {
+  await open(page, "groups");
+  const styled = node(page, GROUPS.styled);
+  await expect(styled).toHaveAccessibleName("Edition");
+  await expect(styled).toHaveAttribute("aria-roledescription", "block");
+  await expect(styled).not.toHaveAccessibleDescription(/node/iu);
+});
+
+test("An unlocked canvas", async ({ page }) => {
+  await open(page, "bundles");
+  await expect(node(page, BUNDLES.mixed)).toHaveAccessibleDescription(
+    "Select with Space or Enter, then Enter opens it and the arrow keys move it.",
+  );
+});
+
+test("A locked canvas", async ({ page }) => {
+  await open(page, "bundles");
+  await arranger(page).focus();
+  await page.keyboard.press("l");
+  await expect(node(page, BUNDLES.mixed)).toHaveAccessibleDescription(
+    "Select with Space or Enter, then Enter opens it.",
+  );
+});
+
+test("The keys that walk the selection", async ({ page }) => {
+  await open(page, "bundles");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Keyboard shortcuts…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const row = (description: string) =>
+    dialog.getByTestId("shortcut").filter({ hasText: description }).locator("kbd");
+  await expect(row("Select the next or previous sibling")).toHaveText(["Tab", "Shift+Tab"]);
+  await expect(row("Go into the selected element")).toHaveText(["Enter", "Space"]);
+  await expect(row("Go up to the container")).toHaveText(["Shift+Enter"]);
+});
