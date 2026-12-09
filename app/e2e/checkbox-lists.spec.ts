@@ -5,29 +5,24 @@
  * is in `README.md` ("checkbox-lists.spec.ts").
  */
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { BUNDLES, commandsFrom, journalLength, open, select, setViewport, tab } from "./support.ts";
+import {
+  BUNDLES,
+  commandsFrom,
+  journalLength,
+  OPENED_JOURNAL,
+  open,
+  select,
+  setViewport,
+  tab,
+} from "./support.ts";
 
 const SONATA = BUNDLES.shared;
 const MANY = "manygroups";
 
-/** The journal length right after `many-groups` is opened: the block, two roots, twelve groups. */
-const MANY_OPENED = 15;
-
-/** Open `many-groups` through the hook and wait for its every entry. */
-async function openMany(page: Page): Promise<void> {
-  const text = readFileSync(
-    path.join(import.meta.dirname, "fixtures", "many-groups.tle.json"),
-    "utf8",
-  );
-  await page.goto("/");
-  await page.waitForFunction(() => window.__tilie !== undefined);
-  await page.evaluate((workspace) => window.__tilie.load(workspace), text);
-  await expect.poll(() => journalLength(page)).toBe(MANY_OPENED);
-}
+/** The journal length right after `many-groups` is opened. */
+const MANY_OPENED = OPENED_JOURNAL["many-groups"];
 
 /** The inspector opened on its tab `name`. */
 async function showTab(page: Page, name: "Matchstamp" | "Properties"): Promise<void> {
@@ -123,7 +118,7 @@ test("Clearing the themes from the MatchClaim filter", async ({ page }) => {
 });
 
 test("Joining every group found", async ({ page }) => {
-  await openMany(page);
+  await open(page, "many-groups");
   await setViewport(page, { x: 40, y: 40, zoom: 1 });
   await select(page, [{ block: MANY, id: "score", part: ["card"] }]);
   await showTab(page, "Properties");

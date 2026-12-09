@@ -60,7 +60,7 @@ export interface Placement {
   readonly height: number | null;
 }
 
-export type FixtureName = "small" | "groups" | "bundles" | "grid-300" | "grid-900";
+export type FixtureName = "small" | "groups" | "bundles" | "many-groups" | "grid-300" | "grid-900";
 
 export function fixtureText(name: FixtureName): string {
   return readFileSync(path.join(import.meta.dirname, "fixtures", `${name}.tle.json`), "utf8");
@@ -95,11 +95,15 @@ export const BUNDLES = {
 /** The block ids of `small` in index order. */
 export const SMALL_ORDER = [SMALL.bare, SMALL.nested, SMALL.map, SMALL.flow, SMALL.styled];
 
-/** The journal length right after a fixture is opened: one `add` per block. */
+/**
+ * The journal length right after a fixture is opened: one `add` per block;
+ * `many-groups` journals its block, its two roots and its twelve groups.
+ */
 export const OPENED_JOURNAL = {
   small: 5,
   groups: 4,
   bundles: 4,
+  "many-groups": 15,
   "grid-300": 300,
   "grid-900": 900,
 } as const;
