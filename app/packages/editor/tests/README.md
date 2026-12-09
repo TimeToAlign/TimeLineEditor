@@ -7585,4 +7585,17 @@ the bundle editor of Sonata and the timeline editor of its `take_2` open: choosi
 `group_1` of Mixed leaves exactly the bundle editor of Mixed open, and the journal gains no entry
 (the Sonata editors changed nothing); choosing the timeline `score` of Mixed opens the bundle
 editor of Mixed and the group editor of `group_1` (kinds `bundle`, `group`); choosing the root
-`pages` of Sketches opens its bundle editor alone. Each answers `true`.
+`pages` of Sketches opens its bundle editor alone; choosing the child `page_1` (Page 1) of the
+ungrouped root `pages` (Pages) of Sketches, which no group lists, opens the bundle editor of
+Sketches, the timeline editor of `pages` and the children editor of `pages` (kinds `bundle`,
+`timeline`, `children`, the last opened from the children band of `pages`, as a double-click on that
+band opens it). Each answers `true`.
+
+`chooseFound` reports an element the view cannot be centred on. Over the same workspace with
+nothing open, choosing `pages` of Sketches with a host that hides Sketches (one `set` of `{hidden:
+true}` on the block, accepted) when the canvas is focused, that is after the editors are open and
+before the view settles: the bundle editor of Sketches is open, the selection is exactly the card
+`{block: "bungroup00", id: "pages", part: ["card"]}`, the canvas's focus is asked for once, the view
+is never set, and exactly one message is posted, "The view could not be centred on timeline 'Pages'
+in bundle 'Sketches'." (`centringViewport` finds no node for a hidden block and answers `null`; a
+`RangeError` of the element's rectangle is answered the same way).

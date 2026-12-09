@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Store } from "@timetoalign/tilie-core";
+import type { Viewport } from "@timetoalign/tilie-arranger";
+import type { Address, Store } from "@timetoalign/tilie-core";
 import { createStore, isLoadError, readWorkspace } from "@timetoalign/tilie-core";
 import { editorOf } from "@timetoalign/tilie-layout";
 import { describe, expect, it } from "vitest";
 import type { Opener } from "../src/find.ts";
-import { openDownTo } from "../src/find.ts";
+import { chooseFound, openDownTo } from "../src/find.ts";
 
 const MIXED = "bmixed0000";
 const SONATA = "bshared000";
@@ -81,5 +82,56 @@ describe("openDownTo", () => {
     expect(openDownTo(store, { block: SKETCHES, id: "pages" }, openerOf(store, posted))).toBe(true);
     expect(editors(store)).toEqual([{ target: { block: SKETCHES }, kind: "bundle" }]);
     expect(posted).toEqual([]);
+  });
+
+  it("opens a child's parent's timeline editor and its children editor", () => {
+    const store = storeOf();
+    const posted: string[] = [];
+    expect(openDownTo(store, { block: SKETCHES, id: "page_1" }, openerOf(store, posted))).toBe(
+      true,
+    );
+    expect(editors(store)).toEqual([
+      { target: { block: SKETCHES }, kind: "bundle" },
+      { target: { block: SKETCHES, id: "pages" }, kind: "timeline" },
+      { target: { block: SKETCHES, id: "pages" }, kind: "children" },
+    ]);
+    expect(posted).toEqual([]);
+  });
+});
+
+describe("chooseFound", () => {
+  it("reports an element the view cannot be centred on and leaves the view", async () => {
+    const store = plainStore();
+    const posted: string[] = [];
+    const calls: string[] = [];
+    const selected: Address[] = [];
+    const viewports: Viewport[] = [];
+    await chooseFound(
+      {
+        ...openerOf(store, posted),
+        store: () => store,
+        select: (address) => selected.push(address),
+        pane: () => ({ view: undefined }),
+        size: () => ({ width: 800, height: 600 }),
+        setViewport: (next) => viewports.push(next),
+        focusCanvas: () => {
+          calls.push("focus");
+          // The block hidden once its editors are open: the view has nothing to centre on.
+          const error = store.dispatch({
+            type: "set",
+            changes: [{ target: { block: SKETCHES }, values: { hidden: true } }],
+          });
+          if (error !== null) calls.push(error.message);
+        },
+      },
+      { block: SKETCHES, id: "pages" },
+    );
+    expect(editors(store)).toEqual([{ target: { block: SKETCHES }, kind: "bundle" }]);
+    expect(selected).toEqual([{ block: SKETCHES, id: "pages", part: ["card"] }]);
+    expect(calls).toEqual(["focus"]);
+    expect(viewports).toEqual([]);
+    expect(posted).toEqual([
+      "The view could not be centred on timeline 'Pages' in bundle 'Sketches'.",
+    ]);
   });
 });

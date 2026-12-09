@@ -100,7 +100,9 @@ export interface FindHost extends Opener {
  * (`openDownTo`), select it there (`foundSelection`), give the canvas the
  * keyboard focus, and, once the page has settled with the editors open,
  * centre the view on it (`centringViewport`). A refusal is reported and
- * leaves the selection and the view as they are.
+ * leaves the selection and the view as they are; an element the view
+ * cannot be centred on (its block hidden, or the element not drawn) is
+ * reported as "The view could not be centred on <it>." and leaves the view as it is.
  */
 export async function chooseFound(host: FindHost, address: Address): Promise<void> {
   const store = host.store();
@@ -116,5 +118,7 @@ export async function chooseFound(host: FindHost, address: Address): Promise<voi
     host.size(),
     host.pane(),
   );
-  if (next !== null) host.setViewport(next);
+  if (next === null) {
+    host.inform(`The view could not be centred on ${addressWords(store.view, address)}.`);
+  } else host.setViewport(next);
 }

@@ -6,21 +6,17 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { centringViewport } from "../packages/arranger/src/centring.ts";
-import type { Address } from "../packages/core/src/index.ts";
-import { isLoadError, readWorkspace } from "../packages/core/src/index.ts";
-import { FONT_METRICS } from "./schema.ts";
+import type { ElementAddress } from "../packages/core/src/index.ts";
 import {
   arranger,
   BUNDLES,
   editing,
-  fixtureText,
   OPENED_JOURNAL,
   open,
   panel,
+  part,
   select,
   tab,
-  viewportOf,
 } from "./support.ts";
 
 const LABEL = "Find timelines and groups";
@@ -62,16 +58,20 @@ async function find(page: Page, text: string): Promise<void> {
   await page.keyboard.type(text);
 }
 
-/** The viewport that centres `address` with the innermost open editor, at the arranger's size now. */
-async function centred(page: Page, address: Address) {
-  const read = readWorkspace(fixtureText("bundles"));
-  if (isLoadError(read)) throw new Error("bundles is refused");
-  const size = await arranger(page).evaluate((element) => ({
-    width: element.clientWidth,
-    height: element.clientHeight,
-  }));
-  const open = (await editing(page)).at(-1) ?? null;
-  return centringViewport(read.view, address, open, FONT_METRICS, size, { view: size });
+/**
+ * How far the centre of the drawn element `address` of block `block` lies
+ * from the centre of the arranger, in screen pixels, along each axis.
+ */
+async function offCentre(page: Page, block: string, address: ElementAddress) {
+  const canvas = await arranger(page).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  const drawn = await part(page, block, address).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  return { x: Math.abs(drawn.x - canvas.x), y: Math.abs(drawn.y - canvas.y) };
 }
 
 test("Reaching Find by its key", async ({ page }) => {
@@ -205,6 +205,8 @@ test("Choosing a group", async ({ page }) => {
   for (const target of [{ block: BUNDLES.shared }, { block: BUNDLES.shared, id: "take_2" }]) {
     expect(await page.evaluate((each) => window.__tilie.open(each), target)).toBeNull();
   }
+  const away = await offCentre(page, BUNDLES.mixed, { id: "group_1" });
+  expect(away.x > 1 || away.y > 1).toBe(true);
   await find(page, "perf");
   await option(page, "Mixed", "Performance, group").click();
   await expect
@@ -216,9 +218,12 @@ test("Choosing a group", async ({ page }) => {
   const group = { block: BUNDLES.mixed, id: "group_1" };
   expect(await page.evaluate(() => window.__tilie.selection())).toEqual([group]);
   await expect(arranger(page)).toBeFocused();
-  const expected = await centred(page, group);
-  expect(expected).not.toBeNull();
-  await expect.poll(() => viewportOf(page)).toEqual(expected);
+  await expect
+    .poll(async () => {
+      const { x, y } = await offCentre(page, BUNDLES.mixed, { id: "group_1" });
+      return x <= 1 && y <= 1;
+    })
+    .toBe(true);
 });
 
 test("Choosing a member by the keyboard", async ({ page }) => {

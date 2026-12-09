@@ -3357,9 +3357,16 @@ bundle editor of Sonata and the timeline editor of `take_2` open, clicking
 the group Performance under Mixed leaves exactly the bundle editor of
 Mixed open, the journal its 4 entries (the Sonata editors closed as Done
 change nothing), the selection exactly `[{block: "bmixed0000", id:
-"group_1"}]`, the arranger focused, and the viewport exactly the one
-`centringViewport` gives for the frame of `group_1` with that editor open,
-the arranger's size and the pane at it. *Choosing a member by the
+"group_1"}]`, the arranger focused, and the view centred on the frame:
+the centre of the frame's drawn rectangle (its first part's client
+rectangle) lies at the centre of the arranger's client rectangle, within
+one screen pixel along each axis. Before the choice the frame's centre
+lies more than one pixel off the arranger's on some axis, so the test
+proves a move. The pixel is the tolerance of the rounding between the
+viewport and the screen: the canvas places its pane at the viewport's
+translation and the browser lays the drawing out on its pixel grid, so
+the rectangles read back may differ from the computed centre by a
+fraction of a pixel. *Choosing a member by the
 keyboard*: / then "score", ArrowDown as many times as Mixed's Score is
 places down the list (1 + its index), Enter: the bundle editor of Mixed
 and the group editor of `group_1` are open, stacked, and the selection is
