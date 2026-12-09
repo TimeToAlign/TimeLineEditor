@@ -162,10 +162,27 @@ export interface Named {
  * follows it too.
  */
 export function compareByName(left: Named, right: Named): number {
-  return (
-    compareCodePoints(left.name ?? left.id, right.name ?? right.id) ||
-    compareCodePoints(left.id, right.id)
-  );
+  return compareLabels(left.name ?? left.id, left.id, right.name ?? right.id, right.id);
+}
+
+/** What `compareByLabel` orders: an entry of a list, by the label it shows and its ID. */
+export interface Labelled {
+  readonly label: string;
+  readonly id: string;
+}
+
+/**
+ * The order of every list of timelines or groups: by the label an entry
+ * shows, compared by code point, then by its ID, compared by code point.
+ * `compareByName` is this order where the label is the name, else the ID.
+ */
+export function compareByLabel(left: Labelled, right: Labelled): number {
+  return compareLabels(left.label, left.id, right.label, right.id);
+}
+
+/** Two entries by label, then by ID, each compared by code point. */
+function compareLabels(left: string, leftId: string, right: string, rightId: string): number {
+  return compareCodePoints(left, right) || compareCodePoints(leftId, rightId);
 }
 
 /**

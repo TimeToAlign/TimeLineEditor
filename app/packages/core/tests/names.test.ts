@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { apply } from "../src/commands/apply.ts";
 import { isLoadError, JournalMismatchError } from "../src/errors.ts";
 import { addressKey } from "../src/manifest/address.ts";
+import { compareByLabel, compareByName } from "../src/manifest/files.ts";
 import type { Address } from "../src/workspace/address.ts";
 import { readWorkspace, writeWorkspace } from "../src/workspace/file.ts";
 import { createStore } from "../src/workspace/store.ts";
@@ -237,5 +238,35 @@ describe("names in a manifest", () => {
       code: "unknown_property",
       path: [addressKey({}), "block", "name"],
     });
+  });
+});
+
+describe("the order of lists by label", () => {
+  it("orders by label, then by ID, each by code point", () => {
+    const entries = [
+      { label: "Take 2", id: "t2" },
+      { label: "take 1", id: "t1b" },
+      { label: "Take 1", id: "t1" },
+      { label: "Score", id: "s" },
+      { label: "Take 1", id: "t0" },
+      { label: "Ångström", id: "a" },
+      { label: "𝄞 Clef", id: "c" },
+      { label: "～", id: "w" },
+    ];
+    expect([...entries].sort(compareByLabel).map((entry) => entry.id)).toEqual([
+      "s",
+      "t0",
+      "t1",
+      "t2",
+      "t1b",
+      "a",
+      "w",
+      "c",
+    ]);
+  });
+
+  it("orders by name, else ID, as by label", () => {
+    const named = [{ id: "c" }, { id: "a", name: "c" }, { id: "b" }];
+    expect([...named].sort(compareByName).map((entry) => entry.id)).toEqual(["b", "a", "c"]);
   });
 });

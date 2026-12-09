@@ -6029,6 +6029,19 @@ and path, the view unchanged.
    `add` of a block whose value carries `name` is `unknown_property` at
    `[{}, "block", "name"]` (the value's own path in the command): a block's
    value states the block's own members, the manifest its own name.
+5. **The order of lists by label.** `compareByLabel` orders entries by
+   the label they show, then by ID, each by code point, never by locale
+   or by UTF-16 unit. Sorting `{label, id}` entries `("Take 2", "t2")`,
+   `("take 1", "t1b")`, `("Take 1", "t1")`, `("Score", "s")`,
+   `("Take 1", "t0")`, `("Ångström", "a")`, `("𝄞 Clef", "c")`,
+   `("\uFF5E", "w")` gives the IDs `s`, `t0`, `t1`, `t2`, `t1b`, `a`, `w`,
+   `c`: capitals before small letters (U+0054 before U+0074), equal labels
+   by ID (`t0` before `t1`), U+00C5 after every ASCII letter, and U+1D11E
+   (a surrogate pair in UTF-16) after U+FF5E, where UTF-16 units would
+   put it before. `compareByName` is the same order on the name, else the
+   ID: a timeline without a name sorts under its ID, so `{id: "b"}`,
+   `{id: "a", name: "c"}`, `{id: "c"}` sort as `b`, `a`, `c` (labels `b`,
+   `c`, `c`, the last two by ID).
 
 ## Segment lines gain their first segment (`segment-lines.test.ts`)
 

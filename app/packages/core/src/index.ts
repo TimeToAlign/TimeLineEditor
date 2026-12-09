@@ -120,8 +120,8 @@ export {
 } from "./manifest/editionLevels.ts";
 export { isAtomicSection } from "./manifest/elements.ts";
 export { elisionsUnder, groupElisions } from "./manifest/elisions.ts";
-export type { EntryKind, ListedElement } from "./manifest/files.ts";
-export { isNamed } from "./manifest/files.ts";
+export type { EntryKind, Labelled, ListedElement } from "./manifest/files.ts";
+export { compareByLabel, isNamed } from "./manifest/files.ts";
 export type {
   DestinationPlace,
   ElementBelief,
