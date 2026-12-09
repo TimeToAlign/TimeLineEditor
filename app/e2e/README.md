@@ -572,7 +572,21 @@ group lists "Undo the last change" with `Ctrl+Z` (the container's
 Chromium is no Mac) and whose Canvas group lists "Lock or unlock the
 canvas" with `L`, both read from the tables the dialog is built from;
 axe-core reports no violation with it open; Escape closes it and the
-focus is back on the Edit menu's button.
+focus is back on the Edit menu's button. *Nothing to undo*: on the workspace TiLiE opens on
+starting (journal 0; a fixture's file carries its journal, which Undo
+steps back through, so no fixture is opened unchanged in this sense), the
+Edit menu's Undo and Redo are both `aria-disabled="true"`, show `Ctrl+Z`
+and `Ctrl+Y` in their `kbd`, carry the `aria-keyshortcuts` "Control+Z
+Meta+Z" and "Control+Shift+Z Meta+Shift+Z Control+Y", and are described
+by "Nothing to undo." and "Nothing to redo.". *Looking up a shortcut*:
+the dialog's rows, read in order as the texts of their `kbd` elements and
+their description, are exactly the editor's six shortcuts (`Ctrl+O` Open
+a workspace or manifests, `Ctrl+S` Save the workspace, `Ctrl+Shift+S`
+Save the workspace under another name, `Ctrl+Z` Undo the last change,
+`Ctrl+Y` Redo the last change undone, `/` Find timelines and groups)
+followed by every row of the arranger's key table `KEYS`, each labelled
+by `keyLabels(keys, false)` and its description: the list holds every
+shortcut and what it does.
 
 **`open-save.spec.ts`** (Chromium, Firefox, WebKit) proves Open… with a
 manifest and Save in place. With the pickers deleted (the fallback path):
@@ -2409,6 +2423,10 @@ screen 87.4 to 654.8 and 702.8 to 1270.2.
   `[{block: "bshared000", id: "recapitulation", facet: "children"}]`; the
   editor of its child `recapitulation_first`, which no card draws, gives
   `[{block: "bshared000", id: "recapitulation_first"}]`.
+- **Selection on opening** (the scenario of that name): with nothing
+  selected, the editor of the card of `take_2` opened through the hook
+  leaves exactly its timeline editor open and the selection exactly the
+  card, `[{block: "bshared000", id: "take_2", part: ["card"]}]`.
 - **A click outside the edited element deselects**: in `group_2`'s
   editor, a click on the middle of `group_1`'s faded frame and one on the
   empty pane at canvas (800, 1550), below the block, each leave the selection empty and the
@@ -3521,4 +3539,11 @@ editors stay open, the children editor innermost. *Shift+Enter from a
 child*: in the same children editor with First theme selected, Shift+Enter
 closes the children editor as Done, so only the timeline editor of
 Exposition stays open, and selects the children editor's edited element,
-`{block: "bshared000", id: "exposition"}`.
+`{block: "bshared000", id: "exposition"}`. *The blocks of a workspace*: from Mixed
+selected and focused, Tab three times selects Sonata (`bshared000`),
+Sketches (`bungroup00`) and Shared (`btwogroups`), the blocks in `index`
+order. *A hidden block*: Sketches hidden by one `set` of `{hidden:
+true}`, Tab twice from Mixed selects Sonata, then Shared. *Selection on
+opening by Enter* shares the body of *Into a block*: Enter on the
+selected Mixed opens its bundle editor and the selection is exactly the
+frame of `group_2`, not the block.
