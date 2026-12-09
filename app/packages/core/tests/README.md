@@ -7471,6 +7471,37 @@ the layout's budget checks), written as 6,419 SVG elements (4,499 `line`, 706 `c
 `polygon`, 263 `text`, 242 `path`, 3 `rect`, as `pnpm -C app/packages/writers draw` writes
 them), on a card 615.2 wide: the size of the drawings the timing budgets are set for.
 
+## Find: entries, their order and the level that shows them (`find.test.ts`)
+
+Read over the end-to-end workspace `e2e/fixtures/bundles.tle.json`, the generator's output, whose
+blocks lie in drawing order Mixed, Sonata, Sketches, Shared.
+
+What proves the order of every list of timelines and groups (`compareLabelled`): labels compare by
+code points, so "Take 10" comes before "Take 2", and "ｚ" (U+FF5A) before "𝒜" (U+1D49C), which a
+comparison of UTF-16 units would put first; equal labels compare by ID.
+
+What proves what Find lists (`findEntries`): "perf" gives exactly two blocks, Mixed with the group
+`group_1` and the root `performance`, and Shared with the group `g1` and the root `u`, each pair in
+that order (equal labels, then IDs) and each labelled "Performance"; "PERF" gives the same (case is
+ignored); "first theme" gives Sonata alone with the children `exposition_first`,
+`recapitulation_first` and `take_1_first`, their parents named Exposition, Recapitulation and Take 1;
+"xyz" and the empty text give nothing. With the block Sketches hidden (a `set` of `hidden: true`),
+"pages" gives Sketches with the root `pages`, the block marked hidden.
+
+What proves the level that shows an element (`editorsDownTo`) and what choosing it selects
+(`foundSelection`): the group `group_1` of Mixed is shown by the bundle editor of Mixed and selects
+its frame `{block, id: "group_1"}`; the root `score` of Mixed, a member of Performance, by the
+bundle editor of Mixed, then the group editor of `group_1`, selecting its card `{block, id: "score",
+part: ["card"]}`; the ungrouped root `pages` of Sketches by the bundle editor of Sketches, selecting
+its card; the ungrouped child `page_1` of Sketches by the bundle editor, the timeline editor of
+`pages` (pressed on `{block, id: "pages"}`) and the children editor of `pages` (pressed on its
+children band `{block, id: "pages", facet: "children"}`, target `{block, id: "pages"}`), selecting
+`{block, id: "page_1"}`; the child `exposition_first` of Sonata by the bundle editor, the group
+editor of `group_1`, then the timeline and the children editor of `exposition`; the root `t` of
+Shared, member of both groups, by the group editor of `g2`, whose frame the drawing draws first
+(item order puts `g2` before `g1`, though the manifest lists `g1` first); an ID no block holds
+gives `null`.
+
 ## Budgets (`budget.test.ts`, `matches-budget.test.ts`)
 
 The budgets time the code, so they do not run with the default suite, whose
