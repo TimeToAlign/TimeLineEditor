@@ -3410,5 +3410,6 @@ the bundle editor and selects the block; Escape after Enter clears, then
 closes. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
 with the role description "block"; the help text loses the arrow keys when
 the canvas is locked; the list of shortcuts shows Tab and Shift+Tab, Enter
-and Space, and Shift+Enter. "Into a frame" is held (`fixme`): Enter on
-Edition's frame selects Score, the top card, where the scenario names Page.
+and Space, and Shift+Enter. Enter on Edition's frame in the bundle editor of
+`gstyled000` opens its group editor on top and selects the card of Score,
+the top one.

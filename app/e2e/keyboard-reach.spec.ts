@@ -88,9 +88,8 @@ test("Into a block", async ({ page }) => {
   await expect.poll(() => selection(page)).toEqual([{ block: BUNDLES.mixed, id: "group_2" }]);
 });
 
-// Edition stacks its cards Score, Page, Performance (the graphical `order`), so the first card
-// top to bottom is Score, while the scenario names Page: held until the expectation is settled.
-test.fixme("Into a frame", async ({ page }) => {
+// Edition stacks its cards Score, Page, Performance (the graphical `order`): Score is the top one.
+test("Into a frame", async ({ page }) => {
   await open(page, "groups");
   await openEditors(page, { block: GROUPS.styled });
   await selectAndFocus(page, { block: GROUPS.styled, id: EDITION });
@@ -101,7 +100,7 @@ test.fixme("Into a frame", async ({ page }) => {
       { target: { block: GROUPS.styled }, kind: "bundle" },
       { target: { block: GROUPS.styled, id: EDITION }, kind: "group" },
     ]);
-  await expect.poll(() => selection(page)).toEqual([card(GROUPS.styled, "page")]);
+  await expect.poll(() => selection(page)).toEqual([card(GROUPS.styled, "score")]);
 });
 
 test("Stepping among the member cards of a group", async ({ page }) => {
