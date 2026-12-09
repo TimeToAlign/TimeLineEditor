@@ -172,6 +172,29 @@ test("Stepping to a member card", async ({ page }) => {
   await expect(page.getByTestId("message")).toHaveCount(0);
 });
 
+test("A repeated announcement", async ({ page }) => {
+  await open(page, "groups");
+  await openEditors(page, { block: GROUPS.styled }, { block: GROUPS.styled, id: EDITION });
+  await selectAndFocus(page, card(GROUPS.styled, "performance"));
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selection(page)).toEqual([]);
+  const status = page.getByTestId("key-selection");
+  // Nothing selected in the group editor: the selection tab shows the editor, "Group Edition".
+  await expect(status).toHaveText("Group Edition");
+  await status.locator("span").evaluate((said) => {
+    said.dataset.said = "before";
+  });
+  await page.keyboard.press("Shift+Enter");
+  await expect
+    .poll(() => editing(page))
+    .toEqual([{ target: { block: GROUPS.styled }, kind: "bundle" }]);
+  await expect.poll(() => selection(page)).toEqual([{ block: GROUPS.styled, id: EDITION }]);
+  // The frame of Edition selected: the same title, announced again as a new line.
+  await expect(status).toHaveText("Group Edition");
+  await expect(status.locator("span")).toHaveCount(1);
+  await expect(status.locator('span[data-said="before"]')).toHaveCount(0);
+});
+
 test("A named bundle", async ({ page }) => {
   await open(page, "bundles");
   const mixed = node(page, BUNDLES.mixed);

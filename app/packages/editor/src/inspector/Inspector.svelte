@@ -20,7 +20,6 @@
 import type { LiveStore } from "@timetoalign/tilie-arranger";
 import type { Address, Pin, Selection } from "@timetoalign/tilie-core";
 import type { KnotsOf, LivePlacement } from "@timetoalign/tilie-layout";
-import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
@@ -40,7 +39,7 @@ import PropertiesPanel from "./PropertiesPanel.svelte";
 import { PropertyDrafts } from "./propertyDrafts.svelte.ts";
 import RegionsPanel from "./RegionsPanel.svelte";
 import SelectionPanel from "./SelectionPanel.svelte";
-import { effectiveSelection, selectedBlock } from "./selection.ts";
+import { selectedBlock } from "./selection.ts";
 import TimestampPanel from "./TimestampPanel.svelte";
 import type { HeldMatch, Picked, ShownMatch, ShownPin, Tab } from "./tabs.ts";
 import {
@@ -53,7 +52,7 @@ import {
   TABS,
   tabLabel,
 } from "./tabs.ts";
-import { selectionTitle } from "./words.ts";
+import { shownSelection } from "./words.ts";
 
 let {
   live,
@@ -168,13 +167,12 @@ function onTabKey(event: KeyboardEvent, from: Tab): void {
 
 /** The canvas's pane, which every drawing read here is drawn at. */
 const pane = paneOf();
-/** The selection, resolved once for the panels. */
-const subjects = $derived(resolveSelection(view, selection, innermost ?? null, fontMetrics, pane));
-/** What the selection tab shows, and the word its tab is named by. */
-const effective = $derived(
-  effectiveSelection(view, selection, subjects, innermost, fontMetrics, pane),
-);
-const shown = $derived(selectionTitle(view, effective).word);
+/** The selection read once for the panels: resolved, what the selection tab shows, its title. */
+const read = $derived(shownSelection(view, selection, innermost, fontMetrics, pane));
+const subjects = $derived(read.subjects);
+const effective = $derived(read.effective);
+/** The word the selection tab is named by. */
+const shown = $derived(read.title.word);
 const block = $derived(selectedBlock(view, subjects));
 
 /** Without a block, and without unapplied text, the Manifest tab shows only a hint. */

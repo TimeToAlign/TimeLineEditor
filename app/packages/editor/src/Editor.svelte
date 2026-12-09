@@ -25,7 +25,6 @@ import type {
 import { isCommandError, readAddress, sameView, selectionOf } from "@timetoalign/tilie-core";
 import type { LivePlacement } from "@timetoalign/tilie-layout";
 import type { ResizeMode } from "@timetoalign/tilie-writers";
-import { resolveSelection } from "@timetoalign/tilie-writers";
 import { fontMetrics } from "@timetoalign/timetoshare";
 import type { Snippet } from "svelte";
 import { onMount, tick, untrack } from "svelte";
@@ -50,8 +49,7 @@ import InspectorDrawer from "./InspectorDrawer.svelte";
 import { readingOf } from "./inspector/flow.ts";
 import { blockIndexes, matchInputs, pinnedMatchStampOf } from "./inspector/matchstamps.ts";
 import { askDeletion } from "./inspector/properties.ts";
-import { effectiveSelection } from "./inspector/selection.ts";
-import { selectionTitle } from "./inspector/words.ts";
+import { shownSelection } from "./inspector/words.ts";
 import { createLookup, NO_LOOKUP, provideLookup } from "./lookup/index.ts";
 import MessageBar from "./MessageBar.svelte";
 import { PACKAGES_NEED_A_SERVER } from "./matchClaims.svelte.ts";
@@ -204,18 +202,22 @@ const pane: Pane = new Pane((block): FlowReading => readingOf(session.live.view,
 
 /**
  * What the canvas's status region says once a key changed the selection: the selection tab's
- * title, its word and its name, so stepping through the drawing is heard without a message.
+ * title, its word and its name (`shownSelection`), so stepping through the drawing is heard
+ * without a message. Each announcement is a new line with its own number, drawn as a new
+ * element, so a text equal to the one before is announced again; `null` before the first.
  */
-let keySelection = $state("");
+let keySelection: { readonly id: number; readonly text: string } | null = $state.raw(null);
 
 function announceKeySelection(): void {
   const { view, editing } = session.live;
-  const { selection } = session;
-  const innermost = editing.at(-1);
-  const subjects = resolveSelection(view, selection, innermost ?? null, fontMetrics, pane);
-  const effective = effectiveSelection(view, selection, subjects, innermost, fontMetrics, pane);
-  const { word, name } = selectionTitle(view, effective);
-  keySelection = `${word} ${name}`;
+  const { word, name } = shownSelection(
+    view,
+    session.selection,
+    editing.at(-1),
+    fontMetrics,
+    pane,
+  ).title;
+  keySelection = { id: (keySelection?.id ?? 0) + 1, text: `${word} ${name}` };
 }
 providePane(pane);
 
@@ -822,7 +824,9 @@ if (withTestHook) {
         }}
       />
       <MessageBar messages={messages.shown} ondismiss={(id) => messages.dismiss(id)} />
-      <p class="visually-hidden" role="status" data-testid="key-selection">{keySelection}</p>
+      <p class="visually-hidden" role="status" data-testid="key-selection">
+        {#if keySelection !== null}{#key keySelection.id}<span>{keySelection.text}</span>{/key}{/if}
+      </p>
     </div>
     <InspectorDrawer
       selection={session.selection}

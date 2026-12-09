@@ -26,8 +26,12 @@ import {
   resolveAddress,
   selectionOf,
 } from "@timetoalign/tilie-core";
+import type { PaneSource } from "@timetoalign/tilie-layout";
 import type { Level, Subject } from "@timetoalign/tilie-writers";
+import { resolveSelection } from "@timetoalign/tilie-writers";
+import type { FontMetrics } from "@timetoalign/timetoshare";
 import type { EffectiveSelection } from "./selection.ts";
+import { effectiveSelection } from "./selection.ts";
 
 /** The word of each level of the canvas, on the selection tab while an editor's target stands in for the selection. */
 const LEVEL_WORDS: { readonly [level in Level]: string } = {
@@ -165,6 +169,34 @@ export function selectionTitle(view: View, effective: EffectiveSelection): Selec
   const named = inspectedSubject(view, selectionOf(subjects.map(({ address }) => address)));
   const name = named === null ? "" : (named.name ?? named.id ?? named.words);
   return { word: subjects.length > 1 ? "Selection" : subjectWord(only), name };
+}
+
+/** The selection as the inspector reads it: resolved, what the selection tab shows, and its title. */
+export interface ShownSelection {
+  /** The selection resolved (`resolveSelection`), as every panel reads it. */
+  readonly subjects: readonly Subject[];
+  /** What the selection tab shows (`effectiveSelection`). */
+  readonly effective: EffectiveSelection;
+  /** The selection tab's title (`selectionTitle`). */
+  readonly title: SelectionTitle;
+}
+
+/**
+ * The selection `selection` as the inspector reads it with the innermost
+ * editor `innermost` open, its drawings at `pane`: resolved, then what the
+ * selection tab shows, then that tab's title. One reading for the
+ * inspector and for the canvas's announcement of a selection made by key.
+ */
+export function shownSelection(
+  view: View,
+  selection: Selection,
+  innermost: OpenEditor | undefined,
+  metrics: FontMetrics,
+  pane?: PaneSource,
+): ShownSelection {
+  const subjects = resolveSelection(view, selection, innermost ?? null, metrics, pane);
+  const effective = effectiveSelection(view, selection, subjects, innermost, metrics, pane);
+  return { subjects, effective, title: selectionTitle(view, effective) };
 }
 
 /**

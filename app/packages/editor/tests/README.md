@@ -4421,6 +4421,21 @@ real store (`storeOf`), its editors opened through the store.
    first, `storeMints("jump")`), the snapshot unchanged. A row's press calls
    `onselect` with its element's address.
 
+
+**One reading of the selection** (`shownSelection(view, selection,
+innermost, metrics)`, the chain the inspector reads and the canvas's
+announcement of a selection made by key speaks): it answers the selection
+resolved, what the tab shows and the tab's title, and the title's word
+and name joined by one space are the title line of the table above, over
+the same stores: with no editor open, nothing selected "Arranger
+untitled", block `A` "Bundle Mixed", blocks `A` and `B` "Selection 2
+selected", the frame `group_1` "Group Performance", the card of `score`
+"Timeline Score"; with the bundle editor of `A` open and nothing selected
+"Bundle Mixed"; with the children editor of `clt_1` of `nested` open and
+nothing selected "Children clt_1". Its `subjects` are exactly
+`resolveSelection`'s for the same selection and editor (compared by
+address), and its `effective` exactly `effectiveSelection` of them.
+
 ## Adding flow control (`flow-control-add.test.ts`)
 
 What the add control writes is the manifest's flow control a source

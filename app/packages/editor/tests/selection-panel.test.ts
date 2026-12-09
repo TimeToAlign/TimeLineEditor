@@ -16,6 +16,7 @@ import { ExportSettings } from "../src/inspector/export/settings.svelte.ts";
 import { ManifestText } from "../src/inspector/manifestText.svelte.ts";
 import SelectionPanel from "../src/inspector/SelectionPanel.svelte";
 import { effectiveSelection } from "../src/inspector/selection.ts";
+import { shownSelection } from "../src/inspector/words.ts";
 import { holder } from "./holder.svelte.ts";
 import { MIXED, mixedStore } from "./mixed.ts";
 import { blockId, posting, storeMints, storeOf } from "./support.ts";
@@ -755,5 +756,57 @@ describe("the Flow control tab", () => {
     );
     expect(JSON.stringify(store.snapshot())).toBe(journal);
     expect(store.editing.length).toBe(entries);
+  });
+});
+
+describe("shownSelection", () => {
+  const { A: MA, B: MB } = MIXED;
+
+  /** The title `shownSelection` gives over `store` with `selected`, word and name joined. */
+  function titled(store: Store, selected: readonly Address[]): string {
+    const { title } = shownSelection(
+      store.view,
+      selectionOf(selected),
+      store.editing.at(-1),
+      fontMetrics,
+    );
+    return `${title.word} ${title.name}`;
+  }
+
+  it("titles the selection as the tab's title line does", () => {
+    const mixed = mixedStore();
+    expect([
+      titled(mixed, []),
+      titled(mixed, [{ block: MA }]),
+      titled(mixed, [{ block: MA }, { block: MB }]),
+      titled(mixed, [{ block: MA, id: "group_1" }]),
+      titled(mixed, [{ block: MA, id: "score", part: ["card"] }]),
+    ]).toEqual([
+      "Arranger untitled",
+      "Bundle Mixed",
+      "Selection 2 selected",
+      "Group Performance",
+      "Timeline Score",
+    ]);
+    expect(mixed.open({ block: MA })).toBeNull();
+    expect(titled(mixed, [])).toBe("Bundle Mixed");
+    const nested = storeOf("nested");
+    expect(nested.open({ block: A, id: "clt_1" }, "children")).toBeNull();
+    expect(titled(nested, [])).toBe("Children clt_1");
+  });
+
+  it("answers the subjects and what the tab shows as the inspector reads them", () => {
+    const store = mixedStore();
+    expect(store.open({ block: MA })).toBeNull();
+    const selection = selectionOf([{ block: MA, id: "score", part: ["card"] }]);
+    const innermost = store.editing.at(-1);
+    const shown = shownSelection(store.view, selection, innermost, fontMetrics);
+    const subjects = resolveSelection(store.view, selection, innermost ?? null, fontMetrics);
+    expect(shown.subjects.map(({ address }) => address)).toEqual(
+      subjects.map(({ address }) => address),
+    );
+    expect(shown.effective).toEqual(
+      effectiveSelection(store.view, selection, subjects, innermost, fontMetrics),
+    );
   });
 });
