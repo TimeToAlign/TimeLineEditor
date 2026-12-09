@@ -7542,3 +7542,14 @@ make is information (ADR 0037): without a clipboard, "This browser offers
 no clipboard here. Export saves it as a file instead.". The settings
 object a host keeps survives a remount: PNG chosen and scale 4 stay
 chosen.
+
+## Choosing what Find found (`find.test.ts`)
+
+`openDownTo` opens the editors to the level that shows a found group or timeline as
+double-clicks would, after closing the open ones as Done. Over the end-to-end workspace
+`bundles.tle.json` (blocks Mixed `bmixed0000`, Sonata `bshared000`, Sketches `bungroup00`), with
+the bundle editor of Sonata and the timeline editor of its `take_2` open: choosing the group
+`group_1` of Mixed leaves exactly the bundle editor of Mixed open, and the journal gains no entry
+(the Sonata editors changed nothing); choosing the timeline `score` of Mixed opens the bundle
+editor of Mixed and the group editor of `group_1` (kinds `bundle`, `group`); choosing the root
+`pages` of Sketches opens its bundle editor alone. Each answers `null`.
