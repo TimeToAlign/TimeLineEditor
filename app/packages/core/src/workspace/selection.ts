@@ -137,21 +137,30 @@ export function existing(view: View, selection: Selection, editing: Editing | nu
 }
 
 /**
- * What the selection holds once `editing` has opened in `view`: the edited
- * element, by the address a click on its box selects: the block for the
- * bundle editor, the group for the group editor (a press on its frame
- * selects the group), and for the timeline editor the timeline's cards, a
- * virtual timeline's included, where it is drawn in a card (every card of a member of several groups
- * shares one address), else the timeline (a child, which has no card, is
- * selected by its line).
+ * The address a press on the box of timeline `id` in block `block` selects:
+ * the timeline's cards, a virtual timeline's included, where it is drawn in a
+ * card (every card of a member of several groups shares one address), else
+ * the timeline (a child, which has no card, is selected by its line).
  */
-export function editedSelection(view: View, editing: Editing): Selection {
-  const { target } = editing;
-  if (editing.kind !== "timeline" || target.id === undefined) return selectionOf([target]);
-  const resolved = resolveAddress(view, target);
+export function timelineBoxAddress(view: View, block: BlockId, id: string): Address {
+  const timeline = inBlock(block, { id });
+  const resolved = resolveAddress(view, timeline);
   const carded =
     !isCommandError(resolved) &&
     (resolved.kind === "timeline" || resolved.kind === "virtual_timeline") &&
     resolved.cards.length > 0;
-  return selectionOf([carded ? inBlock(blockOf(target), cardAddress(target.id)) : target]);
+  return carded ? inBlock(block, cardAddress(id)) : timeline;
+}
+
+/**
+ * What the selection holds once `editing` has opened in `view`: the edited
+ * element, by the address a click on its box selects: the block for the
+ * bundle editor, the group for the group editor (a press on its frame
+ * selects the group), and for the timeline editor the timeline's
+ * (`timelineBoxAddress`).
+ */
+export function editedSelection(view: View, editing: Editing): Selection {
+  const { target } = editing;
+  if (editing.kind !== "timeline" || target.id === undefined) return selectionOf([target]);
+  return selectionOf([timelineBoxAddress(view, blockOf(target), target.id)]);
 }

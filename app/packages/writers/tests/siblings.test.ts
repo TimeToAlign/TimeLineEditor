@@ -188,6 +188,19 @@ describe("a card's bands top to bottom", () => {
   });
 });
 
+describe("a child timeline's bands", () => {
+  it("are held by the child's timeline, which has no card", () => {
+    const view = viewOf("bundles");
+    const drawingOf = drawingsOf(view);
+    const child = { block: SONATA, id: "recapitulation_first" };
+    const editing: Editing = { target: child, kind: "timeline" };
+    const maps = band(SONATA, "recapitulation_first", "conversion_maps");
+    expect(containerOf(view, maps, drawingOf, editing)).toEqual(child);
+    expect(heldBy(view, child, drawingOf, editing)).toEqual([maps]);
+    expect(siblingsOf(view, maps, drawingOf, editing)).toEqual([maps]);
+  });
+});
+
 describe("a card shared by two frames", () => {
   it("holds the shared card first in the frame of g2 whichever editor is open", () => {
     const view = viewOf("bundles");

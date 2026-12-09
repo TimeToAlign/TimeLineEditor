@@ -878,6 +878,14 @@ output:
   card are `t` and `v` in the group editor of `g2`, `t` and `u` in that of
   `g1`, and none in the bundle editor, where no frame tells the two cards
   apart.
+- **A child timeline's bands.** A child is drawn in no card; its bands lie
+  on its parent's card, and their container is the child's timeline, the
+  address its timeline editor selects (core's `timelineBoxAddress`), never
+  a card address, which would name nothing. Sonata's (`bshared000`) child
+  `recapitulation_first` draws one band, its conversion maps band: in the
+  timeline editor of `recapitulation_first` that band's container is
+  `{block: "bshared000", id: "recapitulation_first"}`, the timeline holds
+  that band alone, and the band's siblings are the band itself.
 - **No siblings.** The edited element of the innermost editor has none (the
   frame of `g2` in its group editor), nor has a block while an editor is
   open.

@@ -15,6 +15,7 @@ import {
   partAddress,
   selectionOf,
   TITLE_ADDRESS,
+  timelineBoxAddress,
   WORKSPACE,
   withoutHidden,
 } from "@timetoalign/tilie-core";
@@ -270,5 +271,7 @@ describe("editedSelection", () => {
     expect(
       keysOf(editedSelection(shared, { target: inA(idAddress("t")), kind: "timeline" })),
     ).toEqual(keys(inA(cardAddress("t"))));
+    expect(timelineBoxAddress(nested, A, "clt_3")).toEqual(inA(idAddress("clt_3")));
+    expect(timelineBoxAddress(nested, A, "clt_1")).toEqual(inA(cardAddress("clt_1")));
   });
 });

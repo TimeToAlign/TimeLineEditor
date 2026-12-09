@@ -387,6 +387,7 @@ export {
   offersBand,
   selectedBand,
   selectionOf,
+  timelineBoxAddress,
   withoutHidden,
 } from "./workspace/selection.ts";
 export type {

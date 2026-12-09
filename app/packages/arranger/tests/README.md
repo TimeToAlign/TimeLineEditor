@@ -1102,6 +1102,10 @@ given, and `isSelected` asks for an address by its key.
   "clt_1", part: ["card"]}`; on `bundle_shared_member`, that of `t`, drawn
   in a card in each frame, the one address of both, `{block: A, id: "t",
   part: ["card"]}`.
+  The rule is core's `timelineBoxAddress`, which the walk of the canvas
+  keys takes a band's container from as well: on `nested` it gives
+  `{block: A, id: "clt_3"}` for `clt_3` and `{block: A, id: "clt_1", part:
+  ["card"]}` for `clt_1`.
 
 ## What a press hits (`boxes.test.ts`)
 
@@ -6367,6 +6371,13 @@ focus on, presses the focused button).
   the editor closes as Done and the card is selected. In the group editor
   of `group_1`, Shift+Enter on the card of `score` closes the editor as
   Done and selects `group_1`.
+- **Shift+Enter in a child's timeline editor.** A child timeline has no
+  card, so its timeline editor selects the timeline itself. On the
+  end-to-end workspace `bundles.tle.json`, in the timeline editor of
+  Sonata's (`bshared000`) child `recapitulation_first`, Shift+Enter on its
+  conversion maps band closes the editor as Done and selects `{block:
+  "bshared000", id: "recapitulation_first"}`. What would be wrong: the
+  card address of a timeline that has no card, which names nothing.
 
 ## The key table's own description (`key-table.test.ts`)
 

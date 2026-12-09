@@ -22,7 +22,6 @@ import {
   addressParts,
   assertNever,
   bandTimelineOf,
-  cardAddress,
   editedSelection,
   idAddress,
   inBlock,
@@ -30,6 +29,7 @@ import {
   sameAddress,
   samePlaceKey,
   shownBlocksInOrder,
+  timelineBoxAddress,
 } from "@timetoalign/tilie-core";
 import type { Bounds, Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import {
@@ -271,8 +271,9 @@ function bandHolding(
 
 /**
  * The element holding `address` (a block's item its block, a member card its
- * group's frame, a band its timeline's card, a band's element its band in
- * the timeline editor offering it); `null` for a block, for an element the
+ * group's frame, a band its timeline's box, `timelineBoxAddress`: the card,
+ * or a child's timeline, which has none; a band's element its band in the
+ * timeline editor offering it); `null` for a block, for an element the
  * walk does not reach and for an element of a block not drawn.
  */
 export function containerOf(
@@ -288,7 +289,7 @@ export function containerOf(
   const box = boxNamed(address, drawing, editing);
   if (box === undefined) return bandHolding(view, address, drawingOf, editing, metrics);
   if (box.kind === "band") {
-    return box.band === undefined ? null : inBlock(block, cardAddress(box.band.timeline));
+    return box.band === undefined ? null : timelineBoxAddress(view, block, box.band.timeline);
   }
   if (box.kind !== "frame" && box.kind !== "card") return null;
   if (box.holder === null) return { block };
@@ -297,8 +298,8 @@ export function containerOf(
 
 /**
  * The elements `address` holds, in drawing order: a block's items, a
- * frame's member cards, a card's bands, a band's elements; empty for
- * anything else.
+ * frame's member cards, a card's bands or a child timeline's (drawn in no
+ * card), a band's elements; empty for anything else.
  */
 export function heldBy(
   view: View,
@@ -318,6 +319,14 @@ export function heldBy(
   }
   if (box?.kind === "card" && element.id !== undefined) return bandsOf(block, drawing, element.id);
   if (box !== undefined && isBand(box)) return elementsOfBand(shown, drawing, element, metrics);
+  // A timeline drawn in no card (a child) is its own box's address and holds its bands.
+  if (
+    box === undefined &&
+    element.id !== undefined &&
+    sameAddress(address, timelineBoxAddress(view, block, element.id))
+  ) {
+    return bandsOf(block, drawing, element.id);
+  }
   return [];
 }
 

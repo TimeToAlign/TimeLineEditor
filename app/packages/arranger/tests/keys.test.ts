@@ -5,17 +5,22 @@
  * virtual timelines along asks first. Derived in `README.md` ("Deleting").
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Address, Command, Editing, Store } from "@timetoalign/tilie-core";
 import {
   bandAddress,
   cardAddress,
+  createStore,
   DEFAULT_GRANULARITY,
   deleteQuestion,
   findTimeline,
   idAddress,
   inBlock,
+  isLoadError,
   NOTHING_SELECTED,
   partAddress,
+  readWorkspace,
   rootHidden,
   type Selection,
   selectionOf,
@@ -523,6 +528,26 @@ describe("walking the drawing by keys", () => {
       selection: selectionOf([verse]),
       focused: [A],
       editing: [{ target: inBlock(A, idAddress("annotations")), kind: "timeline" }],
+    });
+  });
+
+  it("leaves a child's timeline editor by Shift+Enter on its band, selecting the timeline", () => {
+    const read = readWorkspace(
+      readFileSync(
+        path.join(import.meta.dirname, "..", "..", "..", "e2e", "fixtures", "bundles.tle.json"),
+        "utf8",
+      ),
+    );
+    if (isLoadError(read)) throw new Error("bundles.tle.json is refused");
+    const store = createStore(read);
+    const child = { block: "bshared000", id: "recapitulation_first" };
+    expect(store.open(child)).toBeNull();
+    const maps = { block: "bshared000", ...bandAddress("recapitulation_first", "conversion_maps") };
+    expect(press(store, [maps], SHIFT_ENTER)).toEqual({
+      taken: true,
+      selection: selectionOf([child]),
+      focused: ["bshared000"],
+      editing: [],
     });
   });
 
