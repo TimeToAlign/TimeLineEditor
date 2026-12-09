@@ -7,7 +7,7 @@
 import { KEYS, keyLabels } from "@timetoalign/tilie-arranger";
 import { describe, expect, it, vi } from "vitest";
 import { editMenuItems } from "../src/editMenu.ts";
-import { editorShortcuts, SHORTCUT_NAMES, shortcutGroups } from "../src/shortcuts.ts";
+import { editorShortcuts, presses, SHORTCUT_NAMES, shortcutGroups } from "../src/shortcuts.ts";
 
 describe("editorShortcuts", () => {
   it("states each shortcut's keys, group, description and place in a text field", () => {
@@ -35,13 +35,14 @@ describe("editorShortcuts", () => {
         "Redo the last change undone",
         false,
       ],
+      ["find", "/", "Edit", "Find timelines and groups", false],
     ]);
   });
 
   it("labels them for a Mac and for other platforms", () => {
     const labels = (mac: boolean) => SHORTCUT_NAMES.map((name) => editorShortcuts(mac)[name].label);
-    expect(labels(true)).toEqual(["⌘O", "⌘S", "⇧⌘S", "⌘Z", "⇧⌘Z"]);
-    expect(labels(false)).toEqual(["Ctrl+O", "Ctrl+S", "Ctrl+Shift+S", "Ctrl+Z", "Ctrl+Y"]);
+    expect(labels(true)).toEqual(["⌘O", "⌘S", "⇧⌘S", "⌘Z", "⇧⌘Z", "/"]);
+    expect(labels(false)).toEqual(["Ctrl+O", "Ctrl+S", "Ctrl+Shift+S", "Ctrl+Z", "Ctrl+Y", "/"]);
   });
 });
 
@@ -56,7 +57,7 @@ describe("shortcutGroups", () => {
       });
       expect(shortcutGroups(shortcuts, KEYS, mac)).toEqual([
         { title: "File", rows: [row("open"), row("save"), row("saveAs")] },
-        { title: "Edit", rows: [row("undo"), row("redo")] },
+        { title: "Edit", rows: [row("undo"), row("redo"), row("find")] },
         {
           title: "Canvas",
           rows: KEYS.map(({ keys, description }) => ({
@@ -68,6 +69,83 @@ describe("shortcutGroups", () => {
       ]);
     });
   }
+});
+
+describe("presses", () => {
+  type Press = {
+    key: string;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    shiftKey: boolean;
+    altKey: boolean;
+  };
+
+  /** The rule every shortcut but / matched by: the key ignoring case, exactly the named modifiers held. */
+  function formerly(keys: string, event: Press): boolean {
+    return keys.split(" ").some((combination) => {
+      const parts = combination.split("+");
+      return (
+        event.key.toLowerCase() === parts.at(-1)?.toLowerCase() &&
+        event.ctrlKey === parts.includes("Control") &&
+        event.metaKey === parts.includes("Meta") &&
+        event.shiftKey === parts.includes("Shift") &&
+        event.altKey === parts.includes("Alt")
+      );
+    });
+  }
+
+  /** `key` pressed with each of the 16 states of the four modifiers. */
+  function everyState(key: string): Press[] {
+    return Array.from({ length: 16 }, (_, bits) => ({
+      key,
+      ctrlKey: (bits & 1) !== 0,
+      metaKey: (bits & 2) !== 0,
+      shiftKey: (bits & 4) !== 0,
+      altKey: (bits & 8) !== 0,
+    }));
+  }
+
+  const press = (key: string, held: Partial<Press> = {}): Press => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    ...held,
+  });
+
+  it("presses Find by the character /, with or without Shift, no other modifier held", () => {
+    const { keys } = editorShortcuts(false).find;
+    expect(presses(keys, press("/"))).toBe(true);
+    expect(presses(keys, press("/", { shiftKey: true }))).toBe(true);
+    expect(presses(keys, press("/", { ctrlKey: true }))).toBe(false);
+    expect(presses(keys, press("/", { metaKey: true }))).toBe(false);
+    expect(presses(keys, press("/", { altKey: true }))).toBe(false);
+    expect(presses(keys, press("7", { shiftKey: true }))).toBe(false);
+  });
+
+  it("matches every other shortcut exactly as before", () => {
+    const shortcuts = editorShortcuts(false);
+    let compared = 0;
+    for (const name of SHORTCUT_NAMES.filter((each) => each !== "find")) {
+      const { keys } = shortcuts[name];
+      for (const combination of keys.split(" ")) {
+        const own = combination.split("+").at(-1) ?? "";
+        for (const key of ["/", "7", "a", own.toLowerCase(), own.toUpperCase()]) {
+          for (const event of everyState(key)) {
+            expect([name, key, event, presses(keys, event)]).toEqual([
+              name,
+              key,
+              event,
+              formerly(keys, event),
+            ]);
+            compared += 1;
+          }
+        }
+      }
+    }
+    expect(compared).toBe(11 * 5 * 16);
+  });
 });
 
 describe("editMenuItems", () => {

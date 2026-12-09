@@ -221,6 +221,7 @@ describe("the list of keyboard shortcuts", () => {
         [
           [["Ctrl+Z"], "Undo the last change"],
           [["Ctrl+Y"], "Redo the last change undone"],
+          [["/"], "Find timelines and groups"],
         ],
       ],
       ["Canvas", KEYS.map((row) => [keyLabels(row.keys, false), row.description])],

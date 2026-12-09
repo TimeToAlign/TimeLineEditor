@@ -66,7 +66,7 @@ import { ProfilesState, provideProfiles } from "./profiles/profiles.svelte.ts";
 import type ShortcutsDialog from "./ShortcutsDialog.svelte";
 import { ServerWarnings } from "./serverWarnings.ts";
 import type { ShortcutName } from "./shortcuts.ts";
-import { editorShortcuts, MAC, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
+import { editorShortcuts, MAC, presses, SHORTCUT_NAMES, shortcutGroups } from "./shortcuts.ts";
 import type TablesDialog from "./TablesDialog.svelte";
 import type { TestHook } from "./testHook.ts";
 import { bandsOf, boxesOf, installTestHook, TEST_HOOK } from "./testHook.ts";
@@ -383,29 +383,17 @@ const ACTIONS: Readonly<Record<ShortcutName, () => void>> = {
   saveAs: () => void session.save(true),
   undo: () => session.step(true),
   redo: () => session.step(false),
+  find: () => find?.focus(),
 };
 
 /** The list of shortcuts: the editor's and the canvas's keys, by group. */
 const SHORTCUT_GROUPS = shortcutGroups(SHORTCUTS, KEYS, MAC);
 
-/** Whether `event` presses one of the combinations of `keys`, exactly these modifiers held. */
-function presses(keys: string, event: KeyboardEvent): boolean {
-  return keys.split(" ").some((combination) => {
-    const parts = combination.split("+");
-    return (
-      event.key.toLowerCase() === parts.at(-1)?.toLowerCase() &&
-      event.ctrlKey === parts.includes("Control") &&
-      event.metaKey === parts.includes("Meta") &&
-      event.shiftKey === parts.includes("Shift") &&
-      event.altKey === parts.includes("Alt")
-    );
-  });
-}
-
 /**
  * The shortcuts, wherever the focus is in their scope outside a dialog:
- * open, save and save as (the browser's own actions prevented), and undo
- * and redo except in a text field, where the browser's own undo applies.
+ * open, save and save as (the browser's own actions prevented), and undo,
+ * redo and find except in a text field, where the browser's own undo
+ * applies and / is typed.
  */
 function onkeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;

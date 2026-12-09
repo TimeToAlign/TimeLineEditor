@@ -27,7 +27,7 @@ export interface Shortcut {
 }
 
 /** The names of the editor's shortcuts, in the order a key is matched against them. */
-export const SHORTCUT_NAMES = ["open", "save", "saveAs", "undo", "redo"] as const;
+export const SHORTCUT_NAMES = ["open", "save", "saveAs", "undo", "redo", "find"] as const;
 
 export type ShortcutName = (typeof SHORTCUT_NAMES)[number];
 
@@ -69,7 +69,44 @@ export function editorShortcuts(mac: boolean): Readonly<Record<ShortcutName, Sho
       description: "Redo the last change undone",
       inText: false,
     },
+    find: {
+      keys: "/",
+      label: "/",
+      group: "Edit",
+      description: "Find timelines and groups",
+      inText: false,
+    },
   };
+}
+
+/**
+ * The keys a combination names alone that match by the character typed,
+ * whatever Shift is: on many layouts (Swiss, German) / is Shift+7.
+ */
+const SHIFT_FREE: ReadonlySet<string> = new Set(["/"]);
+
+/**
+ * Whether `event` presses one of the combinations of `keys`, exactly these
+ * modifiers held; a key of `SHIFT_FREE` named alone matches with or without
+ * Shift, no other modifier held.
+ */
+export function presses(
+  keys: string,
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">,
+): boolean {
+  return keys.split(" ").some((combination) => {
+    if (SHIFT_FREE.has(combination)) {
+      return event.key === combination && !event.ctrlKey && !event.metaKey && !event.altKey;
+    }
+    const parts = combination.split("+");
+    return (
+      event.key.toLowerCase() === parts.at(-1)?.toLowerCase() &&
+      event.ctrlKey === parts.includes("Control") &&
+      event.metaKey === parts.includes("Meta") &&
+      event.shiftKey === parts.includes("Shift") &&
+      event.altKey === parts.includes("Alt")
+    );
+  });
 }
 
 /** One line of the list of shortcuts: the labels of its keys and what they do. */

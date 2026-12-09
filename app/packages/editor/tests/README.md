@@ -493,13 +493,27 @@ File.
 **The editor's shortcuts are one table** (`editorShortcuts(mac)`, read
 by the keys, the menus and the shortcut list): Open… `Control+O Meta+O`,
 Save `Control+S Meta+S`, Save as… `Control+Shift+S Meta+Shift+S` in the
-group File; Undo `Control+Z Meta+Z` and Redo `Control+Shift+Z
-Meta+Shift+Z Control+Y` in the group Edit. Their labels are `Ctrl+O`,
-`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+Z` and `Ctrl+Y`, and on a Mac `⌘O`, `⌘S`,
-`⇧⌘S`, `⌘Z` and `⇧⌘Z`; their descriptions "Open a workspace or
-manifests", "Save the workspace", "Save the workspace under another
-name", "Undo the last change" and "Redo the last change undone". Only
-Undo and Redo leave a text field to the browser.
+group File; Undo `Control+Z Meta+Z`, Redo `Control+Shift+Z
+Meta+Shift+Z Control+Y` and Find `/` in the group Edit. Their labels are
+`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+Z`, `Ctrl+Y` and `/`, and on a
+Mac `⌘O`, `⌘S`, `⇧⌘S`, `⌘Z`, `⇧⌘Z` and `/`; their descriptions "Open a
+workspace or manifests", "Save the workspace", "Save the workspace under
+another name", "Undo the last change", "Redo the last change undone" and
+"Find timelines and groups". Only Undo, Redo and Find leave a text field
+to the browser.
+
+**Which key presses a shortcut** (`presses(keys, event)`): `/` is matched
+by the character typed, `event.key === "/"`, with or without Shift (on
+Swiss and German layouts / is Shift+7) and with neither Control, Meta nor
+Alt held: `/` alone and Shift+`/` press Find; Control+`/`, Meta+`/`,
+Alt+`/` and Shift+`7` do not. Every other shortcut matches exactly as
+before the `/` rule: for every entry of the table but Find, every
+combination of its keys, each of the 16 states of the four modifiers and
+the keys `/`, `7`, `a`, and the combination's own key in lower and upper
+case, `presses` answers what the former rule (the key equal ignoring
+case, exactly the combination's modifiers held, kept in the test as the
+oracle) answers. The cases are built from the table, so an entry added
+later is covered without a new line.
 
 **The Edit menu's items** (`editMenuItems`, a pure function of whether the
 innermost level can undo and redo and whether an editor is open) are
@@ -552,8 +566,8 @@ editor.
    button, where the menu put it when its item was chosen.
 
 `shortcuts.test.ts` proves `editorShortcuts`, `shortcutGroups` (on a Mac
-and elsewhere: titles, every row's labels, keys and description) and
-`editMenuItems` without a page.
+and elsewhere: titles, every row's labels, keys and description),
+`presses` and `editMenuItems` without a page.
 
 ## Folders (`sources.test.ts`)
 
