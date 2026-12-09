@@ -3435,7 +3435,10 @@ presses the button (its `aria-pressed` turns from "false" to "true"),
 opens no editor and leaves Mixed selected. Mixed is named "Mixed", the anonymous `gstyled000` "Edition", both
 with the role description "block"; the help text loses the arrow keys when
 the canvas is locked; the list of shortcuts shows Tab and Shift+Tab, Enter
-and Space, and Shift+Enter. *Another block while a bundle editor is open*:
+and Space, and Shift+Enter, labelled as the platform names them: where the
+page's user agent names a Mac (`macUserAgent`, WebKit's as Playwright
+drives it), as the editor's own test of the platform reads it, `Tab` and
+`⇧Tab`, `↩` and `Space`, and `⇧↩`. *Another block while a bundle editor is open*:
 with the bundle editor of Mixed opened through the hook, the accessible
 description of Sonata (`bshared000`) reads exactly "Outside the open
 editor. Escape leaves the editor.", while Mixed, the edited block, keeps

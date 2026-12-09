@@ -403,13 +403,21 @@ served identically when asked again.
 What proves the projection complete and stable is the exact shape of every
 node and the identity of every node that did not change.
 
+- **A node outside the open editor.** With the bundle editor of A open
+  and the canvas's flow ID `f1`, B's node also carries
+  `"aria-describedby": "f1-outside-editor-help"` (`outsideEditorHelpId`),
+  the hidden help text the canvas renders, and A's, the edited block,
+  carries the role description alone.
 - **Exact node shape.** A holds `bare` at (40, 80); B holds `nested` at
   (0, 0), scale 2; selection `{block: A}`, `{block: B, id: "clt_3"}`. A's
   node is exactly `{id: A,
   type: "block", position: {x: 40, y: 80}, width: 476.5771484375, height:
-  67.37890625, measured: {same}, handles: [], selected: true, zIndex: 0}`;
+  67.37890625, measured: {same}, handles: [], selected: true, zIndex: 0,
+  ariaLabel: "Bare", domAttributes: {"aria-roledescription": "block"}}`
+  (the block's name, `blockName`, and its role description);
   B's is `954.38916015625 × 191.953125` (`nested`'s block doubled), not
-  selected, `zIndex` 1, its selected elements `{id: "clt_3"}` (a map by
+  selected, `zIndex` 1, named "clt_1" (its one root, which has no name,
+  by its ID), with the same role description, its selected elements `{id: "clt_3"}` (a map by
   their keys) and the keys of the elements removing them takes away,
   `{id: "clt_2"}` and `{id: "clt_2", part: ["name"]}`. A node's descriptors
   are the writers' descriptors of its drawing; what lies inside is the key
@@ -6460,7 +6468,7 @@ editor's own shortcuts first (their keys as the editor states them):
 | `Alt+ArrowLeft` | `⌥←` | `Alt+←` |
 | `Control+Alt+Shift+Meta+K` | `⌃⌥⇧⌘K` | none |
 
-and the table's twelve rows, in order:
+and the table's fourteen rows, in order:
 
 | Row | Mac | elsewhere |
 |---|---|---|
@@ -6470,7 +6478,9 @@ and the table's twelve rows, in order:
 | resize and gap modes | `1`, `2`, `3` | `1`, `2`, `3` |
 | delete | `⌦`, `⌫` | `Delete`, `Backspace` |
 | an elision's edge | `[`, `]` | `[`, `]` |
-| open or select | `↩`, `Space` | `Enter`, `Space` |
+| the next or previous sibling | `Tab`, `⇧Tab` | `Tab`, `Shift+Tab` |
+| up to the container | `⇧↩` | `Shift+Enter` |
+| into the selected element, or select | `↩`, `Space` | `Enter`, `Space` |
 | zoom and fit | `+`, `-`, `0` | `+`, `-`, `0` |
 | lock | `L` | `L` |
 | Show coordinates | `C` | `C` |

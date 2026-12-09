@@ -8,7 +8,17 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Address } from "../packages/core/src/index.ts";
-import { arranger, BUNDLES, editing, GROUPS, node, open, select, viewportOf } from "./support.ts";
+import {
+  arranger,
+  BUNDLES,
+  editing,
+  GROUPS,
+  macUserAgent,
+  node,
+  open,
+  select,
+  viewportOf,
+} from "./support.ts";
 
 const EDITION = "group_1";
 const card = (block: string, id: string): Address => ({ block, id, part: ["card"] });
@@ -339,7 +349,14 @@ test("The keys that walk the selection", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   const row = (description: string) =>
     dialog.getByTestId("shortcut").filter({ hasText: description }).locator("kbd");
-  await expect(row("Select the next or previous sibling")).toHaveText(["Tab", "Shift+Tab"]);
-  await expect(row("Go into the selected element")).toHaveText(["Enter", "Space"]);
-  await expect(row("Go up to the container")).toHaveText(["Shift+Enter"]);
+  // The list labels keys as the platform names them: on a Mac (WebKit's user agent names one, as
+  // the editor tests it) Shift as ⇧ and Enter as ↩.
+  const mac = await macUserAgent(page);
+  await expect(row("Select the next or previous sibling")).toHaveText(
+    mac ? ["Tab", "⇧Tab"] : ["Tab", "Shift+Tab"],
+  );
+  await expect(row("Go into the selected element")).toHaveText(
+    mac ? ["↩", "Space"] : ["Enter", "Space"],
+  );
+  await expect(row("Go up to the container")).toHaveText(mac ? ["⇧↩"] : ["Shift+Enter"]);
 });

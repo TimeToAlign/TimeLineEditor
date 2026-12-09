@@ -32,7 +32,7 @@ function pressOf(combination: string): KeyboardEvent {
 describe("the key table's rows", () => {
   it("each name keys and say what they do", () => {
     expect(KEYS.map((row) => row.keys.split(" ").length)).toEqual([
-      4, 8, 8, 3, 2, 2, 2, 3, 1, 1, 1, 1,
+      4, 8, 8, 3, 2, 2, 2, 1, 2, 3, 1, 1, 1, 1,
     ]);
     expect(KEYS.filter((row) => row.description.trim() === "")).toEqual([]);
   });
@@ -79,6 +79,8 @@ describe("keyLabels", () => {
       ["1", "2", "3"],
       ["⌦", "⌫"],
       ["[", "]"],
+      ["Tab", "⇧Tab"],
+      ["⇧↩"],
       ["↩", "Space"],
       ["+", "-", "0"],
       ["L"],
@@ -96,6 +98,8 @@ describe("keyLabels", () => {
       ["1", "2", "3"],
       ["Delete", "Backspace"],
       ["[", "]"],
+      ["Tab", "Shift+Tab"],
+      ["Shift+Enter"],
       ["Enter", "Space"],
       ["+", "-", "0"],
       ["L"],

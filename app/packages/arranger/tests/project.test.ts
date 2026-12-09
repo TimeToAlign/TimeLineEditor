@@ -86,6 +86,8 @@ describe("project", () => {
       handles: [],
       selected: true,
       zIndex: 0,
+      ariaLabel: "Bare",
+      domAttributes: { "aria-roledescription": "block" },
     });
     expect(dataA.block).toBe(blockIn(view, A));
     expect(dataA.selectedElements).toEqual(new Map());
@@ -100,6 +102,8 @@ describe("project", () => {
       handles: [],
       selected: false,
       zIndex: 1,
+      ariaLabel: "clt_1",
+      domAttributes: { "aria-roledescription": "block" },
     });
     expect(dataB.selectedElements).toEqual(keyed(at("clt_3")));
     expect(dataB.affectedElements).toEqual(new Set(keysOf([at("clt_2"), at("clt_2", "name")])));
@@ -112,6 +116,16 @@ describe("project", () => {
     expect([...dataA.inside]).toEqual(
       keysOf([cardAddress("bare"), at("bare"), ...markers("bare", "timestamp_1", "timestamp_2")]),
     );
+  });
+
+  it("describes a node outside the open editor by the canvas's hidden help text", () => {
+    const bundle: Editing = { target: { block: A }, kind: "bundle" };
+    const opened = project(view, selection, [], metrics, bundle, undefined, "f1");
+    expect(node(opened, A).domAttributes).toStrictEqual({ "aria-roledescription": "block" });
+    expect(node(opened, B).domAttributes).toStrictEqual({
+      "aria-roledescription": "block",
+      "aria-describedby": "f1-outside-editor-help",
+    });
   });
 
   it("projects a group block through the same drawing, with its elements selected", () => {
