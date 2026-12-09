@@ -1332,7 +1332,35 @@ Members" shows the seven whose label holds it, First theme
 (recapitulation_second_2), Recapitulation and Second theme
 (recapitulation_second); selecting the frame of `group_2`
 (Recapitulation) leaves "Search Members" empty and all sixteen boxes
-shown.
+shown. The six scenarios of the buttons and of the flat Members read
+Select all and Select none by their role and name above the list: a
+disabled button has the `disabled` attribute, a `title` and an accessible
+description, both exactly its reason; an enabled one has neither.
+"Every timeline of the filter checked": Sonata's sixteen Timelines all
+checked (the default filter), Select all is disabled for "Every entry
+shown is checked." and Select none enabled. "Nothing shown": "xyz" in
+"Search Timelines" shows no box, both buttons disabled for "No entry is
+shown.". "After Select none": "theme" shows six boxes; Select none clears
+them, then is disabled for "No entry shown is checked." while Select all
+is enabled. "Only refused entries shown": the frame of `group_1`
+(Exposition) of Sonata selected, the Members show sixteen boxes, exactly
+Exposition and Take 1 checked; "take_1" in "Search Members" shows exactly
+"First theme (take_1_first)" and "Second theme (take_1_second)", both
+boxes disabled (children of the member Take 1), both buttons disabled for
+"No entry shown can be changed.". "A change core refuses": the same
+frame, "Search Members" empty, Select all is disabled for core's refusal
+of the whole change, the text of its `nested_member` error: "'recapitulation_first_1'
+and 'recapitulation_first', a member of group 'group_1', would hold one
+another" (core names the first such pair it meets; the scenario's example
+pair, Recapitulation and `recapitulation_first`, is another pair of the
+same change). "The Members of a group of Sonata": the same frame, the
+Members read exactly Exposition, First theme (exposition_first), First
+theme (recapitulation_first), First theme (take_1_first), Page, Phrase 1
+(recapitulation_first_1), Phrase 1 (recapitulation_second_1), Phrase 2
+(recapitulation_first_2), Phrase 2 (recapitulation_second_2),
+Recapitulation, Score, Second theme (exposition_second), Second theme
+(recapitulation_second), Second theme (take_1_second), Take 1 and Take 2,
+and the sixteen checkboxes share one left edge (one indentation).
 
 **`a11y.spec.ts`** (Chromium, Firefox, WebKit) runs axe-core on the page
 with `small` open and requires an empty violation list on the canvas, with

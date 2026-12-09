@@ -5,7 +5,7 @@
  * is in `README.md` ("checkbox-lists.spec.ts").
  */
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import {
   BUNDLES,
@@ -191,4 +191,128 @@ test("Another group's Members", async ({ page }) => {
   await select(page, [{ block: SONATA, id: "group_2" }]);
   await expect(field).toHaveValue("");
   await expect(members.getByRole("checkbox")).toHaveCount(16);
+});
+
+/** The buttons Select all and Select none above the list `legend`. */
+function buttons(page: Page, legend: string) {
+  const list = page.getByRole("group", { name: legend });
+  return {
+    all: list.getByRole("button", { name: "Select all" }),
+    none: list.getByRole("button", { name: "Select none" }),
+  };
+}
+
+/** `button` disabled, its title and its accessible description `reason`. */
+async function disabledFor(button: Locator, reason: string): Promise<void> {
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute("title", reason);
+  await expect(button).toHaveAccessibleDescription(reason);
+}
+
+/** `button` enabled, with no title and no description. */
+async function enabled(button: Locator): Promise<void> {
+  await expect(button).toBeEnabled();
+  await expect(button).not.toHaveAttribute("title");
+  await expect(button).toHaveAccessibleDescription("");
+}
+
+/** The frame of Sonata's group Exposition selected and the Properties tab shown. */
+async function expositionMembers(page: Page): Promise<Locator> {
+  await open(page, "bundles");
+  await setViewport(page, { x: 40, y: 40, zoom: 1 });
+  await select(page, [{ block: SONATA, id: "group_1" }]);
+  await showTab(page, "Properties");
+  return page.getByRole("group", { name: "Members" });
+}
+
+test("Every timeline of the filter checked", async ({ page }) => {
+  await sonataFilter(page);
+  const timelines = page.getByRole("group", { name: "Timelines" });
+  await expect(timelines.getByRole("checkbox", { checked: true })).toHaveCount(16);
+  const { all, none } = buttons(page, "Timelines");
+  await disabledFor(all, "Every entry shown is checked.");
+  await enabled(none);
+});
+
+test("Nothing shown", async ({ page }) => {
+  await sonataFilter(page);
+  const timelines = page.getByRole("group", { name: "Timelines" });
+  await timelines.getByRole("searchbox", { name: "Search Timelines" }).fill("xyz");
+  await expect(timelines.getByRole("checkbox")).toHaveCount(0);
+  const { all, none } = buttons(page, "Timelines");
+  await disabledFor(all, "No entry is shown.");
+  await disabledFor(none, "No entry is shown.");
+});
+
+test("After Select none", async ({ page }) => {
+  await sonataFilter(page);
+  const timelines = page.getByRole("group", { name: "Timelines" });
+  await timelines.getByRole("searchbox", { name: "Search Timelines" }).fill("theme");
+  await expect(timelines.getByRole("checkbox")).toHaveCount(6);
+  const { all, none } = buttons(page, "Timelines");
+  await none.click();
+  await expect(timelines.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await disabledFor(none, "No entry shown is checked.");
+  await enabled(all);
+});
+
+test("Only refused entries shown", async ({ page }) => {
+  const members = await expositionMembers(page);
+  await expect(members.getByRole("checkbox")).toHaveCount(16);
+  expect(
+    await members
+      .locator("label", { has: page.getByRole("checkbox", { checked: true }) })
+      .evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? "")),
+  ).toEqual(["Exposition", "Take 1"]);
+  await members.getByRole("searchbox", { name: "Search Members" }).fill("take_1");
+  expect(await labels(page, "Members")).toEqual([
+    "First theme (take_1_first)",
+    "Second theme (take_1_second)",
+  ]);
+  const boxes = members.getByRole("checkbox");
+  await expect(boxes).toHaveCount(2);
+  for (const box of await boxes.all()) await expect(box).toBeDisabled();
+  const { all, none } = buttons(page, "Members");
+  await disabledFor(all, "No entry shown can be changed.");
+  await disabledFor(none, "No entry shown can be changed.");
+});
+
+test("A change core refuses", async ({ page }) => {
+  const members = await expositionMembers(page);
+  await expect(members.getByRole("searchbox", { name: "Search Members" })).toHaveValue("");
+  const { all } = buttons(page, "Members");
+  // Core's refusal names the first pair it finds of a timeline and a member that would hold one
+  // another.
+  await disabledFor(
+    all,
+    "'recapitulation_first_1' and 'recapitulation_first', a member of group 'group_1', would hold one another",
+  );
+});
+
+test("The Members of a group of Sonata", async ({ page }) => {
+  const members = await expositionMembers(page);
+  expect(await labels(page, "Members")).toEqual([
+    "Exposition",
+    "First theme (exposition_first)",
+    "First theme (recapitulation_first)",
+    "First theme (take_1_first)",
+    "Page",
+    "Phrase 1 (recapitulation_first_1)",
+    "Phrase 1 (recapitulation_second_1)",
+    "Phrase 2 (recapitulation_first_2)",
+    "Phrase 2 (recapitulation_second_2)",
+    "Recapitulation",
+    "Score",
+    "Second theme (exposition_second)",
+    "Second theme (recapitulation_second)",
+    "Second theme (take_1_second)",
+    "Take 1",
+    "Take 2",
+  ]);
+  // One indentation: every entry's checkbox starts at the same left edge.
+  const lefts = await members
+    .getByRole("checkbox")
+    .evaluateAll((boxes) => boxes.map((box) => box.getBoundingClientRect().left));
+  expect(lefts).toHaveLength(16);
+  expect(new Set(lefts).size).toBe(1);
 });
