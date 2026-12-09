@@ -85,21 +85,19 @@ describe("the groups of selected timelines", () => {
       legend: "Groups",
       rows: [
         {
-          id: "group_1",
-          label: "Performance",
-          depth: 0,
-          checked: true,
-          mixed: false,
-          command: groups(["score", []]),
-          refusal: null,
-        },
-        {
           id: "group_2",
           label: "Facsimile",
-          depth: 0,
           checked: false,
           mixed: false,
           command: groups(["score", ["group_1", "group_2"]]),
+          refusal: null,
+        },
+        {
+          id: "group_1",
+          label: "Performance",
+          checked: true,
+          mixed: false,
+          command: groups(["score", []]),
           refusal: null,
         },
       ],
@@ -113,19 +111,19 @@ describe("the groups of selected timelines", () => {
     ]);
     expect(shown?.rows.map(({ checked, mixed, command }) => ({ checked, mixed, command }))).toEqual(
       [
-        { checked: false, mixed: true, command: groups(["annotations", ["group_1"]]) },
         {
           checked: false,
           mixed: false,
           command: groups(["score", ["group_1", "group_2"]], ["annotations", ["group_2"]]),
         },
+        { checked: false, mixed: true, command: groups(["annotations", ["group_1"]]) },
       ],
     );
   });
 
   it("disables a group the timeline cannot join, with core's reason", () => {
     const shown = offered<ReturnType<typeof groupsOf>>(groupsOf, [{ id: "recording" }]);
-    expect(shown?.rows.map((row) => row.refusal)).toEqual([null, RECORDING_REFUSED]);
+    expect(shown?.rows.map((row) => row.refusal)).toEqual([RECORDING_REFUSED, null]);
   });
 
   it("offers none in a manifest without groups", () => {
@@ -162,15 +160,13 @@ describe("the members of a selected group", () => {
     (element) => {
       const shown = offered<ReturnType<typeof membersOf>>(membersOf, [element]);
       expect(shown?.legend).toBe("Members");
-      expect(
-        shown?.rows.map(({ id, label, depth, checked }) => [id, label, depth, checked]),
-      ).toEqual([
-        ["annotations", "Annotations", 0, false],
-        ["page", "Page", 0, false],
-        ["performance", "Performance", 0, true],
-        ["recording", "Recording", 0, false],
-        ["excerpt", "Excerpt", 1, false],
-        ["score", "Score", 0, true],
+      expect(shown?.rows.map(({ id, label, checked }) => [id, label, checked])).toEqual([
+        ["annotations", "Annotations", false],
+        ["excerpt", "Excerpt", false],
+        ["page", "Page", false],
+        ["performance", "Performance", true],
+        ["recording", "Recording", false],
+        ["score", "Score", true],
       ]);
       const command = (id: string) => shown?.rows.find((row) => row.id === id)?.command;
       expect(command("annotations")).toEqual(groups(["annotations", ["group_1"]]));
@@ -358,18 +354,18 @@ describe("the mounted memberships", () => {
     );
   });
 
-  it("lists a group's members, a child indented", () => {
+  it("lists a group's members in label order, none indented", () => {
     show(storeOf(), [{ id: "group_1" }]);
-    const labels = [...document.querySelectorAll("fieldset label")];
+    const labels = [...document.querySelectorAll<HTMLElement>("fieldset label")];
     expect(labels.map((label) => label.textContent?.trim())).toEqual([
       "Annotations",
+      "Excerpt",
       "Page",
       "Performance",
       "Recording",
-      "Excerpt",
       "Score",
     ]);
-    expect((labels[4] as HTMLElement).style.paddingInlineStart).toBe("1.25rem");
+    expect(labels.map((label) => label.style.paddingInlineStart)).toEqual(["", "", "", "", "", ""]);
     expect(box("Members", "Score").checked).toBe(true);
   });
 

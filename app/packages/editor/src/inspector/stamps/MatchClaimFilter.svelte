@@ -7,17 +7,21 @@
  * the new file, never the workspace; Load MatchClaims… over a changed table
  * first asks to save it; while the block's table is read, Load
  * MatchClaims… is disabled and says which file is read), its timelines
- * and the belief filter, one toggle per belief state (true, undecided,
+ * (`claimFilter.ts`, in label order; a long list searched and set at once,
+ * `checkboxList.ts`) and the belief filter, one toggle per belief state (true, undecided,
  * unlikely, false; the Timestamp tab's toggles), stored per block in the
  * workspace's settings.
  */
 import type { LiveStore } from "@timetoalign/tilie-arranger";
-import type { BeliefState, Manifest, TimelineManifest } from "@timetoalign/tilie-core";
+import type { BeliefState, Manifest } from "@timetoalign/tilie-core";
 import { BELIEF_STATES, matchClaimFilterOf } from "@timetoalign/tilie-core";
 import ConfirmDialog from "../../ConfirmDialog.svelte";
 import type { MatchClaimTables } from "../../matchClaims.svelte.ts";
 import { saveFailure, unsavedQuestion } from "../../matchClaims.svelte.ts";
 import { messageOf, postOf } from "../../messages.svelte.ts";
+import { isLong, selectedIds, shownEntries } from "../checkboxList.ts";
+import ListSearch from "../ListSearch.svelte";
+import { filterTimelines, timelinesAfter } from "./claimFilter.ts";
 import DisplayToggles from "./DisplayToggles.svelte";
 
 interface Props {
@@ -58,14 +62,13 @@ const disabledBy = $derived(
 );
 const filter = $derived(blockId === null ? null : matchClaimFilterOf(live.view.settings, blockId));
 
-/** Every timeline of `manifest`, roots and their children in order. */
-function timelinesOf(manifest: Manifest): TimelineManifest[] {
-  const walk = (timelines: readonly TimelineManifest[]): TimelineManifest[] =>
-    timelines.flatMap((timeline) => [timeline, ...walk(timeline.children ?? [])]);
-  return walk(manifest.timelines);
-}
-
-const timelines = $derived(manifest === undefined ? [] : timelinesOf(manifest));
+/** The Timelines' entries, in label order. */
+const timelines = $derived(
+  manifest === undefined || filter === null ? [] : filterTimelines(manifest, filter.timelines),
+);
+/** The search text of the Timelines, read while they are long. */
+let search = $state("");
+const shown = $derived(shownEntries(timelines, search));
 
 /** Store `change` in the block's filter; a refusal is shown in the message bar. */
 function configure(change: {
@@ -78,19 +81,9 @@ function configure(change: {
   if (refusal !== null) post("info", `The MatchClaim filter was not changed: ${refusal.message}`);
 }
 
-/** Whether the filter shows the MatchClaims of `timeline`. */
-function listed(timeline: string): boolean {
-  return filter?.timelines == null || filter.timelines.includes(timeline);
-}
-
-/** Show or leave out the MatchClaims of `timeline`; every timeline listed is stated as none (`null`). */
-function toggleTimeline(timeline: string): void {
-  const all = timelines.map((item) => item.id);
-  const current = filter?.timelines ?? all;
-  const next = current.includes(timeline)
-    ? current.filter((item) => item !== timeline)
-    : [...current, timeline];
-  configure({ timelines: all.every((item) => next.includes(item)) ? null : [...next].sort() });
+/** Show (`checked`) or leave out the MatchClaims of the timelines `ids`, as one change of the filter. */
+function setTimelines(ids: readonly string[], checked: boolean): void {
+  configure({ timelines: timelinesAfter(timelines, ids, checked) });
 }
 
 /** Keep or leave out the MatchClaims whose state for the user is `state`; the states held in their order. */
@@ -198,14 +191,22 @@ async function loadTable(): Promise<void> {
   {#if blockId !== null && filter !== null}
     <fieldset>
       <legend>Timelines</legend>
-      {#each timelines as timeline (timeline.id)}
+      {#if isLong(timelines.length)}
+        <ListSearch
+          name="Timelines"
+          bind:text={search}
+          {shown}
+          onselect={(checked) => setTimelines(selectedIds(shown, checked), checked)}
+        />
+      {/if}
+      {#each shown as timeline (timeline.id)}
         <label class="choice">
           <input
             type="checkbox"
-            checked={listed(timeline.id)}
-            onchange={() => toggleTimeline(timeline.id)}
+            checked={timeline.checked}
+            onchange={() => setTimelines([timeline.id], !timeline.checked)}
           />
-          {timeline.name ?? timeline.id}
+          {timeline.label}
         </label>
       {/each}
     </fieldset>

@@ -4,8 +4,11 @@
  * (`groupsOf`); for one selected group, the timelines of its manifest, each
  * a checkbox whether it is a member (`membersOf`); and a new group of the
  * selected timelines, or an empty one for a selected block
- * (`newGroupOf`). Each change is one command: a `set` of the `groups` of
- * every timeline it changes, or one `add` of a group. A checkbox or button
+ * (`newGroupOf`). Both lists are in label order (core's `compareByLabel`);
+ * a long one is searched and set at once (`checkboxList.ts`, the one
+ * command of Select all or Select none: `membershipsCommand`). Each change
+ * is one command: a `set` of the `groups` of every timeline it changes, or
+ * one `add` of a group. A checkbox or button
  * whose command core refuses is offered disabled, with core's message as
  * its reason. Memberships are offered on the arranger and in the bundle
  * editor, which hold every group of a block; a group or timeline editor
@@ -30,6 +33,7 @@ import type {
 import {
   apply,
   assertNever,
+  compareByLabel,
   createIdMinter,
   distinctLabels,
   findTimeline,
@@ -49,8 +53,6 @@ export interface MembershipRow {
    * another row of the list carries the same label (`distinctLabels`); its ID is the label's title.
    */
   readonly label: string;
-  /** How deep a timeline lies below its root, 0 for a root; 0 for a group. */
-  readonly depth: number;
   readonly checked: boolean;
   /** Some of the selected timelines are members and some are not: the checkbox is indeterminate. */
   readonly mixed: boolean;
@@ -72,10 +74,21 @@ export interface NewGroup {
   readonly refusal: string | null;
 }
 
-/** `rows` with labels no two of which read alike (`distinctLabels`). */
+/** Select all or Select none of a membership fieldset: the `set` it dispatches and why core refuses it, if it does. */
+export interface MembershipsChange {
+  readonly command: SetCommand;
+  readonly refusal: string | null;
+}
+
+/**
+ * `rows` with labels no two of which read alike (`distinctLabels`), in
+ * label order, then by ID (`compareByLabel`).
+ */
 function told(rows: readonly MembershipRow[]): MembershipRow[] {
   const labels = distinctLabels(rows);
-  return rows.map((row, index) => ({ ...row, label: labels[index] ?? row.label }));
+  return rows
+    .map((row, index) => ({ ...row, label: labels[index] ?? row.label }))
+    .sort(compareByLabel);
 }
 
 /** Whether the level holds every group of a block: the arranger and the bundle editor. */
@@ -242,7 +255,7 @@ function refusalOf(
 
 /**
  * The Groups fieldset of selected timelines (a timeline, its card or a part
- * of either, all in one block): one row per group of the manifest, in its
+ * of either, all in one block): one row per group of the manifest, in label
  * order, checked when every selected timeline is a member, indeterminate
  * when some are. A click on a checked row takes every selected timeline out
  * of the group; on another row it puts every one that is no member in.
@@ -274,7 +287,6 @@ export function groupsOf(
     return {
       id: group.id,
       label: group.name ?? UNNAMED_GROUP,
-      depth: 0,
       checked,
       mixed: members.length > 0 && !checked,
       command,
@@ -286,8 +298,8 @@ export function groupsOf(
 
 /**
  * The Members fieldset of one selected group (its frame or its title): one
- * row per timeline of the manifest, roots and children at any depth in the
- * manifest's order, each checked when it is a member; a click puts it into
+ * row per timeline of the manifest, roots and children at any depth in
+ * label order, each checked when it is a member; a click puts it into
  * the group or takes it out. A timeline that cannot join, because it holds
  * or lies inside a member, is disabled with core's reason. `null` for any
  * other selection, and in a group or timeline editor.
@@ -305,7 +317,7 @@ export function membersOf(
   const group = block?.manifest.groups.find((item) => item.id === id);
   if (block === undefined || group === undefined) return null;
   const { manifest } = block;
-  const rows = [...indexOf(manifest).ancestry].map(([timeline, path]): MembershipRow => {
+  const rows = [...indexOf(manifest).ancestry.keys()].map((timeline): MembershipRow => {
     const checked = group.members.includes(timeline);
     const held = groupsListing(manifest, timeline);
     const groups = checked ? held.filter((item) => item !== group.id) : [...held, group.id];
@@ -314,7 +326,6 @@ export function membersOf(
     return {
       id: timeline,
       label: name ?? timeline,
-      depth: path.length - 1,
       checked,
       mixed: false,
       command,
@@ -345,5 +356,76 @@ export function newGroupOf(
   if (members === null) return null;
   const into: Address = { block: block.id };
   const command: AddCommand = { type: "add", into, group: { members: [...members] } };
+  return { command, refusal: refusalOf(view, block, command, minter.copy()) };
+}
+
+/**
+ * The one command of Select all (`checked`) or Select none in `memberships`,
+ * the fieldset `groupsOf` or `membersOf` gives for the same view, subjects
+ * and editor: every enabled row `ids` names that it changes is checked or
+ * cleared at once, each timeline's `groups` set once, the groups it joins
+ * appended in the rows' order. In the Groups, every selected timeline
+ * joins or leaves each such group; in the Members, each such timeline
+ * joins or leaves the selected group. A row core refuses alone is never
+ * changed; core's verdict on the whole command, read as each row's is, may
+ * still refuse it (a timeline and its child joining one group). `null`
+ * where no row changes.
+ */
+export function membershipsCommand(
+  view: View,
+  subjects: readonly Subject[],
+  memberships: Memberships,
+  ids: readonly string[],
+  checked: boolean,
+  minter: IdMinter = createIdMinter(),
+): MembershipsChange | null {
+  const named = new Set(ids);
+  const rows = memberships.rows.filter(
+    (row) =>
+      named.has(row.id) &&
+      row.refusal === null &&
+      (checked ? !row.checked || row.mixed : row.checked || row.mixed),
+  );
+  const [subject] = subjects;
+  const block = blockOf(view, subjects);
+  if (rows.length === 0 || subject === undefined || block === null) return null;
+  const { manifest } = block;
+  /** The groups each timeline joins or leaves, by timeline, in the order they are reached. */
+  const moves = new Map<string, string[]>();
+  const move = (timeline: string, group: string): void => {
+    const held = moves.get(timeline);
+    if (held === undefined) moves.set(timeline, [group]);
+    else held.push(group);
+  };
+  switch (memberships.legend) {
+    case "Groups": {
+      const timelines = timelinesOf(subjects) ?? [];
+      for (const row of rows) {
+        const group = manifest.groups.find((item) => item.id === row.id);
+        for (const timeline of timelines) {
+          if (group !== undefined && group.members.includes(timeline) !== checked) {
+            move(timeline, row.id);
+          }
+        }
+      }
+      break;
+    }
+    case "Members": {
+      const group = groupIdOf(subject.resolved);
+      if (group === null) return null;
+      for (const row of rows) move(row.id, group);
+      break;
+    }
+    default:
+      return assertNever(memberships.legend);
+  }
+  const changes = [...moves].map(([timeline, groups]) => {
+    const held = groupsListing(manifest, timeline);
+    const next = checked
+      ? [...held, ...groups.filter((group) => !held.includes(group))]
+      : held.filter((group) => !groups.includes(group));
+    return groupsChange(block, timeline, next);
+  });
+  const command: SetCommand = { type: "set", changes };
   return { command, refusal: refusalOf(view, block, command, minter.copy()) };
 }

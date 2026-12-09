@@ -55,14 +55,17 @@ import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import { paneOf } from "../pane.ts";
 import BandList from "./BandList.svelte";
+import { isLong, selectedIds, shownEntries } from "./checkboxList.ts";
 import DisplayGroups from "./DisplayGroups.svelte";
 import { bandControls, bandList } from "./display.ts";
 import EditButton from "./EditButton.svelte";
 import FlowControlDetails from "./FlowControlDetails.svelte";
 import { flowOf } from "./flow.ts";
-import { groupsOf, membersOf, newGroupOf } from "./groups.ts";
+import type { MembershipsChange } from "./groups.ts";
+import { groupsOf, membershipsCommand, membersOf, newGroupOf } from "./groups.ts";
 import { indeterminate } from "./indeterminate.ts";
 import LineWidth from "./LineWidth.svelte";
+import ListSearch from "./ListSearch.svelte";
 import { lineWidthOf } from "./lineWidth.ts";
 import type { Geometry, NameField, Shown } from "./properties.ts";
 import {
@@ -186,6 +189,33 @@ const memberships = $derived(
     : (groupsOf(view, inspected, editing, store.minter()) ??
         membersOf(view, inspected, editing, store.minter())),
 );
+
+/** The search text of the memberships, read while they are long. */
+let membershipSearch = $state("");
+
+/** The membership rows shown under the search text, as checkbox entries. */
+const shownMemberships = $derived(
+  memberships === null
+    ? []
+    : shownEntries(
+        memberships.rows.map((row) => ({ ...row, enabled: row.refusal === null })),
+        membershipSearch,
+      ),
+);
+
+/** The one command of Select all (`checked`) or Select none over the memberships shown; else `null`. */
+function membershipsChange(checked: boolean): MembershipsChange | null {
+  return memberships === null
+    ? null
+    : membershipsCommand(
+        view,
+        inspected,
+        memberships,
+        selectedIds(shownMemberships, checked),
+        checked,
+        store.minter(),
+      );
+}
 
 /** The New group button's command, for selected timelines or the selected block; else `null`. */
 const newGroup = $derived(
@@ -441,12 +471,20 @@ function onKey(event: KeyboardEvent, property: PlaceProperty): void {
 {#if memberships !== null}
   <fieldset class="memberships">
     <legend class="tilie-section-heading">{memberships.legend}</legend>
-    {#each memberships.rows as row, index (row.id)}
-      <label
-        class={{ refused: row.refusal !== null }}
-        title={row.refusal ?? undefined}
-        style:padding-inline-start="{row.depth * 1.25}rem"
-      >
+    {#if isLong(memberships.rows.length)}
+      <ListSearch
+        name={memberships.legend}
+        bind:text={membershipSearch}
+        shown={shownMemberships}
+        refusal={(checked) => membershipsChange(checked)?.refusal ?? null}
+        onselect={(checked) => {
+          const change = membershipsChange(checked);
+          if (change !== null) dispatchMembership(change.command);
+        }}
+      />
+    {/if}
+    {#each shownMemberships as row, index (row.id)}
+      <label class={{ refused: row.refusal !== null }} title={row.refusal ?? undefined}>
         <input
           type="checkbox"
           name="{memberships.legend.toLowerCase()}"

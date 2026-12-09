@@ -3798,17 +3798,21 @@ holds `excerpt` and `page`; the timelines in the manifest's order are
 core's message, so the oracle is core's own nesting rule written out:
 `recording` holds `excerpt`, so neither can join a group that has the other.
 
+Both fieldsets list their rows by the label shown, by code point, then by
+ID (core's `compareByLabel`), never in the manifest's order, so each list
+below is in that order.
+
 1. **The Groups of selected timelines** (`groupsOf`). For `score`'s card:
-   legend "Groups", the rows `group_1` "Performance" checked and `group_2`
-   "Facsimile" unchecked, neither mixed, depth 0; `group_1`'s command is
+   legend "Groups", the rows `group_2` "Facsimile" unchecked and `group_1`
+   "Performance" checked, in this order, neither mixed; `group_1`'s command is
    `set {block: M, id: "score"} groups []`, `group_2`'s `set … groups
    ["group_1", "group_2"]`, neither refused. For `score` and `annotations`
-   (timeline addresses): `group_1` unchecked and mixed, its command putting
-   in only `annotations` (`groups ["group_1"]`); `group_2` unchecked and not
-   mixed, its command `score` `["group_1", "group_2"]` then `annotations`
-   `["group_2"]`, in selection order. For `recording`, `group_2` is refused
-   with exactly `'recording' and 'excerpt', a member of group 'group_2',
-   would hold one another`, `group_1` not. The same rows in the bundle
+   (timeline addresses): `group_2` unchecked and not mixed, its command
+   `score` `["group_1", "group_2"]` then `annotations` `["group_2"]`, in
+   selection order; `group_1` unchecked and mixed, its command putting in
+   only `annotations` (`groups ["group_1"]`). For `recording`, `group_2`
+   (the first row) is refused with exactly `'recording' and 'excerpt', a
+   member of group 'group_2', would hold one another`, `group_1` not. The same rows in the bundle
    editor; none (`null`) for the block, `group_1`, a band of `performance`,
    the map `cmap_1`, for `score`'s card in the group editor of `group_1` or
    the timeline editor of `score`, and for `score` once `group_1` and
@@ -3827,9 +3831,9 @@ core's message, so the oracle is core's own nesting rule written out:
    titled and described by their IDs.
 2. **The Members of a selected group** (`membersOf`). For `group_1`, and
    alike for its title: legend "Members", the rows `annotations`,
-   `page`, `performance`, `recording`, `excerpt`, `score`, labelled by name
-   ("Annotations", …), at depths 0, 0, 0, 0, 1, 0, checked exactly for
-   `performance` and `score`; `annotations`' command is `set … groups
+   `excerpt`, `page`, `performance`, `recording`, `score`, labelled by name
+   ("Annotations", …), the child `excerpt` among the roots by its label,
+   checked exactly for `performance` and `score`; `annotations`' command is `set … groups
    ["group_1"]`, `performance`'s `groups []`. For `group_2`, `recording` is
    refused with the message of item 1 and `score`'s command is `groups
    ["group_1", "group_2"]`. None for two groups, a timeline or the block,
@@ -3849,7 +3853,8 @@ core's message, so the oracle is core's own nesting rule written out:
    click on "Performance" then takes `score` out of `group_1` in one more
    entry. For `recording`, "Facsimile" is disabled, its label's title item
    1's message. For `group_1` the fieldset "Members" lists the six labels of
-   item 2, "Excerpt" indented by 1.25rem. For the block the button "New
+   item 2 in its order, none indented: a list in label order has no tree to
+   show. For the block the button "New
    group" adds one group in one entry, journaled with the one ID it was
    given (`ids`), and the manifest then holds three groups, `group_1`,
    `group_2` and that one. For `recording` and `excerpt` the button is
@@ -3880,6 +3885,91 @@ core's message, so the oracle is core's own nesting rule written out:
    (to `x` 16) makes `M` a new object, and `groupsOf` applies 2 again.
    Every verdict read from what is held equals the one first read, and the
    one of a direct `apply` of the same command on the same view.
+
+## Long checkbox lists (`inspector-checkbox-lists.test.ts`)
+
+The Timelines of the MatchClaim filter and the Groups and Members of the
+Properties tab are checkbox lists. One of more than ten entries offers a
+search field "Search <legend>" and the buttons Select all and Select none
+above its entries; one of ten or fewer offers none of the three. What
+proves it: the pure rules (`checkboxList.ts`, `claimFilter.ts`,
+`groups.ts`' `membershipsCommand`) on exact inputs, then the mounted
+panels, where a search and a button press are compared with the store's
+journal and settings.
+
+The workspaces are the end-to-end `bundles` (`bshared000`, "Sonata": the
+sixteen timelines `page` "Page", `score` "Score", `exposition`
+"Exposition", `exposition_first` "First theme", `exposition_second`
+"Second theme", `recapitulation` "Recapitulation", `recapitulation_first`
+"First theme", `recapitulation_first_1` "Phrase 1",
+`recapitulation_first_2` "Phrase 2", `recapitulation_second` "Second
+theme", `recapitulation_second_1` "Phrase 1", `recapitulation_second_2`
+"Phrase 2", `take_1` "Take 1", `take_1_first` "First theme",
+`take_1_second` "Second theme", `take_2` "Take 2") and `many-groups`
+(block `manygroups`: roots `score` and `performance`, the twelve empty
+groups `group_01` "Trio", `group_02` "Take 2", `group_03` "Exposition",
+`group_04` "Take 1", `group_05` "Coda", `group_06` "Andante", `group_07`
+"Take 3", `group_08` "Recapitulation", `group_09` "Allegro", `group_10`
+"Introduction", `group_11` "Cadenza", `group_12` "Development").
+
+1. **Long and short.** `isLong` is false for 0 and 10 entries, true for
+   11. `shownEntries` of eleven entries under "TAKE" keeps exactly those
+   whose label contains "take" in any case ("Take 1", "take 2",
+   "Retake"), in their order; under "" all eleven; ten entries under
+   "take" are all kept, a short list having no search field.
+2. **What Select all and Select none change.** Among the shown entries
+   `a` (checked), `b` (unchecked), `c` (mixed), `d` (unchecked,
+   disabled), `e` (checked, disabled): `selectedIds(…, true)` is `b`, `c`;
+   `selectedIds(…, false)` is `a`, `c`. `unchangedReason` is `null` for
+   both; for no entry shown it is "No entry is shown."; for `d` and `e`
+   alone "No entry shown can be changed."; for `a` alone, Select all gives
+   "Every entry shown is checked." and Select none `null`; for `b` alone,
+   Select none gives "No entry shown is checked." and Select all `null`.
+3. **The Timelines of the filter** (`filterTimelines`). For Sonata under
+   the filter's `timelines` `null`, the labels read Exposition, First
+   theme, First theme, First theme, Page, Phrase 1, Phrase 1, Phrase 2,
+   Phrase 2, Recapitulation, Score, Second theme, Second theme, Second
+   theme, Take 1, Take 2, the three "First theme" by ID
+   (`exposition_first`, `recapitulation_first`, `take_1_first`), every
+   entry checked and enabled; under `["score", "page"]` exactly `page` and
+   `score` are checked. `timelinesAfter` with every entry checked and the
+   six "First theme" and "Second theme" IDs cleared gives the other ten
+   IDs in code-point order: `exposition`, `page`,
+   `recapitulation`, `recapitulation_first_1`, `recapitulation_first_2`,
+   `recapitulation_second_1`, `recapitulation_second_2`, `score`,
+   `take_1`, `take_2`; checking those six again gives `null`.
+4. **One command for memberships** (`membershipsCommand`). On
+   `many-groups` with `score`'s card selected, the Groups rows are in label
+   order Allegro, Andante, Cadenza, Coda, Development, Exposition,
+   Introduction, Recapitulation, Take 1, Take 2, Take 3, Trio, none
+   checked. Select all over the shown rows of "take" (`group_04`,
+   `group_02`, `group_07`) is the one `set {block: manygroups, id: score}
+   groups ["group_04", "group_02", "group_07"]`, not refused. With `score`
+   in `group_04` and `group_09` (dispatched first), Select none over the
+   same three rows is `groups ["group_09"]`. Select all over rows already
+   all checked is `null`. On `bundles`, with `group_1` selected, Select
+   all over every Members row changes the four rows not checked, each
+   enabled alone: the command is `set` of `annotations` `["group_1"]`,
+   `excerpt` `["group_2", "group_1"]`, `page` `["group_2", "group_1"]` and
+   `recording` `["group_1"]`, in row order. `recording` holds `excerpt`,
+   so core refuses the whole command, and its refusal is core's message
+   for it, exactly `RECORDING_JOINS` of the test (core's nesting rule
+   written out for `group_1`), so the button is disabled with it.
+5. **Mounted, the MatchClaim filter.** The Matchstamp tab of Sonata shows
+   the fieldset "Timelines" with the search field "Search Timelines" and
+   the buttons Select all (disabled, titled "Every entry shown is
+   checked.") and Select none. Typing "theme" shows the six "First theme"
+   and "Second theme" entries; Select none clears them in one change of
+   the settings, the journal unchanged, the stored filter `timelines` the
+   ten IDs of item 3; emptying the field shows all sixteen, the ten
+   checked. On `bmixed0000` (six timelines) the fieldset has no search
+   field and no button.
+6. **Mounted, the memberships.** On `many-groups` with `score`'s card
+   selected, the fieldset "Groups" has the search field "Search Groups";
+   typing "take" shows the three "Take …" boxes; Select all adds exactly
+   one journal entry, the command of item 4, and the three boxes are then
+   checked, Select all disabled. On `bundles` with `score`'s card selected
+   (two groups) there is no search field and no button.
 
 ## The tabs and panels (`Inspector.test.ts`, `inspector-tabs.test.ts`)
 
