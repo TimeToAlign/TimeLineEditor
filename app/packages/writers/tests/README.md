@@ -893,10 +893,14 @@ output:
   its card `{block, id, part: ["card"]}` where it is drawn in one, else
   `{block, id}`; and
   its siblings are the edited timeline's children by start, ties in
-  drawing order. A segment line draws its children as the segments of its
-  own line, which no press selects as timelines (a press selects the line,
-  a segment's label or its start boundary, parts): they are taken by their
-  offsets on the line. Any other timeline draws them in its children band:
+  drawing order. A segment line, told by the manifest's `is_segment_line`
+  and never by whether segments are drawn, draws its children as the
+  segments of its own line, which no press selects as timelines (a press
+  selects the line, a segment's label or its start boundary, parts): they
+  are the manifest's children taken by their offsets on the line drawn,
+  and by the manifest's offsets where no line draws them. No fixture the
+  unit tests read draws a segment line without its segments (only a hidden
+  line does), so that case is not tested here. Any other timeline draws them in its children band:
   they are the band's elements that are its children, never a map drawn on
   a child's line. Sonata's (`bshared000`) `exposition`, a segment line
   without a children band, has the children `exposition_first` (First

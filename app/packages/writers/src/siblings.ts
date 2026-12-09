@@ -27,6 +27,7 @@ import {
   bandTimelineOf,
   childrenTimelineOf,
   editedSelection,
+  findTimeline,
   idAddress,
   inBlock,
   resolveElement,
@@ -35,6 +36,7 @@ import {
   shownBlocksInOrder,
   timelineBoxAddress,
 } from "@timetoalign/tilie-core";
+import { orderedChildren } from "@timetoalign/tilie-core/drawing";
 import { compareReal } from "@timetoalign/tilie-core/numbers";
 import type { Bounds, Drawing, DrawnBox } from "@timetoalign/tilie-layout";
 import {
@@ -271,13 +273,15 @@ function elementsOfBand(
 
 /**
  * The children of timeline `timeline` of block `block`, drawn as `drawing`,
- * by where they start, ties in drawing order. A segment line draws its
- * children as the segments of its own line (`LineAxis.segments`): they are
- * taken by their offsets on it, ties in the order its first line drawn
- * lists them, since no press selects a segment as a timeline. Any other
- * timeline draws them in its children band: they are that band's elements
- * (`elementsOfBand`) that are its children, leaving out the maps drawn on
- * their lines.
+ * by where they start, ties in drawing order. A segment line (the
+ * manifest's `is_segment_line`) draws its children as the segments of its
+ * own line, which no press selects as timelines: they are the manifest's
+ * children (`orderedChildren`, by offset, then ID), taken by the offsets
+ * its first line drawn gives them (`LineAxis.segments`), ties in that
+ * order, the line's own; where no line draws them, by the manifest's order
+ * alone. Any other timeline draws them in its children band: they are that
+ * band's elements (`elementsOfBand`) that are its children, leaving out the
+ * maps drawn on their lines.
  */
 function childrenOf(
   block: Block,
@@ -285,14 +289,24 @@ function childrenOf(
   timeline: string,
   metrics: FontMetrics,
 ): readonly Address[] {
-  const line = [...lineAxes(drawing).values()].find(
-    (each) => each.timeline === timeline && each.ancestor === undefined && each.segments.length > 0,
-  );
-  if (line !== undefined) {
+  const segmentLine = findTimeline(block.manifest, timeline);
+  if (segmentLine?.is_segment_line === true) {
+    const children = orderedChildren(segmentLine);
+    const line = [...lineAxes(drawing).values()].find(
+      (each) =>
+        each.timeline === timeline && each.ancestor === undefined && each.segments.length > 0,
+    );
+    const address = (id: string) => inBlock(block.id, idAddress(id));
+    if (line === undefined) return children.map((child) => address(child.id));
+    const starts = new Map(line.segments.map((segment) => [segment.id, segment.offset]));
     // `sort` is stable: segments that start together keep the order the line lists them in.
-    return [...line.segments]
-      .sort((left, right) => compareReal(left.offset, right.offset))
-      .map((segment) => inBlock(block.id, idAddress(segment.id)));
+    return children
+      .flatMap((child) => {
+        const start = starts.get(child.id);
+        return start === undefined ? [] : [{ id: child.id, start }];
+      })
+      .sort((left, right) => compareReal(left.start, right.start))
+      .map((child) => address(child.id));
   }
   const band = elementsOfBand(block, drawing, bandAddress(timeline, "children"), metrics);
   return band.filter((address) => {
