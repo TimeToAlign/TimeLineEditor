@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { CheckboxEntry } from "../src/inspector/checkboxList.ts";
 import {
   isLong,
+  searchSubject,
   selectedIds,
   shownEntries,
   unchangedReason,
@@ -135,6 +136,22 @@ describe("what Select all and Select none change", () => {
       unchangedReason([entry("b", false)], false),
       unchangedReason([entry("b", false)], true),
     ]).toEqual(["No entry shown is checked.", null]);
+  });
+});
+
+describe("the subject of a search", () => {
+  it("is the same for the same selection and differs for another", () => {
+    expect(searchSubject([{ block: "a", id: "x" }])).toBe(searchSubject([{ block: "a", id: "x" }]));
+    expect(searchSubject([{ block: "a", id: "x" }])).not.toBe(
+      searchSubject([{ block: "a", id: "y" }]),
+    );
+    expect(searchSubject([{ block: "a" }])).not.toBe(searchSubject([{ block: "b" }]));
+    expect(searchSubject([{ block: "a", id: "x" }])).not.toBe(
+      searchSubject([
+        { block: "a", id: "x" },
+        { block: "a", id: "y" },
+      ]),
+    );
   });
 });
 

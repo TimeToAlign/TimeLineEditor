@@ -55,7 +55,7 @@ import { dispatchCommand } from "../dispatch.ts";
 import { postOf } from "../messages.svelte.ts";
 import { paneOf } from "../pane.ts";
 import BandList from "./BandList.svelte";
-import { isLong, selectedIds, shownEntries } from "./checkboxList.ts";
+import { isLong, searchSubject, selectedIds, shownEntries } from "./checkboxList.ts";
 import DisplayGroups from "./DisplayGroups.svelte";
 import { bandControls, bandList } from "./display.ts";
 import EditButton from "./EditButton.svelte";
@@ -190,8 +190,14 @@ const memberships = $derived(
         membersOf(view, inspected, editing, store.minter())),
 );
 
-/** The search text of the memberships, read while they are long. */
-let membershipSearch = $state("");
+/** What the memberships stand for: the selection, which empties their search text when it changes. */
+const membershipSubject = $derived(searchSubject(subjects.map((subject) => subject.address)));
+
+/** The search text of the memberships, read while they are long; empty for each new selection. */
+let membershipSearch = $derived.by(() => {
+  membershipSubject;
+  return "";
+});
 
 /** The membership rows shown under the search text, as checkbox entries. */
 const shownMemberships = $derived(

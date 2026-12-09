@@ -7,7 +7,12 @@
  * text, ignoring case, and the buttons Select all and Select none, which
  * check or clear every enabled entry shown and no other, as one change; a
  * shorter list offers none of the three, and its every entry is shown.
+ * The search text is emptied whenever the list comes to stand for another
+ * subject (`searchSubject`), so a search never filters another subject's list.
  */
+
+import type { Address } from "@timetoalign/tilie-core";
+import { addressKey } from "@timetoalign/tilie-core";
 
 /** The most entries a list holds without a search field, Select all and Select none. */
 export const LONG_LIST = 10;
@@ -22,6 +27,15 @@ export interface CheckboxEntry {
   readonly mixed: boolean;
   /** Whether it can be changed; Select all and Select none never change a disabled entry. */
   readonly enabled: boolean;
+}
+
+/**
+ * The subject a list of the selection's memberships stands for: the
+ * selected addresses, in order, as one string, which changes exactly when
+ * the selection does.
+ */
+export function searchSubject(addresses: readonly Address[]): string {
+  return addresses.map(addressKey).join("\n");
 }
 
 /** Whether a list of `count` entries offers the search field, Select all and Select none. */

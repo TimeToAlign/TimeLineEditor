@@ -66,8 +66,11 @@ const filter = $derived(blockId === null ? null : matchClaimFilterOf(live.view.s
 const timelines = $derived(
   manifest === undefined || filter === null ? [] : filterTimelines(manifest, filter.timelines),
 );
-/** The search text of the Timelines, read while they are long. */
-let search = $state("");
+/** The search text of the Timelines, read while they are long; empty for each new block. */
+let search = $derived.by(() => {
+  blockId;
+  return "";
+});
 const shown = $derived(shownEntries(timelines, search));
 
 /** Store `change` in the block's filter; a refusal is shown in the message bar. */

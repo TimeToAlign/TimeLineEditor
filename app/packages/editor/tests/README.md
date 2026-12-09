@@ -3999,6 +3999,18 @@ groups `group_01` "Trio", `group_02` "Take 2", `group_03` "Exposition",
    one journal entry, the command of item 4, and the three boxes are then
    checked, Select all disabled. On `bundles` with `score`'s card selected
    (two groups) there is no search field and no button.
+7. **The subject of a search.** The memberships' search text is emptied
+   whenever the selection changes, keyed by `searchSubject` of the
+   selected addresses: the same addresses in the same order give the same
+   subject (`[{block: "a", id: "x"}]` twice gives equal strings), so a
+   command that leaves the selection as it was keeps the search (item 6
+   keeps "take" after Select all); `{block: "a", id: "x"}` and `{block:
+   "a", id: "y"}`, `{block: "a"}` and `{block: "b"}`, and one address and
+   the same address with a second after it each give different subjects.
+   That the field is then empty, and that the Timelines' search is emptied
+   when the filter's block changes, is proven in the real app
+   (`e2e/checkbox-lists.spec.ts`, "Another block's filter" and "Another
+   group's Members").
 
 ## The tabs and panels (`Inspector.test.ts`, `inspector-tabs.test.ts`)
 

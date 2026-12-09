@@ -1318,7 +1318,21 @@ adds exactly one journal entry, `set {block: "manygroups", id: "score"}`
 order shown), and the manifest's groups then hold `score` in exactly
 those three. "A short list": `bundles` with `bmixed0000`'s `score`
 selected, the fieldset "Groups" reads Facsimile and Performance, with no
-search field and no button Select all or Select none.
+search field and no button Select all or Select none. "Another block's
+filter": with "theme" typed into Sonata's "Search Timelines" (six boxes),
+selecting `bmixed0000` (Mixed, six timelines, a short list without a
+search field) and then Sonata again leaves "Search Timelines" empty and
+all sixteen boxes shown, so the reset follows the change of block, not
+the field's disappearance alone. "Another group's Members": `bundles` with
+the frame of Sonata's `group_1` (Exposition) selected and the Properties
+tab shown, the Members show sixteen boxes; "recap" typed into "Search
+Members" shows the seven whose label holds it, First theme
+(recapitulation_first), Phrase 1 (recapitulation_first_1), Phrase 1
+(recapitulation_second_1), Phrase 2 (recapitulation_first_2), Phrase 2
+(recapitulation_second_2), Recapitulation and Second theme
+(recapitulation_second); selecting the frame of `group_2`
+(Recapitulation) leaves "Search Members" empty and all sixteen boxes
+shown.
 
 **`a11y.spec.ts`** (Chromium, Firefox, WebKit) runs axe-core on the page
 with `small` open and requires an empty violation list on the canvas, with

@@ -163,3 +163,32 @@ test("A short list", async ({ page }) => {
   await expect(groups.getByRole("button", { name: "Select all" })).toHaveCount(0);
   await expect(groups.getByRole("button", { name: "Select none" })).toHaveCount(0);
 });
+
+test("Another block's filter", async ({ page }) => {
+  await sonataFilter(page);
+  const timelines = page.getByRole("group", { name: "Timelines" });
+  const field = timelines.getByRole("searchbox", { name: "Search Timelines" });
+  await field.fill("theme");
+  await expect(timelines.getByRole("checkbox")).toHaveCount(6);
+  await select(page, [{ block: BUNDLES.mixed }]);
+  await expect(timelines.getByRole("checkbox")).toHaveCount(6);
+  await expect(timelines.getByRole("searchbox")).toHaveCount(0);
+  await select(page, [{ block: SONATA }]);
+  await expect(field).toHaveValue("");
+  await expect(timelines.getByRole("checkbox")).toHaveCount(16);
+});
+
+test("Another group's Members", async ({ page }) => {
+  await open(page, "bundles");
+  await setViewport(page, { x: 40, y: 40, zoom: 1 });
+  await select(page, [{ block: SONATA, id: "group_1" }]);
+  await showTab(page, "Properties");
+  const members = page.getByRole("group", { name: "Members" });
+  const field = members.getByRole("searchbox", { name: "Search Members" });
+  await expect(members.getByRole("checkbox")).toHaveCount(16);
+  await field.fill("recap");
+  await expect(members.getByRole("checkbox")).toHaveCount(7);
+  await select(page, [{ block: SONATA, id: "group_2" }]);
+  await expect(field).toHaveValue("");
+  await expect(members.getByRole("checkbox")).toHaveCount(16);
+});
