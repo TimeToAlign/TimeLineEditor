@@ -6,8 +6,9 @@
  * focus stays in the field, which names the active option through
  * `aria-activedescendant`. The arrow keys move over the enabled options and
  * skip those of hidden blocks; Enter or a click chooses one (`onchoose`).
- * Escape empties the field and gives the focus back to where it came from,
- * else to `onleave`.
+ * Choosing an entry and focusing the field through `focus` empty it;
+ * Escape empties it and gives the focus back to where it came from, else to
+ * `onleave`.
  */
 import type { Address, FoundEntry, View } from "@timetoalign/tilie-core";
 import { findEntries } from "@timetoalign/tilie-core";
@@ -49,9 +50,17 @@ const current = $derived(
 const expanded = $derived(open && text !== "");
 const status = $derived(expanded ? announcement(options.length, false) : "");
 
-/** Focus the field. */
+/** Focus the field, emptied, as / reaches it. */
 export function focus(): void {
+  clear();
   input?.focus();
+}
+
+/** Empty the field and close its list. */
+function clear(): void {
+  text = "";
+  open = false;
+  active = null;
 }
 
 const held: Attachment<HTMLInputElement> = (element) => {
@@ -101,8 +110,7 @@ function nextEnabled(from: number | null, step: 1 | -1): number | null {
 function choose(index: number): void {
   const option = options[index];
   if (option === undefined || option.hidden) return;
-  open = false;
-  active = null;
+  clear();
   onchoose(option.entry.address);
 }
 
@@ -128,9 +136,7 @@ function onkeydown(event: KeyboardEvent): void {
       choose(current);
       break;
     case "Escape": {
-      text = "";
-      open = false;
-      active = null;
+      clear();
       const back = returnTo;
       returnTo = null;
       if (back?.isConnected) back.focus({ preventScroll: true });

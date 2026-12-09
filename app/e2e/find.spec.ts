@@ -232,3 +232,19 @@ test("Choosing an ungrouped root", async ({ page }) => {
     { block: BUNDLES.ungrouped, id: "pages", part: ["card"] },
   ]);
 });
+
+test("Find is empty after a choice", async ({ page }) => {
+  await open(page, "bundles");
+  await find(page, "perf");
+  await arranger(page).focus();
+  await page.keyboard.press("/");
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("");
+  await page.keyboard.type("pages");
+  await option(page, "Sketches", "Pages, root timeline").click();
+  await expect(arranger(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("");
+  await page.keyboard.press("/");
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("");
+});

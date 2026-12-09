@@ -3361,6 +3361,11 @@ exactly the card `[{block: "bmixed0000", id: "score", part: ["card"]}]`.
 *Choosing an ungrouped root*: clicking Pages under Sketches leaves exactly
 the bundle editor of Sketches open and the selection the card
 `[{block: "bungroup00", id: "pages", part: ["card"]}]`.
+*Find is empty after a choice*: the scenario "Reaching Find by its key"
+asks for an empty field however Find was left. With "perf" typed and the
+arranger focused again, / gives the field the focus with the value `""`;
+once Pages under Sketches is chosen, the field holds no text (the choice
+empties it) and / again gives it the focus with the value `""`.
 
 ### Walking the selection by key (`keyboard-reach.spec.ts`)
 
