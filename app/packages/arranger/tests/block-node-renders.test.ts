@@ -9,7 +9,10 @@
  * changes, on exactly the elements whose flags it changes; a change that
  * keeps the drawing and the flags (a box's preview, a selection projected
  * again with the same members) renders and writes nothing, and a block
- * sized around its content renders its own rectangle alone.
+ * sized around its content renders its own rectangle alone. At a new length
+ * every element that stays writes exactly the attributes whose value
+ * changed, one write each, and a boundary's hit zone whose geometry stayed
+ * writes nothing.
  */
 
 import type { ElementAddress, Selection, View } from "@timetoalign/tilie-core";
@@ -68,19 +71,26 @@ afterEach(() => {
 });
 
 /** The node mounted on `data`, its data read through a reactive map so a change can be passed in. */
+/** Pass new data into the node mounted last. */
+let props: (next: BlockNodeData) => void = () => {};
+
 function mountOn(data: BlockNodeData) {
-  const props = new SvelteMap([["data", data]]);
+  const values = new SvelteMap([["data", data]]);
   mounted = mount(NodeHarness, {
     target: document.body,
     props: {
       get data() {
-        return props.get("data") as BlockNodeData;
+        return values.get("data") as BlockNodeData;
       },
     },
   });
   flushSync();
   const svg = document.querySelector("svg");
   if (svg === null) throw new Error("the block node rendered no svg");
+  props = (next: BlockNodeData) => {
+    values.set("data", next);
+    flushSync();
+  };
   return {
     svg,
     /**
@@ -98,8 +108,7 @@ function mountOn(data: BlockNodeData) {
       renders.mockClear();
       const observer = new MutationObserver(() => {});
       observer.observe(svg, { attributes: true, subtree: true });
-      props.set("data", next);
-      flushSync();
+      props(next);
       const records = observer.takeRecords();
       observer.disconnect();
       const written = records.filter(
@@ -241,6 +250,70 @@ describe("the block node's renders", () => {
     };
     expect(node.change(sized)).toEqual(resized);
     expect(node.change(data)).toEqual(resized);
+  });
+});
+
+/** Each element under `svg` with its attributes, by name. */
+function attributesUnder(svg: Element): Map<Element, Map<string, string>> {
+  return new Map(
+    [...svg.querySelectorAll("*")].map((element) => [
+      element,
+      new Map([...element.attributes].map(({ name, value }) => [name, value])),
+    ]),
+  );
+}
+
+/** The attributes of `before` that `after` does not hold with the same value, and those it adds. */
+function differing(before: Map<string, string>, after: Map<string, string>): string[] {
+  const names = new Set([...before.keys(), ...after.keys()]);
+  return [...names].filter((name) => before.get(name) !== after.get(name));
+}
+
+describe("the block node at a new length", () => {
+  it("writes exactly the attributes whose value changed, nothing on a hit zone that stayed", () => {
+    let zonesStill = 0;
+    let zonesAll = 0;
+    for (const fixture of [MIXED, "segment_line"]) {
+      const view = viewOf({ id: A, fixture, x: 40, y: 80 });
+      const node = project(view, NOTHING_SELECTED, [], metrics, null).find(({ id }) => id === A);
+      if (node === undefined) throw new Error("no node for block A");
+      const data = node.data;
+      const { svg } = mountOn(data);
+      const block = { ...data.block, length: data.block.length + 33 };
+      const drawing = drawingOf(block, view.graphical, metrics);
+      const longer = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
+      const before = attributesUnder(svg);
+      const observer = new MutationObserver(() => {});
+      observer.observe(svg, { attributes: true, subtree: true });
+      props(longer);
+      const records = observer.takeRecords().filter(({ target }) => target !== svg);
+      observer.disconnect();
+      const after = attributesUnder(svg);
+      // Every element that stays: the attributes whose value differs, each written once.
+      const expected = [...before].flatMap(([element, attributes]) => {
+        const now = after.get(element);
+        return now === undefined ? [] : differing(attributes, now).map((name) => `${name}`);
+      });
+      expect(expected.length).toBeGreaterThan(0);
+      expect(records.map(({ attributeName }) => attributeName ?? "").toSorted()).toEqual(
+        expected.toSorted(),
+      );
+      // The hit zones that stayed where they were write nothing.
+      const zones = [...svg.querySelectorAll(".tilie-hits > *")];
+      const still = zones.filter((zone) => {
+        const was = before.get(zone);
+        const now = after.get(zone);
+        return was !== undefined && now !== undefined && differing(was, now).length === 0;
+      });
+      expect(records.filter(({ target }) => still.includes(target as Element))).toEqual([]);
+      zonesStill += still.length;
+      zonesAll += zones.length;
+      unmount(mounted);
+      mounted = undefined;
+      document.body.innerHTML = "";
+    }
+    // `segment_line`'s three boundary ticks, each moved by the new length; `bundle_mixed` has none.
+    expect([zonesStill, zonesAll]).toEqual([0, 3]);
   });
 });
 

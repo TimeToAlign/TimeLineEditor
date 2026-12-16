@@ -65,24 +65,36 @@ export function haloOf(entry: Entry): Record<string, string> {
   };
 }
 
+/** The hit zone made last for each attributes object (`hitZoneOf`), with the entry's index and tag. */
+const zones = new WeakMap<
+  Readonly<Record<string, string>>,
+  { readonly index: number; readonly tag: string; readonly zone: Readonly<Record<string, string>> }
+>();
+
 /**
  * The zone a boundary's tick is hit in: a copy of the tick, unpainted, its
  * stroke `HIT_WIDENING` wider, so that a tick a few units long and one wide
  * is still found by the pointer; it starts at the line's edge as the tick
- * does, so the line itself stays the line's.
+ * does, so the line itself stays the line's. Made once per attributes
+ * object, index and tag: an entry of a new drawing that keeps the
+ * attributes of the one before (`entriesOf`) gives the same zone object.
  */
-export function hitZoneOf(entry: Entry): Record<string, string> {
-  const own = Number(entry.attributes["stroke-width"] ?? 1);
-  const attributes = Object.fromEntries(
-    Object.entries(shapeOf(entry)).filter(([name]) => name !== "stroke"),
-  );
-  return {
-    ...attributes,
-    stroke: "transparent",
-    "stroke-width": attributeText(own + HIT_WIDENING),
-    "pointer-events": "stroke",
-    [SOURCE_ATTRIBUTE]: String(entry.index),
-  };
+export function hitZoneOf(entry: Entry): Readonly<Record<string, string>> {
+  const { attributes, index } = entry;
+  const { tag } = entry.descriptor;
+  const found = zones.get(attributes);
+  if (found !== undefined && found.index === index && found.tag === tag) return found.zone;
+  const zone: Record<string, string> = {};
+  for (const name in attributes) {
+    const kept = tag === "rect" ? OUTLINE.includes(name) : !isAddressAttribute(name);
+    if (kept && name !== "stroke") zone[name] = attributes[name] as string;
+  }
+  zone.stroke = "transparent";
+  zone["stroke-width"] = attributeText(Number(attributes["stroke-width"] ?? 1) + HIT_WIDENING);
+  zone["pointer-events"] = "stroke";
+  zone[SOURCE_ATTRIBUTE] = String(index);
+  zones.set(attributes, { index, tag, zone });
+  return zone;
 }
 
 /**

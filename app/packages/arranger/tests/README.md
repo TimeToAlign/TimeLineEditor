@@ -6915,6 +6915,21 @@ or the thousands of a large manifest), a flag written onto an element
 whose flags did not change, a flagged element left unwritten, or an
 element mounted after the change missing its flags.
 
+
+**At a new length** (block A of `bundle_mixed`, then of `segment_line`,
+33 longer, nothing selected): every element that stays in the DOM writes
+exactly the attributes whose value differs between its attributes before
+and after, one mutation record each, and nothing else is written (no
+flag, no unchanged value: the spread of an element writes only what
+differs from what it wrote). The expected list is derived from the two DOM
+snapshots, not from the implementation; at least one attribute changes.
+A boundary's hit zone whose attributes all stayed writes nothing;
+`segment_line` has three hit zones and the new length moves each of them,
+`bundle_mixed` none (so the count is `[0, 3]`).
+
+What would be wrong: a write of an unchanged value (the record list longer
+than the derived one), a missed write (shorter), or a hit zone rewritten.
+
 ### Entries kept across drawings (`kept-entries.test.ts`)
 
 A new drawing of a block (a resize at rest, its release) keeps what it
@@ -6927,15 +6942,40 @@ its own placement again:
 
 1. **Descriptors** written element by element and kept per element object
    equal writers' `toDescriptors` of the whole drawing, in every one.
-2. **Entries** equal entries made afresh (from copies of the descriptors,
-   for which no entry was ever made): key, address, role, attributes, box,
-   owner, every member.
+2. **Entries** equal entries made afresh (`freshEntries.ts`, the oracle:
+   the computation before anything was kept across drawings, every address
+   keyed, every owner resolved and every attribute formatted again): key,
+   address, role, attributes, box, owner, every member.
 3. **Kept**: at the block's own length with a size request, every entry is
    the very object of the block's own drawing but the backdrop's (role
    `block`); the own placement again gives the first array itself.
 
+At a new length (a Stretch at rest) every element is a new object, so every
+entry is new; what does not depend on the length is kept from the entry of
+the same key in the drawing keyed before:
+
+4. **Any sequence of lengths** (fast-check, 30 sequences of one to six
+   lengths, block A of `bundle_mixed` changed by −60 to +120): the entries
+   equal the oracle's, each attributes record in the same key order; every
+   entry whose key the drawing before held (and that is not that very
+   entry) has that entry's owner keys (the same array), and its attributes
+   are that entry's very record exactly when no attribute text differs from
+   the oracle's of the drawing before.
+5. **Counted at +33**: the entries keeping their owner keys are exactly
+   those whose key the own drawing held; those keeping their attributes
+   record are exactly those whose attribute texts are all equal, at least
+   one.
+6. **Hit zones** (`segment_line`, every boundary tick): equal, key order
+   included, to the zone made afresh (the tick's attributes without its
+   address and stroke, then a transparent stroke 4 wider, `pointer-events`
+   `stroke` and the source index); the same object for the same entry, for
+   a copy of it holding the same attributes record, and another object at
+   another index.
+
 What would be wrong: an entry kept with another drawing's box, key or
-index, or none kept, so a Box resize renders thousands of elements again.
+index, or none kept, so a Box resize renders thousands of elements again;
+an attribute text kept whose value changed (the oracle comparison fails);
+a record kept although a text changed, or a new record where none changed.
 
 ### The canvas in an editor (`canvas-editors.test.ts`)
 

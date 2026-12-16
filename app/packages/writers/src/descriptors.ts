@@ -13,6 +13,7 @@ import type {
   LineMark,
   PathCommand,
   Point,
+  Style,
 } from "@timetoalign/tilie-layout";
 import { brace, GAP_LINE_STROKE, lineGeometry, wedgePoints } from "@timetoalign/tilie-layout";
 import { formatNumber } from "./page.ts";
@@ -149,13 +150,64 @@ function strokeAttributes(stroke: string, width: number, dasharray: string): Att
  * address has its member; none for the bundle's address `{}`.
  */
 function addressAttributes(address: ElementAddress): Attributes {
-  const values = [address.id, address.facet, address.part?.join(" ")];
-  const result: Attribute[] = [];
-  ADDRESS_ATTRIBUTES.forEach((name, index) => {
-    const value = values[index];
-    if (value !== undefined) result.push([name, value]);
-  });
-  return result;
+  let found = addressed.get(address);
+  if (found === undefined) {
+    const values = [address.id, address.facet, address.part?.join(" ")];
+    const result: Attribute[] = [];
+    ADDRESS_ATTRIBUTES.forEach((name, index) => {
+      const value = values[index];
+      if (value !== undefined) result.push([name, value]);
+    });
+    found = result;
+    addressed.set(address, found);
+  }
+  return found;
+}
+
+/** The address attributes of each address object (`addressAttributes`): addresses are never changed in place. */
+const addressed = new WeakMap<ElementAddress, Attributes>();
+
+/** The attribute lists one style gives every element it styles (`paintOf`). */
+interface Paint {
+  /** `opacity` unless it is 1. */
+  readonly tail: Attributes;
+  readonly filled: Attributes;
+  readonly stroked: Attributes;
+  readonly open: Attributes;
+  readonly outline: Attributes;
+  /** A gap line's stroke: `GAP_LINE_STROKE` with the style's width and dash pattern. */
+  readonly gap: Attributes;
+  /** A box's rectangle: `fill` and the stroke attributes. */
+  readonly box: Attributes;
+}
+
+/**
+ * The paint of each style object, made once: a drawing styles its thousands of
+ * elements with a few style objects, which every drawing of the same manifest
+ * shares, and styles are never changed in place. The attribute lists are
+ * shared, never changed.
+ */
+const painted = new WeakMap<Style, Paint>();
+
+/** The attribute lists `style` gives the elements it styles, made once per style object. */
+function paintOf(style: Style): Paint {
+  let found = painted.get(style);
+  if (found === undefined) {
+    const w = style["stroke-width"];
+    const stroked = strokeAttributes(style.stroke, w, style["stroke-dasharray"]);
+    const filled: Attributes = [["fill", style.fill]];
+    found = {
+      tail: style.opacity === 1 ? [] : [["opacity", style.opacity]],
+      filled,
+      stroked,
+      open: [["fill", "none"], ...stroked],
+      outline: [["fill", "none"], ...strokeAttributes(style.stroke, w / 2, "none")],
+      gap: strokeAttributes(GAP_LINE_STROKE, w, style["stroke-dasharray"]),
+      box: [...filled, ...stroked],
+    };
+    painted.set(style, found);
+  }
+  return found;
 }
 
 /**
@@ -167,10 +219,8 @@ function addressAttributes(address: ElementAddress): Attributes {
 function writerOf(element: DrawnElement, index: number) {
   const { address, style } = element;
   const head = addressAttributes(address);
-  const tail: Attributes = style.opacity === 1 ? [] : [["opacity", style.opacity]];
-  const w = style["stroke-width"];
-  const none: Attributes = [["fill", "none"]];
-  const stroked = strokeAttributes(style.stroke, w, style["stroke-dasharray"]);
+  const paint = paintOf(style);
+  const { tail, stroked } = paint;
   const written = (
     geometry: Attributes,
     paint: Attributes,
@@ -233,7 +283,7 @@ function writerOf(element: DrawnElement, index: number) {
           ["x2", x2],
           ["y2", y],
         ],
-        strokeAttributes(GAP_LINE_STROKE, w, style["stroke-dasharray"]),
+        paint.gap,
       ),
     }),
     circle: (cx: number, cy: number, r: number, paint: Attributes): CircleDescriptor => ({
@@ -275,17 +325,19 @@ function writerOf(element: DrawnElement, index: number) {
           ["text-anchor", anchor],
           ["font-size", style["font-size"]],
         ],
-        [["fill", style.fill]],
+        paint.filled,
       ),
     }),
     /** `fill` alone: a circle, a filled polygon, a text. */
-    filled: [["fill", style.fill]] satisfies Attributes,
+    filled: paint.filled,
     /** The stroke attributes alone: a line. */
     stroked,
     /** `fill="none"` and the stroke attributes: a path, a map. */
-    open: [...none, ...stroked],
+    open: paint.open,
     /** `fill="none"`, the stroke at `w / 2`, no dash: the open arrowhead, diamond and chevrons. */
-    outline: [...none, ...strokeAttributes(style.stroke, w / 2, "none")],
+    outline: paint.outline,
+    /** `fill` and the stroke attributes: a frame's or a card's rectangle. */
+    box: paint.box,
   };
 }
 
@@ -325,7 +377,7 @@ function piecesOf(x1: number, x2: number, cuts: readonly Cut[]): (readonly [numb
  */
 export function elementDescriptors(element: DrawnElement, index: number): Descriptor[] {
   const writer = writerOf(element, index);
-  const { filled, stroked, open } = writer;
+  const { filled, open } = writer;
   switch (element.type) {
     case "block":
       // The background: its template, then `opacity`, and no address attribute.
@@ -334,7 +386,7 @@ export function elementDescriptors(element: DrawnElement, index: number): Descri
     case "card":
     case "ancestor_card": {
       const { x, y, width, height, shadowOffset } = element;
-      const own = writer.rect(x, y, width, height, [...filled, ...stroked]);
+      const own = writer.rect(x, y, width, height, writer.box);
       const shadow = element.style.shadow;
       if (element.type === "frame" || shadow === "none") return [own];
       const [sx, sy] = [x + shadowOffset, y + shadowOffset];

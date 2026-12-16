@@ -12,7 +12,7 @@
  * width class plus the elements it finds.
  */
 
-import type { Bounds, Drawing, DrawnElement, TextMeasure } from "@timetoalign/tilie-layout";
+import type { Bounds, Drawing, TextMeasure } from "@timetoalign/tilie-layout";
 import { boundsOf } from "@timetoalign/tilie-layout";
 import type { Entry } from "./entries.svelte.ts";
 import { isBoxShape } from "./entries.svelte.ts";
@@ -115,24 +115,6 @@ export class CullWindow {
   }
 }
 
-/** Each element's bounds widened by `SLACK`, per text measure: elements are never changed in place. */
-const widenedBounds = new WeakMap<TextMeasure, WeakMap<DrawnElement, Bounds>>();
-
-/** The bounds of `element`, measured by `measure`, widened by `SLACK`; computed once per element object. */
-function slackBounds(element: DrawnElement, measure: TextMeasure): Bounds {
-  let measured = widenedBounds.get(measure);
-  if (measured === undefined) {
-    measured = new WeakMap();
-    widenedBounds.set(measure, measured);
-  }
-  let bounds = measured.get(element);
-  if (bounds === undefined) {
-    bounds = widened(boundsOf(element, measure), SLACK, SLACK);
-    measured.set(element, bounds);
-  }
-  return bounds;
-}
-
 /** The entries of one width class, sorted by their left edges, with their bounds widened by `SLACK`. */
 interface WidthClass {
   /** No entry of the class is wider than this, its bounds widened. */
@@ -179,12 +161,24 @@ export class CullIndex {
   #last: { readonly positions: readonly number[]; readonly entries: readonly Entry[] } | null =
     null;
 
-  /** The index of `entries`, drawn in `drawing`, their texts measured by `measure`. */
+  /**
+   * The index of `entries`, drawn in `drawing`, their texts measured by
+   * `measure`. Each entry's bounds, widened by `SLACK`, go straight into
+   * typed arrays by its position, measured once for the entries of one
+   * element drawn in a row (a boundary's ticks); each class holds its
+   * positions in the entries' order, sorted by left edge.
+   */
   constructor(entries: readonly Entry[], drawing: Drawing, measure: TextMeasure) {
     this.#entries = entries;
     this.#drawing = drawing;
+    const count = entries.length;
+    const lefts = new Float64Array(count);
+    const rights = new Float64Array(count);
+    const tops = new Float64Array(count);
+    const bottoms = new Float64Array(count);
     const always: number[] = [];
-    const grouped = new Map<number, { position: number; bounds: Bounds }[]>();
+    const grouped = new Map<number, number[]>();
+    let measured: { readonly element: number; readonly bounds: Bounds } | null = null;
     entries.forEach((entry, position) => {
       const { element } = entry.descriptor.source;
       const drawn = drawing.elements[element];
@@ -192,25 +186,36 @@ export class CullIndex {
         always.push(position);
         return;
       }
-      const bounds = slackBounds(drawn, measure);
-      const width = classOf(bounds.right - bounds.left);
+      if (measured?.element !== element) measured = { element, bounds: boundsOf(drawn, measure) };
+      const { bounds } = measured;
+      const left = bounds.left - SLACK;
+      const right = bounds.right + SLACK;
+      lefts[position] = left;
+      rights[position] = right;
+      tops[position] = bounds.top - SLACK;
+      bottoms[position] = bounds.bottom + SLACK;
+      const width = classOf(right - left);
       let members = grouped.get(width);
       if (members === undefined) {
         members = [];
         grouped.set(width, members);
       }
-      members.push({ position, bounds });
+      members.push(position);
     });
     this.#always = always;
     this.#classes = [...grouped.values()].map((members) => {
-      members.sort((a, b) => a.bounds.left - b.bounds.left);
+      members.sort((a, b) => (lefts[a] ?? 0) - (lefts[b] ?? 0));
+      let widest = Number.NEGATIVE_INFINITY;
+      for (const position of members) {
+        widest = Math.max(widest, (rights[position] ?? 0) - (lefts[position] ?? 0));
+      }
       return {
-        widest: Math.max(...members.map(({ bounds }) => bounds.right - bounds.left)),
-        lefts: Float64Array.from(members, ({ bounds }) => bounds.left),
-        rights: Float64Array.from(members, ({ bounds }) => bounds.right),
-        tops: Float64Array.from(members, ({ bounds }) => bounds.top),
-        bottoms: Float64Array.from(members, ({ bounds }) => bounds.bottom),
-        positions: Uint32Array.from(members, ({ position }) => position),
+        widest,
+        lefts: Float64Array.from(members, (position) => lefts[position] ?? 0),
+        rights: Float64Array.from(members, (position) => rights[position] ?? 0),
+        tops: Float64Array.from(members, (position) => tops[position] ?? 0),
+        bottoms: Float64Array.from(members, (position) => bottoms[position] ?? 0),
+        positions: Uint32Array.from(members),
       };
     });
   }

@@ -15,7 +15,7 @@ import type { ElementAddress, Manifest } from "@timetoalign/tilie-core";
 import { addressKey } from "@timetoalign/tilie-core";
 import type { Drawing, DrawnBox, Role } from "@timetoalign/tilie-layout";
 import { shapeBox, showsSelection } from "@timetoalign/tilie-layout";
-import type { AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
+import type { Attribute, AttributeValue, Descriptor } from "@timetoalign/tilie-writers";
 import { attributeText, type Owner, ownerOf, roleOf } from "@timetoalign/tilie-writers";
 import type { AnimationConfig } from "svelte/animate";
 import type { Attachment } from "svelte/attachments";
@@ -84,14 +84,6 @@ function ownersIn(manifest: Manifest): Map<string, Owner | null> {
   return found;
 }
 
-/** An entry as `keyed` made it: for its manifest, with its key's address and tag part. */
-interface Made {
-  readonly manifest: Manifest;
-  /** `<address key>#<tag>`, which `n` counts. */
-  readonly pair: string;
-  readonly entry: Entry;
-}
-
 const keysOfAddresses = new WeakMap<ElementAddress, string>();
 
 /**
@@ -108,43 +100,160 @@ function keyOf(address: ElementAddress): string {
   return key;
 }
 
-/** The entry made last for each descriptor. */
-const made = new WeakMap<Descriptor, Made>();
+/** Whether two attribute values write the same text: equal numbers or strings, or equal points or path data. */
+function sameValue(a: AttributeValue, b: AttributeValue): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a.length !== b.length) return false;
+  for (let at = 0; at < a.length; at += 1) {
+    const p = a[at];
+    const q = b[at];
+    if (p === undefined || q === undefined) return false;
+    if (Array.isArray(p) || Array.isArray(q)) {
+      if (!Array.isArray(p) || !Array.isArray(q) || !samePoint(p, q)) return false;
+    } else if (!("command" in p) || !("command" in q) || !sameCommand(p, q)) {
+      return false;
+    }
+  }
+  return true;
+}
 
-/** The entry of `descriptor`, the `index`th of `drawing` drawn from `manifest`, its key `pair#n`. */
+function samePoint(p: readonly number[], q: readonly number[]): boolean {
+  return p[0] === q[0] && p[1] === q[1];
+}
+
+function sameCommand(
+  p: { readonly command: string; readonly points: readonly (readonly number[])[] },
+  q: { readonly command: string; readonly points: readonly (readonly number[])[] },
+): boolean {
+  if (p.command !== q.command || p.points.length !== q.points.length) return false;
+  return p.points.every((point, at) => {
+    const other = q.points[at];
+    return other !== undefined && samePoint(point, other);
+  });
+}
+
+/**
+ * The attributes of `descriptor` as the DOM receives them (`domValue`), read
+ * from `before`, the entry of the same key in an earlier drawing of the same
+ * manifest, where it wrote the same attribute names in the same order: each
+ * attribute whose value is unchanged keeps `before`'s text, only what changed
+ * is formatted again, and where nothing changed `before`'s very attributes
+ * are kept.
+ */
+function attributesFrom(
+  descriptor: Descriptor,
+  before: Entry | undefined,
+): Readonly<Record<string, string>> {
+  const { attrs } = descriptor;
+  const old = before?.descriptor.attrs;
+  if (before === undefined || old === undefined || !sameNames(old, attrs)) return written(attrs);
+  let attributes: Record<string, string> | null = null;
+  for (let at = 0; at < attrs.length; at += 1) {
+    const [name, value] = attrs[at] as Attribute;
+    if (sameValue((old[at] as Attribute)[1], value) || namedAfter(attrs, at)) continue;
+    attributes ??= { ...before.attributes };
+    attributes[name] = domValue(value);
+  }
+  return attributes ?? before.attributes;
+}
+
+/** Whether two attribute lists name the same attributes in the same order. */
+function sameNames(a: readonly Attribute[], b: readonly Attribute[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let at = 0; at < a.length; at += 1) {
+    if ((a[at] as Attribute)[0] !== (b[at] as Attribute)[0]) return false;
+  }
+  return true;
+}
+
+/** Whether an attribute after the `at`th of `attrs` has its name: the last of a name is written. */
+function namedAfter(attrs: readonly Attribute[], at: number): boolean {
+  const name = (attrs[at] as Attribute)[0];
+  for (let later = at + 1; later < attrs.length; later += 1) {
+    if ((attrs[later] as Attribute)[0] === name) return true;
+  }
+  return false;
+}
+
+/** The attributes `attrs` as the DOM receives them (`domValue`), each name once, its last value. */
+function written(attrs: readonly Attribute[]): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  for (const [name, value] of attrs) attributes[name] = domValue(value);
+  return attributes;
+}
+
+/** The keys of the addresses whose selection an entry owned by `owner` shows (`Entry.ownerKeys`). */
+function ownerKeysOf(owner: Owner | null): readonly string[] {
+  return owner === null ? [] : [...new Set([owner.address, owner.selects].map(addressKey))];
+}
+
+/**
+ * The entry of `descriptor`, the `index`th of `drawing` drawn from `manifest`, its address's key
+ * `key` and its own `entryKey`;
+ * `before` the entry of the same key in an earlier drawing of `manifest`, whose address-derived
+ * values and unchanged attribute texts it keeps.
+ */
 function entryOf(
   manifest: Manifest,
   drawing: Drawing,
   descriptor: Descriptor,
   index: number,
   key: string,
-  pair: string,
-  n: number,
+  entryKey: string,
+  before: Entry | undefined,
 ): Entry {
   const { address, element } = descriptor.source;
-  const owners = ownersIn(manifest);
   const role = roleOf(descriptor);
-  let owner = owners.get(key);
+  const same = before !== undefined && before.addressKey === key ? before : undefined;
+  let owner = same?.owner;
   if (owner === undefined) {
-    owner = ownerOf(manifest, address);
-    owners.set(key, owner);
+    const owners = ownersIn(manifest);
+    owner = owners.get(key);
+    if (owner === undefined) {
+      owner = ownerOf(manifest, address);
+      owners.set(key, owner);
+    }
   }
-  const attributes: Record<string, string> = {};
-  for (const [name, value] of descriptor.attrs) attributes[name] = domValue(value);
+  const attributes = attributesFrom(descriptor, same);
   const { stroke } = attributes;
   return {
     descriptor,
     index,
-    key: `${pair}#${n}`,
+    key: entryKey,
     address,
     addressKey: key,
     role,
     attributes,
     box: isBoxShape(role) ? shapeBox(drawing, element) : undefined,
     owner,
-    ownerKeys: owner === null ? [] : [...new Set([owner.address, owner.selects].map(addressKey))],
+    ownerKeys: same?.ownerKeys ?? ownerKeysOf(owner),
     stroked: descriptor.tag !== "rect" && stroke !== undefined && stroke !== "none",
   };
+}
+
+/**
+ * The entries keyed last for a manifest, with each one's `<address key>#<tag>`
+ * and its count `n` by index, and those entries by key, made when first asked.
+ */
+interface Previous {
+  readonly entries: readonly Entry[];
+  readonly pairs: readonly string[];
+  readonly counts: Uint32Array;
+  byKey: Map<string, Entry> | null;
+}
+
+/** The entries `keyed` made last for each manifest. */
+const previousOf = new WeakMap<Manifest, Previous>();
+
+/** The entry made last for each descriptor, per manifest. */
+const madeIn = new WeakMap<Manifest, WeakMap<Descriptor, Entry>>();
+
+/** The entry keyed `key` among `previous`. */
+function previousEntry(previous: Previous, key: string): Entry | undefined {
+  if (previous.byKey === null) {
+    previous.byKey = new Map(previous.entries.map((entry) => [entry.key, entry]));
+  }
+  return previous.byKey.get(key);
 }
 
 /**
@@ -154,30 +263,52 @@ function entryOf(
  * earlier drawing of the same manifest wrote (writers' descriptor objects
  * kept per element, `descriptorsOf`) at the same index under the same key,
  * holding the same box, keeps its entry object, so its element is not
- * rendered again.
+ * rendered again. Any other descriptor whose key the entries keyed last for
+ * the manifest hold (a drawing at another length) keeps that entry's owner,
+ * owner keys and every attribute text whose value is unchanged (`entryOf`),
+ * and at the same index with the same address and tag its key's strings.
  */
 function keyed(manifest: Manifest, drawing: Drawing, descriptors: readonly Descriptor[]): Entry[] {
   const seen = new Map<string, number>();
-  return descriptors.map((descriptor, index) => {
-    const before = made.get(descriptor);
-    const kept = before?.manifest === manifest ? before : undefined;
-    const key = kept?.entry.addressKey ?? keyOf(descriptor.source.address);
-    const pair = kept?.pair ?? `${key}#${descriptor.tag}`;
+  const previous = previousOf.get(manifest);
+  let made = madeIn.get(manifest);
+  if (made === undefined) {
+    made = new WeakMap();
+    madeIn.set(manifest, made);
+  }
+  const pairs: string[] = [];
+  const counts = new Uint32Array(descriptors.length);
+  const entries = descriptors.map((descriptor, index) => {
+    const { address, element } = descriptor.source;
+    const prior = previous?.entries[index];
+    const samePlace =
+      prior !== undefined && prior.address === address && prior.descriptor.tag === descriptor.tag;
+    const key = samePlace ? prior.addressKey : keyOf(address);
+    const pair = (samePlace ? previous?.pairs[index] : undefined) ?? `${key}#${descriptor.tag}`;
     const n = seen.get(pair) ?? 0;
     seen.set(pair, n + 1);
+    pairs.push(pair);
+    counts[index] = n;
+    const sameKey = samePlace && previous?.counts[index] === n;
+    const entryKey = sameKey ? prior.key : `${pair}#${n}`;
+    const kept = made.get(descriptor);
     if (
       kept !== undefined &&
-      kept.entry.index === index &&
-      kept.entry.key === `${pair}#${n}` &&
-      (!isBoxShape(kept.entry.role) ||
-        kept.entry.box === shapeBox(drawing, descriptor.source.element))
+      kept.index === index &&
+      kept.key === entryKey &&
+      (!isBoxShape(kept.role) || kept.box === shapeBox(drawing, element))
     ) {
-      return kept.entry;
+      return kept;
     }
-    const entry = entryOf(manifest, drawing, descriptor, index, key, pair, n);
-    made.set(descriptor, { manifest, pair, entry });
+    const earlier =
+      kept ??
+      (sameKey ? prior : previous === undefined ? undefined : previousEntry(previous, entryKey));
+    const entry = entryOf(manifest, drawing, descriptor, index, key, entryKey, earlier);
+    made.set(descriptor, entry);
     return entry;
   });
+  previousOf.set(manifest, { entries, pairs, counts, byKey: null });
+  return entries;
 }
 
 interface Keyed {
