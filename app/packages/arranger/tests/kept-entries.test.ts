@@ -14,7 +14,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { hitZoneOf } from "../src/blockShapes.ts";
 import type { Entry } from "../src/entries.svelte.ts";
-import { entriesOf } from "../src/entries.svelte.ts";
+import { entriesOf, KEYED_MANIFESTS } from "../src/entries.svelte.ts";
 import { SOURCE_ATTRIBUTE } from "../src/gesture.ts";
 import { freshEntries } from "./freshEntries.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
@@ -163,5 +163,45 @@ describe("entries at a new length", () => {
       expect(hitZoneOf({ ...entry })).toBe(zone);
       expect(hitZoneOf({ ...entry, index: entry.index + 1 })).not.toBe(zone);
     }
+  });
+});
+
+describe("the manifests whose entries are kept", () => {
+  const view = viewOf({ id: A, fixture: "bundles/bundle_mixed" });
+  const block = blockIn(view, A);
+
+  /**
+   * A copy of block A under a manifest object of its own (no entries kept for it yet) keyed at
+   * its own length, then `others` more such copies, then the first at +33: how many of its 100
+   * entries keep the owner keys and the attributes record of the entry of their key before.
+   */
+  function keptAfter(others: number) {
+    const fresh = () => ({ ...block, manifest: { ...block.manifest } });
+    const first = fresh();
+    const own = drawingOf(first, view.graphical, metrics);
+    const before = new Map(
+      entriesOf(first.manifest, own, descriptorsOf(own)).map((entry) => [entry.key, entry]),
+    );
+    for (let at = 0; at < others; at += 1) {
+      const other = fresh();
+      const drawing = drawingOf(other, view.graphical, metrics);
+      entriesOf(other.manifest, drawing, descriptorsOf(drawing));
+    }
+    const longer = drawingOf({ ...first, length: first.length + 33 }, view.graphical, metrics);
+    const entries = entriesOf(first.manifest, longer, descriptorsOf(longer));
+    return {
+      entries: entries.length,
+      ownerKeys: entries.filter((entry) => before.get(entry.key)?.ownerKeys === entry.ownerKeys)
+        .length,
+      attributes: entries.filter((entry) => before.get(entry.key)?.attributes === entry.attributes)
+        .length,
+    };
+  }
+
+  it("keeps them for the manifests keyed last, at most KEYED_MANIFESTS", () => {
+    expect(KEYED_MANIFESTS).toBe(16);
+    expect(keptAfter(0)).toEqual({ entries: 100, ownerKeys: 100, attributes: 4 });
+    expect(keptAfter(KEYED_MANIFESTS - 1)).toEqual({ entries: 100, ownerKeys: 100, attributes: 4 });
+    expect(keptAfter(KEYED_MANIFESTS)).toEqual({ entries: 100, ownerKeys: 0, attributes: 0 });
   });
 });

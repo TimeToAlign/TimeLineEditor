@@ -6972,8 +6972,20 @@ the same key in the drawing keyed before:
    a copy of it holding the same attributes record, and another object at
    another index.
 
+7. **Bounded**: the entries keyed last are kept for the `KEYED_MANIFESTS`
+   (16) manifests keyed last only, so the manifests the undo history holds
+   pin none. A copy of block A of `bundle_mixed` under a manifest object
+   of its own is keyed at its own length, then `others` more such copies,
+   then the first at +33 (100 entries): with 0 or 15 others its manifest
+   is still among the 16 keyed last, so all 100 entries keep the owner
+   keys of the entry of their key and 4 their attributes record (as in
+   5); with 16 others it was dropped, so none keeps either (every owner
+   resolved and every attribute formatted again).
+
 What would be wrong: an entry kept with another drawing's box, key or
 index, or none kept, so a Box resize renders thousands of elements again;
+entries kept for every manifest alive, so a long session's history pins
+one full list per command;
 an attribute text kept whose value changed (the oracle comparison fails);
 a record kept although a text changed, or a new record where none changed.
 

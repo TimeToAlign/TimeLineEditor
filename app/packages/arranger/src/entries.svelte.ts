@@ -242,8 +242,16 @@ interface Previous {
   byKey: Map<string, Entry> | null;
 }
 
-/** The entries `keyed` made last for each manifest. */
-const previousOf = new WeakMap<Manifest, Previous>();
+/**
+ * How many manifests keep the entries keyed last for them: a block at a new
+ * length is keyed again for the same manifest, while a command, an undo or a
+ * redo gives it another, so the manifests of the blocks redrawn last suffice,
+ * and the undo history's manifests pin no entries.
+ */
+export const KEYED_MANIFESTS = 16;
+
+/** The entries `keyed` made last for each of the `KEYED_MANIFESTS` manifests keyed last, oldest first. */
+const previousOf = new Map<Manifest, Previous>();
 
 /** The entry made last for each descriptor, per manifest. */
 const madeIn = new WeakMap<Manifest, WeakMap<Descriptor, Entry>>();
@@ -264,7 +272,8 @@ function previousEntry(previous: Previous, key: string): Entry | undefined {
  * kept per element, `descriptorsOf`) at the same index under the same key,
  * holding the same box, keeps its entry object, so its element is not
  * rendered again. Any other descriptor whose key the entries keyed last for
- * the manifest hold (a drawing at another length) keeps that entry's owner,
+ * the manifest hold, while it is one of the `KEYED_MANIFESTS` manifests
+ * keyed last (a drawing at another length), keeps that entry's owner,
  * owner keys and every attribute text whose value is unchanged (`entryOf`),
  * and at the same index with the same address and tag its key's strings.
  */
@@ -307,7 +316,12 @@ function keyed(manifest: Manifest, drawing: Drawing, descriptors: readonly Descr
     made.set(descriptor, entry);
     return entry;
   });
+  previousOf.delete(manifest);
   previousOf.set(manifest, { entries, pairs, counts, byKey: null });
+  for (const oldest of previousOf.keys()) {
+    if (previousOf.size <= KEYED_MANIFESTS) break;
+    previousOf.delete(oldest);
+  }
   return entries;
 }
 
