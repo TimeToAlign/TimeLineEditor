@@ -206,16 +206,30 @@ export interface Bounds {
   readonly bottom: number;
 }
 
-/** The bounds of some points. */
-function boundsOfPoints(points: readonly Point[]): Bounds {
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  return {
-    left: Math.min(...xs),
-    top: Math.min(...ys),
-    right: Math.max(...xs),
-    bottom: Math.max(...ys),
-  };
+/**
+ * The bounds of some points: the least and largest of their coordinates, as
+ * `Math.min` and `Math.max` give them (infinite for no point, `NaN` where one
+ * is `NaN`), taken in one pass that builds nothing.
+ */
+export function boundsOfPoints(points: readonly Point[]): Bounds {
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const [x, y] of points) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x);
+    bottom = Math.max(bottom, y);
+  }
+  return { left, top, right, bottom };
+}
+
+/** The largest x of some points, `Math.max` of them, in one pass that builds nothing. */
+function rightOfPoints(points: readonly Point[], right = Number.NEGATIVE_INFINITY): number {
+  let edge = right;
+  for (const [x] of points) edge = Math.max(edge, x);
+  return edge;
 }
 
 /**
@@ -376,24 +390,67 @@ export function boundsOf(element: DrawnElement, measure: TextMeasure): Bounds {
  * none for the block, a frame or a card, which hold content and are none.
  */
 export function rightEdge(element: DrawnElement, measure: TextMeasure): number | undefined {
-  if (
-    element.type === "block" ||
-    element.type === "frame" ||
-    element.type === "card" ||
-    element.type === "ancestor_card"
-  ) {
-    return undefined;
+  switch (element.type) {
+    case "block":
+    case "frame":
+    case "card":
+    case "ancestor_card":
+      return undefined;
+    case "boundary":
+      // Every tick at `x`: `x` where there is one; no tick, the right of no point.
+      return element.ticks.length === 0 ? Number.NEGATIVE_INFINITY : element.x;
+    case "break":
+    case "section_break":
+    case "barline":
+    case "cross_section":
+      return element.x;
+    case "map":
+      return element.xe;
+    case "elision":
+      return element.x2;
+    case "alignment_anchor":
+    case "leader":
+      return Math.max(element.x1, element.x2);
+    case "symbol":
+      return element.x + measure.width(element.text, element.style["font-size"]) / 2;
+    case "name":
+    case "label": {
+      const width = measure.width(element.text, element.style["font-size"]);
+      return element.anchor === "start" ? element.x + width : element.x + width / 2;
+    }
+    case "timeline":
+    case "child":
+    case "ancestor": {
+      const line = lineGeometry(element);
+      let edge = Math.max(line.x1, line.x2);
+      for (const marks of [line.start, line.end]) {
+        for (const mark of marks) {
+          edge =
+            mark.shape === "circle"
+              ? Math.max(edge, mark.cx - mark.r, mark.cx + mark.r)
+              : rightOfPoints(mark.points, edge);
+        }
+      }
+      return edge;
+    }
+    default:
+      // The rest, few on any drawing, by their bounds.
+      return boundsOf(element, measure).right;
   }
-  return boundsOf(element, measure).right;
 }
 
-/** The largest right edge of some elements, or `undefined` when none has one. */
+/**
+ * The largest right edge of some elements, or `undefined` when none has one:
+ * `Math.max` of their right edges, in one pass that builds no bounds.
+ */
 export function largestRightEdge(
   elements: readonly DrawnElement[],
   measure: TextMeasure,
 ): number | undefined {
-  const edges = elements
-    .map((element) => rightEdge(element, measure))
-    .filter((edge): edge is number => edge !== undefined);
-  return edges.length === 0 ? undefined : Math.max(...edges);
+  let largest: number | undefined;
+  for (const element of elements) {
+    const edge = rightEdge(element, measure);
+    if (edge !== undefined) largest = largest === undefined ? edge : Math.max(largest, edge);
+  }
+  return largest;
 }

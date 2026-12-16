@@ -5320,6 +5320,27 @@ drawn at 250, a manifest no drawing has seen, which shares no memo. Drawing
 every fixture three times takes about 4 s alone and 7 s with every package's
 tests running, so that test's timeout is 20 s, about three times the worst.
 
+## Right edges in one pass (`right-edge.test.ts`)
+
+The block's right margin reads one number of every drawn element, its right
+edge (section 6.7), and the culling of the canvas reads every element's
+bounds; both are taken in one pass that builds no array of coordinates.
+That changes no value is proven against the code first written, kept in the
+test as the oracle. The bounds of some points are the spreads' (`Math.min`
+and `Math.max` over the arrays of their x and y) for any points: 5,000 lists
+of up to 8 points whose coordinates are any doubles, `0`, `-0`, `NaN` and
+both infinities among them, none included; the four edges are compared by
+`Object.is`, so `-0` against `0` and `NaN` count. Every element's right edge
+equals its bounds' right (`Object.is`), none for the block, a frame or a
+card, and the largest right edge of a drawing equals `Math.max` spread over
+the rights of its elements' bounds, none where no element has one: over every
+fixture drawn at the default placement, and over core's skeleton, whose
+drawing holds exactly 5,708 elements of 10 types (checked first, so every
+type the edge reads without bounds is exercised): 1 block, 1 card, 1
+timeline, 705 children, 4,253 boundaries, 242 section breaks, 242 symbols,
+242 regions, 19 labels and 2 names. No drawing and a drawing of the block
+alone have no largest edge.
+
 ## Redraw operation counts (`scale.test.ts`)
 
 A synthetic manifest has exactly 1,119 element keys, as core enumerates
