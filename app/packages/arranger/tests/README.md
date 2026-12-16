@@ -6922,10 +6922,41 @@ exactly the attributes whose value differs between its attributes before
 and after, one mutation record each, and nothing else is written (no
 flag, no unchanged value: the spread of an element writes only what
 differs from what it wrote). The expected list is derived from the two DOM
-snapshots, not from the implementation; at least one attribute changes.
-A boundary's hit zone whose attributes all stayed writes nothing;
-`segment_line` has three hit zones and the new length moves each of them,
-`bundle_mixed` none (so the count is `[0, 3]`).
+snapshots, not from the implementation. The new length moves everything
+placed along the length and widens what spans it, so the writes count:
+
+| Element (tag, part) | `bundle_mixed` | `segment_line` |
+|---|---|---|
+| the block's backdrop `rect`: `width` | 1 | 1 |
+| card `rect`s widened in place: `width` | 2 | 2 |
+| card `rect`s moved and widened: `x`, `width` | 10 × 2 | 0 |
+| other `rect`s moved and widened: `x`, `width` | 2 × 2 | 0 |
+| arrowheads and wedges (`polygon`): `points` | 28 | 5 |
+| `polyline`s: `points` | 4 | 0 |
+| `path`s: `d` | 2 | 0 |
+| `line`s whose end moves: `x2` | 1 | 2 |
+| `line`s moved whole: `x1`, `x2` | 7 × 2 | 2 × 2 |
+| timeline lines (part `line`) moved whole: `x1`, `x2` | 10 × 2 | 0 |
+| segment starts (part `start`): `x1`, `x2` | 0 | 3 × 2 |
+| dots (`circle`): `cx` | 6 | 2 |
+| coordinate labels: `x` | 12 | 1 |
+| names: `x` | 8 | 0 |
+| labels: `x` | 2 | 5 |
+| symbols: `x` | 1 | 0 |
+| boundary hit zones (`line`): `x1`, `x2` | 0 | 3 × 2 |
+| **writes** | **125** | **34** |
+
+Each element is counted once, in the first row it fits. A boundary's hit
+zone whose attributes all stayed writes nothing. At +33 `segment_line`'s
+three hit zones all move (none stays), `bundle_mixed` has none. So the
+same length is then **drawn afresh** (layout's `draw` with the placement
+`drawingOf` draws, a drawing equal to the one before and not the same
+object, every element a new object holding the same values): 0 writes on
+either block, and `segment_line`'s 3 hit zones all stay, none written.
+That checks the DOM only: Svelte's own comparison of attribute values in
+`set_attributes` would also skip these writes, so the identity check in
+`kept-entries.test.ts` (items 5 and 6) is what proves the kept records and
+zones.
 
 What would be wrong: a write of an unchanged value (the record list longer
 than the derived one), a missed write (shorter), or a hit zone rewritten.
@@ -6963,9 +6994,13 @@ the same key in the drawing keyed before:
    the oracle's of the drawing before.
 5. **Counted at +33**: the entries keeping their owner keys are exactly
    those whose key the own drawing held; those keeping their attributes
-   record are exactly those whose attribute texts are all equal, at least
-   one.
-6. **Hit zones** (`segment_line`, every boundary tick): equal, key order
+   record are exactly those whose attribute texts are all equal: 4 of the
+   100, drawn at the left where the length moves nothing: the block's
+   name, the names of `excerpt` and `recording` (`text`, part `name`) and
+   `recording`'s `circle` (at x 79.7036); every other entry has a
+   coordinate or a width that the 33 quarters change (the table under
+   "At a new length" counts their writes).
+6. **Hit zones** (`segment_line`, its 3 boundary ticks): equal, key order
    included, to the zone made afresh (the tick's attributes without its
    address and stroke, then a transparent stroke 4 wider, `pointer-events`
    `stroke` and the source index); the same object for the same entry, for

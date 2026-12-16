@@ -23,7 +23,8 @@ import {
   NOTHING_SELECTED,
   selectionOf,
 } from "@timetoalign/tilie-core";
-import { descriptorsOf, drawingOf } from "@timetoalign/tilie-writers";
+import { draw } from "@timetoalign/tilie-layout";
+import { descriptorsOf, drawingOf, styleLayers } from "@timetoalign/tilie-writers";
 import { flushSync, mount, unmount } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -270,9 +271,41 @@ function differing(before: Map<string, string>, after: Map<string, string>): str
 }
 
 describe("the block node at a new length", () => {
+  /** What `props(data)` writes under `svg`: the attribute names written, and the hit zones that stayed. */
+  function written(svg: Element, data: BlockNodeData) {
+    const before = attributesUnder(svg);
+    const observer = new MutationObserver(() => {});
+    observer.observe(svg, { attributes: true, subtree: true });
+    props(data);
+    const records = observer.takeRecords().filter(({ target }) => target !== svg);
+    observer.disconnect();
+    const after = attributesUnder(svg);
+    // Every element that stays: the attributes whose value differs, each written once.
+    const expected = [...before].flatMap(([element, attributes]) => {
+      const now = after.get(element);
+      return now === undefined ? [] : differing(attributes, now);
+    });
+    expect(records.map(({ attributeName }) => attributeName ?? "").toSorted()).toEqual(
+      expected.toSorted(),
+    );
+    // The hit zones that stayed where they were write nothing.
+    const zones = [...svg.querySelectorAll(".tilie-hits > *")];
+    const still = zones.filter((zone) => {
+      const was = before.get(zone);
+      const now = after.get(zone);
+      return was !== undefined && now !== undefined && differing(was, now).length === 0;
+    });
+    const onStill = records.filter(({ target }) => still.includes(target as Element));
+    return {
+      writes: records.length,
+      zones: zones.length,
+      still: still.length,
+      onStill: onStill.length,
+    };
+  }
+
   it("writes exactly the attributes whose value changed, nothing on a hit zone that stayed", () => {
-    let zonesStill = 0;
-    let zonesAll = 0;
+    const counts: Record<string, unknown> = {};
     for (const fixture of [MIXED, "segment_line"]) {
       const view = viewOf({ id: A, fixture, x: 40, y: 80 });
       const node = project(view, NOTHING_SELECTED, [], metrics, null).find(({ id }) => id === A);
@@ -282,38 +315,42 @@ describe("the block node at a new length", () => {
       const block = { ...data.block, length: data.block.length + 33 };
       const drawing = drawingOf(block, view.graphical, metrics);
       const longer = { ...data, block, drawing, descriptors: descriptorsOf(drawing) };
-      const before = attributesUnder(svg);
-      const observer = new MutationObserver(() => {});
-      observer.observe(svg, { attributes: true, subtree: true });
-      props(longer);
-      const records = observer.takeRecords().filter(({ target }) => target !== svg);
-      observer.disconnect();
-      const after = attributesUnder(svg);
-      // Every element that stays: the attributes whose value differs, each written once.
-      const expected = [...before].flatMap(([element, attributes]) => {
-        const now = after.get(element);
-        return now === undefined ? [] : differing(attributes, now).map((name) => `${name}`);
-      });
-      expect(expected.length).toBeGreaterThan(0);
-      expect(records.map(({ attributeName }) => attributeName ?? "").toSorted()).toEqual(
-        expected.toSorted(),
+      // The same length drawn afresh: every element a new object holding the same values.
+      const again = draw(
+        block.manifest,
+        {
+          length: block.length,
+          spacing: block.spacing,
+          margin: block.margin,
+          width: null,
+          height: null,
+          places: block.places,
+          arrangement: block.arrangement ?? null,
+        },
+        styleLayers(view.graphical, block.manifest),
+        metrics,
       );
-      // The hit zones that stayed where they were write nothing.
-      const zones = [...svg.querySelectorAll(".tilie-hits > *")];
-      const still = zones.filter((zone) => {
-        const was = before.get(zone);
-        const now = after.get(zone);
-        return was !== undefined && now !== undefined && differing(was, now).length === 0;
-      });
-      expect(records.filter(({ target }) => still.includes(target as Element))).toEqual([]);
-      zonesStill += still.length;
-      zonesAll += zones.length;
-      unmount(mounted);
+      expect(again).toEqual(drawing);
+      expect(again).not.toBe(drawing);
+      const redrawn = { ...data, block, drawing: again, descriptors: descriptorsOf(again) };
+      counts[fixture] = { longer: written(svg, longer), again: written(svg, redrawn) };
+      if (mounted !== undefined) unmount(mounted);
       mounted = undefined;
       document.body.innerHTML = "";
     }
-    // `segment_line`'s three boundary ticks, each moved by the new length; `bundle_mixed` has none.
-    expect([zonesStill, zonesAll]).toEqual([0, 3]);
+    // README, "Attributes written at a new length": at +33 every moved element's changed
+    // attributes, `segment_line`'s three boundary ticks' hit zones among them; drawn afresh at
+    // the same length nothing, the three zones staying.
+    expect(counts).toEqual({
+      [MIXED]: {
+        longer: { writes: 125, zones: 0, still: 0, onStill: 0 },
+        again: { writes: 0, zones: 0, still: 0, onStill: 0 },
+      },
+      segment_line: {
+        longer: { writes: 34, zones: 3, still: 0, onStill: 0 },
+        again: { writes: 0, zones: 3, still: 3, onStill: 0 },
+      },
+    });
   });
 });
 

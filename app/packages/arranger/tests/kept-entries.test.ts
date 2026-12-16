@@ -146,7 +146,13 @@ describe("entries at a new length", () => {
       );
     });
     expect(same).toEqual(unchanged);
-    expect(same.length).toBeGreaterThan(0);
+    // The block's name, `excerpt`'s and `recording`'s names, and `recording`'s circle (README, 5).
+    expect(same.map((entry) => [entry.address, entry.descriptor.tag])).toEqual([
+      [{ part: ["name"] }, "text"],
+      [{ id: "recording" }, "circle"],
+      [{ id: "excerpt", part: ["name"] }, "text"],
+      [{ id: "recording", part: ["name"] }, "text"],
+    ]);
   });
 
   it("gives each boundary the hit zone made afresh, the same object for the same attributes", () => {
@@ -155,7 +161,7 @@ describe("entries at a new length", () => {
     const own = drawingOf(lined, segments.graphical, metrics);
     const entries = entriesOf(lined.manifest, own, descriptorsOf(own));
     const boundaries = entries.filter((entry) => entry.role === "boundary");
-    expect(boundaries.length).toBeGreaterThan(0);
+    expect(boundaries.length).toBe(3);
     for (const entry of boundaries) {
       const zone = hitZoneOf(entry);
       expect(Object.entries(zone)).toEqual(Object.entries(freshHitZone(entry)));
