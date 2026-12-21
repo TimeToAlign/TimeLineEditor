@@ -67,9 +67,6 @@ export function haloOf(entry: Entry): Record<string, string> {
 
 /** The geometry of a boundary's zone in its own units: its tick, `HIT_WIDENING` wider. */
 interface Zone {
-  /** The index its tick's element names (`SOURCE_ATTRIBUTE`). */
-  readonly index: number;
-  readonly entry: Entry;
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
@@ -81,8 +78,36 @@ interface Zone {
   /** The left and right edges of the zone's own bounds. */
   readonly left: number;
   readonly right: number;
-  /** Its place in drawing order among the zones. */
-  readonly place: number;
+}
+
+/** Half the width of a zone whose tick's `stroke-width` is the key, a drawing holding few widths. */
+const halves = new Map<string | undefined, number>();
+
+/** Half the width of the zone of a tick with `attributes`: its stroke-width, `HIT_WIDENING` wider, as written. */
+function halfOf(attributes: Readonly<Record<string, string>>): number {
+  const stroke = attributes["stroke-width"];
+  let half = halves.get(stroke);
+  if (half === undefined) {
+    half = Number(attributeText(Number(stroke ?? 1) + HIT_WIDENING)) / 2;
+    halves.set(stroke, half);
+  }
+  return half;
+}
+
+/**
+ * The left and right edges of the zone of a tick with `attributes`, read without
+ * making the zone where the tick is upright (its two `x` written alike); `null`
+ * where it has no zone.
+ */
+function edgesOf(attributes: Readonly<Record<string, string>>): readonly [number, number] | null {
+  const { x1, x2 } = attributes;
+  if (x1 !== undefined && x1 === x2 && Number(attributes.y1 ?? 0) !== Number(attributes.y2 ?? 0)) {
+    const x = Number(x1);
+    const half = halfOf(attributes);
+    return [x - half, x + half];
+  }
+  const zone = zoneOf(attributes);
+  return zone === null ? null : [zone.left, zone.right];
 }
 
 /**
@@ -122,21 +147,16 @@ function onDash(dashes: readonly number[], s: number): boolean {
  * starts at the line's edge as the tick does and the line itself stays the
  * line's. `null` for a tick of no length, which a butt stroke does not draw.
  */
-function zoneOf(entry: Entry, place: number): Zone | null {
-  const { attributes } = entry;
+function zoneOf(attributes: Readonly<Record<string, string>>): Zone | null {
   const x1 = Number(attributes.x1 ?? 0);
   const y1 = Number(attributes.y1 ?? 0);
   const x2 = Number(attributes.x2 ?? 0);
   const y2 = Number(attributes.y2 ?? 0);
   if (x1 === x2 && y1 === y2) return null;
-  const width = Number(attributeText(Number(attributes["stroke-width"] ?? 1) + HIT_WIDENING));
-  const half = width / 2;
+  const half = halfOf(attributes);
   // A stroke's bounds: for a segment, its ends offset by half the width across it.
-  const length = Math.hypot(x2 - x1, y2 - y1);
-  const across = (Math.abs(y2 - y1) / length) * half;
+  const across = x1 === x2 ? half : (Math.abs(y2 - y1) / Math.hypot(x2 - x1, y2 - y1)) * half;
   return {
-    index: entry.index,
-    entry,
     x1,
     y1,
     x2,
@@ -145,7 +165,6 @@ function zoneOf(entry: Entry, place: number): Zone | null {
     dashes: dashesOf(attributes["stroke-dasharray"]),
     left: Math.min(x1, x2) - across,
     right: Math.max(x1, x2) + across,
-    place,
   };
 }
 
@@ -216,21 +235,25 @@ function inverseAt(m: Affine, x: number, y: number): { x: number; y: number } | 
  * by an element per boundary: each boundary's zone (`zoneOf`) lies above
  * every element drawn before the raised cards and below everything drawn
  * after them; where zones overlap, the later in drawing order is the one
- * hit. At rest the zones are found through an index of their left edges;
- * while a motion moves elements (`moving`), each zone is taken through the
- * `transform` it moves by (`transformOf`), one by one. Nothing is computed
- * before the first query.
+ * hit. At rest the zones are found through an index of their left edges by
+ * cells; while a motion moves elements (`moving`), each zone is taken through
+ * the `transform` it moves by (`transformOf`), one by one. Nothing is computed
+ * before the first query, and a zone's whole geometry only where a query
+ * reaches it.
  */
 export class BoundaryZones implements HitZones {
   readonly #entries: readonly Entry[];
-  /** The zones in drawing order; made at the first query, so a drawing never pointed at makes none. */
-  #made: readonly Zone[] | null = null;
   readonly #above: (index: number) => boolean;
   readonly #moving: () => boolean;
   readonly #transformOf: (entry: Entry) => string | undefined;
-  /** The zones by their left edge, and the widest zone's width; made at the first query. */
-  #byLeft: readonly Zone[] | null = null;
-  #widest = 0;
+  /** Each entry's zone, by its place in drawing order, made when a query first reaches it. */
+  readonly #zones: (Zone | null | undefined)[] = [];
+  /**
+   * The places of the zones by the cell of their left edge, cells as wide as
+   * the widest zone, each in drawing order; made at the first query at rest.
+   */
+  #cells: Map<number, number[]> | null = null;
+  #cell = 1;
 
   /**
    * The zones of `entries`, the boundaries drawn below the raised cards in
@@ -249,76 +272,81 @@ export class BoundaryZones implements HitZones {
     this.#transformOf = transformOf;
   }
 
-  get #zones(): readonly Zone[] {
-    if (this.#made === null) {
-      const zones: Zone[] = [];
-      for (const entry of this.#entries) {
-        const zone = zoneOf(entry, zones.length);
-        if (zone !== null) zones.push(zone);
-      }
-      this.#made = zones;
-    }
-    return this.#made;
-  }
-
   above(index: number): boolean {
     return this.#above(index);
   }
 
   at(point: { readonly x: number; readonly y: number }): number | null {
-    return this.#moving() ? this.#movedAt(point) : this.#restingAt(point);
+    const place = this.#moving() ? this.#movedAt(point) : this.#restingAt(point);
+    return place === null ? null : (this.#entries[place] as Entry).index;
+  }
+
+  /** The zone of the entry at `place`. */
+  #zone(place: number): Zone | null {
+    let zone = this.#zones[place];
+    if (zone === undefined) {
+      zone = zoneOf((this.#entries[place] as Entry).attributes);
+      this.#zones[place] = zone;
+    }
+    return zone;
   }
 
   /** The last zone in drawing order holding `point`, each zone where it rests. */
   #restingAt(point: { readonly x: number; readonly y: number }): number | null {
-    const zones = this.#indexed();
-    // The first zone whose left edge lies at or past `point.x − widest`.
-    let low = 0;
-    let high = zones.length;
-    const from = point.x - this.#widest;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if ((zones[middle] as Zone).left < from) low = middle + 1;
-      else high = middle;
-    }
-    let found: Zone | null = null;
-    let order = -1;
-    for (let at = low; at < zones.length; at += 1) {
-      const zone = zones[at] as Zone;
-      if (zone.left > point.x) break;
-      if (point.x > zone.right || !holds(zone, point.x, point.y)) continue;
-      if (zone.place > order) {
-        order = zone.place;
-        found = zone;
+    const cells = this.#indexed();
+    const cell = this.#cell;
+    let found: number | null = null;
+    // A zone holding `point` has its left edge in [x − widest, x], its cell in their cells.
+    const last = Math.floor(point.x / cell);
+    for (let key = Math.floor((point.x - cell) / cell); key <= last; key += 1) {
+      const places = cells.get(key);
+      if (places === undefined) continue;
+      for (let at = places.length - 1; at >= 0; at -= 1) {
+        const place = places[at] as number;
+        if (found !== null && place < found) break;
+        const zone = this.#zone(place) as Zone;
+        if (point.x < zone.left || point.x > zone.right || !holds(zone, point.x, point.y)) continue;
+        found = place;
+        break;
       }
     }
-    return found?.index ?? null;
+    return found;
   }
 
   /** The last zone in drawing order holding `point`, each zone where its motion has it now. */
   #movedAt(point: { readonly x: number; readonly y: number }): number | null {
-    for (let at = this.#zones.length - 1; at >= 0; at -= 1) {
-      const zone = this.#zones[at] as Zone;
-      const transform = this.#transformOf(zone.entry);
+    for (let place = this.#entries.length - 1; place >= 0; place -= 1) {
+      const zone = this.#zone(place);
+      if (zone === null) continue;
+      const transform = this.#transformOf(this.#entries[place] as Entry);
       let local: { x: number; y: number } | null = point;
       if (transform !== undefined) {
         const matrix = affineOf(transform);
         local = matrix === null ? null : inverseAt(matrix, point.x, point.y);
       }
-      if (local !== null && holds(zone, local.x, local.y)) return zone.index;
+      if (local !== null && holds(zone, local.x, local.y)) return place;
     }
     return null;
   }
 
-  #indexed(): readonly Zone[] {
-    if (this.#byLeft === null) {
-      this.#byLeft = [...this.#zones].sort((a, b) => a.left - b.left);
-      this.#widest = this.#zones.reduce(
-        (widest, zone) => Math.max(widest, zone.right - zone.left),
-        0,
-      );
+  #indexed(): ReadonlyMap<number, number[]> {
+    if (this.#cells === null) {
+      const edges = this.#entries.map((entry) => edgesOf(entry.attributes));
+      let widest = 0;
+      for (const edge of edges) if (edge !== null) widest = Math.max(widest, edge[1] - edge[0]);
+      const cell = widest > 0 ? widest : 1;
+      const cells = new Map<number, number[]>();
+      edges.forEach((edge, place) => {
+        if (edge === null) return;
+        const key = Math.floor(edge[0] / cell);
+        const places = cells.get(key);
+        if (places === undefined) cells.set(key, [place]);
+        else places.push(place);
+      });
+      this.#cell = cell;
+      this.#cells = cells;
     }
-    return this.#byLeft;
+    return this.#cells;
   }
 }
 
