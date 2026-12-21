@@ -11,8 +11,8 @@
  * again with the same members) renders and writes nothing, and a block
  * sized around its content renders its own rectangle alone. At a new length
  * every element that stays writes exactly the attributes whose value
- * changed, one write each, and a boundary's hit zone whose geometry stayed
- * writes nothing.
+ * changed, one write each (a boundary's hit zone is no element: it is
+ * calculated, and writes nothing).
  */
 
 import type { ElementAddress, Selection, View } from "@timetoalign/tilie-core";
