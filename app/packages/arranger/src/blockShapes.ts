@@ -212,7 +212,8 @@ export function affineOf(transform: string): Affine | null {
     if (values.some((value) => !Number.isFinite(value))) return null;
     if (name === "matrix") {
       if (values.length !== 6) return null;
-      result = times(result, values as unknown as Affine);
+      const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = values;
+      result = times(result, [a, b, c, d, e, f]);
     } else {
       if (values.length < 1 || values.length > 2) return null;
       result = times(result, [1, 0, 0, 1, values[0] as number, values[1] ?? 0]);
