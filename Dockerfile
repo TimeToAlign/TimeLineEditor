@@ -22,8 +22,8 @@
 # server's package carries; the final image receives that environment and
 # nothing else (no git, no uv, no sources).
 
-ARG TIMETOALIGN_REF=3337db21974e7583506b133e213ca77119cef952
-ARG TIMETOSHARE_REF=7ff0cfd59c22445527035f91a3cbc53458f69ea5
+ARG TIMETOALIGN_REF=374c732d0c96a5d2e5c77ab30327308be88fba6f
+ARG TIMETOSHARE_REF=cc0841710204644f6051662130feecc2557c3110
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the editor (Node and pnpm; git only to fetch TimeToShare).
