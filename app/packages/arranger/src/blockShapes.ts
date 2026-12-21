@@ -218,10 +218,13 @@ function inverseAt(m: Affine, x: number, y: number): { x: number; y: number } | 
  * after them; where zones overlap, the later in drawing order is the one
  * hit. At rest the zones are found through an index of their left edges;
  * while a motion moves elements (`moving`), each zone is taken through the
- * `transform` it moves by (`transformOf`), one by one.
+ * `transform` it moves by (`transformOf`), one by one. Nothing is computed
+ * before the first query.
  */
 export class BoundaryZones implements HitZones {
-  readonly #zones: readonly Zone[];
+  readonly #entries: readonly Entry[];
+  /** The zones in drawing order; made at the first query, so a drawing never pointed at makes none. */
+  #made: readonly Zone[] | null = null;
   readonly #above: (index: number) => boolean;
   readonly #moving: () => boolean;
   readonly #transformOf: (entry: Entry) => string | undefined;
@@ -240,20 +243,22 @@ export class BoundaryZones implements HitZones {
     moving: () => boolean,
     transformOf: (entry: Entry) => string | undefined,
   ) {
-    const zones: Zone[] = [];
-    for (const entry of entries) {
-      const zone = zoneOf(entry, zones.length);
-      if (zone !== null) zones.push(zone);
-    }
-    this.#zones = zones;
+    this.#entries = entries;
     this.#above = above;
     this.#moving = moving;
     this.#transformOf = transformOf;
   }
 
-  /** How many zones there are. */
-  get size(): number {
-    return this.#zones.length;
+  get #zones(): readonly Zone[] {
+    if (this.#made === null) {
+      const zones: Zone[] = [];
+      for (const entry of this.#entries) {
+        const zone = zoneOf(entry, zones.length);
+        if (zone !== null) zones.push(zone);
+      }
+      this.#made = zones;
+    }
+    return this.#made;
   }
 
   above(index: number): boolean {

@@ -200,6 +200,25 @@ function compare(boundaries: readonly Entry[], every = 1): { points: number; hit
   return { points, hits };
 }
 
+/**
+ * The zones reaching outside the drawing's own rectangle: there a zone element lay over whatever
+ * the page drew beside the block (the `<svg>` lets its content overflow), which the calculation,
+ * asked only for targets inside the `<svg>`, would not find.
+ */
+function outside(boundaries: readonly Entry[], width: number, height: number): string[] {
+  return boundaries.map(oldZone).flatMap((zone) => {
+    const half = Number(zone["stroke-width"]) / 2;
+    const xs = [Number(zone.x1), Number(zone.x2)];
+    const ys = [Number(zone.y1), Number(zone.y2)];
+    const inside =
+      Math.min(...xs) - half >= 0 &&
+      Math.max(...xs) + half <= width &&
+      Math.min(...ys) >= 0 &&
+      Math.max(...ys) <= height;
+    return inside ? [] : [`${zone[SOURCE_ATTRIBUTE]} ${xs} ${ys}`];
+  });
+}
+
 describe("boundary zones found by calculation", () => {
   it.each(FIXTURES)("equal the zone elements' hits around every boundary of %s", (fixture) => {
     const view = viewOf({ id: A, fixture });
@@ -207,6 +226,7 @@ describe("boundary zones found by calculation", () => {
     const drawing = drawingOf(block, view.graphical, metrics);
     const entries = entriesOf(block.manifest, drawing, descriptorsOf(drawing));
     const boundaries = boundariesOf(entries);
+    expect(outside(boundaries, drawing.width, drawing.height)).toEqual([]);
     const { points, hits } = compare(boundaries);
     expect(points).toBe(boundaries.length * 88);
     if (boundaries.length > 0) expect(hits).toBeGreaterThan(0);
@@ -226,6 +246,7 @@ describe("boundary zones found by calculation", () => {
     const boundaries = boundariesOf(entries);
     expect(SKELETON_TIMELINES).toBeGreaterThan(0);
     expect(boundaries.length).toBe(4253);
+    expect(outside(boundaries, drawing.width, drawing.height)).toEqual([]);
     // Every 13th tick's points against every zone: the oracle scans all 4,253 zones per point.
     const { points } = compare(boundaries, 13);
     expect(points).toBe(Math.ceil(4253 / 13) * 88);
