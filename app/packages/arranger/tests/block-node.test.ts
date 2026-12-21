@@ -230,15 +230,14 @@ function mountOn(view: View, id: string, editing: Editing | null, options: Optio
 }
 
 /**
- * The drawing's elements of `svg`, the layer of the marks and ribbons, the selected strokes' halos,
- * the boundaries' hit zones and a dragged copy left out.
+ * The drawing's elements of `svg`, the layer of the marks and ribbons, the selected strokes' halos
+ * and a dragged copy left out.
  */
 function drawn(svg: SVGSVGElement): Element[] {
   return Array.from(svg.children).filter(
     (element) =>
       !element.classList.contains("tilie-marks") &&
       !element.classList.contains("tilie-halo") &&
-      !element.classList.contains("tilie-hits") &&
       !element.classList.contains("tilie-dragged"),
   );
 }
@@ -356,7 +355,7 @@ describe("the hover marks", () => {
     expect(hovered(svg)).toEqual([]);
   });
 
-  it("hits a boundary in a zone wider than its tick, which starts off the line and draws nothing", () => {
+  it("hits a boundary in a zone wider than its tick, found by calculation, drawing nothing", () => {
     const view = viewOf({ id: A, fixture: "segment_line" });
     const { svg } = mountOn(view, A, null);
     withScreenMatrix(
@@ -366,22 +365,23 @@ describe("the hover marks", () => {
     const line = addressed(svg, part("b2", "start")).find(
       (element) => element.localName === "line",
     );
-    const zones = Array.from(svg.querySelectorAll("g.tilie-hits > line"));
-    // One zone per drawn boundary: b and c on form's line, b2 on b's.
-    expect(zones.length).toBe(3);
-    const zone = zones.find((found) => found.getAttribute("x1") === line?.getAttribute("x1"));
-    if (line === undefined || zone === undefined) throw new Error("no zone of b2's boundary");
-    for (const name of ["x1", "y1", "x2", "y2"]) {
-      expect(zone.getAttribute(name)).toBe(line.getAttribute(name));
-    }
-    expect(
-      ["stroke", "stroke-width", "pointer-events"].map((name) => zone.getAttribute(name)),
-    ).toEqual(["transparent", "5", "stroke"]);
-    expect(writesAddress(zone)).toBe(false);
-    move(zone, 227.294921875, 32.9765625);
+    if (line === undefined) throw new Error("no tick of b2's boundary");
+    // No element is rendered for a zone: every element naming a source draws one.
+    const lines = Array.from(svg.querySelectorAll("line[data-source]"));
+    expect(lines.every((element) => writesAddress(element))).toBe(true);
+    const x = Number(line.getAttribute("x1"));
+    const y = (Number(line.getAttribute("y1")) + Number(line.getAttribute("y2"))) / 2;
+    const FORM_AND_B2 = [tagged("rect", cardAddress("form")), tagged("line", part("b2", "start"))];
+    // The tick is 1 wide, its zone 5: 2.5 on either side of its middle, the edges included.
+    move(svg, x + 2.5, y);
+    expect(hovered(svg)).toEqual(FORM_AND_B2);
+    move(svg, x - 2.5, y);
+    expect(hovered(svg)).toEqual(FORM_AND_B2);
+    // Just past it the pointer is over the card's children band, no boundary.
+    move(svg, x + 2.6, y);
     expect(hovered(svg)).toEqual([
       tagged("rect", cardAddress("form")),
-      tagged("line", part("b2", "start")),
+      tagged("rect", { id: "form", facet: "children" }),
     ]);
   });
 

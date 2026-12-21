@@ -47,7 +47,7 @@ export function pointerOver(
   context: HoverContext,
 ): PointerOver {
   const { block, manifest, drawing, editing, inside } = context;
-  const source = sourceAt(target);
+  const source = sourceAt(target, point);
   const hit = hitOf(block, drawing, source, point, editing);
   const pressedInside = pressSelection(hit, editing, inside) !== null;
   const hover = hoverOf(hit, pressedInside ? bandUnder(drawing, hit, point, editing) : null);

@@ -271,7 +271,7 @@ function differing(before: Map<string, string>, after: Map<string, string>): str
 }
 
 describe("the block node at a new length", () => {
-  /** What `props(data)` writes under `svg`: the attribute names written, and the hit zones that stayed. */
+  /** How many attributes `props(data)` writes under `svg`, each one whose value changed. */
   function written(svg: Element, data: BlockNodeData) {
     const before = attributesUnder(svg);
     const observer = new MutationObserver(() => {});
@@ -288,23 +288,10 @@ describe("the block node at a new length", () => {
     expect(records.map(({ attributeName }) => attributeName ?? "").toSorted()).toEqual(
       expected.toSorted(),
     );
-    // The hit zones that stayed where they were write nothing.
-    const zones = [...svg.querySelectorAll(".tilie-hits > *")];
-    const still = zones.filter((zone) => {
-      const was = before.get(zone);
-      const now = after.get(zone);
-      return was !== undefined && now !== undefined && differing(was, now).length === 0;
-    });
-    const onStill = records.filter(({ target }) => still.includes(target as Element));
-    return {
-      writes: records.length,
-      zones: zones.length,
-      still: still.length,
-      onStill: onStill.length,
-    };
+    return records.length;
   }
 
-  it("writes exactly the attributes whose value changed, nothing on a hit zone that stayed", () => {
+  it("writes exactly the attributes whose value changed", () => {
     const counts: Record<string, unknown> = {};
     for (const fixture of [MIXED, "segment_line"]) {
       const view = viewOf({ id: A, fixture, x: 40, y: 80 });
@@ -339,17 +326,10 @@ describe("the block node at a new length", () => {
       document.body.innerHTML = "";
     }
     // README, "Attributes written at a new length": at +33 every moved element's changed
-    // attributes, `segment_line`'s three boundary ticks' hit zones among them; drawn afresh at
-    // the same length nothing, the three zones staying.
+    // attributes; drawn afresh at the same length nothing.
     expect(counts).toEqual({
-      [MIXED]: {
-        longer: { writes: 125, zones: 0, still: 0, onStill: 0 },
-        again: { writes: 0, zones: 0, still: 0, onStill: 0 },
-      },
-      segment_line: {
-        longer: { writes: 34, zones: 3, still: 0, onStill: 0 },
-        again: { writes: 0, zones: 3, still: 3, onStill: 0 },
-      },
+      [MIXED]: { longer: 125, again: 0 },
+      segment_line: { longer: 28, again: 0 },
     });
   });
 });

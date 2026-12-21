@@ -6664,14 +6664,12 @@ helper that drew or hit anything else would fail them.
    pointer, or a boundary's tick with every attribute but its address: on
    `segment_line`, the middle of `b2`'s boundary tick marks the card of
    `form` and `{id: "b2", part: ["start"]}`. A boundary is also hit in its
-   **hit zone**, a copy of its tick in a `g.tilie-hits` group above the
-   layer below the raised cards, unpainted (`stroke` `transparent`,
-   `pointer-events` `stroke`), its stroke 4 wider than the tick's (5 for
-   the default width 1), its ends the tick's, writing no address; on
-   `segment_line` the three boundaries (`b`, `c`, `b2`) have three zones,
-   and a move over `b2`'s zone marks the card of `form` and `b2`'s
-   boundary. The zones are no drawing: the element tree compared with
-   `figure.svg` leaves them out as it leaves out the marks and the halos. A redraw with a restyled boundary keeps every drawn element
+   **hit zone**, found by calculation and drawn by no element ("Boundary
+   zones found by calculation"): every `line` naming a source writes its
+   address. On `segment_line`, `b2`'s tick is 1 wide and its zone 5, so a
+   move over the `<svg>` 2.5 left or right of the tick's middle (the edges
+   included) marks the card of `form` and `b2`'s boundary, and 2.6 to the
+   right marks the card of `form` and its children band, no boundary. A redraw with a restyled boundary keeps every drawn element
    and both marks; moving onto the card at (52.294921875, 68.953125), in
    `form`'s markers band, removes the boundary's mark, adds the band's
    hover mark (`{id: "form", facet: "markers"}`, a band being highlighted
@@ -6943,23 +6941,72 @@ placed along the length and widens what spans it, so the writes count:
 | names: `x` | 8 | 0 |
 | labels: `x` | 2 | 5 |
 | symbols: `x` | 1 | 0 |
-| boundary hit zones (`line`): `x1`, `x2` | 0 | 3 × 2 |
-| **writes** | **125** | **34** |
+| **writes** | **125** | **28** |
 
-Each element is counted once, in the first row it fits. A boundary's hit
-zone whose attributes all stayed writes nothing. At +33 `segment_line`'s
-three hit zones all move (none stays), `bundle_mixed` has none. So the
-same length is then **drawn afresh** (layout's `draw` with the placement
+Each element is counted once, in the first row it fits. No element is
+rendered for a boundary's hit zone (the zones are found by calculation:
+"Boundary zones found by calculation"), so none is written. The same
+length is then **drawn afresh** (layout's `draw` with the placement
 `drawingOf` draws, a drawing equal to the one before and not the same
 object, every element a new object holding the same values): 0 writes on
-either block, and `segment_line`'s 3 hit zones all stay, none written.
-That checks the DOM only: Svelte's own comparison of attribute values in
-`set_attributes` would also skip these writes, so the identity check in
-`kept-entries.test.ts` (items 5 and 6) is what proves the kept records and
-zones.
+either block. That checks the DOM only: Svelte's own comparison of
+attribute values in `set_attributes` would also skip these writes, so the
+identity check in `kept-entries.test.ts` (item 5) is what proves the kept
+records.
 
 What would be wrong: a write of an unchanged value (the record list longer
-than the derived one), a missed write (shorter), or a hit zone rewritten.
+than the derived one), or a missed write (shorter).
+
+### Boundary zones found by calculation (`hit-zones.test.ts`)
+
+A boundary's tick is hit in a zone wider than the tick. The zones used to be
+elements, one per tick: a copy of the tick in a group drawn after every
+element below the raised cards and before the raised cards, unpainted
+(`stroke` `transparent`, `pointer-events` `stroke`), its stroke 4 wider
+(`attributeText(width + 4)`), its other attributes the tick's (no linecap:
+butt ends, so the zone starts where the tick does), the source index of its
+tick. The browser then hit the topmost element under the pointer. Now no
+zone is rendered, and `BoundaryZones` (`blockShapes.ts`) answers where they
+lie; the proof is that it answers what the zone elements gave:
+
+1. **The oracle** is the old zone element of each boundary entry: its
+   attributes built as they were rendered, and the browser's hit test of
+   `pointer-events: stroke` on a butt-capped `line` written independently
+   of the code under test: the stroke outline as a polygon (one rectangle
+   per dash where `stroke-dasharray` is set), point-in-convex-polygon with
+   the edges included, the zones scanned from the last drawn so the later
+   of overlapping zones wins. Every zone is asserted to carry no
+   `stroke-linecap`, which the polygon would not model.
+2. **Every fixture** (each manifest fixture but the minimal twins, block A
+   at its default placement): at 88 points around every boundary tick, 11
+   across it (on, just inside, just outside the zone's edges and the
+   tick's own, and its middle) by 8 along it (on, just inside, just past
+   both ends, a quarter and the middle; offsets 0.001), so zones touching
+   end to end and side by side are tried where they overlap, the zone
+   found equals the oracle's at every point; at least one point hits where
+   a fixture has boundaries.
+3. **The edition skeleton** (`core/tests/skeleton.ts`, 4,253 boundary
+   ticks): the same at every 13th tick's 88 points against all 4,253 zones
+   (the oracle scans every zone per point).
+4. **Moving** (`segment_line`, its 3 ticks, one moved by
+   `matrix(1.5 0 0 1 -40 0)`, one by `translate(12.5 3)`, one still): at the
+   88 points of each tick mapped through its motion, the zone found equals
+   the oracle's with each outline mapped forward through its matrix (the
+   code maps the point back through the inverse), and `affineOf` reads the
+   two transforms as `[1.5, 0, 0, 1, -40, 0]` and `[1, 0, 0, 1, 12.5, 3]`.
+5. **Precedence** (`sourceAt`, `zoneOver`, a holder `<svg>` drawing a source
+   0 below the zones and a source 2 above them, a zone of source 1 over
+   x ∈ [10, 20]): the holder itself and the element below resolve to the
+   zone inside it and `zoneOver` holds for the element below; outside it
+   the element below is itself and the holder nothing; the element above is
+   itself inside the zone; without a point (a key's target) nothing is
+   resolved to a zone; an element naming no source is nothing; `zoneOver`
+   is false for the holder, the element above, and outside the zone.
+
+What would be wrong: a zone found where no zone element lay or missed where
+one did (a widening, an end, a dash or an index off), an earlier zone
+winning over a later one, a zone taking the pointer from an element drawn
+above it, or an element below a zone keeping it.
 
 ### Entries kept across drawings (`kept-entries.test.ts`)
 
@@ -7000,14 +7047,7 @@ the same key in the drawing keyed before:
    `recording`'s `circle` (at x 79.7036); every other entry has a
    coordinate or a width that the 33 quarters change (the table under
    "At a new length" counts their writes).
-6. **Hit zones** (`segment_line`, its 3 boundary ticks): equal, key order
-   included, to the zone made afresh (the tick's attributes without its
-   address and stroke, then a transparent stroke 4 wider, `pointer-events`
-   `stroke` and the source index); the same object for the same entry, for
-   a copy of it holding the same attributes record, and another object at
-   another index.
-
-7. **Bounded**: the entries keyed last are kept for the `KEYED_MANIFESTS`
+6. **Bounded**: the entries keyed last are kept for the `KEYED_MANIFESTS`
    (16) manifests keyed last only, so the manifests the undo history holds
    pin none. A copy of block A of `bundle_mixed` under a manifest object
    of its own is keyed at its own length, then `others` more such copies,

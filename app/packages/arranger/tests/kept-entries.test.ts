@@ -4,18 +4,15 @@
  * drawing, and a block's entries equal entries made afresh (`freshEntries`, the oracle), keeping
  * the objects of every element a drawing sized around its content shares with its content's;
  * at a new length each entry keeps the owner keys of the entry of its key before, and its
- * attributes object exactly where none of its attribute texts changed; a boundary's hit zone
- * equals the one made afresh and is the same object for the same attributes.
+ * attributes object exactly where none of its attribute texts changed.
  */
 
 import type { Block } from "@timetoalign/tilie-core";
 import { descriptorsOf, drawingOf, toDescriptors } from "@timetoalign/tilie-writers";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { hitZoneOf } from "../src/blockShapes.ts";
 import type { Entry } from "../src/entries.svelte.ts";
 import { entriesOf, KEYED_MANIFESTS } from "../src/entries.svelte.ts";
-import { SOURCE_ATTRIBUTE } from "../src/gesture.ts";
 import { freshEntries } from "./freshEntries.ts";
 import { A, blockIn, metrics, viewOf } from "./support.ts";
 
@@ -63,24 +60,6 @@ describe("entries kept across drawings", () => {
     });
   }
 });
-
-/** The hit zone of a boundary's tick as it was made before it was kept: the oracle of `hitZoneOf`. */
-function freshHitZone(entry: Entry): Record<string, string> {
-  const shape = Object.fromEntries(
-    Object.entries(entry.attributes).filter(([name]) =>
-      entry.descriptor.tag === "rect"
-        ? ["x", "y", "width", "height", "rx"].includes(name)
-        : !["data-id", "data-facet", "data-part"].includes(name),
-    ),
-  );
-  return {
-    ...Object.fromEntries(Object.entries(shape).filter(([name]) => name !== "stroke")),
-    stroke: "transparent",
-    "stroke-width": String(Number(entry.attributes["stroke-width"] ?? 1) + 4),
-    "pointer-events": "stroke",
-    [SOURCE_ATTRIBUTE]: String(entry.index),
-  };
-}
 
 describe("entries at a new length", () => {
   const view = viewOf({ id: A, fixture: "bundles/bundle_mixed" });
@@ -153,22 +132,6 @@ describe("entries at a new length", () => {
       [{ id: "excerpt", part: ["name"] }, "text"],
       [{ id: "recording", part: ["name"] }, "text"],
     ]);
-  });
-
-  it("gives each boundary the hit zone made afresh, the same object for the same attributes", () => {
-    const segments = viewOf({ id: A, fixture: "segment_line" });
-    const lined = blockIn(segments, A);
-    const own = drawingOf(lined, segments.graphical, metrics);
-    const entries = entriesOf(lined.manifest, own, descriptorsOf(own));
-    const boundaries = entries.filter((entry) => entry.role === "boundary");
-    expect(boundaries.length).toBe(3);
-    for (const entry of boundaries) {
-      const zone = hitZoneOf(entry);
-      expect(Object.entries(zone)).toEqual(Object.entries(freshHitZone(entry)));
-      expect(hitZoneOf(entry)).toBe(zone);
-      expect(hitZoneOf({ ...entry })).toBe(zone);
-      expect(hitZoneOf({ ...entry, index: entry.index + 1 })).not.toBe(zone);
-    }
   });
 });
 

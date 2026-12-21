@@ -86,10 +86,11 @@ export class CanvasPointer {
       target instanceof Element
         ? target.closest(".svelte-flow__node[data-id]")?.getAttribute("data-id")
         : undefined;
+    const point = client === undefined ? null : drawingPoint(target, client);
     return {
       node: id == null ? undefined : this.#host.nodes.byId.get(id),
-      source: sourceAt(target),
-      point: client === undefined ? null : drawingPoint(target, client),
+      source: sourceAt(target, point),
+      point,
       pane: target instanceof Element && target.classList.contains("svelte-flow__pane"),
     };
   }

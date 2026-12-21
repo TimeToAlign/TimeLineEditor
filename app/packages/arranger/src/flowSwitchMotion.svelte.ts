@@ -58,6 +58,11 @@ export class SwitchMotion {
     if (morphs.length > 0) this.#progress.to(1, durationOf(0, 1, false));
   }
 
+  /** Whether anything is moving: chunks morphing and the motion not at rest. */
+  get moving(): boolean {
+    return this.#moving.size > 0 && this.#progress.current < 1;
+  }
+
   /** The `transform` of the element at `element` of the drawing shown, a text or not; `null` at rest. */
   transformOf(element: number, text: boolean): string | null {
     const morph = this.#moving.get(element);

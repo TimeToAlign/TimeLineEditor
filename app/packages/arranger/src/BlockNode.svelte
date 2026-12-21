@@ -30,7 +30,7 @@ import { raiseUnfold } from "./animation/raise.ts";
 import { AT_REST, composed, frameAt, framePlaced, rectAt } from "./animation/unfold.ts";
 import { Unfolding } from "./animation/unfolding.svelte.ts";
 import BlockMarks from "./BlockMarks.svelte";
-import { ghostAttributesOf, haloOf, hitZoneOf, shapeOf, shapesOf } from "./blockShapes.ts";
+import { BoundaryZones, ghostAttributesOf, haloOf, shapeOf, shapesOf } from "./blockShapes.ts";
 import { CullWindow, cullIndexOf, visibleRegion } from "./culling.ts";
 import type { Entry } from "./entries.svelte.ts";
 import {
@@ -558,12 +558,32 @@ function haloed(entry: Entry): boolean {
 /** The rendered selected strokes below the raised cards, whose halos the layer after them draws. */
 const belowHalos = $derived(shownBelow.filter(haloed));
 
-/** The rendered boundaries below the raised cards, each hit in its zone (`hitZoneOf`). */
-const boundaryHits = $derived(
-  shownBelow.filter(
+/**
+ * Where the rendered boundaries below the raised cards are hit
+ * (`BoundaryZones`): a zone each, drawn by no element, above every element
+ * of that layer and below the raised cards and everything after them; each
+ * names its boundary as the boundary does, and moves as it does.
+ */
+const boundaryZones = $derived.by(() => {
+  const hits = shownBelow.filter(
     (entry) => entry.role === "boundary" && !hidden.has(entry.descriptor) && !passes(entry.owner),
-  ),
-);
+  );
+  const count = drawnEntries.length;
+  const raisedIndices = new Set(
+    raisedCards.flatMap(({ entries: cardEntries }) => cardEntries.map((entry) => entry.index)),
+  );
+  return new BoundaryZones(
+    hits,
+    (index) => index >= count || raisedIndices.has(index),
+    () => cardMotions.moving || switchMotion.moving,
+    (entry) => {
+      const placed = cardMotions.placedOf(entry.descriptor.source.element);
+      return (
+        placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry))
+      ).transform;
+    },
+  );
+});
 
 /** The boxes whose holding mark is drawn (`holdingMarksOf`). */
 const holdingMarks = $derived(holdingMarksOf(entries, holding, isSelected));
@@ -674,7 +694,7 @@ const bandMoves = pointerGesture(bandGesture(host), options);
     {onpointermove}
     {onpointerleave}
     {@attach bandMoves}
-    {@attach drawn(sources)}
+    {@attach drawn(sources, boundaryZones)}
     {@attach slides.keepSvg}
     {@attach followFocus}
   >
@@ -727,24 +747,6 @@ const bandMoves = pointerGesture(bandGesture(host), options);
       translucent, so the stroke shows through it as over it. Each takes its
       stroke's motion.
     -->
-    <!--
-      The zones the boundaries below are hit in, above every element of that
-      layer, in a group of their own so that no slide measures them; each
-      names its boundary as the boundary does.
-    -->
-    {#if boundaryHits.length > 0}
-      <g class="tilie-hits" aria-hidden="true">
-        {#each boundaryHits as entry (entry.key)}
-          {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
-          <svelte:element
-            this={entry.descriptor.tag}
-            {...hitZoneOf(entry)}
-            {...placed === null ? switchAttributes(entry) : placedAttributes(placed, ownOpacity(entry))}
-            {@attach gestureOf(entry.box)}
-          />
-        {/each}
-      </g>
-    {/if}
     {#each belowHalos as entry (entry.key)}
       {@const placed = cardMotions.placedOf(entry.descriptor.source.element)}
       {#if !hidden.has(entry.descriptor)}

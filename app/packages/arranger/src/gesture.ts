@@ -164,33 +164,97 @@ export const SOURCE_ATTRIBUTE = "data-source";
 const drawings = new WeakMap<Element, readonly CanvasSource[]>();
 
 /**
+ * Where a holder's boundaries are hit (`BoundaryZones`): zones drawn by no
+ * element, lying above the elements whose source index `above` refuses and
+ * below every other; `at` names the source of the zone holding a drawing
+ * point, the last in drawing order where zones overlap.
+ */
+export interface HitZones {
+  above(index: number): boolean;
+  at(point: Point): number | null;
+}
+
+/** The zones each holder's boundaries are hit in (`drawn`), by the holder. */
+const zoned = new WeakMap<Element, HitZones>();
+
+/**
  * Record that the elements inside the element it is attached to (a block
  * node's `<svg>`) draw `sources`, each the one at the index its
  * `SOURCE_ATTRIBUTE` names, so a pointer target is read back as what it
- * draws (`sourceAt`), never from the DOM's other attributes.
+ * draws (`sourceAt`), never from the DOM's other attributes; and the zones
+ * its boundaries are hit in, if any.
  */
-export function drawn(sources: readonly CanvasSource[]): Attachment<Element> {
+export function drawn(
+  sources: readonly CanvasSource[],
+  zones: HitZones | null = null,
+): Attachment<Element> {
   return (element) => {
     drawings.set(element, sources);
+    if (zones === null) zoned.delete(element);
+    else zoned.set(element, zones);
     return () => {
       if (drawings.get(element) === sources) drawings.delete(element);
+      if (zoned.get(element) === zones) zoned.delete(element);
     };
   };
 }
 
+/** What a pointer target draws: the holder's sources, the index it names, and the zone over it. */
+interface Resolved {
+  readonly sources: readonly CanvasSource[];
+  /** The index the target names; `null` for the holder itself. */
+  readonly index: number | null;
+  /** The index of the boundary zone over the target at the point; `null` for none. */
+  readonly zone: number | null;
+}
+
+/**
+ * Resolve `target` as the browser would have with every boundary zone
+ * drawn: a zone lies above the holder itself and every element drawn
+ * before the raised cards, so where one holds `point` it is what the
+ * pointer reaches; an element drawn after them keeps the pointer.
+ */
+function resolve(target: EventTarget | null, point: Point | null): Resolved | null {
+  if (!(target instanceof Element)) return null;
+  const named = target.getAttribute(SOURCE_ATTRIBUTE);
+  let holder: Element | null = named === null ? target : target.parentElement;
+  let sources: readonly CanvasSource[] | undefined;
+  for (; holder !== null; holder = holder.parentElement) {
+    sources = drawings.get(holder);
+    if (sources !== undefined || named === null) break;
+  }
+  if (holder === null || sources === undefined) return null;
+  const index = named === null ? null : Number(named);
+  const zones = zoned.get(holder);
+  const under = zones !== undefined && point !== null && (index === null || !zones.above(index));
+  return { sources, index, zone: under ? zones.at(point) : null };
+}
+
 /**
  * The source a pointer target draws: the one at its `SOURCE_ATTRIBUTE`
- * among those its nearest holder draws (`drawn`); `null` for anything else.
+ * among those its nearest holder draws (`drawn`); at a drawing `point`, the
+ * boundary whose zone lies over the target there (`HitZones`); `null` for
+ * anything else. Without a point (a key's target) no zone is read.
  */
-export function sourceAt(target: EventTarget | null): CanvasSource | null {
-  if (!(target instanceof Element)) return null;
-  const index = target.getAttribute(SOURCE_ATTRIBUTE);
-  if (index === null) return null;
-  for (let holder = target.parentElement; holder !== null; holder = holder.parentElement) {
-    const sources = drawings.get(holder);
-    if (sources !== undefined) return sources[Number(index)] ?? null;
-  }
-  return null;
+export function sourceAt(
+  target: EventTarget | null,
+  point: Point | null = null,
+): CanvasSource | null {
+  const resolved = resolve(target, point);
+  if (resolved === null) return null;
+  const { sources, index, zone } = resolved;
+  const at = zone ?? index;
+  return at === null ? null : (sources[at] ?? null);
+}
+
+/**
+ * Whether a boundary's zone lies over the drawn element `target` at the
+ * drawing `point`, so the pointer reaches the zone and not the element: a
+ * gesture of the element then takes no press there.
+ */
+export function zoneOver(target: EventTarget | null, point: Point): boolean {
+  if (!(target instanceof Element) || target.getAttribute(SOURCE_ATTRIBUTE) === null) return false;
+  return resolve(target, point)?.zone != null;
 }
 
 /** Whether two values are the same plain data: equal primitives, arrays and records member by member. */
@@ -375,6 +439,8 @@ export function pointerGesture<P, V>(
       const view = element.ownerDocument.defaultView;
       const at = pointAt(event.clientX, event.clientY);
       if (view === null || at === null) return;
+      // A boundary's zone over this element takes the pointer there, as it is drawn above it.
+      if (zoneOver(element, at.drawing)) return;
       const press = strategy.takes(event, at);
       if (press === null) return;
       const marked = MARKS.filter((mark) => !element.classList.contains(mark));

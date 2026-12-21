@@ -391,7 +391,10 @@ function drag(
  */
 export function pressCard(event: PointerEvent): boolean {
   if (event.button !== 0 || !event.isPrimary) return false;
-  const source = sourceAt(event.target);
+  const source = sourceAt(
+    event.target,
+    drawingPoint(event.target, { x: event.clientX, y: event.clientY }),
+  );
   const drawn = source === null || isAffordance(source) ? null : source;
   const pressed = cardPress(manifest, target.root, drawn, event.shiftKey);
   if (pressed === null) return false;

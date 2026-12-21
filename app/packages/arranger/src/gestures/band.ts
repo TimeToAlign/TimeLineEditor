@@ -47,7 +47,7 @@ export function bandGesture(host: NodeHost): GestureStrategy<BandPress, readonly
     takes(event, at) {
       if (event.shiftKey || !actions.rules().bands) return null;
       const { block, drawing, editing } = host.data();
-      const hit = hitOf(block.id, drawing, sourceAt(event.target), at.drawing, editing);
+      const hit = hitOf(block.id, drawing, sourceAt(event.target, at.drawing), at.drawing, editing);
       const band = hit.kind === "band" && hit.box !== null && isBand(hit.box) ? hit.box : null;
       if (band === null) return null;
       const view = actions.view();
