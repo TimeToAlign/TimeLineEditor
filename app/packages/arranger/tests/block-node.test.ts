@@ -385,6 +385,57 @@ describe("the hover marks", () => {
     ]);
   });
 
+  it("gives a boundary's zone the hover over the card's rectangle below it", () => {
+    const { svg } = mountOn(viewOf({ id: A, fixture: "segment_line" }), A, null);
+    const line = addressed(svg, part("b2", "start")).find(
+      (element) => element.localName === "line",
+    );
+    const card = addressed(svg, cardAddress("form"))[1];
+    if (line === undefined || card === undefined) throw new Error("no tick of b2 or card of form");
+    const x = Number(line.getAttribute("x1"));
+    const y = (Number(line.getAttribute("y1")) + Number(line.getAttribute("y2"))) / 2;
+    const FORM_AND_B2 = [tagged("rect", cardAddress("form")), tagged("line", part("b2", "start"))];
+    // The card's rectangle is drawn before the zones: inside b2's zone the move is b2's.
+    move(card, x + 2.5, y);
+    expect(hovered(svg)).toEqual(FORM_AND_B2);
+    move(card, x - 2.5, y);
+    expect(hovered(svg)).toEqual(FORM_AND_B2);
+    move(card, x + 2.6, y);
+    expect(hovered(svg)).toEqual([
+      tagged("rect", cardAddress("form")),
+      tagged("rect", { id: "form", facet: "children" }),
+    ]);
+  });
+
+  it("leaves a raised card above a boundary's zone its own source", () => {
+    // In score's timeline editor on bundle_shared_parent, score's ancestor card is raised over
+    // exposition_second's tick drawn below it.
+    const { svg } = mountOn(
+      viewOf({ id: A, fixture: "bundles/bundle_shared_parent" }),
+      A,
+      TIMELINE,
+    );
+    const raised = svg.querySelector("g.tilie-raised");
+    const line = addressed(svg, part("exposition_second", "start")).find(
+      (element) => element.localName === "line" && raised?.contains(element) === false,
+    );
+    const over = Array.from(raised?.querySelectorAll("rect") ?? []).find(
+      (rect) => sourceAt(rect) !== null && rect.getAttribute("x") === "10",
+    );
+    if (line === undefined || over === undefined) throw new Error("no tick below a raised card");
+    const x = Number(line.getAttribute("x1"));
+    const y = (Number(line.getAttribute("y1")) + Number(line.getAttribute("y2"))) / 2;
+    expect([x, y]).toEqual([494.8037, 92.5938]);
+    const [rx, ry, width, height] = ["x", "y", "width", "height"].map((name) =>
+      Number(over.getAttribute(name)),
+    ) as [number, number, number, number];
+    expect(rx <= x - 2.5 && x + 2.5 <= rx + width && ry <= y && y <= ry + height).toBe(true);
+    // The holder below resolves to the boundary there; the raised card stays itself.
+    expect(sourceAt(svg, { x: x + 2.5, y })?.address).toEqual(part("exposition_second", "start"));
+    expect(sourceAt(over, { x: x + 2.5, y })).toBe(sourceAt(over));
+    expect(sourceAt(over, { x, y })?.address).toEqual(addressOf(over));
+  });
+
   it("keeps both marks across a redraw, changes only the marks, and reads nothing during a press", () => {
     const view = viewOf({ id: A, fixture: "segment_line" });
     const { svg, redraw } = mountOn(view, A, null);
@@ -823,6 +874,31 @@ describe("the presses taken", () => {
       `${tagged("rect", cardAddress("score"))} 1`,
       `${tagged("rect", cardAddress("performance"))} 1`,
     ]);
+  });
+
+  it("is none on a card's rectangle where a boundary's zone lies over it", () => {
+    const view = viewOf({ id: A, fixture: "segment_line" });
+    const { svg, calls } = mountOn(view, A, BUNDLE);
+    const line = addressed(svg, part("b2", "start")).find(
+      (element) => element.localName === "line",
+    );
+    const card = addressed(svg, cardAddress("form"))[1];
+    if (line === undefined || card === undefined) throw new Error("no tick of b2 or card of form");
+    const x = Number(line.getAttribute("x1"));
+    const y = (Number(line.getAttribute("y1")) + Number(line.getAttribute("y2"))) / 2;
+    const marks = () => card.classList.contains("nodrag") || card.classList.contains("nopan");
+    // Inside b2's zone the press is the zone's, which takes none: no marks, no preview.
+    pointer(card, "pointerdown", x + 2.5, y);
+    expect(marks()).toBe(false);
+    pointer(card, "pointermove", x + 40, y + 40, { buttons: 1 });
+    pointer(card, "pointerup", x + 40, y + 40);
+    expect(kinds(calls)).toEqual([]);
+    // Outside it, at a point no band holds, the card takes the press: it selects, its drag previews.
+    pointer(card, "pointerdown", -1000, -1000);
+    expect(card.classList.contains("nodrag") && card.classList.contains("nopan")).toBe(true);
+    pointer(card, "pointermove", -960, -960, { buttons: 1 });
+    expect(kinds(calls)).toEqual(["select", "preview"]);
+    pointer(card, "pointerup", -960, -960);
   });
 
   it("are none in the timeline editor, in another block, or on a locked canvas", () => {

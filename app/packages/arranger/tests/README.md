@@ -6669,7 +6669,17 @@ helper that drew or hit anything else would fail them.
    address. On `segment_line`, `b2`'s tick is 1 wide and its zone 5, so a
    move over the `<svg>` 2.5 left or right of the tick's middle (the edges
    included) marks the card of `form` and `b2`'s boundary, and 2.6 to the
-   right marks the card of `form` and its children band, no boundary. A redraw with a restyled boundary keeps every drawn element
+   right marks the card of `form` and its children band, no boundary; the
+   same moves dispatched on `form`'s card rectangle, drawn before the
+   zones, mark the same (the zone above the rectangle wins). Above the
+   zones lie the raised cards: in `score`'s timeline editor on
+   `bundles/bundle_shared_parent`, `score`'s ancestor card is raised over
+   `exposition_second`'s tick at (494.8037, 92.5938), the card's rectangle
+   (x 10) asserted to hold the whole zone there; at the tick's middle and
+   2.5 right of it the raised rectangle resolves to itself, and the
+   `<svg>` below it to `exposition_second`'s boundary. No fixture with
+   boundaries draws an affordance in the timeline or group editor of any
+   of its lines, so none is tried over a zone. A redraw with a restyled boundary keeps every drawn element
    and both marks; moving onto the card at (52.294921875, 68.953125), in
    `form`'s markers band, removes the boundary's mark, adds the band's
    hover mark (`{id: "form", facet: "markers"}`, a band being highlighted
@@ -6711,6 +6721,13 @@ helper that drew or hit anything else would fail them.
    takes a press. In the bundle editor every item's own rectangle does,
    in a group's editor each card the edited frame holds, and in a
    timeline editor, in another block or on a locked canvas nothing.
+   **A boundary's zone over a taken rectangle takes the press**, and a
+   zone takes none: in the bundle editor on `segment_line`, a press on
+   `form`'s card rectangle 2.5 right of `b2`'s tick (inside its zone)
+   marks the rectangle neither `nodrag` nor `nopan`, and with a drag after
+   it calls nothing (no select, no preview); the same rectangle pressed at
+   a point outside the zone and every band is marked `nodrag nopan` and
+   its drag calls `select` then `preview`.
 5. **Each gesture ends in the calls its command predicts.** An item drag
    of `group_2` in `bundle_mixed` to (40, 200) stores the place the items
    section derives, the other items' drawn places stated; in `over`,
