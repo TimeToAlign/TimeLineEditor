@@ -353,6 +353,67 @@ describe("boundary zones found by calculation", () => {
     expect({ own, other }).toEqual({ own: 3 * 54, other: 0 });
   });
 
+  // Points along the tick at its start, 0.001 before and after each dash's end and the tick's
+  // end, and inside each gap. A point exactly on a dash's end lies on a line without area, where
+  // float rounding decides in the browser as here, so none is tried there.
+  it.each([
+    // A dash of 3 from the tick's start, the gap from 3 to its end at 4.
+    {
+      dashes: "3 3",
+      on: () => [0, 1e-3, 3 - 1e-3],
+      off: (end: number) => [-1e-3, 3 + 1e-3, 3.5, end - 1e-3, end + 1e-3],
+    },
+    // An odd count, repeated to 1 2 1 1 2 1: dashes over [0, 1] and [3, 4], a gap between.
+    {
+      dashes: "1 2 1",
+      on: (end: number) => [0, 1e-3, 1 - 1e-3, 3 + 1e-3, 3.5, end - 1e-3],
+      off: (end: number) => [-1e-3, 1 + 1e-3, 2, 3 - 1e-3, end + 1e-3],
+    },
+  ])("equal the zone elements' hits along a tick dashed $dashes", ({ dashes, on, off }) => {
+    const view = changed(viewOf({ id: A, fixture: "segment_line" }), {
+      type: "set",
+      changes: [
+        {
+          target: WORKSPACE,
+          values: {
+            graphical: {
+              rules: [{ select: { element: "boundary" }, set: { "stroke-dasharray": dashes } }],
+            },
+          },
+        },
+      ],
+    });
+    const block = blockIn(view, A);
+    const drawing = drawingOf(block, view.graphical, metrics);
+    const boundaries = boundariesOf(entriesOf(block.manifest, drawing, descriptorsOf(drawing)));
+    const zones = boundaries.map(oldZone);
+    expect(zones.map((zone) => zone["stroke-dasharray"])).toEqual([dashes, dashes, dashes]);
+    const found = zonesAtRest(boundaries);
+    const answers: [number, number, number | null, number | null][] = [];
+    let own = 0;
+    for (const zone of zones) {
+      const [x, y1, y2] = [Number(zone.x1), Number(zone.y1), Number(zone.y2)];
+      // The tick is 4 long: its ends are written to 4 decimals, so their difference to 4 decimals.
+      const end = Math.abs(y2 - y1);
+      expect(Math.round(end * 1e4) / 1e4).toBe(4);
+      const half = Number(zone["stroke-width"]) / 2;
+      // Across: just outside, on and just inside either edge of the zone, and the tick's middle.
+      const across = [-half - 1e-3, -half, -half + 1e-3, 0, half - 1e-3, half, half + 1e-3];
+      for (const s of [...on(end), ...off(end)]) {
+        for (const dx of across) {
+          const p: Pt = [x + dx, y1 + Math.sign(y2 - y1) * s];
+          const expected = oracleAt(zones, p);
+          if (expected === Number(zone[SOURCE_ATTRIBUTE])) own += 1;
+          answers.push([s, dx, found.at({ x: p[0], y: p[1] }), expected]);
+        }
+      }
+    }
+    expect(answers.filter(([, , actual, expected]) => actual !== expected)).toEqual([]);
+    // Each point on a dash and inside the zone across it (5 of the 7 offsets) hits; none other.
+    expect(own).toBe(3 * on(4).length * 5);
+    expect(answers.filter(([, , , expected]) => expected !== null).length).toBe(own);
+  });
+
   it("give the later of two overlapping zones the points they share", () => {
     const view = viewOf({ id: A, fixture: "flow/switched_card" });
     const block = blockIn(view, A);

@@ -7015,6 +7015,23 @@ lie; the proof is that it answers what the zone elements gave:
    and 204.218 lie in both and are 24's (the later), 204.3 is 24's alone,
    199.22 is 23's and 199.2 nothing, in the oracle and the calculation
    alike.
+   **Dashed** (no fixture dashes a boundary; a style rule may,
+   `drawing.md` default `none`): `segment_line` with the workspace rule
+   `{select: {element: boundary}, set: {stroke-dasharray: …}}`, every
+   tick 4 long and carrying the pattern, at 7 offsets across (on, just
+   inside and just outside each edge of the zone, the middle) by points
+   along: for `3 3` (a dash over [0, 3], the gap to the end) the start,
+   0.001 after it, 0.001 before and after the dash's end, the gap's
+   middle 3.5, 0.001 before and after the tick's end; for `1 2 1` (odd,
+   so repeated to `1 2 1 1 2 1`: dashes over [0, 1] and [3, 4]) the
+   start, 0.001 before it and after it, 0.001 before and after each
+   dash's ends, the gap's middle 2, the second dash's middle 3.5, 0.001
+   before and after the tick's end. The calculation equals the oracle (its
+   rectangle per dash) at every point, and exactly the points on a dash
+   inside the zone hit, each its own tick's: 3 ticks × 3 × 5 = 45 for
+   `3 3`, 3 × 6 × 5 = 90 for `1 2 1`. A point exactly on a dash's end lies
+   on a line without area, where float rounding decides (the projection
+   lands 1e-14 past it), in a browser as here; none is tried there.
    **Containment**: every zone lies inside its drawing's rectangle (its
    abscissa ± half the widened stroke within `[0, width]`, its ends within
    `[0, height]`). A zone element reaching past it was hit outside the
