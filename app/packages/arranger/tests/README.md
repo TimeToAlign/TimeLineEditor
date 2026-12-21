@@ -6981,19 +6981,62 @@ lie; the proof is that it answers what the zone elements gave:
    at its default placement): at 88 points around every boundary tick, 11
    across it (on, just inside, just outside the zone's edges and the
    tick's own, and its middle) by 8 along it (on, just inside, just past
-   both ends, a quarter and the middle; offsets 0.001), so zones touching
-   end to end and side by side are tried where they overlap, the zone
-   found equals the oracle's at every point; at least one point hits where
-   a fixture has boundaries.
+   both ends, a quarter and the middle; offsets 0.001), the zone found
+   equals the oracle's at every point. Every tick is vertical (the points
+   lie across it). **Counts**: a tick whose zone's bounds meet no other
+   zone's (0.001 beyond them included) has 54 of its 88 points in its own
+   zone (9 of the 11 offsets across: all but the two just outside the
+   zone; 6 of the 8 along: all but the two just past the ends) and none in
+   another; this is asserted tick by tick. Where zones overlap, the later
+   in drawing order wins, and each fixture's totals are exact:
+   `own = 54 × ticks − lost`, `other` the points given to another zone.
+   - `flow/switched_card`, `groups/switched_frame`, `groups/virtual_member`
+     (3 ticks, the first two 4.4329 apart, their 5-wide zones overlapping
+     by 0.5671): the first tick's offsets `half − 0.001` and `half` lie in
+     both zones and go to the later (12 lost), and with `half + 0.001`
+     (in the later only) give 3 × 6 = 18 points to it; the second tick's
+     `−half − 0.001` lies in the first zone only (6 points to it), its 54
+     stay. Lost 12, other 24: own 150, other 24.
+   - `bundles/bundle_shared_parent` (9 ticks, 1 wide; ticks 32, 113.0625
+     to 117.0625, and 130, 112.5625 to 116.5625, on one abscissa; the
+     other pairs on one abscissa lie 4 or more apart): of 32's 8 points
+     along, 5 (just before its start, its start, just after, a quarter,
+     the middle) lie in 130's zone, so 5 × 9 = 45 go to 130 and 32 keeps
+     2 × 9 = 18 (36 lost); 130's point just past its end lies in 32's
+     zone, 9 to it, its 54 stay. Lost 36, other 54: own 450, other 54.
+   - Every other fixture with boundaries (`bundle_ungrouped`,
+     `corpus_ieee1599`, `map_row_subslots`, `segment_children`,
+     `segment_line`, `segment_pages`, `segment_pages_accolades`,
+     `segment_pages_locked`, `segment_pages_mixed`, `skeleton_ordinals`,
+     `unknown_length_segments`): ticks apart, own 54 × ticks, other 0.
+   **Overlap** (`flow/switched_card`, ticks 23 at 201.718 and 24 at
+   206.1509, both zones 5 wide, overlapping over x ∈ [203.6509, 204.218],
+   at the ticks' middle y 53.7812): x 203.6 is 23's alone, 203.66, 203.93
+   and 204.218 lie in both and are 24's (the later), 204.3 is 24's alone,
+   199.22 is 23's and 199.2 nothing, in the oracle and the calculation
+   alike.
+   **Containment**: every zone lies inside its drawing's rectangle (its
+   abscissa ± half the widened stroke within `[0, width]`, its ends within
+   `[0, height]`). A zone element reaching past it was hit outside the
+   drawing (the `<svg>` lets its content overflow), where the calculation,
+   asked only for targets inside the `<svg>`, finds nothing; so the two
+   agree only if no zone reaches past. A tick sits at least 8 inside the
+   block, so a zone leaves it only for a boundary stroke wider than 11.
 3. **The edition skeleton** (`core/tests/skeleton.ts`, 4,253 boundary
    ticks): the same at every 13th tick's 88 points against all 4,253 zones
-   (the oracle scans every zone per point).
+   (the oracle scans every zone per point), every zone inside the drawing.
+   Ticks of its four levels meet on one abscissa, so most points lie in
+   several zones; the totals of the run are pinned as they are, 328 ticks,
+   28,864 points, 3,972 in the tick's own zone and 17,670 in another (the
+   tick-by-tick rule of item 2 holds for the ticks that lie apart).
 4. **Moving** (`segment_line`, its 3 ticks, one moved by
    `matrix(1.5 0 0 1 -40 0)`, one by `translate(12.5 3)`, one still): at the
    88 points of each tick mapped through its motion, the zone found equals
    the oracle's with each outline mapped forward through its matrix (the
    code maps the point back through the inverse), and `affineOf` reads the
    two transforms as `[1.5, 0, 0, 1, -40, 0]` and `[1, 0, 0, 1, 12.5, 3]`.
+   The points scale with the matrix as the zone does, and the moved ticks
+   lie apart: 3 × 54 = 162 points in the tick's own zone, none in another.
 5. **Precedence** (`sourceAt`, `zoneOver`, a holder `<svg>` drawing a source
    0 below the zones and a source 2 above them, a zone of source 1 over
    x ∈ [10, 20]): the holder itself and the element below resolve to the
